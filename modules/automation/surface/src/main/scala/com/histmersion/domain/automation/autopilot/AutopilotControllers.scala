@@ -23,6 +23,7 @@ final class AutopilotControllers(
     managers: ManagerService,
     approvals: ApprovalService,
     goals: CheckedDecisions.Goals,
+    progress: AutopilotProgress.Goals,
     settings: Live[AutopilotControllers.Settings],
     clock: Clock,
     transaction: SharedTransactor & Savepoints
@@ -34,7 +35,17 @@ final class AutopilotControllers(
       record <- autopilot.current
       records <- approvals.snapshot
       unfinished <- goals.unfinished
-    yield info(record, records, unfinished, settings.current, Moments.dayStart(clock))
+      facts <- progress.facts
+      listed <- managers.listed
+      paced <- managers.pace(AutopilotProgress.since(Manager.Time.at(clock)))
+    yield info(
+      record,
+      records,
+      unfinished,
+      settings.current,
+      Moments.dayStart(clock),
+      AutopilotProgress.rows(facts, listed, paced, records).map(goalProgress)
+    )
 
   def chosen(asked: AutopilotInfo.Choice): Either[Problems, AutopilotInfo] =
     for
@@ -110,7 +121,8 @@ object AutopilotControllers:
       records: Vector[ApprovalService.Record],
       unfinished: AutopilotPolicy.Count,
       settings: Settings,
-      since: Moments.T
+      since: Moments.T,
+      goals: Vector[AutopilotInfo.GoalProgress]
   ): AutopilotInfo =
     val rules = settings.rules
     AutopilotInfo(
@@ -136,7 +148,26 @@ object AutopilotControllers:
         unfinished = unfinished,
         most = rules.unfinished
       ),
-      digestHour = Words.hour(settings.digestHour)
+      digestHour = Words.hour(settings.digestHour),
+      goals = goals
+    )
+
+  private def goalProgress(row: AutopilotProgress.Row): AutopilotInfo.GoalProgress =
+    AutopilotInfo.GoalProgress(
+      slug = Words.text(row.slug),
+      title = Words.text(row.title),
+      stage = Words.text(row.stage.wire),
+      parent = row.parent.map(Words.text(_)),
+      managers = row.managers.map(manager =>
+        AutopilotInfo.ManagerBrief(Words.text(manager.id), Words.text(manager.kind), Words.text(manager.state.wire))
+      ),
+      sources = Words.progress(row.sources),
+      articles = Words.progress(row.articles),
+      openApprovals = Words.progress(row.openApprovals),
+      lastActivity = row.lastActivity.map(Words.moment),
+      doneLastWeek = Words.progress(row.doneLastWeek),
+      open = Words.progress(row.open),
+      etaDays = row.eta.map(days => AutopilotInfo.Count.lift.carried(days))
     )
 
   private def decided(
@@ -199,12 +230,17 @@ object AutopilotControllers:
       AutopilotInfo.Count.lift.carried(Numbers.of(count))
     private[AutopilotControllers] def hour(hour: AutopilotPolicy.Hour): AutopilotInfo.Count =
       AutopilotInfo.Count.lift.carried(hour)
+    private[AutopilotControllers] def progress(count: AutopilotPolicy.Count): AutopilotInfo.Count =
+      AutopilotInfo.Count.lift.carried(count)
+    private[AutopilotControllers] def moment(at: Manager.Time): AutopilotInfo.At =
+      AutopilotInfo.At.lift.carried(carry(Moments.instant(at).toString))
 
   private object Numbers extends Newtype[Int, Pure]:
     private[AutopilotControllers] def of(count: Int): T = carry(count)
 
   private object Moments extends Newtype[Instant, Pure]:
     private[AutopilotControllers] def raw(at: AutopilotService.At): Instant = unwrap(lift.carried(at))
+    private[AutopilotControllers] def instant(at: Manager.Time): Instant = unwrap(lift.carried(at))
     private[AutopilotControllers] def dayStart(clock: Clock): T = carry(clock.instant().truncatedTo(ChronoUnit.DAYS))
     private[AutopilotControllers] def since(at: ApprovalService.At, start: T): Boolean =
       !unwrap(lift.carried(at)).isBefore(unwrap(start))

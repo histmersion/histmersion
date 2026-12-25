@@ -1579,6 +1579,7 @@ final class Composition(
             store,
             approvals,
             AutopilotGoals(approvalProposals, goals, focus),
+            AutopilotProgressFacts(goals, goalObjectives),
             Live.fixed(AutopilotControllers.Settings(settings.rules, settings.digestHour)),
             clock,
             mediaTransactions

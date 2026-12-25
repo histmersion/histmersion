@@ -63,6 +63,11 @@ histmersion agent autopilot mode --mode working  # on
 histmersion agent autopilot mode --mode pause    # off: pauses the seeding managers and watchers it runs
 ```
 
+The status also lists every goal with its stage, its managers, its sources, articles and open
+approvals, when its managers last did something, and its pace: the work they finished in the last
+seven days, the work still open, and the days that pace needs to finish it (no estimate while
+nothing finished this week).
+
 Off remembers exactly which managers it paused; on again resumes exactly those, and leaves alone any
 you paused or stopped yourself in between.
 

@@ -7,6 +7,7 @@ import domain.automation.autopilot.{
   AutoDecisions,
   AutopilotControllers,
   AutopilotPolicy,
+  AutopilotProgress,
   AutopilotService,
   CheckedDecisions
 }
@@ -49,6 +50,7 @@ final class AutopilotControllersSuite extends FunSuite:
         managers,
         approvals,
         CheckedDecisions.Goals.unranked,
+        AutopilotProgress.Goals.none,
         Live.fixed(settings),
         clock,
         memory
