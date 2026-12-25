@@ -116,6 +116,47 @@ final class SupervisorStartSuite extends FunSuite:
       Vector(Manager.Event.Kind.Fired)
     )
 
+  test(
+    "a pending item whose run master finished and evaluated is queued work: never settled from that run, started anew"
+  ):
+    val world = World()
+    world.manager(None, None)
+    val item = world.item("propose-a")
+    val _ = ok(world.supervisor.tick(world.lease))
+    val finished = ok(world.managers.item(item.id)).run.getOrElse(fail("no run"))
+    val _ = ok(world.runs.transition(world.lease, finished, expected = RunState.Queued, to = RunState.Running))
+    val _ = ok(world.runs.transition(world.lease, finished, expected = RunState.Running, to = RunState.Done))
+    val carried = ok(
+      world.managers.transition(
+        item.id,
+        Manager.Item.Status.Active,
+        Manager.Item.Change
+          .of(ok(world.managers.item(item.id)))
+          .modify(_.status)
+          .setTo(Manager.Item.Status.Pending)
+          .modify(_.evaluated)
+          .setTo(Some(finished)),
+        Manager.Item.Status.Move.Proceed
+      )
+    )
+    assertEquals(
+      (carried.status, carried.run, carried.evaluated),
+      (Manager.Item.Status.Pending, Some(finished), Some(finished))
+    )
+    val report = ok(world.supervisor.tick(world.lease))
+    assertEquals(report.evaluated, Vector.empty)
+    assertEquals(report.started, Vector(item.id))
+    val after = ok(world.managers.item(item.id))
+    assertEquals(after.status, Manager.Item.Status.Active)
+    assert(after.run.exists(_ != finished), after.run)
+    assertEquals(after.evaluated, Some(finished))
+    assertEquals(after.outcome, carried.outcome)
+    assertEquals(ok(world.runs.found(finished)).state, RunState.Done)
+    assertEquals(
+      ok(world.managers.events(Manager.Id("scripted"), None, Manager.Event.Limit(10))).map(_.kind),
+      Vector(Manager.Event.Kind.Started, Manager.Event.Kind.Started)
+    )
+
 object SupervisorStartSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
 
