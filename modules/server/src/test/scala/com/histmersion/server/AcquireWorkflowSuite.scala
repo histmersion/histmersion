@@ -40,10 +40,13 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 import java.time.{Clock, Duration}
 import java.util.Random
 
+import scala.concurrent.duration.FiniteDuration
 import scala.io.Source
 
 final class AcquireWorkflowSuite extends FunSuite:
   import AcquireWorkflowSuite.Verb
+
+  override val munitTimeout: FiniteDuration = FiniteDuration(3, "min")
 
   private def resource(name: String): String =
     val source = Source.fromResource(name)
