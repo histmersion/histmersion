@@ -55,7 +55,7 @@ import domain.automation.models.{
 import domain.automation.worklists.QueueItem
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
+import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.formatting.MarkdownParser
@@ -85,7 +85,6 @@ import domain.research.workflows.{
 }
 import kernel.{Newtype, Secret}
 import kernel.boundary.text.Show.shown
-import operations.grant.{Authorizer, Grant}
 import util.database.{SharedMemory, SharedState}
 import util.jobs.RunJobs
 import util.runtime.Live
@@ -167,6 +166,35 @@ trait ReviewWorkflowContract extends FunSuite:
       assert(
         rig.asked.get().filter(_._1 == "fixer").forall(_._2.tools.map(_.name).contains(ToolName("check_edits"))),
         rig.asked.get().filter(_._1 == "fixer").map(_._2.tools.map(_.name)).toString
+      )
+    }
+
+  test("a review manager's fix run, as research-kinds under the shipped policy, reads, patches and ledgers"):
+    withWorld { world =>
+      seed(world)
+      val rig = Rig(
+        world,
+        Scripted(
+          rules = Vector(major),
+          cold = Vector(read),
+          skeptic = Vector(skepticPass),
+          fixer = Vector(fixing),
+          recheck = Vector(fixedRules)
+        ),
+        Final.Never,
+        starter = Principal.System(SystemRole.ResearchKinds)
+      )
+      val (run, result) = rig.started(Fixing.On)
+      assertEquals(run.row.starter, Some(Principal.System(SystemRole.ResearchKinds)))
+      assertEquals(result.state, RunState.Done)
+      assertEquals(
+        value(world.articles.load(slug)).map(_.body.shown.contains("the scarce half of bronze")),
+        Some(true)
+      )
+      val ledger = value(world.ledgers.ledger(slug)).getOrElse(fail("the ledger is written"))
+      assertEquals(
+        ledger.entries.map(entry => entry.finding.id -> entry.status),
+        Vector(Ledger.Finding.Id("R1") -> Ledger.Status.Fixed)
       )
     }
 
@@ -588,12 +616,11 @@ object ReviewWorkflowContract:
       last: Final,
       spotChecks: ReviewPanel.Count = ReviewPanel.Count(0),
       selecting: Selecting = Selecting.Fixed,
-      during: During = During.none
+      during: During = During.none,
+      starter: Principal = Principal.Local
   ) extends SharedCapability:
     val asked: SharedState[Vector[(String, ModelTurn.Request)]] = SharedState(Vector.empty)
-    private val authorizer = Authorizer(new Authorizer.Policy:
-      def permits(principal: Principal): Set[Grant.Name] =
-        if principal == Principal.Local then Grant.all.map(_.name).toSet else Set.empty)
+    private val authorizer = ShippedPolicy.authorizer
     private val proposals = StoredProposals()
     private val settlement = ApprovalSettlement(
       proposals,
@@ -800,7 +827,8 @@ object ReviewWorkflowContract:
     private val programs = RunPrograms(
       Vector(program),
       new RunPrograms.Principals:
-        def starter(record: RunService.Record): Either[Problems, Principal] = Right(Principal.Local)
+        def starter(record: RunService.Record): Either[Problems, Principal] =
+          Right(record.row.starter.getOrElse(Principal.Local))
       ,
       composition.agentRegistry.contributions,
       authorizer,
@@ -851,7 +879,7 @@ object ReviewWorkflowContract:
               case Fixing.On  => RunJobs.Document("""{"fix":true,"rounds":2}""")
               case Fixing.Off => RunJobs.Document("""{"fix":false}"""),
             dry,
-            starter = Some(Principal.Local),
+            starter = Some(starter),
             specification = RunJobs.Specification.empty
           )
         )
