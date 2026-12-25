@@ -1123,7 +1123,7 @@ final class Composition(
   private lazy val eventControllers: Live[EventsControllers] =
     val running = liveEvents
     val scope = placeScope
-    val standing = CatalogueStanding(contributions, jobs)
+    val standing = CatalogueStanding(contributions, jobs, RegisteredCatalogues.described(plugins, pluginGuard))
     val fixed = EventsControllers(events, scope, eventsLimits, GeometryCodec(), standing)
     new Live[EventsControllers]:
       def current: EventsControllers = running match

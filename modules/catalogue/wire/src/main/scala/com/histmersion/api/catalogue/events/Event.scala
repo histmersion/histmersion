@@ -512,12 +512,19 @@ object Event:
       citation: Citation,
       home: Option[Home],
       records: CatalogueRecords,
+      configured: CatalogueConfigured,
       standing: PluginStanding
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
   type CatalogueRecords = CatalogueRecords.T
   object CatalogueRecords extends Newtype[Long, Pure]
+
+  type CatalogueConfigured = CatalogueConfigured.T
+  object CatalogueConfigured extends Newtype[Boolean, Pure]:
+    def yes: CatalogueConfigured = carry(raw = true)
+    def no: CatalogueConfigured = carry(raw = false)
+    private[events] def rawOf(value: CatalogueConfigured): Boolean = unwrap(value)
 
   final case class Put(
       label: Label,

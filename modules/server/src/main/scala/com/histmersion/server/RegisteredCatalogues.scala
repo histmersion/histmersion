@@ -3,7 +3,7 @@ package server
 
 import config.catalogue.EventsConfig
 import config.plugins.PluginsConfig
-import domain.catalogue.events.{Event, EventImportService, EventJobs}
+import domain.catalogue.events.{CatalogueStanding, Event, EventImportService, EventJobs}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.Newtype
@@ -167,6 +167,20 @@ final class RegisteredCatalogues(
     }
 
 object RegisteredCatalogues:
+  def described(plugins: Live[PluginSet], guarded: Guarded): CatalogueStanding.Registered = () =>
+    val answers = plugins.current.catalogues.map { contribution =>
+      guarded.catalogue(contribution).describe.map { info =>
+        Event.CatalogueInfo(
+          id = Event.CatalogueInfo.Id.lift.carried(contribution.id),
+          title = Event.CatalogueInfo.Title.lift.carried(info.title),
+          licence = Event.CatalogueInfo.Licence.lift.carried(info.licence),
+          citation = Event.CatalogueInfo.Citation.lift.carried(info.citation),
+          home = Event.CatalogueInfo.Home.lift.carried(info.home)
+        )
+      }
+    }
+    answers.collectFirst { case Left(problems) => problems }.toLeft(answers.collect { case Right(info) => info })
+
   private[server] def namesUrl(settings: EventsConfig.Wikidata, ids: Vector[String]): PluginHttp.Url =
     val languages = settings.languages.shown.split(",").toVector.map(_.trim).filter(_.nonEmpty)
     PluginHttp.Url.of(

@@ -2428,6 +2428,9 @@
           "citation": {
             "type": "string"
           },
+          "configured": {
+            "type": "boolean"
+          },
           "home": {
             "type": "string"
           },
@@ -2454,6 +2457,7 @@
           "licence",
           "citation",
           "records",
+          "configured",
           "standing"
         ],
         "title": "CatalogueInfo",

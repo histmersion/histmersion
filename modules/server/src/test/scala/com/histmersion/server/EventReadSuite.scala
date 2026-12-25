@@ -415,6 +415,14 @@ final class EventReadSuite extends FunSuite:
               .map(row => field(row, "outline"))
             val catalogues = array(get("/api/events/catalogues"))
             assert(catalogues.nonEmpty)
+            val catalogueIds = catalogues.map(row => text(field(row, "id")))
+            assert(Vector("gvp", "noaa", "wikidata").forall(catalogueIds.contains), catalogues.toString)
+            assert(
+              catalogues
+                .filter(row => Vector("gvp", "noaa", "wikidata").contains(text(field(row, "id"))))
+                .forall(row => field(row, "configured").asBoolean.contains(true)),
+              catalogues.toString
+            )
             def reloadConfig(changed: String): Unit =
               summon[Codec[String, Page.File.Text, CodecFormat.TextPlain]].decode(changed) match
                 case DecodeResult.Value(value) => written.set(Some(value))
@@ -450,7 +458,13 @@ final class EventReadSuite extends FunSuite:
               .getOrElse(fail("eruption lead"))
             assertEquals(writeToString(field(lead, "findingsNear")), "0")
             val reloadedCatalogues = array(get("/api/events/catalogues"))
-            assert(reloadedCatalogues.isEmpty, reloadedCatalogues.toString)
+            val reloadedIds = reloadedCatalogues.map(row => text(field(row, "id")))
+            assert(reloadedIds.nonEmpty, "an installed catalogue the settings no longer name is still listed")
+            assert(reloadedIds.forall(catalogueIds.contains), reloadedCatalogues.toString)
+            assert(
+              reloadedCatalogues.forall(row => field(row, "configured").asBoolean.contains(false)),
+              reloadedCatalogues.toString
+            )
             assertEquals(array(field(get("/api/events"), "events")).size, 1)
             assertEquals(array(field(get("/api/events?limit=2147483647"), "events")).size, 2)
             assertEquals(array(field(get("/api/events/leads?limit=2147483647"), "leads")).size, 2)

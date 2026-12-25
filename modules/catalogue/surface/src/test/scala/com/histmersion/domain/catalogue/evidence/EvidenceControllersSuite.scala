@@ -75,7 +75,8 @@ final class EvidenceControllersSuite extends FunSuite:
           SharedState(Map.empty[EntityId[Job], Job]),
           Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
           Ids(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), Random(37))
-        )
+        ),
+        CatalogueStanding.Registered.none
       )
     )
     EvidenceControllers(

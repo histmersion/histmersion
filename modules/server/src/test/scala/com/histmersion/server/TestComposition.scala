@@ -1349,7 +1349,8 @@ object TestComposition:
   def catalogueStanding: CatalogueStanding =
     CatalogueStanding(
       PluginContribution.Directory.of(installed = Map.empty, known = Map.empty),
-      JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(41)))
+      JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(41))),
+      CatalogueStanding.Registered.none
     )
 
   def eventsLimits: EventsControllers.Limits =
