@@ -14,7 +14,8 @@ abstract class Staged[A](
     taken: Set[Registry.Id],
     admitted: Grants.Lent,
     kind: Staged.Kind = Staged.Kind.Other,
-    ownership: Staged.Ownership = Staged.Ownership.External
+    ownership: Staged.Ownership = Staged.Ownership.External,
+    reserved: Set[Registry.Id]
 ) extends Registry[A]:
   private val pending: AtomicReference[Option[Vector[Staged.Contribution[A]]]] = AtomicReference(Some(Vector.empty))
 
@@ -22,7 +23,7 @@ abstract class Staged[A](
     val before = pending.get()
     if admitted == Grants.Lent.Withheld then Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Ungranted))
     else if before.isEmpty then Left(Plugin.Failure.Refused(Plugin.Failure.Reason("registration-over")))
-    else if kind.parse(id, ownership).isLeft || taken.contains(id) || before.exists(_.exists(_.id == id)) then
+    else if kind.parse(id, ownership, reserved).isLeft || taken.contains(id) || before.exists(_.exists(_.id == id)) then
       Left(Plugin.Failure.Invalid(Plugin.Failure.Field("id")))
     else if pending.compareAndSet(
         before,
@@ -55,8 +56,7 @@ object Staged:
       case Fetcher   => Some(PluginContribution.Kind.Fetcher)
       case Other     => None
 
-    def parse(id: Registry.Id, ownership: Ownership): Either[Plugin.Failure, Registry.Id] =
-      val reserved = contribution.fold(Set.empty[Registry.Id])(KnownContributions.firstParty.reserved)
+    def parse(id: Registry.Id, ownership: Ownership, reserved: Set[Registry.Id]): Either[Plugin.Failure, Registry.Id] =
       Either.cond(
         this == Other || (id.plain.matches("[a-z0-9][a-z0-9-]*") &&
           (ownership == Ownership.Host || !reserved.contains(id))),
@@ -77,5 +77,5 @@ object Staged:
 
   def over[A](plugin: Plugin.Info.Id, kept: Vector[Contribution[A]]): Staged[A]^ =
     val taken = kept.map(_.id).toSet
-    new Staged[A](plugin, taken, Grants.Lent.Granted):
+    new Staged[A](plugin, taken, Grants.Lent.Granted, reserved = Set.empty):
       val scope: Plugin.Generation = new Plugin.Generation {}
