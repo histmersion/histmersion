@@ -2,7 +2,7 @@ package com.histmersion
 package util.database
 
 import domain.kernel.problem.Problems
-import kernel.boundary.db.JdbcSource
+import kernel.boundary.db.{ConcurrentUpdate, JdbcSource}
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.faults.Faults
 import util.database.Sql.rows
@@ -14,6 +14,8 @@ import com.zaxxer.hikari.{HikariConfig, HikariDataSource}
 
 import java.util.concurrent.atomic.AtomicReference
 import javax.sql.DataSource
+
+import scala.annotation.tailrec
 
 final class QueryAccess private (
     source: DataSource,
@@ -129,16 +131,23 @@ object QueryAccess:
       case Faults.Caught(fault) =>
         Left(NonEmptyVector.one(DatabaseProblem.QueryRoleUnavailable(settings.query.login, fault)))
 
+  @tailrec
   private def provisioned(application: DataSource, query: DatabaseSettings.Query): Either[Problems, Unit] =
-    try
-      connect(application) {
-        created(query.login)
-        JdbcSource.loginWithPassword(summon[DbCon].connection, query.login, query.password)
-        granted(query)
-      }
-      Right(())
-    catch
-      case Faults.Caught(fault) => Left(NonEmptyVector.one(DatabaseProblem.QueryRoleUnavailable(query.login, fault)))
+    val settled: Option[Either[Problems, Unit]] =
+      try
+        connect(application) {
+          created(query.login)
+          JdbcSource.loginWithPassword(summon[DbCon].connection, query.login, query.password)
+          granted(query)
+        }
+        Some(Right(()))
+      catch
+        case ConcurrentUpdate()   => None
+        case Faults.Caught(fault) =>
+          Some(Left(NonEmptyVector.one(DatabaseProblem.QueryRoleUnavailable(query.login, fault))))
+    settled match
+      case Some(result) => result
+      case None         => provisioned(application, query)
 
   private def created(login: DatabaseSettings.Login)(using DbCon): Unit =
     sql"""SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION', $login)
