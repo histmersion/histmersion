@@ -370,6 +370,9 @@ abstract class CurrencyWorkflowContract extends FunSuite:
   test("a master goal plan paused after propose verifies, waits for approval and applies without a model call"):
     withWorld(world => GoalWorkflowReplay.verify(world, RunJobs.Dry.No, GoalWorkflowReplay.Start.MasterPaused))
 
+  test("a seed manager's plan-goal run, as research-kinds under the shipped policy, plans, waits and applies"):
+    withWorld(world => GoalWorkflowReplay.verify(world, RunJobs.Dry.No, GoalWorkflowReplay.Start.Managed))
+
   test("auto enrichment serializes competing imports, preserves authority and reports a refused preflight"):
     withWorld(AutoEnrichmentReplay.verify)
 
@@ -385,7 +388,8 @@ abstract class CurrencyWorkflowContract extends FunSuite:
     "enrichment without stored text fails before models and upstream reads" -> EnrichWorkflowReplay.Scenario.NoText,
     "metadata and reference failures warn without discarding accepted enrichment" -> EnrichWorkflowReplay.Scenario.UpstreamDown,
     "the production ingest dispatcher preflights and queues one enrichment run" -> EnrichWorkflowReplay.Scenario.AutoIngest,
-    "a master enrichment paused after metadata classifies and writes without loading again" -> EnrichWorkflowReplay.Scenario.MasterPaused
+    "a master enrichment paused after metadata classifies and writes without loading again" -> EnrichWorkflowReplay.Scenario.MasterPaused,
+    "an enrich manager's run, as library-housework under the shipped policy, makes every owner write" -> EnrichWorkflowReplay.Scenario.Managed
   ).foreach { (title, scenario) =>
     test(title)(withWorld(world => EnrichWorkflowReplay.verify(world, scenario)))
   }

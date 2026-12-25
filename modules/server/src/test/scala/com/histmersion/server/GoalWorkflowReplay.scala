@@ -60,14 +60,13 @@ import domain.automation.models.{
 import domain.automation.subjects.{Goal, OpenWork}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
+import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.acquisition.{Assessment, Discovery, Scholarly, Work, Worklist}
 import domain.library.workflows.{GoalPlanningLookup, GoalPlanningServices, GoalPlanWorks}
 import kernel.{Newtype, Secret}
 import kernel.boundary.text.Show.shown
-import operations.grant.{Authorizer, Grant}
 import util.database.{SharedMemory, SharedState}
 import util.jobs.RunJobs
 import util.runtime.Live
@@ -86,7 +85,7 @@ object GoalWorkflowReplay extends Assertions:
   private def value[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
   enum Start derives CanEqual:
-    case Fresh, MasterPaused
+    case Fresh, MasterPaused, Managed
 
   def verify(world: CurrencyWorkflowContract.World, dry: RunJobs.Dry, start: Start = Start.Fresh): Unit =
     val _ = value(
@@ -104,9 +103,7 @@ object GoalWorkflowReplay extends Assertions:
         )
       )
     )
-    val authorizer = Authorizer(new Authorizer.Policy:
-      def permits(principal: Principal): Set[Grant.Name] =
-        if principal == Principal.Local then Grant.all.map(_.name).toSet else Set.empty)
+    val authorizer = ShippedPolicy.authorizer
     val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
     val settings = Live.fixed(
       GoalPlanning.Settings(
@@ -237,7 +234,8 @@ object GoalWorkflowReplay extends Assertions:
     val programs = RunPrograms(
       registered.programs,
       new RunPrograms.Principals:
-        def starter(record: RunService.Record): Either[Problems, Principal] = Right(Principal.Local)
+        def starter(record: RunService.Record): Either[Problems, Principal] =
+          Right(record.row.starter.getOrElse(Principal.Local))
       ,
       registered.contributions,
       authorizer,
@@ -275,7 +273,9 @@ object GoalWorkflowReplay extends Assertions:
           RunJobs.Target.lift.carried(CurrencyWorkflowContract.goal),
           RunJobs.Document("{}"),
           dry,
-          starter = Some(Principal.Local)
+          starter = Some(
+            if start == Start.Managed then Principal.System(SystemRole.ResearchKinds) else Principal.Local
+          )
         )
       )
     )
@@ -290,7 +290,7 @@ object GoalWorkflowReplay extends Assertions:
     val result = value(first.execute(lease, queued.row.id))
     assertEquals(calls.get().size, modelCalls)
     assertEquals(selections.get(), modelSelections)
-    if start == Start.Fresh then
+    if start != Start.MasterPaused then
       assert(
         calls
           .get()

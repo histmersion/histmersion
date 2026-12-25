@@ -23,7 +23,7 @@ import domain.catalogue.gazetteer.Geocode
 import domain.catalogue.places.Place
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
+import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
 import domain.library.Citekey
@@ -44,7 +44,6 @@ import domain.library.sources.{Body, Patch, Source}
 import domain.library.workflows.{AutoEnrich, AutoEnrichment, Enrichment, EnrichmentCheck, EnrichSource}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
-import operations.grant.{Authorizer, Grant}
 import util.database.SharedState
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
@@ -59,7 +58,7 @@ import java.time.Duration
 object EnrichWorkflowReplay extends Assertions:
   enum Scenario derives CanEqual:
     case Happy, Dry, Stale, Retracted, Proposal, Automatic, AutomaticOrigin, UnknownPlace, NoText, UpstreamDown,
-      AutoIngest, MasterPaused
+      AutoIngest, MasterPaused, Managed
 
   private def key = Citekey("zqsource2000_evidence")
   private def reference = Citekey("zqreference2000_evidence")
@@ -148,9 +147,7 @@ object EnrichWorkflowReplay extends Assertions:
         )
       )
     )
-    val authorizer = Authorizer(new Authorizer.Policy:
-      def permits(principal: Principal): Set[Grant.Name] =
-        if principal == Principal.Local then Grant.all.map(_.name).toSet else Set.empty)
+    val authorizer = ShippedPolicy.authorizer
     val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).serving(
       world.sources,
       world.findings,
@@ -299,7 +296,9 @@ object EnrichWorkflowReplay extends Assertions:
             RunJobs.Target.lift.carried(key),
             RunJobs.Document("""{"notes":["Use bounded evidence"]}"""),
             dry,
-            starter = Some(Principal.Local),
+            starter = Some(
+              if scenario == Scenario.Managed then Principal.System(SystemRole.LibraryHousework) else Principal.Local
+            ),
             specification = RunJobs.Specification.empty
               .modify(_.origin)
               .setTo(Some(if scenario == Scenario.AutomaticOrigin then RunJobs.Origin("ingest")
