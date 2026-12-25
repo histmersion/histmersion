@@ -58,8 +58,9 @@ final class ManagersView(router: Router[Route], open: WindowKey -> Unit, transpo
         p(
           a(Route.followed(Route.ManagerPage(id), router.go), ManagersView.written(id)),
           child <-- updates.map(_.goal).distinct.map {
-            case Some(goal) => span(" for goal ", a(Route.followed(Route.GoalPage(goal), router.go), ManagersView.written(goal)))
-            case None       => emptyNode
+            case Some(goal) =>
+              span(" for goal ", a(Route.followed(Route.GoalPage(goal), router.go), ManagersView.written(goal)))
+            case None => emptyNode
           }
         ),
         p(Classes.of(Class.Muted), child.text <-- updates.map(ManagersView.factsLine)),

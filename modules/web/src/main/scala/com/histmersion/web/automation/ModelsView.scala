@@ -58,16 +58,19 @@ final class ModelsView(transport: Fetcher):
         table(
           Classes.of(Class.DataTable),
           thead(tr(th("For"), th("Limits"), th("Reserve"), th("From"), th(""))),
-          tbody(info.allowances.map(allowance =>
-            tr(
-              td(ModelsView.written(allowance.target)),
-              td(ModelsView.limitsLine(allowance)),
-              td(ModelsView.written(allowance.reservePct), "%"),
-              td(ModelsView.source(allowance.source)),
-              td(writer.fold(emptyNode)(write => removeAllowance(allowance.target, write, changed)))
+          tbody(
+            info.allowances.map(allowance =>
+              tr(
+                td(ModelsView.written(allowance.target)),
+                td(ModelsView.limitsLine(allowance)),
+                td(ModelsView.written(allowance.reservePct), "%"),
+                td(ModelsView.source(allowance.source)),
+                td(writer.fold(emptyNode)(write => removeAllowance(allowance.target, write, changed)))
+              )
             )
-          ))
-        ),
+          )
+        )
+      ,
       writer.fold(emptyNode)(write => allowanceForm(write, changed))
     )
 
@@ -83,11 +86,16 @@ final class ModelsView(transport: Fetcher):
         h2(ModelsView.written(chain.role)),
         span(Classes.of(Class.Muted), ModelsView.chainLine(chain))
       ),
-      chain.problems.map(problem => p(Classes.of(Class.CardRow, Class.Status, Class.StatusFailed), ModelsView.written(problem))),
+      chain.problems.map(problem =>
+        p(Classes.of(Class.CardRow, Class.Status, Class.StatusFailed), ModelsView.written(problem))
+      ),
       chain.models.map(entry =>
         div(
           Classes.of(Class.CardRow),
-          span(Classes.of(Class.JobState, ModelsView.standingClass(entry.standing)), ModelsView.standing(entry.standing)),
+          span(
+            Classes.of(Class.JobState, ModelsView.standingClass(entry.standing)),
+            ModelsView.standing(entry.standing)
+          ),
           " ",
           strong(ModelsView.written(entry.model)),
           entry.freesAt.map(at => span(Classes.of(Class.Muted), s" · frees at ${ModelsView.written(at)}")),
@@ -146,9 +154,10 @@ final class ModelsView(transport: Fetcher):
         act = () => request.run(target)
       ).element,
       Research.after(request, (_: ModelsInfo.Removed) => changed()),
-      child <-- request.state.map(RunControls.refused).distinct.map(_.fold(emptyNode)(reason =>
-        span(Classes.of(Class.Status, Class.StatusFailed), reason)
-      ))
+      child <-- request.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), reason)))
     )
 
   private def allowanceForm(allowed: Allowed[Permission.SettingsWrite], changed: () => Unit): HtmlElement =

@@ -52,7 +52,7 @@ object AutomationFixtures:
       cacheWrite = ProbeInfo.Tokens(0L)
     )
 
-  def runId: RunInfo.Id =read[RunInfo.Id]("6f1c2b0a-1d2e-4f3a-9b8c-7d6e5f4a3b2c")
+  def runId: RunInfo.Id = read[RunInfo.Id]("6f1c2b0a-1d2e-4f3a-9b8c-7d6e5f4a3b2c")
 
   def run(status: String, goal: Option[String] = Some("bronze age")): RunInfo =
     RunInfo(

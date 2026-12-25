@@ -62,7 +62,10 @@ final class RunPage(router: Router[Route], transport: Fetcher, ticks: EventStrea
         dd(RunsView.written(run.costUsd), " USD"),
         run.context.model.toVector.flatMap(model => Vector(dt("Model"), dd(RunsView.written(model)))),
         run.context.goal.toVector.flatMap(goal =>
-          Vector(dt("Goal"), dd(a(Route.followed(Route.GoalPage(RunsView.goalOf(goal)), router.go), RunsView.written(goal))))
+          Vector(
+            dt("Goal"),
+            dd(a(Route.followed(Route.GoalPage(RunsView.goalOf(goal)), router.go), RunsView.written(goal)))
+          )
         ),
         run.context.manager.toVector.flatMap(manager =>
           Vector(
@@ -76,7 +79,10 @@ final class RunPage(router: Router[Route], transport: Fetcher, ticks: EventStrea
           )
         ),
         run.context.parent.toVector.flatMap(parent =>
-          Vector(dt("Started by run"), dd(a(Route.followed(Route.RunPage(parent), router.go), RunsView.written(parent))))
+          Vector(
+            dt("Started by run"),
+            dd(a(Route.followed(Route.RunPage(parent), router.go), RunsView.written(parent)))
+          )
         ),
         run.context.budgetUsd.toVector.flatMap(budget => Vector(dt("Budget"), dd(RunsView.written(budget), " USD")))
       ),
@@ -97,32 +103,38 @@ final class RunPage(router: Router[Route], transport: Fetcher, ticks: EventStrea
         table(
           Classes.of(Class.DataTable),
           thead(tr(th("#"), th("Step"), th("State"), th("Attempt"), th("Model"), th("Tokens"), th("Cost"))),
-          tbody(found.map(step =>
-            tr(
-              td(RunsView.written(step.seq)),
-              td(RunsView.written(step.name)),
-              td(span(Classes.of(Class.JobState, RunsView.stateClass(step.status)), RunsView.statusLabel(step.status))),
-              td(RunsView.written(step.attempt)),
-              td(step.actualModel.orElse(step.model).fold("")(RunsView.written(_))),
-              td(RunsView.tokens(step.usage)),
-              td(RunsView.written(step.costUsd))
+          tbody(
+            found.map(step =>
+              tr(
+                td(RunsView.written(step.seq)),
+                td(RunsView.written(step.name)),
+                td(
+                  span(Classes.of(Class.JobState, RunsView.stateClass(step.status)), RunsView.statusLabel(step.status))
+                ),
+                td(RunsView.written(step.attempt)),
+                td(step.actualModel.orElse(step.model).fold("")(RunsView.written(_))),
+                td(RunsView.tokens(step.usage)),
+                td(RunsView.written(step.costUsd))
+              )
             )
-          ))
+          )
         ),
         found.map(step =>
           detailsTag(
             Classes.of(Class.RunTrace),
             summaryTag(s"${RunsView.written(step.seq)} · ${RunsView.written(step.name)}: ${step.trace.size} messages"),
             step.error.map(error => p(Classes.of(Class.Status, Class.StatusFailed), RunsView.written(error))),
-            ol(step.trace.map(message =>
-              li(
-                strong(RunsView.written(message.role)),
-                message.tool.map(tool => span(" · ", RunsView.written(tool))),
-                message.content.map(text => pre(RunsView.written(text))),
-                message.input.map(text => pre(RunsView.written(text))),
-                message.result.map(text => pre(RunsView.written(text)))
+            ol(
+              step.trace.map(message =>
+                li(
+                  strong(RunsView.written(message.role)),
+                  message.tool.map(tool => span(" · ", RunsView.written(tool))),
+                  message.content.map(text => pre(RunsView.written(text))),
+                  message.input.map(text => pre(RunsView.written(text))),
+                  message.result.map(text => pre(RunsView.written(text)))
+                )
               )
-            ))
+            )
           )
         )
       )

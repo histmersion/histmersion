@@ -55,7 +55,9 @@ final class AutomationLawSuite extends FunSuite:
       val keys = Vector(WindowKey.Run(id), WindowKey.Manager(manager))
       val routes = Vector(Route.RunPage(id), Route.ManagerPage(manager))
       keys.forall(key => WindowKey.parse(key.wire).contains(key)) &&
-      routes.forall(route => addressed.route(Addressed.segments(Addressed.pathname(addressed.path(route)))).contains(route))
+      routes.forall(route =>
+        addressed.route(Addressed.segments(Addressed.pathname(addressed.path(route)))).contains(route)
+      )
     })
     assertEquals(WindowKey.parse("manager:seed:bronze-age"), Some(WindowKey.Manager(ManagerInfo.Id("seed:bronze-age"))))
     assertEquals(WindowKey.parse("run:not-a-uuid"), None)
@@ -92,7 +94,13 @@ final class AutomationLawSuite extends FunSuite:
     assertEquals(Automation.scope(Activity.Tab.Running), Some(RunsView.Scope.Running))
     assertEquals(Automation.scope(Activity.Tab.Agents), Some(RunsView.Scope.Agents))
     assertEquals(Automation.scope(Activity.Tab.Yours), Some(RunsView.Scope.Yours))
-    Vector(Activity.Tab.Everything, Activity.Tab.Jobs, Activity.Tab.JobList, Activity.Tab.Problems, Activity.Tab.Worklog)
+    Vector(
+      Activity.Tab.Everything,
+      Activity.Tab.Jobs,
+      Activity.Tab.JobList,
+      Activity.Tab.Problems,
+      Activity.Tab.Worklog
+    )
       .foreach(tab => assertEquals(Automation.scope(tab), None))
 
   test("the pipeline choices keep the chosen one, list each once, sorted, after 'every pipeline'"):
@@ -108,8 +116,20 @@ final class AutomationLawSuite extends FunSuite:
       val goal = Goal.Slug("bronze-age")
       val managers = Vector(
         AutomationFixtures
-          .manager(id = "seed:bronze-age", state = "active", goal = Some("bronze-age"), done = done, total = done + more),
-        AutomationFixtures.manager(id = "watch:other", state = "active", goal = Some("other"), done = other, total = other)
+          .manager(
+            id = "seed:bronze-age",
+            state = "active",
+            goal = Some("bronze-age"),
+            done = done,
+            total = done + more
+          ),
+        AutomationFixtures.manager(
+          id = "watch:other",
+          state = "active",
+          goal = Some("other"),
+          done = other,
+          total = other
+        )
       )
       val progress = ManagersView.goalProgress(goal, managers)
       val expected = if done + more == 0 then 0 else done * 100 / (done + more)
@@ -118,8 +138,14 @@ final class AutomationLawSuite extends FunSuite:
     })
 
   test("managers offer the actions their state allows"):
-    assertEquals(ManagersView.actions(ManagerInfo.State("active")), Vector(ManagersView.Action.Pause, ManagersView.Action.Stop))
-    assertEquals(ManagersView.actions(ManagerInfo.State("paused")), Vector(ManagersView.Action.Resume, ManagersView.Action.Stop))
+    assertEquals(
+      ManagersView.actions(ManagerInfo.State("active")),
+      Vector(ManagersView.Action.Pause, ManagersView.Action.Stop)
+    )
+    assertEquals(
+      ManagersView.actions(ManagerInfo.State("paused")),
+      Vector(ManagersView.Action.Resume, ManagersView.Action.Stop)
+    )
     assertEquals(ManagersView.actions(ManagerInfo.State("stopped")), Vector(ManagersView.Action.Resume))
     assertEquals(ManagersView.actions(ManagerInfo.State("future")), Vector.empty)
 
@@ -164,7 +190,8 @@ final class AutomationLawSuite extends FunSuite:
         role = ModelsInfo.Role("writer"),
         source = ModelsInfo.Source.Saved,
         models = models.map(found =>
-          ModelsInfo.ChainEntry(model = found, standing = ModelsInfo.Standing.Usable, why = Vector.empty, freesAt = None)
+          ModelsInfo
+            .ChainEntry(model = found, standing = ModelsInfo.Standing.Usable, why = Vector.empty, freesAt = None)
         ),
         active = None,
         fallthrough = ModelsInfo.Fallthrough.Refused,
@@ -176,8 +203,14 @@ final class AutomationLawSuite extends FunSuite:
     assertEquals(ModelsView.chainInput(" a , b>c ,, "), Vector("a", "b", "c").map(read[ModelsInfo.Model]))
 
   test("the top bar's pills say what the agents do and how many decisions wait"):
-    assertEquals(TopPills.agentsLine(Some(AutopilotInfo.Mode("pause")), Some(RunInfo.Count(0))), "Agents paused · 0 running")
-    assertEquals(TopPills.agentsLine(Some(AutopilotInfo.Mode("working")), Some(RunInfo.Count(3))), "Agents working · 3 running")
+    assertEquals(
+      TopPills.agentsLine(Some(AutopilotInfo.Mode("pause")), Some(RunInfo.Count(0))),
+      "Agents paused · 0 running"
+    )
+    assertEquals(
+      TopPills.agentsLine(Some(AutopilotInfo.Mode("working")), Some(RunInfo.Count(3))),
+      "Agents working · 3 running"
+    )
     assertEquals(TopPills.agentsLine(None, None), "Agents")
     assert(TopPills.busy(Some(RunInfo.Count(2))) && !TopPills.busy(Some(RunInfo.Count(0))) && !TopPills.busy(None))
     assertEquals(TopPills.decisionsLine(Some(Approval.Count(4))), "4 decisions wait")

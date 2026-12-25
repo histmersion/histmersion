@@ -36,12 +36,18 @@ final class OverviewView(
       val autopilot = Request.of(AutopilotOperations, AutopilotOperations.ShowAutopilot, transport)
       val goals = Request.of(GoalOperations, GoalOperations.ListGoals, transport)
       val listed = Request.of(ManagerOperations, ManagerOperations.ListManagers, transport)
+      val known = Var(Vector.empty[ManagerInfo])
       div(
         Classes.of(Class.ResearchOverview),
+        listed.state.map(_.shown.map(_.managers)) --> (found => found.foreach(known.set)),
         div(
           Classes.of(Class.Card, Class.ResearchStateLine),
           span(child.text <-- scheduler.state.map(Sidebar.line[SchedulerInfo](SchedulerView.headline))),
-          a(Classes.of(Class.CardLink), Route.followed(Route.Research(ResearchSection.State), router.go), "See the research state")
+          a(
+            Classes.of(Class.CardLink),
+            Route.followed(Route.Research(ResearchSection.State), router.go),
+            "See the research state"
+          )
         ),
         agents(autopilot, scheduler.state, held),
         div(
@@ -52,7 +58,11 @@ final class OverviewView(
             div(
               Classes.of(Class.CardHead),
               h2("Needs your decision"),
-              a(Classes.of(Class.CardLink), Route.followed(Route.Research(ResearchSection.Decisions), router.go), "All decisions")
+              a(
+                Classes.of(Class.CardLink),
+                Route.followed(Route.Research(ResearchSection.Decisions), router.go),
+                "All decisions"
+              )
             ),
             decisions.oldest(held, shown = 3)
           ),
@@ -62,7 +72,11 @@ final class OverviewView(
             div(
               Classes.of(Class.CardHead),
               h2("Goals"),
-              a(Classes.of(Class.CardLink), Route.followed(Route.Research(ResearchSection.Goals), router.go), "All goals")
+              a(
+                Classes.of(Class.CardLink),
+                Route.followed(Route.Research(ResearchSection.Goals), router.go),
+                "All goals"
+              )
             ),
             p(
               Classes.bound(goals.state.map(Sidebar.statusClasses)),
@@ -71,9 +85,9 @@ final class OverviewView(
             child <-- goals.state
               .map(_.shown.map(list => OverviewView.leading(list.goals)))
               .distinct
-              .map(_.fold(emptyNode)(found =>
-                goalRows(found, listed.state.map(_.shown.fold(Vector.empty[ManagerInfo])(_.managers)).distinct)
-              ))
+              .map(
+                _.fold(emptyNode)(found => goalRows(found, known.signal.distinct))
+              )
           )
         ),
         sectionTag(
@@ -82,9 +96,16 @@ final class OverviewView(
           div(
             Classes.of(Class.CardHead),
             h2("Activity"),
-            a(Classes.of(Class.CardLink), Route.followed(Route.Activity(Activity.Tab.Agents), router.go), "Full history")
+            a(
+              Classes.of(Class.CardLink),
+              Route.followed(Route.Activity(Activity.Tab.Agents), router.go),
+              "Full history"
+            )
           ),
-          div(Classes.of(Class.CardRow), a(Route.followed(Route.Activity(Activity.Tab.Running), router.go), "Running now"))
+          div(
+            Classes.of(Class.CardRow),
+            a(Route.followed(Route.Activity(Activity.Tab.Running), router.go), "Running now")
+          )
         ),
         sectionTag(
           Classes.of(Class.Card),
@@ -112,16 +133,21 @@ final class OverviewView(
       aria.label := "Agents",
       div(
         Classes.of(Class.ResearchAgentsText),
-        div(Classes.of(Class.ResearchAgentsHead), child.text <-- mode.map(_.fold("Research agents")(OverviewView.heading))),
+        div(
+          Classes.of(Class.ResearchAgentsHead),
+          child.text <-- mode.map(_.fold("Research agents")(OverviewView.heading))
+        ),
         div(
           Classes.of(Class.Muted),
           child.text <-- scheduler.map(_.shown.fold("")(OverviewView.busyLine))
         ),
         held.allowed[Permission.SettingsRead].fold(emptyNode)(reading => weekly(reading))
       ),
-      held.allowed[Permission.ResearchWrite].fold(
-        div(Classes.of(Class.Muted), child.text <-- mode.map(_.fold("")(OverviewView.modeLabel)))
-      )(writing => modes(mode, writing, autopilot)),
+      held
+        .allowed[Permission.ResearchWrite]
+        .fold(
+          div(Classes.of(Class.Muted), child.text <-- mode.map(_.fold("")(OverviewView.modeLabel)))
+        )(writing => modes(mode, writing, autopilot)),
       p(
         Classes.bound(autopilot.state.map(Sidebar.statusClasses)),
         child.text <-- autopilot.state.map(Sidebar.line[AutopilotInfo](_ => ""))
@@ -163,9 +189,10 @@ final class OverviewView(
         }
       ),
       Research.after(choose, (_: AutopilotInfo) => autopilot.run(())),
-      child <-- choose.state.map(RunControls.refused).distinct.map(_.fold(emptyNode)(reason =>
-        p(Classes.of(Class.Status, Class.StatusFailed), role := "alert", reason)
-      ))
+      child <-- choose.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => p(Classes.of(Class.Status, Class.StatusFailed), role := "alert", reason)))
     )
 
   private def goalRows(found: Vector[Goal], known: Signal[Vector[ManagerInfo]]): HtmlElement =

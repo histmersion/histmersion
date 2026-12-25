@@ -60,7 +60,12 @@ test("Research › Overview shows the agents' state, the oldest decisions, the g
     await page.getByText("The agents are working").waitFor();
     await page.getByText("1 running now · 3 waiting their turn").waitFor();
     assert.equal(await page.locator(".decision-row").count(), 2);
-    await page.getByRole("progressbar", { name: "The Bronze Age: 25% of its steps done" }).waitFor();
+    await page.locator(".goal-progress").waitFor({ timeout: 5000 }).catch(async () => {
+      assert.fail(await page.locator(".research-overview").innerText());
+    });
+    await page.waitForFunction(() => document.querySelector(".goal-progress .meter")?.getAttribute("aria-label")?.includes("25%"),
+      null, { timeout: 5000 }).catch(async () => assert.fail(await page.locator(".research-overview").innerText()));
+    assert.equal(await page.locator(".goal-progress .meter").getAttribute("aria-label"), "The Bronze Age: 25% of its steps done");
     await page.locator(".pill", { hasText: "2 decisions wait" }).waitFor();
     await page.locator(".pill", { hasText: "Agents working · 1 running" }).waitFor();
     await page.locator(".pill", { hasText: "2 decisions wait" }).click();

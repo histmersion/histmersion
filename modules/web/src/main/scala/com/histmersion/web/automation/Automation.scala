@@ -64,7 +64,8 @@ final class Automation(
 
   def schedules(slug: Goal.Slug, held: Entitlements): HtmlElement = GoalSchedules(router, transport).element(slug, held)
 
-  def pills(held: Entitlements): HtmlElement = configured(settings => TopPills(router, transport, counters(settings)).element(held))
+  def pills(held: Entitlements): HtmlElement =
+    configured(settings => TopPills(router, transport, counters(settings)).element(held))
 
   def page(route: Route, held: Entitlements): HtmlElement = route match
     case Route.Research(ResearchSection.Overview)  => overview(held)
@@ -96,7 +97,10 @@ final class Automation(
       child <-- config.state.map(Explore.ready).distinct.map {
         case Some(settings) => build(settings)
         case None           =>
-          p(Classes.bound(config.state.map(Sidebar.statusClasses)), child.text <-- config.state.map(Explore.settingsLine))
+          p(
+            Classes.bound(config.state.map(Sidebar.statusClasses)),
+            child.text <-- config.state.map(Explore.settingsLine)
+          )
       },
       onMountCallback(_ => config.run(()))
     )

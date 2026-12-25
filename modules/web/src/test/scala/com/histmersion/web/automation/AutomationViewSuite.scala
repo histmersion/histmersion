@@ -57,7 +57,14 @@ final class AutomationViewSuite extends FunSuite:
       config(call).getOrElse((200, writeToString(AutomationFixtures.listed(Vector(AutomationFixtures.run("running"))))))
     )
     val hash = fresh()
-    val view = Automation(hash, Router[Route], _ => (), transport, counters = _ => EventStream.empty, polls = _ => EventStream.empty)
+    val view = Automation(
+      hash,
+      Router[Route],
+      _ => (),
+      transport,
+      counters = _ => EventStream.empty,
+      polls = _ => EventStream.empty
+    )
     mounted(view.runs(RunsView.Scope.Every, reader)) { container =>
       assert(container.textContent.contains("enrich-source · smith2020"), container.textContent)
       assert(container.textContent.contains("Running"), container.textContent)
@@ -65,7 +72,11 @@ final class AutomationViewSuite extends FunSuite:
       assert(button(container, "Pause").isEmpty)
       button(container, "Problem").foreach(_.click())
       assertEquals(hash.now().runs.status, Some(RunInfo.Status("failed")))
-      assert(transport.calls.now().exists(call => call.segments == Vector("api", "agents", "runs") && call.query.contains("status" -> "failed")))
+      assert(
+        transport.calls
+          .now()
+          .exists(call => call.segments == Vector("api", "agents", "runs") && call.query.contains("status" -> "failed"))
+      )
     }
 
   test("a writer pauses a running run and the list asks again"):
@@ -81,7 +92,9 @@ final class AutomationViewSuite extends FunSuite:
       assert(transport.calls.now().exists(_.segments.lastOption.contains("pause")))
       assertEquals(transport.calls.now().count(_.segments == Vector("api", "agents", "runs")), asked + 1)
       assert(
-        transport.calls.now().exists(call => call.query.contains("status" -> "queued") && call.query.contains("status" -> "running"))
+        transport.calls
+          .now()
+          .exists(call => call.query.contains("status" -> "queued") && call.query.contains("status" -> "running"))
       )
     }
 
@@ -90,7 +103,12 @@ final class AutomationViewSuite extends FunSuite:
     val ticks = new EventBus[Unit]
     val transport = Recording(call =>
       config(call).getOrElse(
-        (200, writeToString(RunInfo.Detail(run = AutomationFixtures.run(status.now()), steps = Vector(AutomationFixtures.step("done")))))
+        (
+          200,
+          writeToString(
+            RunInfo.Detail(run = AutomationFixtures.run(status.now()), steps = Vector(AutomationFixtures.step("done")))
+          )
+        )
       )
     )
     mounted(automation(transport, ticks.events).run(AutomationFixtures.runId, reader)) { container =>
@@ -129,7 +147,12 @@ final class AutomationViewSuite extends FunSuite:
       config(call).getOrElse {
         if call.segments.lastOption.contains("digest") then (200, writeToString(digest))
         else if call.segments.contains("approve") || call.segments.contains("reject") then
-          (200, writeToString(AutomationFixtures.approval(1L, kind = "edge", created = "2026-12-01T00:00:00Z", state = "approved")))
+          (
+            200,
+            writeToString(
+              AutomationFixtures.approval(1L, kind = "edge", created = "2026-12-01T00:00:00Z", state = "approved")
+            )
+          )
         else (200, writeToString(page))
       }
     )
@@ -168,11 +191,48 @@ final class AutomationViewSuite extends FunSuite:
               )
             )
           )
+        else if call.segments == Vector("api", "agents", "managers") then
+          (
+            200,
+            writeToString(
+              ManagerInfo.List(
+                Vector(AutomationFixtures.manager(id = "seed:bronze-age", state = "active", goal = Some("bronze-age")))
+              )
+            )
+          )
+        else if call.segments == Vector("api", "goals") then
+          (
+            200,
+            writeToString(
+              Goal.List(
+                total = Goal.Count(1),
+                goals = Vector(
+                  Goal(
+                    slug = Goal.Slug("bronze-age"),
+                    title = Goal.Title("The Bronze Age"),
+                    status = Goal.Status("seeding"),
+                    notes = None,
+                    tags = Vector.empty,
+                    regions = Vector.empty,
+                    periodStart = None,
+                    periodEnd = None,
+                    parentSlug = None,
+                    updatedAt = AutomationFixtures.read[Goal.At]("2026-12-20T12:00:00Z"),
+                    creator = AutomationFixtures.creation,
+                    createdAt = AutomationFixtures.read[Goal.At]("2026-12-20T12:00:00Z")
+                  )
+                ),
+                offset = Goal.Count(0),
+                next = None
+              )
+            )
+          )
         else (404, """{"outcome":"NotFound","problems":[{"group":"test","case":"Missing","text":"not here"}]}""")
       }
     )
     mounted(automation(transport).overview(writer)) { container =>
       assert(container.textContent.contains("The agents are working"), container.textContent)
+      assert(container.textContent.contains("1 of 4 steps"), container.textContent)
       button(container, "Paused").foreach(_.click())
       assert(container.textContent.contains("The agents are paused"), container.textContent)
     }
@@ -190,7 +250,12 @@ final class AutomationViewSuite extends FunSuite:
           (
             200,
             writeToString(
-              ManagerInfo.ItemPage(items = Vector.empty, total = ManagerInfo.Count(0), offset = ManagerInfo.Count(0), limit = ManagerInfo.Count(20))
+              ManagerInfo.ItemPage(
+                items = Vector.empty,
+                total = ManagerInfo.Count(0),
+                offset = ManagerInfo.Count(0),
+                limit = ManagerInfo.Count(20)
+              )
             )
           )
         else if call.segments.lastOption.contains("stop") then (200, writeToString(detail.manager))
@@ -200,7 +265,10 @@ final class AutomationViewSuite extends FunSuite:
     mounted(automation(transport).manager(ManagerInfo.Id("seed:bronze-age"), writer)) { container =>
       assert(container.textContent.contains("seed:bronze-age"), container.textContent)
       assert(container.textContent.contains("Nothing in flight."), container.textContent)
-      assert(transport.calls.now().exists(_.path == "/api/agents/managers/seed%3Abronze-age"), transport.calls.now().map(_.path))
+      assert(
+        transport.calls.now().exists(_.path == "/api/agents/managers/seed%3Abronze-age"),
+        transport.calls.now().map(_.path)
+      )
       button(container, "Stop").foreach(_.click())
       assert(!transport.calls.now().exists(_.segments.lastOption.contains("stop")))
       buttons(container).filter(_.textContent == "Stop").lastOption.foreach(_.click())
@@ -215,7 +283,11 @@ final class AutomationViewSuite extends FunSuite:
           (
             200,
             writeToString(
-              Approval.Digest(at = AutomationFixtures.read[Approval.At]("2026-12-03T00:00:00Z"), total = Approval.Count(3), kinds = Vector.empty)
+              Approval.Digest(
+                at = AutomationFixtures.read[Approval.At]("2026-12-03T00:00:00Z"),
+                total = Approval.Count(3),
+                kinds = Vector.empty
+              )
             )
           )
         else if call.segments.contains("runs") then
