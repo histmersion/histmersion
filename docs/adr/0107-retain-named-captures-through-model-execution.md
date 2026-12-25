@@ -1,4 +1,4 @@
-# 0076. Retain named captures through model execution
+# 0107. Retain named captures through model execution
 
 - Status: accepted
 - Date: 2026-12-21

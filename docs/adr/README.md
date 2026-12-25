@@ -139,3 +139,13 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0099](0099-atomic-approval-decisions.md) | Publish final approval decisions atomically with owner effects |
 | [0100](0100-read-workflow-facts-before-checkpoint-publication.md) | Read workflow facts before checkpoint publication |
 | [0101](0101-decode-agent-attempts-through-magnum-tuples.md) | Decode agent attempts through Magnum tuples |
+| [0107](0107-retain-named-captures-through-model-execution.md) | Retain named captures through model execution |
+| [0108](0108-fence-run-model-tokens-at-admission.md) | Fence run model tokens at admission |
+| [0109](0109-own-run-supervision-inside-the-server-scope.md) | Own run supervision inside the server scope |
+| [0110](0110-observe-model-progress-at-host-boundaries.md) | Observe model progress at host boundaries |
+| [0111](0111-stop-stalled-runs-through-the-owned-worker.md) | Stop stalled runs through the owned worker |
+| [0112](0112-retain-queued-run-generations-inside-the-graph.md) | Retain queued run generations inside the graph |
+| [0113](0113-pause-between-checkpoints-and-fence-cancellation.md) | Pause between checkpoints and fence cancellation |
+| [0114](0114-share-durable-run-operations-across-surfaces.md) | Share durable run operations across surfaces |
+| [0115](0115-fence-quota-reports-through-publication.md) | Fence quota reports through publication |
+| [0116](0116-canonicalize-durable-run-documents-before-publication.md) | Canonicalize durable run documents before publication |
