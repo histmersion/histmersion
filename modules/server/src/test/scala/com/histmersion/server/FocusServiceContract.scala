@@ -2,15 +2,62 @@ package com.histmersion
 package server
 
 import domain.automation.focus.{FocusService, GoalFocus}
+import domain.automation.goals.GoalService
 import domain.automation.subjects.Goal
+import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
 
 import munit.FunSuite
 
+import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
+
 abstract class FocusServiceContract extends FunSuite:
   protected def withFocus[A](goals: Vector[Goal.Slug])(use: FocusService => A): A
 
+  private given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
+
   private def ok[A](found: Either[Problems, A]): A = found.fold(problems => fail(problems.toString), identity)
+
+  test("a pin or a priority on a goal that does not exist is refused and leaves no row"):
+    withFocus(Vector(Goal.Slug("rome"))) { focus =>
+      assertEquals(
+        focus.pinned(Goal.Slug("rmoe"), GoalFocus.Pin.Pinned).left.map(_.toVector),
+        Left(Vector(GoalService.Refused.Missing))
+      )
+      assertEquals(
+        focus.prioritised(Goal.Slug("rmoe"), GoalFocus.Level(2)).left.map(_.toVector),
+        Left(Vector(GoalService.Refused.Missing))
+      )
+      assertEquals(ok(focus.state).rows, Vector.empty)
+    }
+
+  test("pins and priorities written at once on a goal never in the focus all survive"):
+    withFocus(Vector(Goal.Slug("rome"), Goal.Slug("ostia"))) { focus =>
+      val pool = Executors.newFixedThreadPool(4)
+      val start = CountDownLatch(1)
+      try
+        val writes = Vector(
+          () => focus.pinned(Goal.Slug("rome"), GoalFocus.Pin.Pinned).map(_ => ()),
+          () => focus.prioritised(Goal.Slug("rome"), GoalFocus.Level(7)).map(_ => ()),
+          () => focus.pinned(Goal.Slug("ostia"), GoalFocus.Pin.Pinned).map(_ => ()),
+          () => focus.prioritised(Goal.Slug("ostia"), GoalFocus.Level(-3)).map(_ => ())
+        ).map(write =>
+          pool.submit(() =>
+            start.await(30L, TimeUnit.SECONDS)
+            write()
+          )
+        )
+        start.countDown()
+        writes.foreach(found => ok(found.get(60L, TimeUnit.SECONDS)))
+      finally pool.shutdownNow()
+      assertEquals(
+        ok(focus.state).rows.map(row => (row.goal, row.pin, row.priority)),
+        Vector(
+          (Goal.Slug("ostia"), GoalFocus.Pin.Pinned, GoalFocus.Level(-3)),
+          (Goal.Slug("rome"), GoalFocus.Pin.Pinned, GoalFocus.Level(7))
+        )
+      )
+    }
 
   private def recorded(change: FocusService.Change): Boolean = change match
     case FocusService.Change.Recorded(_)  => true

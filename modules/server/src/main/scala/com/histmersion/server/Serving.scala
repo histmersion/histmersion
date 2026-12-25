@@ -1874,7 +1874,20 @@ object Serving:
                               managersSettings = ManagersConfig.settings(layers.resolved).toOption,
                               watchSettings = WatchManagerConfig.settings(layers.resolved).toOption,
                               researchManagers = ResearchManagersConfig.read(layers.resolved).toOption,
-                              focusStore = Some(FocusService(opened.transactor, PostgresFocusRepository(), clock)),
+                              focusStore = Some(
+                                FocusService(
+                                  opened.transactor,
+                                  opened.transactor,
+                                  PostgresFocusRepository(),
+                                  GoalService(opened.transactor, PostgresGoalRepository()),
+                                  QueueService(
+                                    opened.transactor,
+                                    PostgresQueueRepository(),
+                                    Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                                  ),
+                                  clock
+                                )
+                              ),
                               schedulerStore = Some(
                                 SchedulerService.store(opened.transactor, PostgresSchedulerRepository(), clock)
                               ),
