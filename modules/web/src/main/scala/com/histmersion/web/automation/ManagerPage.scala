@@ -40,7 +40,10 @@ final class ManagerPage(router: Router[Route], transport: Fetcher, settings: UiC
           .map(_.fold(emptyNode)(state => ManagerControls(transport, held).element(id, state, () => load()))),
         child <-- request.state.map(_.shown.map(_.current)).distinct.map(_.fold(emptyNode)(current)),
         items(id),
-        child <-- request.state.map(_.shown.map(_.hints)).distinct.map(_.fold(emptyNode)(found => hints(id, found, held, () => load()))),
+        child <-- request.state
+          .map(_.shown.map(_.hints))
+          .distinct
+          .map(_.fold(emptyNode)(found => hints(id, found, held, () => load()))),
         held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => hintForm(id, write, () => load())),
         child <-- request.state.map(_.shown.map(_.events)).distinct.map(_.fold(emptyNode)(events)),
         child <-- busy.map(polling => if polling then div(ticks --> (_ => load())) else emptyNode),
@@ -127,7 +130,9 @@ final class ManagerPage(router: Router[Route], transport: Fetcher, settings: UiC
       },
       p(
         Classes.bound(request.state.map(Sidebar.statusClasses)),
-        child.text <-- request.state.map(Sidebar.line[ManagerInfo.ItemPage](page => s"${ManagersView.written(page.total)} items"))
+        child.text <-- request.state.map(
+          Sidebar.line[ManagerInfo.ItemPage](page => s"${ManagersView.written(page.total)} items")
+        )
       ),
       ul(Classes.of(Class.ActivityList), children <-- shown.signal.split(_.id)((_, item, _) => itemRow(item))),
       button(
@@ -179,12 +184,17 @@ final class ManagerPage(router: Router[Route], transport: Fetcher, settings: UiC
     span(
       Research.button("Retire", () => request.run((id, hint))),
       Research.after(request, (_: ManagerInfo.HintRetired) => changed()),
-      child <-- request.state.map(RunControls.refused).distinct.map(_.fold(emptyNode)(reason =>
-        span(Classes.of(Class.Status, Class.StatusFailed), reason)
-      ))
+      child <-- request.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), reason)))
     )
 
-  private def hintForm(id: ManagerInfo.Id, allowed: Allowed[Permission.ResearchWrite], changed: () => Unit): HtmlElement =
+  private def hintForm(
+      id: ManagerInfo.Id,
+      allowed: Allowed[Permission.ResearchWrite],
+      changed: () => Unit
+  ): HtmlElement =
     given Allowed[Permission.ResearchWrite] = allowed
     val request = Request.of(ManagerOperations, ManagerOperations.AddHint, transport)
     val text = Var(ManagerInfo.Text(""))

@@ -67,15 +67,17 @@ final class SchedulerView(router: Router[Route], transport: Fetcher, settings: U
         table(
           Classes.of(Class.DataTable),
           thead(tr(th("Work"), th("Weight"), th("Priority"), th("Recent"), th("Waiting"))),
-          tbody(info.types.map(job =>
-            tr(
-              td(SchedulerView.written(job.label)),
-              td(SchedulerView.written(job.weight)),
-              td(SchedulerView.written(job.priority)),
-              td(SchedulerView.written(job.recent)),
-              td(SchedulerView.written(job.waiting))
+          tbody(
+            info.types.map(job =>
+              tr(
+                td(SchedulerView.written(job.label)),
+                td(SchedulerView.written(job.weight)),
+                td(SchedulerView.written(job.priority)),
+                td(SchedulerView.written(job.recent)),
+                td(SchedulerView.written(job.waiting))
+              )
             )
-          ))
+          )
         )
     )
 

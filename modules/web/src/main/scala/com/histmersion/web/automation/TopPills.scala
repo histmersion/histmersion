@@ -92,5 +92,5 @@ object TopPills:
 
   def decisionsLine(total: Option[Approval.Count]): String = total match
     case Some(count) if count != Approval.Count(0) => s"${written(count)} decisions wait"
-    case Some(_)                                  => "No decisions wait"
-    case None                                     => "Decisions"
+    case Some(_)                                   => "No decisions wait"
+    case None                                      => "Decisions"

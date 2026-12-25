@@ -35,21 +35,26 @@ final class GoalSchedules(router: Router[Route], transport: Fetcher):
             table(
               Classes.of(Class.DataTable),
               thead(tr(th("Sweep"), th("When (UTC)"), th("On"), th("Run cap"), th("Next"), th("Last run"), th(""))),
-              tbody(found.map(schedule =>
-                tr(
-                  td(GoalSchedules.written(schedule.sweep)),
-                  td(schedule.cron.fold("")(GoalSchedules.written(_))),
-                  td(if schedule.enabled == ManagerInfo.Flag(literal = true) then "on" else "off"),
-                  td(schedule.budgetUsd.fold("")(usd => s"${GoalSchedules.written(usd)} USD")),
-                  td(schedule.next.fold("")(GoalSchedules.written(_))),
-                  td(
-                    schedule.lastRun.fold[Modifier[HtmlElement]](emptyMod)(run =>
-                      a(Route.followed(Route.RunPage(run), router.go), schedule.lastRunAt.fold("its run")(GoalSchedules.written(_)))
-                    )
-                  ),
-                  td(writer.fold(emptyNode)(write => remove(slug, schedule.sweep, write, () => load())))
+              tbody(
+                found.map(schedule =>
+                  tr(
+                    td(GoalSchedules.written(schedule.sweep)),
+                    td(schedule.cron.fold("")(GoalSchedules.written(_))),
+                    td(if schedule.enabled == ManagerInfo.Flag(literal = true) then "on" else "off"),
+                    td(schedule.budgetUsd.fold("")(usd => s"${GoalSchedules.written(usd)} USD")),
+                    td(schedule.next.fold("")(GoalSchedules.written(_))),
+                    td(
+                      schedule.lastRun.fold[Modifier[HtmlElement]](emptyMod)(run =>
+                        a(
+                          Route.followed(Route.RunPage(run), router.go),
+                          schedule.lastRunAt.fold("its run")(GoalSchedules.written(_))
+                        )
+                      )
+                    ),
+                    td(writer.fold(emptyNode)(write => remove(slug, schedule.sweep, write, () => load())))
+                  )
                 )
-              ))
+              )
             )
         },
         writer.fold(emptyNode)(write => form(slug, write, () => load())),
@@ -72,9 +77,10 @@ final class GoalSchedules(router: Router[Route], transport: Fetcher):
         act = () => request.run((slug, sweep))
       ).element,
       Research.after(request, (_: ManagerInfo.ScheduleRemoved) => changed()),
-      child <-- request.state.map(RunControls.refused).distinct.map(_.fold(emptyNode)(reason =>
-        span(Classes.of(Class.Status, Class.StatusFailed), reason)
-      ))
+      child <-- request.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), reason)))
     )
 
   private def form(slug: Goal.Slug, allowed: Allowed[Permission.ResearchWrite], changed: () => Unit): HtmlElement =
@@ -93,7 +99,9 @@ final class GoalSchedules(router: Router[Route], transport: Fetcher):
         GoalSchedules.sweeps.map(each => option(value := GoalSchedules.written(each), GoalSchedules.written(each))),
         controlled(
           value <-- sweep.signal.map(GoalSchedules.written(_)),
-          onChange.mapToValue --> (text => GoalSchedules.sweeps.find(GoalSchedules.written(_) == text).foreach(sweep.set))
+          onChange.mapToValue --> (text =>
+            GoalSchedules.sweeps.find(GoalSchedules.written(_) == text).foreach(sweep.set)
+          )
         )
       ),
       Research.field(cron, "Cron, in UTC"),
@@ -116,7 +124,8 @@ final class GoalSchedules(router: Router[Route], transport: Fetcher):
               sweep.now(),
               ManagerInfo.ScheduleSet(
                 cron = cron.now(),
-                enabled = Some(if enabled.now() then ManagerInfo.Flag(literal = true) else ManagerInfo.Flag(literal = false)),
+                enabled =
+                  Some(if enabled.now() then ManagerInfo.Flag(literal = true) else ManagerInfo.Flag(literal = false)),
                 budgetUsd = RunSelection.entry[ManagerInfo.Usd](budget.now().trim)
               )
             )

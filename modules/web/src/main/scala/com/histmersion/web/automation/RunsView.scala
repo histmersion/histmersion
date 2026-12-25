@@ -45,7 +45,7 @@ final class RunsView(
       div(
         Classes.of(Class.ActivityPane),
         scope match
-          case RunsView.Scope.Every => filters(pages.state)
+          case RunsView.Scope.Every                                                  => filters(pages.state)
           case RunsView.Scope.Running | RunsView.Scope.Agents | RunsView.Scope.Yours =>
             p(Classes.of(Class.Muted), RunsView.scopeNote(scope))
         ,
@@ -66,7 +66,9 @@ final class RunsView(
           ),
         ul(
           Classes.of(Class.ActivityList),
-          children <-- pages.rows.map(_.rows).split(_.id)((_, run, updates) => row(run, updates, held, () => first(hash.now().runs)))
+          children <-- pages.rows
+            .map(_.rows)
+            .split(_.id)((_, run, updates) => row(run, updates, held, () => first(hash.now().runs)))
         ),
         button(
           typ := "button",
@@ -96,10 +98,12 @@ final class RunsView(
             Classes.of(Class.Btn, Class.BtnToggle),
             Classes.when(hash.current.map(_.runs.status == status), Class.IsCurrent),
             aria.pressed <-- hash.current.map(_.runs.status == status).map(_.toString),
-            child.text <-- state.map(_.shown.fold(RunsView.filterLabel(status))(listed =>
-              RunsView.countedLabel(status, listed.page.states)
-            )),
-            onClick --> (_ => hash.update(current => current.selectingRuns(RunSelection(status, current.runs.pipeline))))
+            child.text <-- state.map(
+              _.shown.fold(RunsView.filterLabel(status))(listed => RunsView.countedLabel(status, listed.page.states))
+            ),
+            onClick --> (_ =>
+              hash.update(current => current.selectingRuns(RunSelection(status, current.runs.pipeline)))
+            )
           )
         }
       ),
@@ -147,7 +151,10 @@ final class RunsView(
           ),
           child <-- updates.map(_.context.goal).distinct.map {
             case Some(goal) =>
-              span(" for goal ", a(Route.followed(Route.GoalPage(RunsView.goalOf(goal)), router.go), RunsView.written(goal)))
+              span(
+                " for goal ",
+                a(Route.followed(Route.GoalPage(RunsView.goalOf(goal)), router.go), RunsView.written(goal))
+              )
             case None => emptyNode
           }
         ),
@@ -160,7 +167,10 @@ final class RunsView(
             "Open window",
             onClick --> (_ => open(WindowKey.Run(run.id)))
           ),
-          child <-- updates.map(_.status).distinct.map(status => RunControls(transport, held).element(run.id, status, changed))
+          child <-- updates
+            .map(_.status)
+            .distinct
+            .map(status => RunControls(transport, held).element(run.id, status, changed))
         )
       )
     )
@@ -221,7 +231,9 @@ object RunsView:
     status match
       case None        => "All"
       case Some(state) =>
-        counts.find(_.status == state).fold(statusLabel(state))(found => s"${statusLabel(state)} ${written(found.count)}")
+        counts
+          .find(_.status == state)
+          .fold(statusLabel(state))(found => s"${statusLabel(state)} ${written(found.count)}")
 
   def scopeNote(scope: Scope): String = scope match
     case Scope.Running => "Agent runs that are queued, running or waiting for you, newest first."
@@ -236,13 +248,13 @@ object RunsView:
       before: Option[RunInfo.Id]
   ): RunInfo.ListQuery =
     val statuses = scope match
-      case Scope.Running                         => Some(Vector(queued, running, waiting))
-      case Scope.Every                           => selection.status.map(Vector(_))
-      case Scope.Agents | Scope.Yours            => None
+      case Scope.Running              => Some(Vector(queued, running, waiting))
+      case Scope.Every                => selection.status.map(Vector(_))
+      case Scope.Agents | Scope.Yours => None
     RunInfo.ListQuery(
       status = statuses,
       pipeline = scope match
-        case Scope.Every                                  => selection.pipeline.map(Vector(_))
+        case Scope.Every                                => selection.pipeline.map(Vector(_))
         case Scope.Running | Scope.Agents | Scope.Yours => None
       ,
       manager = None,
@@ -250,7 +262,7 @@ object RunsView:
       model = None,
       provider = None,
       origin = scope match
-        case Scope.Yours                                 => Some(Vector(RunInfo.Origin("person")))
+        case Scope.Yours                                => Some(Vector(RunInfo.Origin("person")))
         case Scope.Every | Scope.Running | Scope.Agents => None
       ,
       since = None,
@@ -267,7 +279,10 @@ object RunsView:
       .flatMap(_.values.map(found => RunInfo.Pipeline.lift.rewrapped(found.value)))
       .distinct
 
-  def pipelineChoices(offered: Vector[RunInfo.Pipeline], chosen: Option[RunInfo.Pipeline]): Vector[Option[RunInfo.Pipeline]] =
+  def pipelineChoices(
+      offered: Vector[RunInfo.Pipeline],
+      chosen: Option[RunInfo.Pipeline]
+  ): Vector[Option[RunInfo.Pipeline]] =
     None +: (offered ++ chosen.toVector).distinct.sortBy(written(_)).map(Some(_))
 
   def countLine(listed: RunInfo.Listed): String =

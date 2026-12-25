@@ -30,21 +30,28 @@ final class RunControls(transport: Fetcher, held: Entitlements):
         case RunsView.Action.Cancel => cancel.run(id)
       span(
         Classes.of(Class.BtnGroup),
-        RunsView.actions(status).map(action =>
-          button(
-            typ := "button",
-            Classes.of(Class.Btn),
-            action.label,
-            disabled <-- busy,
-            onClick --> (_ => act(action))
-          )
-        ),
+        RunsView
+          .actions(status)
+          .map(action =>
+            button(
+              typ := "button",
+              Classes.of(Class.Btn),
+              action.label,
+              disabled <-- busy,
+              onClick --> (_ => act(action))
+            )
+          ),
         Vector(pause.state, resume.state, cancel.state).map(state =>
           Seq[Modifier[HtmlElement]](
             state.changes.collect { case Loaded.Ready(_) => () } --> (_ => changed()),
-            child <-- state.map(RunControls.refused).distinct.map(_.fold(emptyNode)(reason =>
-              span(Classes.of(Class.Status, Class.StatusFailed), role := "status", reason)
-            ))
+            child <-- state
+              .map(RunControls.refused)
+              .distinct
+              .map(
+                _.fold(emptyNode)(reason =>
+                  span(Classes.of(Class.Status, Class.StatusFailed), role := "status", reason)
+                )
+              )
           )
         )
       )

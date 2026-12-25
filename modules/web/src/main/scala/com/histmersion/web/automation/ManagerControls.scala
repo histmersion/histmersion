@@ -49,7 +49,11 @@ final class ManagerControls(transport: Fetcher, held: Entitlements):
             child <-- state
               .map(RunControls.refused)
               .distinct
-              .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), role := "status", reason)))
+              .map(
+                _.fold(emptyNode)(reason =>
+                  span(Classes.of(Class.Status, Class.StatusFailed), role := "status", reason)
+                )
+              )
           )
         )
       )

@@ -42,7 +42,10 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
       div(
         Classes.of(Class.ActivityPane),
         pages.binders,
-        child <-- digest.state.map(_.shown).distinct.map(_.fold(emptyNode)(found => summary(found, held, () => decided()))),
+        child <-- digest.state
+          .map(_.shown)
+          .distinct
+          .map(_.fold(emptyNode)(found => summary(found, held, () => decided()))),
         div(
           Classes.of(Class.Toolbar),
           div(
@@ -68,13 +71,15 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
               .combineWith(kind.signal)
               .map((offered, chosen) => None +: (offered ++ chosen.toVector).distinct.map(Some(_)))
               .distinct
-              .map(_.map(choice =>
-                option(
-                  value := choice.fold("")(DecisionsView.written(_)),
-                  selected := choice == kind.now(),
-                  choice.fold("Every kind")(DecisionsView.kindLabel)
+              .map(
+                _.map(choice =>
+                  option(
+                    value := choice.fold("")(DecisionsView.written(_)),
+                    selected := choice == kind.now(),
+                    choice.fold("Every kind")(DecisionsView.kindLabel)
+                  )
                 )
-              )),
+              ),
             onChange.mapToValue --> { text => kind.set(RunSelection.entry[Approval.Word](text)); first() }
           ),
           Research.button("Refresh", () => first())
@@ -88,14 +93,18 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
           .map(_.rows.isEmpty)
           .combineWith(pages.state.map(_.shown.isDefined))
           .distinct
-          .map((empty, answered) => if empty && answered then p(Classes.of(Class.Status), "Nothing waits for you.") else emptyNode),
+          .map((empty, answered) =>
+            if empty && answered then p(Classes.of(Class.Status), "Nothing waits for you.") else emptyNode
+          ),
         div(children <-- pages.rows.map(_.rows).split(_.id)((_, approval, _) => row(approval, held, () => decided()))),
         button(
           typ := "button",
           Classes.of(Class.Btn),
           "Show older",
           disabled <-- pages.rows.map(_.next.isEmpty),
-          onClick --> (_ => pages.more(cursor => DecisionsView.query(state.now(), kind.now(), settings, before = Some(cursor))))
+          onClick --> (_ =>
+            pages.more(cursor => DecisionsView.query(state.now(), kind.now(), settings, before = Some(cursor)))
+          )
         ),
         onMountCallback(_ => first())
       )
@@ -112,9 +121,9 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
           child.text <-- request.state.map(Sidebar.line[Approval.Page](_ => ""))
         ),
         child <-- request.state.map(_.shown.map(page => DecisionsView.oldestFirst(page.approvals))).distinct.map {
-          case None                    => emptyNode
+          case None                       => emptyNode
           case Some(open) if open.isEmpty => p(Classes.of(Class.CardRow, Class.Muted), "Nothing waits for you.")
-          case Some(open)              =>
+          case Some(open)                 =>
             div(open.take(shown).map(approval => row(approval, held, () => load())))
         },
         onMountCallback(_ => load())
@@ -129,19 +138,25 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
         table(
           Classes.of(Class.DataTable),
           thead(tr(th("Kind"), th("Open"), th("Oldest"), th("Decided by"), th(""))),
-          tbody(digest.kinds.map(group =>
-            tr(
-              td(DecisionsView.kindLabel(group.kind)),
-              td(DecisionsView.written(group.count)),
-              td(DecisionsView.written(group.oldest)),
-              td(DecisionsView.written(group.decidedBy)),
-              td(held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => decideAll(group, write, decided)))
+          tbody(
+            digest.kinds.map(group =>
+              tr(
+                td(DecisionsView.kindLabel(group.kind)),
+                td(DecisionsView.written(group.count)),
+                td(DecisionsView.written(group.oldest)),
+                td(DecisionsView.written(group.decidedBy)),
+                td(held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => decideAll(group, write, decided)))
+              )
             )
-          ))
+          )
         )
     )
 
-  private def decideAll(group: Approval.Group, allowed: Allowed[Permission.ResearchWrite], decided: () => Unit): HtmlElement =
+  private def decideAll(
+      group: Approval.Group,
+      allowed: Allowed[Permission.ResearchWrite],
+      decided: () => Unit
+  ): HtmlElement =
     given Allowed[Permission.ResearchWrite] = allowed
     val request = Request.of(ApprovalOperations, ApprovalOperations.DecideAll, transport)
     def bulk(decision: Approval.Word): Approval.Bulk =
@@ -158,12 +173,14 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
       Classes.of(Class.BtnGroup),
       Confirmation(
         action = "Accept all",
-        question = s"Accept all ${DecisionsView.written(group.count)} ${DecisionsView.kindLabel(group.kind)} decisions?",
+        question =
+          s"Accept all ${DecisionsView.written(group.count)} ${DecisionsView.kindLabel(group.kind)} decisions?",
         act = () => request.run(bulk(Approval.Word("approve")))
       ).element,
       Confirmation(
         action = "Reject all",
-        question = s"Reject all ${DecisionsView.written(group.count)} ${DecisionsView.kindLabel(group.kind)} decisions?",
+        question =
+          s"Reject all ${DecisionsView.written(group.count)} ${DecisionsView.kindLabel(group.kind)} decisions?",
         act = () => request.run(bulk(Approval.Word("reject")))
       ).element,
       Research.status(request, (result: Approval.BulkResult) => DecisionsView.bulkLine(result)),
@@ -194,7 +211,8 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
   private def evidence(approval: Approval): Seq[HtmlElement] =
     DecisionsView.evidence(approval).map {
       case DecisionsView.Evidence.Page(label, address) => a(Classes.of(Class.Btn), href := address, label)
-      case DecisionsView.Evidence.Inside(label, route) => a(Classes.of(Class.Btn), Route.followed(route, router.go), label)
+      case DecisionsView.Evidence.Inside(label, route) =>
+        a(Classes.of(Class.Btn), Route.followed(route, router.go), label)
     }
 
   private def decide(approval: Approval, allowed: Allowed[Permission.ResearchWrite], decided: () => Unit): HtmlElement =
@@ -218,9 +236,10 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
         onClick --> (_ => request.run((approval.id, Approval.Word("reject"), Approval.Decision(note = None))))
       ),
       Research.after(request, (_: Approval) => decided()),
-      child <-- request.state.map(RunControls.refused).distinct.map(_.fold(emptyNode)(reason =>
-        span(Classes.of(Class.Status, Class.StatusFailed), role := "status", reason)
-      ))
+      child <-- request.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), role := "status", reason)))
     )
 
 object DecisionsView:
@@ -233,7 +252,13 @@ object DecisionsView:
   def written[A](value: A)(using dom: DomValue[A]): String = dom.write(value)
 
   def states: Vector[Approval.Word] =
-    Vector(Approval.Word.open, Approval.Word("approved"), Approval.Word("rejected"), Approval.Word("failed"), Approval.Word("all"))
+    Vector(
+      Approval.Word.open,
+      Approval.Word("approved"),
+      Approval.Word("rejected"),
+      Approval.Word("failed"),
+      Approval.Word("all")
+    )
 
   def stateLabel(state: Approval.Word): String =
     if state == Approval.Word.open then "Waiting"
@@ -253,7 +278,12 @@ object DecisionsView:
     case "hint-effect"     => "hint"
     case other             => other.replace('-', ' ')
 
-  def query(state: Approval.Word, kind: Option[Approval.Word], settings: UiConfig, before: Option[Approval.Id]): Approval.Query =
+  def query(
+      state: Approval.Word,
+      kind: Option[Approval.Word],
+      settings: UiConfig,
+      before: Option[Approval.Id]
+  ): Approval.Query =
     Approval.Query(
       state = Some(state),
       kind = kind,
@@ -266,7 +296,9 @@ object DecisionsView:
     )
 
   def oldestFirst(approvals: Vector[Approval]): Vector[Approval] =
-    approvals.filter(_.state == Approval.Word.open).sortBy(approval => (written(approval.createdAt), written(approval.id).toLongOption))
+    approvals
+      .filter(_.state == Approval.Word.open)
+      .sortBy(approval => (written(approval.createdAt), written(approval.id).toLongOption))
 
   def question(approval: Approval): String =
     val subject = approval.subject.orElse(approval.citekey).fold("")(written(_))
@@ -285,7 +317,10 @@ object DecisionsView:
       case _                 => s"Accept the ${kindLabel(approval.kind)} $subject?"
 
   def reason(approval: Approval): Option[String] =
-    approval.evidence.map(written(_)).filter(_.nonEmpty).map(text => if text.length > 240 then s"${text.take(240)}…" else text)
+    approval.evidence
+      .map(written(_))
+      .filter(_.nonEmpty)
+      .map(text => if text.length > 240 then s"${text.take(240)}…" else text)
 
   def decidedLine(approval: Approval): Option[String] =
     approval.decidedAt.map(at =>
@@ -297,7 +332,8 @@ object DecisionsView:
   private def page(path: String, value: Approval.Word): String = s"/$path/${encodeURIComponent(written(value))}"
 
   def evidence(approval: Approval): Vector[Evidence] =
-    def source(label: String, key: Approval.Word): Evidence = Evidence.Page(label = label, address = page("source", key))
+    def source(label: String, key: Approval.Word): Evidence =
+      Evidence.Page(label = label, address = page("source", key))
     val own = written(approval.kind) match
       case "status-change" =>
         approval.citekey.toVector.map(key => source("See the evidence", key))
