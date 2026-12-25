@@ -43,7 +43,7 @@ object TopSearch:
     case Route.Explore | Route.Library(LibrarySection.Sources | LibrarySection.Articles) => true
     case Route.Library(LibrarySection.Upload | LibrarySection.Doi | LibrarySection.Merge) | Route.Research(_) |
         Route.GoalPage(_) | Route.Activity(_) | Route.PlacePage(_) | Route.EventPage(_) | Route.JobPage(_) |
-        Route.Settings(_) | Route.Setup =>
+        Route.RunPage(_) | Route.ManagerPage(_) | Route.Settings(_) | Route.Setup =>
       false
 
   def jump(route: Route): Option[Route] =

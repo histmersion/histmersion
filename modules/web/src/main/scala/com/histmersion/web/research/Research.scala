@@ -30,7 +30,8 @@ final class Research(
     hash: HashState[UiState],
     router: Router[Route],
     open: WindowKey -> Unit,
-    transport: Fetcher
+    transport: Fetcher,
+    schedules: Option[(Goal.Slug, Entitlements) -> HtmlElement] = None
 ):
   import Research.given
   def page(route: Route, held: Entitlements): HtmlElement = route match
@@ -40,7 +41,7 @@ final class Research(
     case Route.Research(ResearchSection.Acquire) => lists(ListState.Kind.Acquire, held)
     case Route.Activity(Activity.Tab.Worklog)    => lists(ListState.Kind.Log, held)
     case Route.Explore | Route.Library(_) | Route.Settings(_) | Route.Setup | Route.Activity(_) | Route.PlacePage(_) |
-        Route.EventPage(_) | Route.JobPage(_) | Route.Research(
+        Route.EventPage(_) | Route.JobPage(_) | Route.RunPage(_) | Route.ManagerPage(_) | Route.Research(
           ResearchSection.Overview | ResearchSection.State | ResearchSection.Decisions | ResearchSection.Activity |
           ResearchSection.Models
         ) =>
@@ -268,6 +269,7 @@ final class Research(
         )
       ),
       held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => addLink(goal.slug, write, refresh)),
+      schedules.fold(emptyNode)(view => view(goal.slug, held)),
       view.plan.map(plan =>
         div(
           h3("Approved plan"),

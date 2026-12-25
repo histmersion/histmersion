@@ -1,0 +1,185 @@
+package com.histmersion
+package web.automation
+
+import api.automation.agents.RunInfo
+import api.automation.approvals.Approval
+import api.automation.autopilot.AutopilotInfo
+import api.automation.goals.Goal
+import api.automation.managers.ManagerInfo
+import api.automation.models.ModelsInfo
+import web.activity.{Activity, ActivitySuite}
+import web.automation.AutomationFixtures.read
+import web.kernel.route.{Addressed, Hashed}
+import web.shell.Route
+import web.windows.{UiState, WindowKey}
+
+import munit.FunSuite
+import org.scalacheck.{Gen, Prop, Test}
+
+final class AutomationLawSuite extends FunSuite:
+  private def holds(property: Prop): Unit =
+    val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(300), property)
+    assert(result.passed, result.status.toString)
+
+  private val text = Gen.oneOf("running", "enrich-source", "a b&c=+%/#?", "Ḫattuša", "seed:bronze-age", "日誌")
+
+  private val selection = for
+    status <- Gen.option(text)
+    pipeline <- Gen.option(text)
+  yield RunSelection(status = status.map(read[RunInfo.Status]), pipeline = pipeline.map(read[RunInfo.Pipeline]))
+
+  private val uuid = Gen.uuid.map(found => read[RunInfo.Id](found.toString))
+
+  test("run filters round-trip in the shared hash beside the open windows and the log filters"):
+    val hashed = summon[Hashed[UiState]]
+    holds(Prop.forAll(selection, uuid) { (chosen, id) =>
+      val state = UiState.none.showing(Vector(WindowKey.Runs, WindowKey.Run(id))).selectingRuns(chosen)
+      hashed.state(Hashed.entries(Hashed.fragment(hashed.entries(state)))) == state
+    })
+
+  test("writing the run filters is deterministic, idempotent, and the last entry of a key wins"):
+    val hashed = summon[Hashed[RunSelection]]
+    holds(Prop.forAll(selection) { chosen =>
+      val entries = hashed.entries(chosen)
+      hashed.entries(hashed.state(entries)) == entries
+    })
+    assertEquals(
+      hashed.state(Hashed.entries("runStatus=queued&runStatus=failed&runPipeline=&x=y")),
+      RunSelection(status = Some(RunInfo.Status("failed")), pipeline = None)
+    )
+
+  test("run and manager windows and pages round-trip, manager ids keep their colons"):
+    val addressed = summon[Addressed[Route]]
+    holds(Prop.forAll(uuid, text) { (id, name) =>
+      val manager = read[ManagerInfo.Id](name)
+      val keys = Vector(WindowKey.Run(id), WindowKey.Manager(manager))
+      val routes = Vector(Route.RunPage(id), Route.ManagerPage(manager))
+      keys.forall(key => WindowKey.parse(key.wire).contains(key)) &&
+      routes.forall(route => addressed.route(Addressed.segments(Addressed.pathname(addressed.path(route)))).contains(route))
+    })
+    assertEquals(WindowKey.parse("manager:seed:bronze-age"), Some(WindowKey.Manager(ManagerInfo.Id("seed:bronze-age"))))
+    assertEquals(WindowKey.parse("run:not-a-uuid"), None)
+    assertEquals(addressed.route(Vector("run", "nope")), None)
+
+  test("every run state has a label and a look; only live runs poll; each state offers only its actions"):
+    RunsView.states.foreach(status => assert(RunsView.statusLabel(status).nonEmpty))
+    assertEquals(RunsView.states.filter(RunsView.live), Vector(RunInfo.Status("queued"), RunInfo.Status("running")))
+    assertEquals(RunsView.actions(RunInfo.Status("running")), Vector(RunsView.Action.Pause, RunsView.Action.Cancel))
+    assertEquals(RunsView.actions(RunInfo.Status("paused")), Vector(RunsView.Action.Resume, RunsView.Action.Cancel))
+    assertEquals(RunsView.actions(RunInfo.Status("waiting")), Vector(RunsView.Action.Cancel))
+    Vector("done", "failed", "cancelled", "future").foreach(status =>
+      assertEquals(RunsView.actions(read[RunInfo.Status](status)), Vector.empty)
+    )
+    assertEquals(RunsView.statusLabel(RunInfo.Status("future")), "future")
+
+  test("each scope asks for its own runs, a page of the configured size, after the given cursor"):
+    holds(Prop.forAll(selection, Gen.option(uuid)) { (chosen, before) =>
+      val every = RunsView.query(RunsView.Scope.Every, chosen, ActivitySuite.config, before = before)
+      val running = RunsView.query(RunsView.Scope.Running, chosen, ActivitySuite.config, before = before)
+      val yours = RunsView.query(RunsView.Scope.Yours, chosen, ActivitySuite.config, before = before)
+      val agents = RunsView.query(RunsView.Scope.Agents, chosen, ActivitySuite.config, before = before)
+      every.status == chosen.status.map(Vector(_)) && every.pipeline == chosen.pipeline.map(Vector(_)) &&
+      running.status.exists(_.forall(RunsView.actions(_).contains(RunsView.Action.Cancel))) &&
+      running.pipeline.isEmpty && yours.origin.contains(Vector(RunInfo.Origin("person"))) &&
+      agents.status.isEmpty && agents.origin.isEmpty &&
+      Vector(every, running, yours, agents).forall(asked =>
+        asked.before == before && asked.limit == Some(RunInfo.Count.lift.rewrapped(ActivitySuite.config.pageSize))
+      )
+    })
+
+  test("Activity's agent tabs map to run scopes and the other tabs to none"):
+    assertEquals(Automation.scope(Activity.Tab.Runs), Some(RunsView.Scope.Every))
+    assertEquals(Automation.scope(Activity.Tab.Running), Some(RunsView.Scope.Running))
+    assertEquals(Automation.scope(Activity.Tab.Agents), Some(RunsView.Scope.Agents))
+    assertEquals(Automation.scope(Activity.Tab.Yours), Some(RunsView.Scope.Yours))
+    Vector(Activity.Tab.Everything, Activity.Tab.Jobs, Activity.Tab.JobList, Activity.Tab.Problems, Activity.Tab.Worklog)
+      .foreach(tab => assertEquals(Automation.scope(tab), None))
+
+  test("the pipeline choices keep the chosen one, list each once, sorted, after 'every pipeline'"):
+    val offered = Vector(RunInfo.Pipeline("b"), RunInfo.Pipeline("a"), RunInfo.Pipeline("b"))
+    assertEquals(
+      RunsView.pipelineChoices(offered, Some(RunInfo.Pipeline("c"))),
+      Vector(None, Some(RunInfo.Pipeline("a")), Some(RunInfo.Pipeline("b")), Some(RunInfo.Pipeline("c")))
+    )
+    assertEquals(RunsView.pipelines(AutomationFixtures.listed(Vector.empty)), Vector(RunInfo.Pipeline("enrich-source")))
+
+  test("a goal's progress is its managers' done items of all, bounded to 0..100"):
+    holds(Prop.forAll(Gen.choose(0, 50), Gen.choose(0, 50), Gen.choose(0, 50)) { (done, more, other) =>
+      val goal = Goal.Slug("bronze-age")
+      val managers = Vector(
+        AutomationFixtures
+          .manager(id = "seed:bronze-age", state = "active", goal = Some("bronze-age"), done = done, total = done + more),
+        AutomationFixtures.manager(id = "watch:other", state = "active", goal = Some("other"), done = other, total = other)
+      )
+      val progress = ManagersView.goalProgress(goal, managers)
+      val expected = if done + more == 0 then 0 else done * 100 / (done + more)
+      AutomationFixtures.read[ManagersView.Steps](expected.toString) == progress.share &&
+      progress.words == (if done + more == 0 then "no steps yet" else s"$done of ${done + more} steps")
+    })
+
+  test("managers offer the actions their state allows"):
+    assertEquals(ManagersView.actions(ManagerInfo.State("active")), Vector(ManagersView.Action.Pause, ManagersView.Action.Stop))
+    assertEquals(ManagersView.actions(ManagerInfo.State("paused")), Vector(ManagersView.Action.Resume, ManagersView.Action.Stop))
+    assertEquals(ManagersView.actions(ManagerInfo.State("stopped")), Vector(ManagersView.Action.Resume))
+    assertEquals(ManagersView.actions(ManagerInfo.State("future")), Vector.empty)
+
+  test("decisions are shown oldest first, open ones only, ties by id"):
+    val created = Gen.oneOf("2026-12-01T00:00:00Z", "2026-12-02T00:00:00Z", "2026-12-03T00:00:00Z")
+    val one = for
+      id <- Gen.choose(1L, 1000L)
+      at <- created
+      state <- Gen.oneOf("open", "approved")
+    yield AutomationFixtures.approval(id, kind = "status-change", created = at, state = state)
+    holds(Prop.forAll(Gen.listOf(one)) { approvals =>
+      val ordered = DecisionsView.oldestFirst(approvals.toVector.distinctBy(_.id))
+      ordered.forall(_.state == Approval.Word.open) &&
+      ordered.map(approval => (DecisionsView.written(approval.createdAt), DecisionsView.written(approval.id).toLong)) ==
+        ordered
+          .map(approval => (DecisionsView.written(approval.createdAt), DecisionsView.written(approval.id).toLong))
+          .sorted
+    })
+
+  test("a decision asks its question and points at what to read first"):
+    val status = AutomationFixtures.approval(1L, kind = "status-change", created = "2026-12-01T00:00:00Z")
+    assertEquals(DecisionsView.question(status), "Mark smith2020 as superseded (now current)?")
+    assertEquals(
+      DecisionsView.evidence(status),
+      Vector(DecisionsView.Evidence.Page(label = "See the evidence", address = "/source/smith2020"))
+    )
+    val edge = AutomationFixtures.approval(2L, kind = "edge", created = "2026-12-01T00:00:00Z")
+    assertEquals(DecisionsView.evidence(edge).size, 2)
+    val plan = AutomationFixtures.approval(3L, kind = "goal-plan", created = "2026-12-01T00:00:00Z")
+    assertEquals(
+      DecisionsView.evidence(plan),
+      Vector(DecisionsView.Evidence.Inside("Read the plan first", Route.GoalPage(Goal.Slug("smith2020"))))
+    )
+    assertEquals(DecisionsView.run(Approval.Run("not a run")), None)
+    assert(DecisionsView.run(Approval.Run("6f1c2b0a-1d2e-4f3a-9b8c-7d6e5f4a3b2c")).isDefined)
+
+  test("a model chain typed as text round-trips through the chain line"):
+    val model = Gen.oneOf("claude-x", "gpt-y", "local/llama:8b", "a.b-c")
+    holds(Prop.forAll(Gen.listOf(model)) { names =>
+      val models = names.toVector.map(read[ModelsInfo.Model])
+      val chain = ModelsInfo.RoleChain(
+        role = ModelsInfo.Role("writer"),
+        source = ModelsInfo.Source.Saved,
+        models = models.map(found =>
+          ModelsInfo.ChainEntry(model = found, standing = ModelsInfo.Standing.Usable, why = Vector.empty, freesAt = None)
+        ),
+        active = None,
+        fallthrough = ModelsInfo.Fallthrough.Refused,
+        fallthroughSource = ModelsInfo.Source.Config,
+        problems = Vector.empty
+      )
+      ModelsView.chainInput(ModelsView.chainText(chain)) == models
+    })
+    assertEquals(ModelsView.chainInput(" a , b>c ,, "), Vector("a", "b", "c").map(read[ModelsInfo.Model]))
+
+  test("the top bar's pills say what the agents do and how many decisions wait"):
+    assertEquals(TopPills.agentsLine(Some(AutopilotInfo.Mode("pause")), Some(RunInfo.Count(0))), "Agents paused · 0 running")
+    assertEquals(TopPills.agentsLine(Some(AutopilotInfo.Mode("working")), Some(RunInfo.Count(3))), "Agents working · 3 running")
+    assertEquals(TopPills.agentsLine(None, None), "Agents")
+    assert(TopPills.busy(Some(RunInfo.Count(2))) && !TopPills.busy(Some(RunInfo.Count(0))) && !TopPills.busy(None))
+    assertEquals(TopPills.decisionsLine(Some(Approval.Count(4))), "4 decisions wait")
+    assertEquals(TopPills.decisionsLine(Some(Approval.Count(0))), "No decisions wait")
+    assert(TopPills.waiting(Some(Approval.Count(1))) && !TopPills.waiting(Some(Approval.Count(0))))

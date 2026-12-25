@@ -63,7 +63,8 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
       case WindowKey.Article(slug)   => Some(MyLibrary.article(slug))
       case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
           WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
-          WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers =>
+          WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
+          WindowKey.Run(_) | WindowKey.Manager(_) =>
         None
     val opened: Var[Boolean] = Var(false)
     detailsTag(
@@ -110,7 +111,8 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
         case WindowKey.Article(slug)   => Some(ReadingPane.articlePath(slug))
         case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
             WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
-            WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers =>
+            WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
+            WindowKey.Run(_) | WindowKey.Manager(_) =>
           None
       ).map(path =>
         div(
