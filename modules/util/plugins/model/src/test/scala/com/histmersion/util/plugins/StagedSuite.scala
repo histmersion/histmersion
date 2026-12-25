@@ -33,44 +33,73 @@ final class StagedSuite extends FunSuite:
       Vector(Plugin.Info.Id("zq-second") -> Registry.Id("zq-new"))
     )
 
+  private def firstParty(kind: Staged.Kind, id: Registry.Id, ownership: Staged.Ownership) =
+    kind.parse(id, ownership, KnownContributions.firstParty.staged(kind))
+
   test("a third-party plugin may not take a first-party fetcher's id, so stored answers stay unambiguous"):
     val reserved = Vector("archive-org", "unpaywall", "core", "openalex", "landing", "pmc", "pmc-text", "arxiv")
     reserved.foreach { name =>
       assertEquals(
-        Staged.Kind.Fetcher.parse(Registry.Id.of(name), Staged.Ownership.External),
+        firstParty(Staged.Kind.Fetcher, Registry.Id.of(name), Staged.Ownership.External),
         Left(Plugin.Failure.Invalid(Plugin.Failure.Field("id"))),
         name
       )
-      assertEquals(Staged.Kind.Fetcher.parse(Registry.Id.of(name), Staged.Ownership.Host), Right(Registry.Id.of(name)))
+      assertEquals(
+        firstParty(Staged.Kind.Fetcher, Registry.Id.of(name), Staged.Ownership.Host),
+        Right(Registry.Id.of(name))
+      )
     }
-    assertEquals(Staged.Kind.Fetcher.parse(Registry.Id("doab"), Staged.Ownership.External), Right(Registry.Id("doab")))
+    assertEquals(
+      firstParty(Staged.Kind.Fetcher, Registry.Id("doab"), Staged.Ownership.External),
+      Right(Registry.Id("doab"))
+    )
 
   test("every kind's reserved ids are the known first-party contributions of that kind"):
     Staged.Kind.values.foreach { kind =>
       kind.contribution.foreach { contribution =>
         val reserved = KnownContributions.firstParty.reserved(contribution)
         assert(reserved.nonEmpty, kind.toString)
+        assertEquals(KnownContributions.firstParty.staged(kind), reserved, kind.toString)
         reserved.foreach(id =>
           assertEquals(
-            kind.parse(id, Staged.Ownership.External),
+            firstParty(kind, id, Staged.Ownership.External),
             Left(Plugin.Failure.Invalid(Plugin.Failure.Field("id"))),
             id.plain
           )
         )
       }
     }
+    assertEquals(KnownContributions.firstParty.staged(Staged.Kind.Other), Set.empty[Registry.Id])
+
+  test("a registry staged with reserved ids refuses them from another plugin and admits the host's"):
+    def registry(ownership: Staged.Ownership) =
+      new Staged[String](
+        Plugin.Info.Id("zq-owner"),
+        Set.empty,
+        Grants.Lent.Granted,
+        Staged.Kind.Fetcher,
+        ownership,
+        Set(Registry.Id("zq-reserved"))
+      ):
+        val scope: Plugin.Generation = new Plugin.Generation {}
+    assertEquals(
+      registry(Staged.Ownership.External).add(Registry.Id("zq-reserved"), "x"),
+      Left(Plugin.Failure.Invalid(Plugin.Failure.Field("id")))
+    )
+    assertEquals(registry(Staged.Ownership.External).add(Registry.Id("zq-free"), "x"), Right(()))
+    assertEquals(registry(Staged.Ownership.Host).add(Registry.Id("zq-reserved"), "x"), Right(()))
 
   test("the first-party AI providers' and runtimes' names are the host's own: another plugin may not take them"):
     val reserved = Vector("anthropic", "openai", "local", "claude-code", "codex", "opencode")
     reserved.foreach { name =>
       assertEquals(
-        Staged.Kind.Ai.parse(Registry.Id.of(name), Staged.Ownership.External),
+        firstParty(Staged.Kind.Ai, Registry.Id.of(name), Staged.Ownership.External),
         Left(Plugin.Failure.Invalid(Plugin.Failure.Field("id"))),
         name
       )
-      assertEquals(Staged.Kind.Ai.parse(Registry.Id.of(name), Staged.Ownership.Host), Right(Registry.Id.of(name)))
+      assertEquals(firstParty(Staged.Kind.Ai, Registry.Id.of(name), Staged.Ownership.Host), Right(Registry.Id.of(name)))
     }
     assertEquals(
-      Staged.Kind.Ai.parse(Registry.Id("zq-model"), Staged.Ownership.External),
+      firstParty(Staged.Kind.Ai, Registry.Id("zq-model"), Staged.Ownership.External),
       Right(Registry.Id("zq-model"))
     )
