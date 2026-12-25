@@ -9,7 +9,7 @@ import domain.kernel.time.Year
 import domain.library.{Citekey, LibraryState}
 import domain.library.page.SourcePage
 import domain.library.sources.Source
-import kernel.Newtype
+import kernel.{Newtype, Secret}
 import util.identity.Record
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -31,7 +31,12 @@ final class ServerPagesSuite extends FunSuite:
   private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
 
   private def asked(paths: Vector[String], trustedAs: Roles.Name): Vector[Answered] =
-    val test = TestComposition(reference, Vector(loopback), trustedAs)
+    val test = TestComposition(
+      reference,
+      trusted = Vector.empty,
+      trustedAs = trustedAs,
+      keyed = TestComposition.Keyed(Vector(loopback), Some(Secret(Access.Written("sesame"))))
+    )
     test.library.set(
       LibraryState(
         sources = Map(tell.citekey -> tell),
@@ -52,6 +57,7 @@ final class ServerPagesSuite extends FunSuite:
         paths.map { path =>
           val answer = basicRequest
             .get(uri"http://127.0.0.1:${binding.port}".withWholePath(path.takeWhile(_ != '?')).withParams(query(path)))
+            .header(HeaderNames.Authorization, "Bearer sesame")
             .followRedirects(false)
             .send(backend)
           Answered(
