@@ -1670,7 +1670,7 @@ and retry coverage, replays and the native scripted-step test remain open.
 `DurableWorker` retains the active run identity with its owned work and revokes that run's tokens
 before waiting for cleanup. Its engine reference is a tracked shared capability. A stop that overruns
 still returns `StopOverran` and retains the work; it does not resume new admissions as though cleanup
-had finished. The design is [ADR 0077](../../docs/adr/0077-fence-run-model-tokens-at-admission.md).
+had finished. The design is [ADR 0108](../../docs/adr/0108-fence-run-model-tokens-at-admission.md).
 
 `DurableWorkerContract`, shared by the existing journal twins, executes a real shell and child process
 inside a model-token bracket. The lease clock advances past expiry without sleeping. The token is
@@ -1740,7 +1740,7 @@ poll before serving. Disabled agents take no lease. The supervisor owns its keep
 work handles inside that scope; the composition and maintenance service retain a mailbox control
 port. Shutdown closes that port before the server scope exits, including startup and listener
 failures. The wakeup retains a request arriving before its wait. The design is
-[ADR 0078](../../docs/adr/0078-own-run-supervision-inside-the-server-scope.md).
+[ADR 0109](../../docs/adr/0109-own-run-supervision-inside-the-server-scope.md).
 
 The keeper reads TTL and stop grace live; the renewal loop reads its period live. The three positive
 `agents.lease` settings, their environment overrides, documentation and migration §6 row are added;
@@ -1798,11 +1798,11 @@ updates this ledger. No WIP commit was present to replace.
 |---|---|
 | `d4db8700a3` Persist run starters independently of attribution | automation-model `RunService`; jobs-model `RunJobs`; jobs-infra `PostgresRunJobRepository`, `RunJobRow`, `StoredStarter`, `StoredStarterSuite`; server `RunServiceContract` |
 | `54017003ce` Wire run programs through fenced model execution | automation-model `Engine`, `RunProgram`, `RunSteps`, `RunToken`, `RunTokens`, `ModelStep`, `ReservingClients`, `ReservingClientSuite`; automation-surface `RunPrograms`, `RunModels`, `StepTokens`, `RunModelsSuite`, `RunTokensClockSuite`; automation-infra `PluginStepClient`; server `AgentRegistry`, `Composition`, `Serving`, `ModelSpending`, `RunBudgetClients`, `RunStarters`, `RunWhole`, `RunWholeSuite` |
-| `af7c46c625` Prove lease loss stops owned process trees | automation-infra `DurableWorker`; server `DurableWorkerContract`, `InMemoryStepSuite`, `PostgresStepSuite`; ADR 0077 and its index |
+| `af7c46c625` Prove lease loss stops owned process trees | automation-infra `DurableWorker`; server `DurableWorkerContract`, `InMemoryStepSuite`, `PostgresStepSuite`; ADR 0108 and its index |
 | `78d2fa258f` Pause stopped runs before accepting late results | automation-model `Engine`, `RunSteps`; automation-infra `DurableWorker`; server `DurableWorkerContract` |
 | `58469f561b` Bound durable dispatch by registered programs and pool width | jobs-model `RunJobs`; jobs-infra `PostgresRunJobRepository`; automation-model `RunService`, `Engine`, `EngineSuite`; automation-infra `DurableWorker`; server `RunServiceContract`, `DurableWorkerContract` |
 | `de57abc685` Read live settings through a retained caller generation | util-runtime-model `Graph`, `Live`, `GraphSuite` |
-| Supervise durable runs across restore and settings reload | automation-model `Lease`, `RunSupervisor`; automation-infra `DurableSupervisor`; automation-config `RunSupervisorConfig`, `RunSupervisorConfigSuite`; util-runtime-model `Wakeup`, `WakeupSuite`; server `Composition`, `Serving`, `ModelSpending`, `MaintenanceWiring`, `RunOwners`, `RunMaintenance`, `RunGenerations`, `TestComposition`, both step suites, `RunSupervisorContract`, `RunSupervisorFixture`, `RunSupervisionReloadSuite`, `RunGenerationContract`, `RunRestoreSuite`; settings `reference.conf`, `SettingsContractSuite`; configuration reference, migration §6, ADR 0078 and its index |
+| Supervise durable runs across restore and settings reload | automation-model `Lease`, `RunSupervisor`; automation-infra `DurableSupervisor`; automation-config `RunSupervisorConfig`, `RunSupervisorConfigSuite`; util-runtime-model `Wakeup`, `WakeupSuite`; server `Composition`, `Serving`, `ModelSpending`, `MaintenanceWiring`, `RunOwners`, `RunMaintenance`, `RunGenerations`, `TestComposition`, both step suites, `RunSupervisorContract`, `RunSupervisorFixture`, `RunSupervisionReloadSuite`, `RunGenerationContract`, `RunRestoreSuite`; settings `reference.conf`, `SettingsContractSuite`; configuration reference, migration §6, ADR 0109 and its index |
 
 S7 is still unfinished. Its remaining implementation and acceptance work is the watchdog and full
 adopted supervision metadata/budgets, queued-generation retention, the REST/MCP/CLI run operations
@@ -1853,7 +1853,7 @@ a blocked provider is alive.
 `Streamed` now reports stdout lines and stderr chunks as they arrive. Stderr retains only its configured
 tail through a character buffer instead of collecting an unbounded byte array at exit. UTF-8 decoding
 retains characters split across reads. The scripted launcher reports output through the same observer
-port. See [ADR 0079](../../docs/adr/0079-observe-model-progress-at-host-boundaries.md).
+port. See [ADR 0110](../../docs/adr/0110-observe-model-progress-at-host-boundaries.md).
 
 Local uncached `testOnly`: `ModelProgressSuite` 2, `EngineSuite` 2, `RunStepsSuite` 8,
 `GrantedAiRunSuite` 6 and physical `StreamedSuite` 12 passed (30 cases). The integration follow-up
@@ -1865,7 +1865,7 @@ decisions and durable heartbeat/stop outcomes are not established by this part.
 
 Files: automation-model `ModelClient`, `StepClient`, `ModelProgressSuite`, `Engine`, `RunSteps`;
 automation-surface `RunModels`; automation-infra `PluginStepClient`; plugin host `GrantedAiRun` and
-its suite; process launcher `Processes`/`Streamed` and `StreamedSuite`; ADR 0079 and its index.
+its suite; process launcher `Processes`/`Streamed` and `StreamedSuite`; ADR 0110 and its index.
 
 ### 14.14 S7 structured error preservation (branch `m9-s7b`, 2026-12-21)
 
@@ -1908,7 +1908,7 @@ configured heartbeat interval; it does not manufacture activity.
 threshold rounds the longest timeout up to minutes and adds `stall-grace-minutes`, default five;
 positive explicit stall minutes override it. The margin is documented in the configuration reference
 and migration §6. The graph rebuilds this policy on relevant reloads, independently of an executing
-workflow's retained generation. See [ADR 0080](../../docs/adr/0080-stop-stalled-runs-through-the-owned-worker.md).
+workflow's retained generation. See [ADR 0111](../../docs/adr/0111-stop-stalled-runs-through-the-owned-worker.md).
 
 Proof already completed for this part: the step twins passed 18 cases each, including four new fake-clock
 contracts with real held process trees (two stalls through pause/resume/failure, revocation and rejected
@@ -1929,7 +1929,7 @@ Files for this coherent commit: automation-model `RunErrors`, `RunWatchdog`, `En
 watchdog reader and suite; automation-surface `RunModelsSuite`; jobs-model origin/warning helpers;
 server composition/serving, error encoder and suite, watchdog fixture/shared contract and their twin
 registrations, existing constructor fixtures; process `StreamedSuite`; settings defaults/contract;
-configuration and migration references, ADR 0080/index and this ledger.
+configuration and migration references, ADR 0111/index and this ledger.
 
 This is not whole S7 acceptance. The run surfaces, live quota route, general canonical JSON/retry
 coverage and replays still follow. The generic new-problem fallback retains every rendered message but
@@ -1956,7 +1956,7 @@ Local uncached `testOnly`: `GraphSuite` 20 passed, including three new cases for
 replacement, repeated cleanup, close and ticket reuse. Step twins passed 19 each, including the new
 admission rollback case and the strengthened generation case. Production automation-model and server
 compiled with their checkers enabled. See
-[ADR 0081](../../docs/adr/0081-retain-queued-run-generations-inside-the-graph.md).
+[ADR 0112](../../docs/adr/0112-retain-queued-run-generations-inside-the-graph.md).
 
 The fresh environment-sensitive follow-up passed `RunRestoreSuite` 1 (real dump/restore, colliding IDs,
 process cleanup and a new lease owner) and `EngineSuite` 2. Formatting and the import audit of all six
@@ -1965,7 +1965,7 @@ class files; the successful rerun held sources steady and replaces that attempt 
 
 Files for this coherent commit: runtime `Graph`/`GraphSuite`; automation-model `Engine` workflow
 admission/release hooks; automation-infra `DurableWorker` ownership-loss release; server
-`RunGenerations` and `RunGenerationContract`; ADR 0081/index and this ledger. This closes §14.15's
+`RunGenerations` and `RunGenerationContract`; ADR 0112/index and this ledger. This closes §14.15's
 queue-time generation gap; it does not change the remaining surface, budget, canonical retry or replay
 requirements.
 
@@ -2024,7 +2024,7 @@ resumes under a second generation, completes the old cleanup, reloads again, the
 still uses the second generation. Graph retention performs only atomic bookkeeping and does not wait
 on a component rebuild or invoke release hooks inside the admission transaction; the graph contract
 checks both properties and stale receipt refusal. See
-[ADR 0082](../../docs/adr/0082-pause-between-checkpoints-and-fence-cancellation.md).
+[ADR 0113](../../docs/adr/0113-pause-between-checkpoints-and-fence-cancellation.md).
 
 Local uncached `testOnly`: step twins 24 each; `GraphSuite` 22; `EngineSuite` 3; `RunStepsSuite` 8;
 `RunErrorsSuite` 1; real `RunRestoreSuite` 1; architecture 26 in 13 suites. The earlier adapter follow-up
@@ -2036,7 +2036,7 @@ or new frozen-answer credit was used.
 Files for this coherent commit: runtime `Graph`/`GraphSuite`; automation-model `Engine`, `RunSteps`,
 `EngineSuite`; automation-infra `DurableWorker`; server `RunErrors`, `RunGenerations`,
 `RunControlContract`, `RunGenerationContract`, `RunSupervisorFixture` and the two step-suite
-registrations; ADR 0081's receipt clarification, ADR 0082/index and this ledger. The public run
+registrations; ADR 0112's receipt clarification, ADR 0113/index and this ledger. The public run
 operations, quota route, general canonical storage/retry checks and run projections still follow.
 
 ### 14.20 S7 shared run surfaces (branch `m9-s7b`, 2026-12-22)
@@ -2054,7 +2054,7 @@ available after following as well as `--json`.
 The new nine-line `contract/run-operations.txt` snapshot records paths, methods, permissions and offered surfaces.
 `McpContractSuite` gains only the two restored tool names absent from the frozen M2 excerpt; no frozen contract
 or oracle file is replaced. The three reference pages and migration §6 document the unreleased shapes, including
-document strings, grouped context/observations and MCP's typed `body`. ADR 0083 records the shared adapter design.
+document strings, grouped context/observations and MCP's typed `body`. ADR 0114 records the shared adapter design.
 The lease configuration migration row described the worker's live-policy behavior (§14.17); §14.22 corrects its
 overbroad implication about public configuration reload, which retains the existing restart pin.
 
@@ -2068,7 +2068,7 @@ deadline termination. These tiny functional fixtures are not restored-density la
 Files for this coherent commit: automation-wire `RunInfo`, `RunOperations`, `ProbeInfo`'s USD Markdown operation;
 automation-surface `RunControllers`, capture-aware `RunHandlers`, `RunWording`; automation-model `Usage.total`;
 server `Composition`, `ServerAnswers`, `RunSurfaceContract`, its two step registrations, `RunCatalogueSuite`,
-`McpContractSuite` and the new operation snapshot; CLI `CatalogueRendering`, `RunCommandSuite`; ADR 0083/index,
+`McpContractSuite` and the new operation snapshot; CLI `CatalogueRendering`, `RunCommandSuite`; ADR 0114/index,
 the three reference pages, migration §6 and this ledger. Remaining S7 work includes the broader run-list contract,
 live quota publication, general canonical JSON/retry and fault coverage, run replay projections, restored-density
 admission/progress measurements and the scripted native-step smoke. No native build or enforcement edit was used.
@@ -2092,7 +2092,7 @@ checks a failed attempt followed by success: model identities, feedback, output,
 tool input, skipped writes, cumulative tokens and nonzero cost survive projection; compact status agrees with
 detail, and comparison preserves requested order and refuses duplicate ids or different targets. List status
 accepts comma-separated alternatives, deduplicates them and refuses an unknown state rather than returning an
-apparently valid empty list. The reference pages and ADR 0083 describe these reads.
+apparently valid empty list. The reference pages and ADR 0114 describe these reads.
 
 Uncached checks: step twins 27 each; `EngineSuite` 3; `RunStepsSuite` 8. All 65 cases passed without database skips,
 using only the guarded test cluster. Architecture adds 26 passing cases in 13 suites, for 91 cases in this part.
@@ -2101,7 +2101,7 @@ These are functional and query-shape checks, not restored-density latency measur
 
 Files for this coherent commit: automation-model `StepSummary`, `StepJournal`; automation-infra
 `PostgresStepRepository`, `stored/SummaryRow`; automation-surface `RunControllers`, `RunWording`;
-automation-wire `RunInfo`; server `RunSurfaceContract`; ADR 0083, the three reference pages and this ledger.
+automation-wire `RunInfo`; server `RunSurfaceContract`; ADR 0114, the three reference pages and this ledger.
 The broader list contract, quota publication, canonical/retry/fault coverage, replays and latency/native evidence
 remain open as recorded in §14.20.
 
@@ -2119,7 +2119,7 @@ REST/CLI return `{runs,page}` with total, older cursor, state counts and facets 
 master's headers. MCP's `run_status` accepts the same query under `body.filter`; its short status/pipeline/goal
 inputs remain shortcuts. The new positive `agents.run-facet-values` setting exposes master's 40-value default,
 with `HISTMERSION_AGENTS_RUN_FACET_VALUES`. The production graph reloads it and the shared page bounds atomically;
-invalid decoding retains the installed generation. The four reference pages, migration §6 and ADR 0083 describe
+invalid decoding retains the installed generation. The four reference pages, migration §6 and ADR 0114 describe
 these shapes and behaviors. The generated `contract/run-list-schema.json` is new; its 13 optional query fields
 are checked against Kindlings' schema through the ordinary MCP schema adapter. `recordRunListContract` regenerates
 it through util.storage. No existing frozen contract or run answer is replaced.
@@ -2141,7 +2141,7 @@ Files for this coherent commit: automation-model `RunRead`, `Engine.pipelines`, 
 automation-config `RunReadConfig`/suite; automation-wire `RunInfo`/`RunOperations`; automation-surface
 `RunControllers`/`RunHandlers`/`RunWording`; server `Composition`/`Serving`/`ServerAnswers`, shared `RunReadContract`,
 its two twin registrations, `RunSurfaceContract`, graph reload contract, catalogue/schema contract and capture
-entry point/new schema resource; CLI `RunCommandSuite`; settings reference/catalogue contract; ADR 0083, four
+entry point/new schema resource; CLI `RunCommandSuite`; settings reference/catalogue contract; ADR 0114, four
 reference pages, migration §6 and this ledger. Live quota publication, general canonical/retry/fault coverage,
 the engine-owned replays, restored-density measurements and native-step evidence still follow.
 
@@ -2156,7 +2156,7 @@ Run-token authority now brackets publication as well as read admission. The toke
 with revocation and checks expiry again after its work. A durable step holds the lease fence and run row lock
 through the pool update, checks continuation and lease expiry before returning, and rolls every reported window
 back on refusal. The step-token adapter retains the current permission intersection. No external model or tool
-call is moved into a database transaction. ADR 0084 records the boundary and its reason.
+call is moved into a database transaction. ADR 0115 records the boundary and its reason.
 
 Local uncached checks: `InMemoryQuotaPublicationSuite` and `PostgresQuotaPublicationSuite` 3 each (real HTTP
 publication, replaced tenure, strict input; token and lease expiry after multi-window writes on fake clocks);
@@ -2170,7 +2170,7 @@ Files for this coherent commit: automation-model `RunToken`, `RunTokens`, `RunSt
 `RunService.publishing` callback; automation-surface `StepTokens` and `QuotaGuardControllers`; automation-wire
 `QuotaGuardInfo`; server `Composition`, the new shared `QuotaPublicationContract` and its two store suites,
 `RunCatalogueSuite`, and `RunContractCapture`; the additive generated `contract/quota-guard-schema.json`, ADR
-0084/index, REST reference and this ledger. The capture entry point is now `recordRunContracts`; regeneration
+0115/index, REST reference and this ledger. The capture entry point is now `recordRunContracts`; regeneration
 leaves the existing run-list snapshot byte-for-byte unchanged. No frozen run answer, enforcement rule or
 separation deferral changes. Canonical/retry/fault coverage, engine-owned replays and density/native evidence
 still follow; no local native build was run.
@@ -2212,7 +2212,7 @@ Files for this coherent commit: automation-model `RunService` and `StepJournal`,
 automation-surface `RunDocuments`, the shared `AgentStateControllers` parser, `RunWording` and `RunModelsSuite`;
 automation-config `RunDocumentConfig`/suite; server `Composition`, `Serving`, `RunStorage`, `ServerAnswers`,
 the new `RunStorageJsonContract`, both run/step/quota fixture registrations, `RunServiceContract`,
-`RunRestoreSuite` and `RunSupervisionReloadSuite`; settings reference and catalogue contract, ADR 0085/index,
+`RunRestoreSuite` and `RunSupervisionReloadSuite`; settings reference and catalogue contract, ADR 0116/index,
 configuration reference and this ledger. The mechanical argument insertions use §14.24's checked tool.
 Failed-code attempt recording, broader retry/fault coverage, engine-owned replays and restored-density/native
 evidence still follow; this part does not declare S7 accepted.
@@ -2591,7 +2591,7 @@ Reading master's AgentRepo.usedModel and runFacets exposed another parity mistak
 and each step's configured model, not actual_model. The summary previously preferred the served name, which lost
 configured step references and could invent a provider from an unqualified legacy name. Both summary twins now
 collect configured step references. The production adapter retains the reported name verbatim in actualModel
-rather than adding the configured provider. Existing stored values remain unchanged. ADR 0098 corrects ADR 0083
+rather than adding the configured provider. Existing stored values remain unchanged. ADR 0098 corrects ADR 0114
 and §14.21; the REST, MCP and CLI references state the distinction.
 
 The new shared case uses configured run and step models, an unqualified legacy served name and a qualified
@@ -2606,7 +2606,7 @@ frozen captures, row codecs and projections' column order are unchanged. No nati
 
 Files for this corrective commit: automation-model StepSummary; automation-infra stored SummaryRow;
 automation-surface RunModels and its suite; server RunReadContract, RunRetryContract and RunSurfaceContract;
-the three run reference pages, ADRs 0083/0098 and index, and this ledger. Remaining acceptance evidence is the
+the three run reference pages, ADRs 0098/0114 and index, and this ledger. Remaining acceptance evidence is the
 cache-off lifecycle proof/final regression, restored-density admission/progress measurements and native execution
 on this head. Whole S9-owned pipeline captures remain outside these projection claims.
 

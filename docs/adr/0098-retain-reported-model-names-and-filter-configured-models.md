@@ -1,6 +1,6 @@
 # Retain reported model names and filter configured models
 
-Status: accepted under D1's master-as-specification rule; corrects the summary interpretation in ADR 0083.
+Status: accepted under D1's master-as-specification rule; corrects the summary interpretation in ADR 0114.
 
 Master's AgentRepo.usedModel and runFacets use jobs.model and agent_steps.model for run filters and facets.
 They do not use actual_model. That separate column retains the name reported by the provider, which can be an

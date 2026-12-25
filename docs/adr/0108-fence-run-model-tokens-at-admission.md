@@ -1,4 +1,4 @@
-# 0077. Fence run model tokens at admission
+# 0108. Fence run model tokens at admission
 
 - Status: accepted
 - Date: 2026-12-21
