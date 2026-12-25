@@ -148,7 +148,7 @@ import domain.catalogue.maptiles.{MapTilesControllers, MapTileService, MapTilesH
 import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
 import domain.catalogue.places.{PlaceCheckService, PlacesControllers, PlaceScopeService, PlaceService, PlacesHandlers}
 import domain.catalogue.places.refinement.Service
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.{Id, IdSource}
@@ -801,8 +801,8 @@ final class Composition(
       BasemapOperations.requirements ++
       LogOperations.requirements
   )
-  lazy val contributions: Contribution.Directory = contribution =>
-    KnownContributions.directory(plugins.current, KnownContributions.firstParty).standing(contribution)
+  lazy val contributions: PluginContribution.Directory = contribution =>
+    plugins.current.directory(KnownContributions.firstParty).standing(contribution)
   lazy val pluginsControllers: PluginsControllers = PluginsControllers(
     plugins,
     answers,

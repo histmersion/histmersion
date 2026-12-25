@@ -1,7 +1,7 @@
 package com.histmersion
 package util.plugins
 
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import plugin.api.{Plugin, Registry, SourceFetcher}
 
 import munit.FunSuite
@@ -19,27 +19,39 @@ final class KnownContributionsSuite extends FunSuite:
     credentials = Map.empty,
     notes = Vector.empty
   )
-  private val directory = KnownContributions.directory(loaded, KnownContributions.firstParty)
+  private val directory = loaded.directory(KnownContributions.firstParty)
 
-  private def fetcher(id: String): Contribution =
-    Contribution(Contribution.Kind.Fetcher, Contribution.Id.lift.rewrapped(Registry.Id.of(id)))
+  private def fetcher(id: String): PluginContribution =
+    PluginContribution(PluginContribution.Kind.Fetcher, PluginContribution.Id.lift.rewrapped(Registry.Id.of(id)))
 
   test("a loaded contribution stands installed by the plugin that registered it"):
-    assertEquals(directory.standing(fetcher("oapen")), Contribution.Standing.Installed(Contribution.Plugin("oabooks")))
+    assertEquals(
+      directory.standing(fetcher("oapen")),
+      PluginContribution.Standing.Installed(PluginContribution.Plugin("oabooks"))
+    )
 
   test("a first-party contribution that is not loaded stands known, with its plugin"):
     assertEquals(
       directory.standing(fetcher("unpaywall")),
-      Contribution.Standing.Known(Contribution.Plugin("oa-unpaywall"))
+      PluginContribution.Standing.Known(PluginContribution.Plugin("oa-unpaywall"))
     )
-    assertEquals(directory.standing(fetcher("pmc-text")), Contribution.Standing.Known(Contribution.Plugin("pmc")))
+    assertEquals(
+      directory.standing(fetcher("pmc-text")),
+      PluginContribution.Standing.Known(PluginContribution.Plugin("pmc"))
+    )
 
   test("an id no plugin registers and no first-party plugin owns stands not installed, never refused"):
-    assertEquals(directory.standing(fetcher("zq-gone")), Contribution.Standing.NotInstalled)
-    assertEquals(directory.standing(fetcher("doab")), Contribution.Standing.NotInstalled)
+    assertEquals(directory.standing(fetcher("zq-gone")), PluginContribution.Standing.NotInstalled)
+    assertEquals(directory.standing(fetcher("doab")), PluginContribution.Standing.NotInstalled)
 
   test("the same id stands per kind: a media collection's wikidata is not the catalogue's"):
-    val media = Contribution(Contribution.Kind.Media, Contribution.Id("wikidata"))
-    val catalogue = Contribution(Contribution.Kind.Catalogue, Contribution.Id("wikidata"))
-    assertEquals(directory.standing(media), Contribution.Standing.Known(Contribution.Plugin("media-wikidata")))
-    assertEquals(directory.standing(catalogue), Contribution.Standing.Known(Contribution.Plugin("events-wikidata")))
+    val media = PluginContribution(PluginContribution.Kind.Media, PluginContribution.Id("wikidata"))
+    val catalogue = PluginContribution(PluginContribution.Kind.Catalogue, PluginContribution.Id("wikidata"))
+    assertEquals(
+      directory.standing(media),
+      PluginContribution.Standing.Known(PluginContribution.Plugin("media-wikidata"))
+    )
+    assertEquals(
+      directory.standing(catalogue),
+      PluginContribution.Standing.Known(PluginContribution.Plugin("events-wikidata"))
+    )

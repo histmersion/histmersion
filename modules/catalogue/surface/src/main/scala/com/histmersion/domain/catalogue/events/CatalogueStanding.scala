@@ -2,7 +2,7 @@ package com.histmersion
 package domain.catalogue.events
 
 import api.jobs.JobDetail
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import util.jobs.{Job, JobService}
@@ -12,13 +12,15 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 
 import scala.util.Try
 
-final class CatalogueStanding(contributions: Contribution.Directory, jobs: JobService):
-  def of(provider: Event.Catalogue): Contribution.Standing =
-    contributions.standing(Contribution(Contribution.Kind.Catalogue, Contribution.Id.lift.carried(provider)))
+final class CatalogueStanding(contributions: PluginContribution.Directory, jobs: JobService):
+  def of(provider: Event.Catalogue): PluginContribution.Standing =
+    contributions.standing(
+      PluginContribution(PluginContribution.Kind.Catalogue, PluginContribution.Id.lift.carried(provider))
+    )
 
   private[events] def installed(provider: Event.Catalogue): Boolean = of(provider) match
-    case Contribution.Standing.Installed(_)                                  => true
-    case Contribution.Standing.Known(_) | Contribution.Standing.NotInstalled => false
+    case PluginContribution.Standing.Installed(_)                                        => true
+    case PluginContribution.Standing.Known(_) | PluginContribution.Standing.NotInstalled => false
 
   def reported: Either[Problems, Map[Event.Catalogue, CatalogueStanding.Terms]] =
     jobs.completed(CatalogueStanding.importKind).map(CatalogueStanding.reported)
