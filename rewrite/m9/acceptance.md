@@ -4609,3 +4609,17 @@ Q6 row), #124's history table after cut-over, plan models exempt from the token 
 
 `PlanDroppedMigrationSuite` re-applies V118 by removing both later history rows; `DataMergeLawSuite` expects
 117–119 (server suite, queue).
+### 18.8 M9 leftovers (branch `m9-leftovers`, 2026-12-25)
+
+| item | done | proof |
+|---|---|---|
+| S13 ingest backlog | parking past the day's allowance (`WatchBacklog`, state `oa` in master's shape via `OaWorkDocument`), the sweep's allowance leaving the backlog its share (`WatchKind.ingesting` over `IngestBacklog.sweepAllowance`, `oaBacklog` on when wired), the drain within each watcher's day and the shared allowance (`IngestBacklog.drain`, `drain-per-tick` now read), legal chain only (`BacklogLegal`, `Fetching.Path.LegalOnly`), run off the tick as `library-housework` (`BacklogDrains`). Differences in `migration.md` | `WatchBacklogSuite` 4, `OaWorkDocumentSuite` 3, `WatchAllowanceSuite` (+1) |
+| shipped-policy workflow contracts | enrich (library-housework), plan-goal, review, propose (research-kinds) run under `ShippedPolicy.authorizer` past their first write; no role widened | `CurrencyWorkflowContract` (+2 cases), `ReviewWorkflowContract` (+1), `ProposeWorkflowContract` (+1); not compiled here |
+| L16 candidate-watch errors | — (reader was right) | `PostgresCandidateServiceSuite` (+1, `histmersion_test`) |
+| L10 pending items with a finished run | live census 2026-12-25: all have `evaluated_run = run_id`; they are queued work, never settled from the old run | `SupervisorStartSuite` (+1) |
+| L20 seven pipelines | production registers all when their settings read | `PipelineRegistrationSuite` (new); not compiled here |
+| per-goal stage, pace, ETA | `ManagerService.pace` (one grouped query, both twins), `AutopilotProgress`, `AutopilotInfo.goals` | `AutopilotProgressSuite` 2, `ManagerServiceContract` (+1, not compiled here) |
+| L1 focus writes | row claimed and locked, unknown goal refused, one attributed worklog line per change | `InMemoryFocusSuite` (automation model) 4, `FocusServiceContract` (+2, not compiled here) |
+| L2 stderr heartbeat | only stdout beats | `StreamedSuite` (14) |
+
+Still open: the backlog's repair-acquire surface, acquisition attempts recorded for a drained work sent to the acquisition list, and the OpenAPI/contract snapshot re-record for `AutopilotStatus.goals`.
