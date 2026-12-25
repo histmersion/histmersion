@@ -191,7 +191,7 @@ final class RunRestoreSuite extends FunSuite:
                         Creator.unrecorded
                       )
                     )
-                    assertEquals(report.warnings, Vector.empty)
+                    assertEquals(report.warnings.size, 1, "only the note naming the kept, replaced database")
                     assert(context.process.dead())
                     assert(context.replacement.await(Duration.ofSeconds(15)).isDefined)
                     val next = context.supervisor.lease.getOrElse(fail("no lease after restore"))
