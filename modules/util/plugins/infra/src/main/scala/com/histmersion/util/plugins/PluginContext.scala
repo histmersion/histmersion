@@ -38,6 +38,8 @@ final class PluginContext(
     aiIds: Set[Registry.Id] = Set.empty,
     ownership: Staged.Ownership = Staged.Ownership.External
 ) extends Plugin.Context:
+  private val known = KnownContributions.firstParty
+
   def licences: LicenceReader = new HostLicences
   def log: Log^{this} = journal
   def http: Http^{this} = client
@@ -46,7 +48,7 @@ final class PluginContext(
   def pacing: Pacing^{this} = paced
 
   val secretVaults: (Staged[SecretVault] { val scope: PluginContext.this.type })^{this} =
-    new Staged[SecretVault](plugin, vaultIds, grants.admits(Grants.Extension.SecretVaults)):
+    new Staged[SecretVault](plugin, vaultIds, grants.admits(Grants.Extension.SecretVaults), reserved = Set.empty):
       val scope: PluginContext.this.type = PluginContext.this
 
   val sourceFetchers: (Staged[SourceFetcher] { val scope: PluginContext.this.type })^{this} =
@@ -55,12 +57,18 @@ final class PluginContext(
       fetcherIds,
       grants.admits(Grants.Extension.SourceFetchers),
       Staged.Kind.Fetcher,
-      ownership
+      ownership,
+      known.staged(Staged.Kind.Fetcher)
     ):
       val scope: PluginContext.this.type = PluginContext.this
 
   val sourceCollections: (Staged[SourceCollection] { val scope: PluginContext.this.type })^{this} =
-    new Staged[SourceCollection](plugin, collectionIds, grants.admits(Grants.Extension.SourceCollections)):
+    new Staged[SourceCollection](
+      plugin,
+      collectionIds,
+      grants.admits(Grants.Extension.SourceCollections),
+      reserved = Set.empty
+    ):
       val scope: PluginContext.this.type = PluginContext.this
 
   val eventCatalogues: (Staged[EventCatalogue] { val scope: PluginContext.this.type })^{this} =
@@ -69,7 +77,8 @@ final class PluginContext(
       catalogueIds,
       grants.admits(Grants.Extension.EventCatalogues),
       Staged.Kind.Catalogue,
-      ownership
+      ownership,
+      known.staged(Staged.Kind.Catalogue)
     ):
       val scope: PluginContext.this.type = PluginContext.this
 
@@ -79,7 +88,8 @@ final class PluginContext(
       gazetteerIds,
       grants.admits(Grants.Extension.GazetteerSources),
       Staged.Kind.Gazetteer,
-      ownership
+      ownership,
+      known.staged(Staged.Kind.Gazetteer)
     ):
       val scope: PluginContext.this.type = PluginContext.this
 
@@ -91,7 +101,8 @@ final class PluginContext(
       mediaIds,
       grants.admits(Grants.Extension.MediaCollections),
       Staged.Kind.Media,
-      ownership
+      ownership,
+      known.staged(Staged.Kind.Media)
     ):
       val scope: PluginContext.this.type = PluginContext.this
 
@@ -101,7 +112,8 @@ final class PluginContext(
       aiIds,
       grants.admits(Grants.Extension.AiProviders),
       Staged.Kind.Ai,
-      ownership
+      ownership,
+      known.staged(Staged.Kind.Ai)
     ):
       val scope: PluginContext.this.type = PluginContext.this
 
@@ -111,6 +123,7 @@ final class PluginContext(
       refinerIds,
       grants.admits(Grants.Extension.SiteTypeRefiners),
       Staged.Kind.Refiner,
-      ownership
+      ownership,
+      known.staged(Staged.Kind.Refiner)
     ):
       val scope: PluginContext.this.type = PluginContext.this

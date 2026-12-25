@@ -7,6 +7,8 @@ import plugin.api.{Plugin, Registry}
 final case class KnownContributions(entries: Vector[KnownContributions.Entry]):
   def reserved(kind: PluginContribution.Kind): Set[Registry.Id] = entries.filter(_.kind == kind).map(_.id).toSet
 
+  def staged(kind: Staged.Kind): Set[Registry.Id] = kind.contribution.fold(Set.empty[Registry.Id])(reserved)
+
   def plugins: Map[PluginContribution, PluginContribution.Plugin] =
     entries.flatMap(entry => entry.plugin.map(plugin => entry.contribution -> KnownContributions.named(plugin))).toMap
 
