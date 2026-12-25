@@ -33,8 +33,15 @@ final class PostgresFocusRepository extends FocusService.Repository:
   def rows(using ReadTx): Either[Problems, Vector[FocusService.Row]] =
     sql"""SELECT $columns FROM goal_focus ORDER BY slug COLLATE "C"""".query[Stored].rows.map(_.map(decoded))
 
-  def row(goal: Goal.Slug)(using ReadTx): Either[Problems, Option[FocusService.Row]] =
-    sql"SELECT $columns FROM goal_focus WHERE slug = $goal".query[Stored].rows.map(_.headOption.map(decoded))
+  def locked(goal: Goal.Slug)(using WriteTx): Either[Problems, Option[FocusService.Row]] =
+    sql"SELECT $columns FROM goal_focus WHERE slug = $goal FOR UPDATE"
+      .query[Stored]
+      .rows
+      .map(_.headOption.map(decoded))
+
+  def claimed(goal: Goal.Slug)(using WriteTx): Either[Problems, FocusService.Row] =
+    val _ = sql"INSERT INTO goal_focus (slug) VALUES ($goal) ON CONFLICT (slug) DO NOTHING".update.written
+    locked(goal).map(_.getOrElse(FocusService.Row.fresh(goal)))
 
   def written(found: FocusService.Row)(using WriteTx): Either[Problems, FocusService.Row] =
     val active = found.active == GoalFocus.Active.Active
