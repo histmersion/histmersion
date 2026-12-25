@@ -111,6 +111,7 @@ object DataTreeSuite:
     "config/",
     "config/histmersion.conf",
     "config/histmersion.conf.bak",
+    "config/mcp.key",
     "data/",
     "data/gazetteer/",
     "data/gazetteer/lpf/",
