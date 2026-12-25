@@ -449,7 +449,8 @@ final class EventReadSuite extends FunSuite:
             val lead = array(field(get("/api/events/leads?title=Review%20eruption&limit=10"), "leads")).headOption
               .getOrElse(fail("eruption lead"))
             assertEquals(writeToString(field(lead, "findingsNear")), "0")
-            assertEquals(array(get("/api/events/catalogues")), catalogues)
+            val reloadedCatalogues = array(get("/api/events/catalogues"))
+            assert(reloadedCatalogues.isEmpty, reloadedCatalogues.toString)
             assertEquals(array(field(get("/api/events"), "events")).size, 1)
             assertEquals(array(field(get("/api/events?limit=2147483647"), "events")).size, 2)
             assertEquals(array(field(get("/api/events/leads?limit=2147483647"), "leads")).size, 2)
