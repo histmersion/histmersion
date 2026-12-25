@@ -5,6 +5,7 @@ import api.data.diagnostics.{AboutOperations, AboutView}
 import api.data.storage.StorageReport
 import domain.kernel.principal.Principal
 import domain.research.articles.{ArticleService, ResearchState}
+import operations.grant.Grant
 import server.TestComposition
 import util.database.SharedState
 import util.runtime.Scope
@@ -84,16 +85,14 @@ final class AboutViewSuite extends FunSuite:
       )
     }
 
-  test("a caller without settings.read sees the instance but neither counts nor a measured storage"):
+  test("a caller without settings.read is refused About; the owner sees its counts and measured storage"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val composition =
       TestComposition("histmersion { server { port = 8000 } }", Vector(loopback), TestComposition.owner).composition
-    val answer = composition.aboutHandlers
-      .answer(AboutOperations.Read, (), Principal.Anonymous)
-      .fold(problems => fail(problems.toString), identity)
-    assertEquals(answer.counts, None)
-    assertEquals(answer.storage.entries, Vector.empty)
-    assertEquals(answer.storage.measuredAt, None)
+    assertEquals(
+      composition.aboutHandlers.answer(AboutOperations.Read, (), Principal.Anonymous).left.map(_.toVector),
+      Left(Vector(Grant.Problem.NotPermitted(Principal.Anonymous, Grant.SettingsRead.name)))
+    )
     val owner = composition.aboutHandlers
       .answer(AboutOperations.Read, (), Principal.Local)
       .fold(problems => fail(problems.toString), identity)

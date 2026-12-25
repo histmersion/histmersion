@@ -972,12 +972,12 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.places.tree-depth</code> | Number |  | <code>6</code> | Rebuilt | world &gt; macro-region &gt; region &gt; polity &gt; site is 5 |
 | <code>histmersion.places.tree-limit</code> | Number |  | <code>500</code> | Rebuilt | max rows in one hierarchy walk |
 | <code>histmersion.plugin-host.call-seconds</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;CALL&#95;SECONDS</code> | <code>120</code> | Rebuilt | the longest one call into a plugin may take; an overrun is answered at once as unavailable, the plugin's thread interrupted |
-| <code>histmersion.plugin-host.secret-variables</code> | Items | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;SECRET&#95;VARIABLES</code> | <code>&#91;&#93;</code> | Rebuilt | A plugin's credential written &#96;env:NAME&#96; may name a variable that starts with HISTMERSION&#95;PLUGIN&#95;SECRET&#95;, or one listed here; any other is refused, so a plugin setting cannot read the server's own secrets. |
 | <code>histmersion.plugin-host.runtimes.diagnostics</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;DIAGNOSTICS</code> | <code>4000</code> | Rebuilt | how much of a run's standard error is kept, in bytes |
 | <code>histmersion.plugin-host.runtimes.drain</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;DRAIN</code> | <code>5000</code> | Rebuilt | how long a run's output is still read after it exited, in milliseconds |
 | <code>histmersion.plugin-host.runtimes.grace</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;GRACE</code> | <code>5000</code> | Rebuilt | how long a run that overran is given to stop, in milliseconds |
 | <code>histmersion.plugin-host.runtimes.inherit</code> | Items | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;INHERIT</code> | <code>&#91;&#93;</code> | Rebuilt | Every program the server starts gets PATH, HOME, the user, shell, locale, time zone and temporary folder of the server's environment and nothing else of it: not its API keys nor the database password. These names of the server's environment are passed to the AI runtimes as well, e.g. &#91;"OPENAI&#95;API&#95;KEY"&#93; for codex with use-api-key. |
 | <code>histmersion.plugin-host.runtimes.output</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;OUTPUT</code> | <code>67108864</code> | Rebuilt | the most output one run may write, in bytes |
+| <code>histmersion.plugin-host.secret-variables</code> | Items | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;SECRET&#95;VARIABLES</code> | <code>&#91;&#93;</code> | Rebuilt | A plugin's credential written &#96;env:NAME&#96; may name a variable that starts with HISTMERSION&#95;PLUGIN&#95;SECRET&#95;, or one listed here; any other is refused, so a plugin setting cannot read the server's own secrets. |
 | <code>histmersion.plugin-host.tools.calibredb.grace</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;TOOLS&#95;CALIBREDB&#95;GRACE</code> | <code>250</code> | Rebuilt | how long a calibredb run that overran is given to stop, in milliseconds |
 | <code>histmersion.plugin-host.tools.calibredb.output</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;TOOLS&#95;CALIBREDB&#95;OUTPUT</code> | <code>16777216</code> | Rebuilt | the most output one calibredb run may write, in bytes |
 | <code>histmersion.plugin-host.tools.calibredb.time</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;TOOLS&#95;CALIBREDB&#95;TIME</code> | <code>20000</code> | Rebuilt | the longest one calibredb run may take, in milliseconds |
@@ -1066,13 +1066,14 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.agents.providers.claude-code.env</code> |
 | <code>histmersion.media.collections.per-collection</code> |
 | <code>histmersion.people.roles</code> |
+| <code>histmersion.plugin-host.approved-grants</code> |
 | <code>histmersion.plugins</code> |
 
 ### Default access roles
 
 | role | permissions |
 | --- | --- |
-| <code>anonymous</code> | <code>&#91;"instance.read","research.read"&#93;</code> |
+| <code>anonymous</code> | <code>&#91;"instance.read"&#93;</code> |
 | <code>owner</code> | <code>&#91;"&#42;"&#93;</code> |
 | <code>reader</code> | <code>&#91;"instance.read","settings.read","library.read","catalogue.read"&#93;</code> |
 
