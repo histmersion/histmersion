@@ -1,7 +1,7 @@
 package com.histmersion
 package util.plugins
 
-import domain.kernel.contribution.Contribution as Contributed
+import domain.kernel.contribution.PluginContribution
 import plugin.api.{Plugin, Registry}
 import util.nonempty.NonEmptyVector
 
@@ -46,13 +46,13 @@ object Staged:
   enum Kind derives CanEqual:
     case Catalogue, Gazetteer, Refiner, Media, Ai, Fetcher, Other
 
-    def contribution: Option[Contributed.Kind] = this match
-      case Catalogue => Some(Contributed.Kind.Catalogue)
-      case Gazetteer => Some(Contributed.Kind.Gazetteer)
-      case Refiner   => Some(Contributed.Kind.Refiner)
-      case Media     => Some(Contributed.Kind.Media)
-      case Ai        => Some(Contributed.Kind.Ai)
-      case Fetcher   => Some(Contributed.Kind.Fetcher)
+    def contribution: Option[PluginContribution.Kind] = this match
+      case Catalogue => Some(PluginContribution.Kind.Catalogue)
+      case Gazetteer => Some(PluginContribution.Kind.Gazetteer)
+      case Refiner   => Some(PluginContribution.Kind.Refiner)
+      case Media     => Some(PluginContribution.Kind.Media)
+      case Ai        => Some(PluginContribution.Kind.Ai)
+      case Fetcher   => Some(PluginContribution.Kind.Fetcher)
       case Other     => None
 
     def parse(id: Registry.Id, ownership: Ownership): Either[Plugin.Failure, Registry.Id] =

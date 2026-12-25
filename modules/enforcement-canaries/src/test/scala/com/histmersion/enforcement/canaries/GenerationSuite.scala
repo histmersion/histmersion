@@ -60,6 +60,7 @@ final class GenerationSuite extends FunSuite:
       ),
       "util-plugins-model" -> List(
         "modules/util/plugins/model/src/main/scala/com/histmersion/util/plugins/Grants.scala",
+        "modules/util/plugins/model/src/main/scala/com/histmersion/util/plugins/KnownContributions.scala",
         "modules/util/plugins/model/src/main/scala/com/histmersion/util/plugins/Staged.scala"
       ),
       "util-plugins-infra" -> List(

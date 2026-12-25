@@ -1,6 +1,7 @@
 package com.histmersion
 package util.plugins
 
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.problem.{Fault, Outcome, Problem as KernelProblem, Problems}
 import kernel.{Newtype, Secret}
 import plugin.api.{
@@ -41,6 +42,21 @@ final case class PluginSet(
 
   def credential(plugin: Plugin.Info.Id, setting: Credential.Setting): Option[Secret[SecretVault.Revealed]] =
     credentials.get(PluginSet.Held(plugin, setting))
+
+  def directory(known: KnownContributions): PluginContribution.Directory =
+    def installed[A](kind: PluginContribution.Kind, contributions: Vector[Staged.Contribution[A]]) =
+      contributions.map(c => KnownContributions.contributed(kind, c.id) -> KnownContributions.named(c.plugin))
+    PluginContribution.Directory.of(
+      installed = (installed(PluginContribution.Kind.Fetcher, fetchers) ++
+        installed(PluginContribution.Kind.Collection, collections) ++
+        installed(PluginContribution.Kind.Catalogue, catalogues) ++
+        installed(PluginContribution.Kind.Gazetteer, gazetteers) ++
+        installed(PluginContribution.Kind.Refiner, refiners) ++
+        installed(PluginContribution.Kind.Media, media) ++
+        installed(PluginContribution.Kind.Ai, ai) ++
+        installed(PluginContribution.Kind.Vault, vaults)).toMap,
+      known = known.plugins
+    )
 
 object PluginSet:
   def empty: PluginSet = PluginSet(Vector.empty, Vector.empty, Vector.empty, Map.empty, Vector.empty)

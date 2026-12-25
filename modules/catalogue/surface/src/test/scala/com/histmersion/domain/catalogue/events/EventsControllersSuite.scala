@@ -4,7 +4,7 @@ package domain.catalogue.events
 import api.catalogue.events.{Event as WireEvent, EventsOperations}
 import api.kernel.time.Year as WireYear
 import domain.catalogue.places.{CatalogueState, Place, PlaceScopeService}
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.grant.Granted
@@ -91,7 +91,7 @@ final class EventsControllersSuite extends FunSuite:
       ),
       geometry = pointCodec,
       standing = CatalogueStanding(
-        Contribution.Directory.of(installed = Map.empty, known = Map.empty),
+        PluginContribution.Directory.of(installed = Map.empty, known = Map.empty),
         JobService.InMemory(
           SharedState(Map.empty[EntityId[Job], Job]),
           Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC),

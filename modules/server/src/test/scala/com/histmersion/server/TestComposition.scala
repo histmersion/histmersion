@@ -68,7 +68,7 @@ import domain.catalogue.places.{
 }
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.stored.SiteTypeDecoder
-import domain.kernel.contribution.Contribution
+import domain.kernel.contribution.PluginContribution
 import domain.kernel.creator.Creator
 import domain.kernel.database.WriteTx
 import domain.kernel.entity.Id
@@ -1347,7 +1347,7 @@ object TestComposition:
 
   def catalogueStanding: CatalogueStanding =
     CatalogueStanding(
-      Contribution.Directory.of(installed = Map.empty, known = Map.empty),
+      PluginContribution.Directory.of(installed = Map.empty, known = Map.empty),
       JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(41)))
     )
 
