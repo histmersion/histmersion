@@ -134,7 +134,8 @@ final class WatchKind(
       for
         today <- ingests.today(manager.id, site.now)
         shared <- ingests.sharedLeft(site.now)
-      yield WatchKind.ingesting(manager.config, settings.current, today, shared)
+        backlog <- ingests.backlog(manager.id)
+      yield WatchKind.ingesting(manager.config, settings.current, today, shared, backlog)
     else Right(RunOptions.none)
 
   private def goal(target: Manager.Item.Target): Either[Problems, Option[Goal.Slug]] =
@@ -197,6 +198,9 @@ object WatchKind:
   trait Ingests:
     def today(manager: Manager.Id, now: Manager.Time): Either[Problems, IngestBacklog.Count]
     def sharedLeft(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]]
+    def backlog(manager: Manager.Id): Either[Problems, Option[WatchKind.Waiting]]
+
+  final case class Waiting(own: IngestBacklog.Count, all: IngestBacklog.Count) derives CanEqual
 
   enum Refused extends Problem derives CanEqual:
     case Unknown(target: Manager.Item.Target)
@@ -220,17 +224,20 @@ object WatchKind:
       config: Manager.Config,
       settings: Settings,
       today: IngestBacklog.Count,
-      shared: Option[IngestBacklog.Count]
+      shared: Option[IngestBacklog.Count],
+      backlog: Option[Waiting]
   ): RunOptions =
     if autoIngesting(config) then
       val perDay = config.autoIngestPerDay.getOrElse(settings.autoIngestPerDay)
       val allowed = IngestBacklog.sweepAllowance(
         own = IngestBacklog.Count.left(perDay, today),
         shared = shared,
-        ownBacklog = IngestBacklog.Count.none,
-        allBacklog = IngestBacklog.Count.none
+        ownBacklog = backlog.fold(IngestBacklog.Count.none)(_.own),
+        allBacklog = backlog.fold(IngestBacklog.Count.none)(_.all)
       )
       RunOptions.none
         .modify(_.autoIngest)
         .setTo(IngestBacklog.Count.positive(allowed).map(RunOptions.Count.lift.rewrapped(_)))
+        .modify(_.oaBacklog)
+        .setTo(backlog.map(_ => RunOptions.Switch.On))
     else RunOptions.none

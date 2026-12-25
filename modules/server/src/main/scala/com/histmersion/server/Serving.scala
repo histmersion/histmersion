@@ -1873,6 +1873,12 @@ object Serving:
                               ),
                               managersSettings = ManagersConfig.settings(layers.resolved).toOption,
                               watchSettings = WatchManagerConfig.settings(layers.resolved).toOption,
+                              backlogSettings = ManagersConfig
+                                .settings(layers.resolved)
+                                .toOption
+                                .flatMap(managers =>
+                                  WatchManagerConfig.backlog(layers.resolved, managers.supervisor.retries).toOption
+                                ),
                               researchManagers = ResearchManagersConfig.read(layers.resolved).toOption,
                               focusStore = Some(
                                 FocusService(

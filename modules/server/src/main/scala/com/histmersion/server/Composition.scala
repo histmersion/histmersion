@@ -301,12 +301,13 @@ import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
 import domain.library.ingest.{CorpusDocuments, IngestJobKinds, Worker}
-import domain.library.managers.{LibraryKinds, WatchKind}
+import domain.library.managers.{IngestBacklog, LibraryKinds, WatchBacklog, WatchKind}
 import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceMirror, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
+import domain.library.stored.OaWorkDocument
 import domain.library.workflows.{
   AcquisitionSweep,
   AutoEnrich,
@@ -318,6 +319,7 @@ import domain.library.workflows.{
   SourceObjectives,
   WorkflowStorage
 }
+import domain.library.workflows.acquire.BacklogLegal
 import domain.media.assets.{
   Asset,
   AssetService,
@@ -677,6 +679,7 @@ final class Composition(
     val scheduleStore: Option[ScheduleService] = None,
     val managersSettings: Option[ManagersConfig.Settings] = None,
     val watchSettings: Option[WatchKind.Settings] = None,
+    val backlogSettings: Option[IngestBacklog.Settings] = None,
     val researchManagers: Option[ResearchManagersConfig] = None,
     val focusStore: Option[FocusService] = None,
     val schedulerStore: Option[SchedulerService.Store] = None,
@@ -774,6 +777,9 @@ final class Composition(
       converterSupervisor.start()
       val _ = Scope.fork(backups.jobs.run())
       val _ = Scope.fork(housekeeping.run(housekeepingJobs))
+      watchBacklog.foreach { backlog =>
+        val _ = Scope.fork(backlogDrains.serve(backlogWork(backlog)))
+      }
       val _ = Scope.fork(vacuumJobs.run())
       val _ = Scope.fork(mergeApplyJobs.run())
       val _ = Scope.fork(mediaRunner.run(problems => Logger.root.error(s"a media job failed: ${problems.toString}")))
@@ -1507,8 +1513,37 @@ final class Composition(
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
   lazy val managerKinds: Vector[ManagerKindDefinition] = libraryManagerKinds ++ researchManagerKinds
   lazy val libraryManagerKinds: Vector[ManagerKindDefinition] =
-    val ports = LibraryKindPorts(sources, articles, subjects, runStorage.map(_.runs), managerStore, recheckSchedule)
+    val ports = libraryKindPorts(watchBacklog)
     LibraryKinds(ports, ports, ports, RunOptionsParser).kinds(watchSettings.map(Live.fixed))
+  private def libraryKindPorts(parking: Option[WatchBacklog]): LibraryKindPorts =
+    LibraryKindPorts(sources, articles, subjects, runStorage.map(_.runs), managerStore, recheckSchedule, parking)
+  lazy val watchBacklog: Option[WatchBacklog] = (managerStore, backlogSettings) match
+    case (Some(store), Some(settings)) =>
+      Some(
+        WatchBacklog(
+          store,
+          sources,
+          worklist,
+          goalRecords,
+          queues,
+          OaWorkDocument,
+          libraryKindPorts(None),
+          Live.fixed(settings),
+          clock
+        )
+      )
+    case _ => None
+  lazy val backlogDrains: BacklogDrains = BacklogDrains()
+  private def backlogWork(backlog: WatchBacklog): BacklogDrains.Drains^ =
+    BacklogDrains.Drains(
+      backlog,
+      BacklogLegal(sources, discovery, fetching, ingestQueue),
+      authorizer,
+      clock,
+      new BacklogDrains.Failures:
+        def failed(problems: Problems): Unit =
+          Logger.root.error(s"ingest backlog: the drain failed: ${problems.toString}")
+    )
   lazy val researchManagerKinds: Vector[ManagerKindDefinition] = (runStorage, researchManagers) match
     case (Some(storage), Some(settings)) =>
       ResearchWorkflowsWiring.managerKinds(
@@ -1617,7 +1652,8 @@ final class Composition(
           case Some(autopilot) =>
             Housekeeper(
               autopilot,
-              agentRegistry.contributions.housework ++ housekeeping.entries ++ autopilotWork,
+              agentRegistry.contributions.housework ++ housekeeping.entries ++ autopilotWork ++
+                watchBacklog.map(_ => backlogDrains).toVector,
               busy,
               clock
             )
@@ -2107,6 +2143,7 @@ final class Composition(
           choice.selection,
           promptSource,
           ManagerIngests(managerStore),
+          watchBacklog,
           clock
         ).program
       )

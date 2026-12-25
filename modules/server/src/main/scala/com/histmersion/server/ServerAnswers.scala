@@ -65,7 +65,7 @@ import domain.library.citations.Edge
 import domain.library.collections.{Collection, CollectionWording}
 import domain.library.formatting.{Format, FormatWording}
 import domain.library.ingest.{Controllers as IngestControllers, Ingest, Originals, Wording as IngestWording}
-import domain.library.managers.{EnrichKind, WatchKind}
+import domain.library.managers.{EnrichKind, WatchBacklog, WatchKind}
 import domain.library.notes.{NotePublication, SourceNote}
 import domain.library.search.Histogram
 import domain.library.sources.{Deletion, Passages, Patch, Rename, Source}
@@ -268,6 +268,12 @@ final class ServerAnswers extends Answers:
         WireProblem.Group("managers"),
         WireProblem.Case("Unwatched"),
         ServerAnswers.text(s"'${target.shown}' is neither a goal nor a DOI")
+      )
+    case WatchBacklog.Refused.NoWatcher =>
+      ServerAnswers.entry(
+        WireProblem.Group("managers"),
+        WireProblem.Case("NoWatcher"),
+        ServerAnswers.text("only a watcher's sweep parks a work in the ingest backlog")
       )
     case refused: HintEffect.Refused           => ManagerAnswers.hint(refused)
     case refused: HintBook.Refused             => ManagerAnswers.book(refused)
