@@ -8,7 +8,7 @@ import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.acquisition.Recheck
 import domain.library.findings.Finding
-import domain.library.managers.{EnrichKind, IngestBacklog, WatchKind}
+import domain.library.managers.{EnrichKind, IngestBacklog, WatchBacklog, WatchKind}
 import domain.library.sources.SourceService
 import domain.library.workflows.{AutoEnrich, EnrichSource}
 import domain.research.articles.{ArticleService, CritiqueService, Slug}
@@ -27,10 +27,14 @@ final class LibraryKindPorts(
     subjects: SubjectService,
     runs: Option[RunService],
     managers: Option[ManagerService],
-    schedule: Live[Recheck.Schedule]
+    schedule: Live[Recheck.Schedule],
+    parking: Option[WatchBacklog]
 ) extends EnrichKind.Sources,
       WatchKind.Goals,
       WatchKind.Ingests:
+  def backlog(manager: Manager.Id): Either[Problems, Option[WatchKind.Waiting]] =
+    parking.fold[Either[Problems, Option[WatchKind.Waiting]]](Right(None))(_.waiting(manager).map(Some(_)))
+
   def today(manager: Manager.Id, now: Manager.Time): Either[Problems, IngestBacklog.Count] =
     managers.fold[Either[Problems, IngestBacklog.Count]](Right(IngestBacklog.Count.none))(service =>
       LibraryKindPorts.ingested(service, manager, Manager.Time.dayStart(now), None, Vector.empty)

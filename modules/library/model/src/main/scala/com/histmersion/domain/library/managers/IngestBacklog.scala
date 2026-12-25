@@ -2,6 +2,11 @@ package com.histmersion
 package domain.library.managers
 
 import domain.automation.managers.Manager
+import domain.automation.subjects.Goal
+import domain.kernel.problem.Problems
+import domain.kernel.time.Year
+import domain.library.Citekey
+import domain.library.acquisition.{Work, Worklist}
 import domain.library.verified.backlog.BacklogCaps
 import kernel.Newtype
 
@@ -19,6 +24,41 @@ object IngestBacklog:
     def counting[A](values: Vector[A]): Count = carry(values.size)
     private[managers] def counted(count: Count): BigInt = BigInt(unwrap(count))
     private[managers] def of(count: BigInt): Count = carry(count.max(BigInt(0)).min(BigInt(Int.MaxValue)).toInt)
+
+  type Why = Why.T
+  object Why extends Newtype[String, Pure]
+
+  type FoundBy = FoundBy.T
+  object FoundBy extends Newtype[String, Pure]
+
+  final case class Parked(
+      doi: Work.Doi,
+      title: Work.Title,
+      year: Option[Year],
+      authors: Vector[Work.Author],
+      venue: Option[Work.Venue],
+      goals: Vector[Goal.Slug],
+      why: Why,
+      foundBy: Option[FoundBy],
+      acquireText: Option[Worklist.Text]
+  ) derives CanEqual
+
+  final case class Settings(
+      drainPerTick: Count,
+      autoIngestPerDay: Manager.Config.Count,
+      retries: Manager.Retries
+  ) derives CanEqual
+
+  trait States:
+    def read(state: Manager.Item.State): Either[Problems, Parked]
+    def written(state: Manager.Item.State, parked: Parked): Manager.Item.State
+
+  enum Drained derives CanEqual:
+    case Ingested(citekey: Citekey)
+    case Known(citekey: Citekey)
+    case Queued(item: Worklist.Id)
+    case Retried
+    case Lost
 
   final case class Entry(
       id: Manager.Item.Id,

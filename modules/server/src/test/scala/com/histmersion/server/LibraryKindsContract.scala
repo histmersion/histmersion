@@ -192,6 +192,7 @@ object LibraryKindsContract:
     def today(manager: Manager.Id, now: Manager.Time): Either[Problems, IngestBacklog.Count] =
       Right(IngestBacklog.Count(1))
     def sharedLeft(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]] = Right(None)
+    def backlog(manager: Manager.Id): Either[Problems, Option[WatchKind.Waiting]] = Right(None)
     def current(citekey: Citekey): Either[Problems, Option[Citekey]] = Right(
       Option.when(citekey != Citekey("zq2003_gone"))(citekey)
     )

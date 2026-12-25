@@ -87,6 +87,7 @@ object Manager:
     def dayStart(time: Time): Time = carry(unwrap(time).truncatedTo(ChronoUnit.DAYS))
     def after(time: Time, delay: Duration): Time = carry(unwrap(time).plus(delay))
     private[automation] def due(time: Time, now: Time): Boolean = !unwrap(time).isAfter(unwrap(now))
+    private[managers] def written(time: Time): String = unwrap(time).toString
     given Ordering[Time] = Ordering.by[Time, Instant](unwrap)
 
   final case class Event(
@@ -665,6 +666,7 @@ object Manager:
     object Hold:
       type Until = Until.T
       object Until extends Newtype[String, Pure]:
+        def at(time: Time): Until = carry(Time.written(time))
         private[automation] def passed(until: Until, now: Time): Boolean =
           instant(until).exists(at => Time.due(time = Time.stamped(at), now = now))
 

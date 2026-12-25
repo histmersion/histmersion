@@ -16,7 +16,20 @@ final class WatchAllowanceSuite extends FunSuite:
       config: Manager.Config,
       today: IngestBacklog.Count,
       shared: Option[IngestBacklog.Count]
-  ): RunOptions = WatchKind.ingesting(config, settings, today, shared)
+  ): RunOptions = WatchKind.ingesting(config, settings, today, shared, None)
+
+  test("S13: with the backlog wired, a sweep parks its picks and leaves the backlog its share of the allowance"):
+    val waiting = WatchKind.Waiting(own = IngestBacklog.Count(2), all = IngestBacklog.Count(2))
+    val parked = WatchKind.ingesting(optedIn, settings, IngestBacklog.Count(0), None, Some(waiting))
+    assertEquals(parked.oaBacklog, Some(RunOptions.Switch.On))
+    assertEquals(parked.autoIngest, Some(RunOptions.Count(3)))
+    val full = WatchKind.Waiting(own = IngestBacklog.Count(9), all = IngestBacklog.Count(9))
+    val none = WatchKind.ingesting(optedIn, settings, IngestBacklog.Count(0), None, Some(full))
+    assertEquals((none.oaBacklog, none.autoIngest), (Some(RunOptions.Switch.On), None))
+    assertEquals(
+      WatchKind.ingesting(Manager.Config.empty, settings, IngestBacklog.Count(0), None, Some(waiting)),
+      RunOptions.none
+    )
 
   test("H3: an opted-in watcher's sweep may ingest what is left of its day: the cap less the day's ingests"):
     assertEquals(allowed(optedIn, IngestBacklog.Count(0), None).autoIngest, Some(RunOptions.Count(5)))
