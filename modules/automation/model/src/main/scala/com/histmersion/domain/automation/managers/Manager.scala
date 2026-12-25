@@ -58,6 +58,22 @@ object Manager:
   type PauseRuns = PauseRuns.T
   object PauseRuns extends Newtype[Boolean, Pure]
 
+  final case class Pace(manager: Id, open: Pace.Count, done: Pace.Count, last: Option[Time]) derives CanEqual
+
+  object Pace:
+    type Count = Count.T
+    object Count extends Newtype[Int, Pure]:
+      def none: Count = Count(0)
+      def of(found: Iterable[?]): Count = carry(found.size)
+      def total(counts: Vector[Count]): Count = carry(counts.map(unwrap).sum)
+      private[automation] def number(count: Count): Int = unwrap(count)
+
+    def of(manager: Id, items: Vector[Item], since: Time): Pace =
+      val open = items.filter(item => !Item.Status.settled(item.status))
+      val done = items.filter(item => item.status == Item.Status.Done && !Time.due(time = item.updated, now = since))
+      val moving = items.filter(item => item.status == Item.Status.Done || item.status == Item.Status.Active)
+      Pace(manager, open = Count.of(open), done = Count.of(done), last = moving.map(_.updated).maxOption)
+
   type StatusLine = StatusLine.T
   object StatusLine extends Newtype[String, Pure]
 

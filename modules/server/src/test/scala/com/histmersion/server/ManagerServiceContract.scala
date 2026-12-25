@@ -242,6 +242,36 @@ abstract class ManagerServiceContract extends FunSuite:
       assertEquals(ok(managers.live(Manager.Id("review"), Some(item.id))).map(_.id), Vector(scoped.id))
     }
 
+  test("a manager's pace counts its open items and the done ones settled after the window began, per manager"):
+    withService { (managers, _) =>
+      val _ = ok(managers.create(review))
+      val done = ok(managers.add(added("a", priority = 0, None)))
+      val _ = ok(managers.add(added("b", priority = 0, None)))
+      val active = ok(
+        managers.transition(
+          done.id,
+          Manager.Item.Status.Pending,
+          Manager.Item.Change.of(done).modify(_.status).setTo(Manager.Item.Status.Active),
+          Manager.Item.Status.Move.Proceed
+        )
+      )
+      val settled = ok(
+        managers.transition(
+          active.id,
+          Manager.Item.Status.Active,
+          Manager.Item.Change.of(active).modify(_.status).setTo(Manager.Item.Status.Done),
+          Manager.Item.Status.Move.Proceed
+        )
+      )
+      val before = ok(managers.pace(Timed.at("2000-01-01T00:00:00Z")))
+      assertEquals(
+        before.map(found => (found.manager, found.open, found.done, found.last)),
+        Vector((Manager.Id("review"), Manager.Pace.Count(1), Manager.Pace.Count(1), Some(settled.updated)))
+      )
+      val after = ok(managers.pace(settled.updated))
+      assertEquals(after.map(found => (found.open, found.done)), Vector((Manager.Pace.Count(1), Manager.Pace.Count(0))))
+    }
+
   test("deleting a manager removes its items, hints and events"):
     withService { (managers, _) =>
       val _ = ok(managers.create(review))

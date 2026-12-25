@@ -23,7 +23,8 @@ final case class AutopilotInfo(
     cadences: Vector[AutopilotInfo.Cadence],
     decisions: Vector[AutopilotInfo.Decisions],
     goalPlans: AutopilotInfo.Text,
-    digestHour: AutopilotInfo.Count
+    digestHour: AutopilotInfo.Count,
+    goals: Vector[AutopilotInfo.GoalProgress]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
@@ -51,6 +52,34 @@ object AutopilotInfo:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
+  @encodedName("AutopilotManagerBrief")
+  final case class ManagerBrief(id: Text, kind: Text, state: Text) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  @encodedName("AutopilotGoalProgress")
+  final case class GoalProgress(
+      slug: Text,
+      title: Text,
+      stage: Text,
+      parent: Option[Text],
+      managers: Vector[ManagerBrief],
+      sources: Count,
+      articles: Count,
+      openApprovals: Count,
+      lastActivity: Option[At],
+      doneLastWeek: Count,
+      open: Count,
+      etaDays: Option[Count]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  private def goalLine(goal: GoalProgress): String =
+    s"- ${goal.slug.shown} (${goal.stage.shown}): ${goal.sources.shown} source(s), ${goal.articles.shown} article(s), " +
+      s"${goal.openApprovals.shown} open approval(s); pace ${goal.doneLastWeek.shown} done in 7 days, " +
+      s"${goal.open.shown} open, ETA ${goal.etaDays.fold("unknown")(days => s"${days.shown} day(s)")}" +
+      goal.lastActivity.fold("")(at => s"; last activity ${at.shown}") +
+      (if goal.managers.isEmpty then ""
+       else s"; managers ${goal.managers.map(found => s"${found.id.shown} ${found.state.shown}").mkString(", ")}")
+
   @encodedName("AutopilotMode")
   final case class Choice(mode: Mode, by: Option[Text]) derives KindlingsJsonValueCodec, KindlingsSchema
 
@@ -66,5 +95,6 @@ object AutopilotInfo:
         info.decisions.map(found =>
           s"- ${found.kind.shown}: ${found.mode.shown}, ${found.decidedToday.shown} of ${found.capToday.shown} today " +
             s"(${found.perDay.shown} a day), ${found.open.shown} open"
-        ) ++ info.cadences.map(found => s"- ${found.name.shown}: ${found.last.fold("never")(_.shown)}")
+        ) ++ info.cadences.map(found => s"- ${found.name.shown}: ${found.last.fold("never")(_.shown)}") ++
+        Option.when(info.goals.nonEmpty)("goals:").toVector ++ info.goals.map(goalLine)
     )
