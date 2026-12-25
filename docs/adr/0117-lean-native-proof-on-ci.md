@@ -1,4 +1,4 @@
-# 0086. Lean native-image builder settings for CI's proof build only
+# 0117. Lean native-image builder settings for CI's proof build only
 
 - Status: accepted
 - Date: 2026-12-25
