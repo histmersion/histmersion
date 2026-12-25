@@ -60,6 +60,10 @@ def command(path):
     return arguments, index, entries
 
 
+def builder_options(arguments, index):
+    return [a for a in arguments[1:index - 1] if not a.startswith("-H:ConfigurationFileDirectories=")]
+
+
 def packaged_metadata(root, entries):
     expected = {str(path.relative_to(next(p for p in path.parents if p.name == "resources"))): path.read_bytes()
                 for path in metadata(root)}
@@ -188,7 +192,7 @@ def trace(root, exported, output, merge=None):
 def build(exported):
     if os.environ.get("GITHUB_ACTIONS") != "true":
         raise ValueError("native builds run only in the CI native job")
-    arguments, _, entries = command(exported)
+    arguments, index, entries = command(exported)
     receipt = json.loads(exported.with_suffix(".json").read_text())
     configurations = [a.split("=", 1)[1] for a in arguments if a.startswith("-H:ConfigurationFileDirectories=")]
     if receipt["metadata"] is not None and (
@@ -211,6 +215,7 @@ def build(exported):
     binary.with_suffix(".evidence.json").write_text(json.dumps({
         "head": os.environ["HISTMERSION_NATIVE_HEAD"],
         "name": binary.name, "sha256": digest(binary),
+        "builderOptions": builder_options(arguments, index),
         "selfCheck": checked.stdout + checked.stderr,
         "sloth": receipt,
     }, indent=2) + "\n")

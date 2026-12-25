@@ -27,6 +27,11 @@ sbt --client "cli/nativeImageCommand; server/nativeImageCommand"
 
 This writes argument files beside the intended outputs. It does not run native-image.
 
+The CI `native` job sets `HISTMERSION_NATIVE_PROOF=lean`. This adds `--parallelism=2 -J-XX:+UseParallelGC` to the
+written commands, so the proof build fits the runner's memory. `quick` also adds `-Ob`. The relink kit's
+`native-image.args` never carries these options
+({{ repo_file("docs/adr/0086-lean-native-proof-on-ci.md") }}).
+
 CI builds the pinned Sloth assembly, patches copies of the Runtime jars and verifies them with
 {{ repo_file("scripts/bundle/SlothVerify.java") }} before linking. It preserves classpath order
 and source jars. The cache key includes the input jar, Sloth, verifier and ordered hierarchy

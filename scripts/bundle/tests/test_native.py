@@ -226,6 +226,8 @@ public class Sloth {
 
     def test_build_records_fake_binary_identity_and_requires_self_check_success(self):
         self.setup_prepare()
+        self.exported.write_text(self.exported.read_text().replace(
+            "\n--no-fallback\n", "\n--no-fallback\n-J-Xmx12g\n--parallelism=2\n-J-XX:+UseParallelGC\n"))
         prepared = self.prepare()
         binary = self.root / "fake-binary"
         binary.write_bytes(b"fixture bytes, not a native image")
@@ -240,10 +242,18 @@ public class Sloth {
             evidence = json.loads(binary.with_suffix(".evidence.json").read_text())
             self.assertEqual(evidence["head"], "fixture-head")
             self.assertEqual(evidence["sha256"], NATIVE.digest(binary))
+            self.assertEqual(evidence["builderOptions"],
+                             ["--no-fallback", "-J-Xmx12g", "--parallelism=2", "-J-XX:+UseParallelGC"])
             checked.stdout = "self-check did not finish"
             with patch.object(NATIVE.subprocess, "run", return_value=checked), contextlib.redirect_stdout(io.StringIO()):
                 with self.assertRaisesRegex(ValueError, "did not complete"):
                     NATIVE.build(prepared)
+
+    def test_builder_options_are_the_flags_before_the_classpath_without_checkout_paths(self):
+        arguments = ["/graalvm/bin/native-image", "-H:ConfigurationFileDirectories=/checkout/target/traces",
+                     "--no-fallback", "--parallelism=2", "-cp", "/checkout/a.jar", "-o", "/checkout/app", "Main"]
+        self.assertEqual(NATIVE.builder_options(arguments, arguments.index("-cp") + 1),
+                         ["--no-fallback", "--parallelism=2"])
 
     def test_tracing_uses_the_pinned_runtime_jars_and_one_consolidated_output(self):
         self.setup_prepare()

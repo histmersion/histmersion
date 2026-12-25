@@ -15,8 +15,27 @@ object NativeImage {
   private val nativeImageArguments =
     taskKey[Seq[String]]("M-NATIVE: the native-image command line for the part")
   val nativeImageOptions = settingKey[Seq[String]]("Shared native-image flags for images and the portable kit")
+  val nativeImageProofOptions = settingKey[Seq[String]](
+    "M-NATIVE: CI proof-only native-image flags chosen by HISTMERSION_NATIVE_PROOF, never in the portable kit"
+  )
 
   val helloWord: String = "hello from the capture-checked native"
+
+  val proofVariable: String = "HISTMERSION_NATIVE_PROOF"
+  val leanProofOptions: Seq[String] = Seq("--parallelism=2", "-J-XX:+UseParallelGC")
+  val quickProofOptions: Seq[String] = leanProofOptions :+ "-Ob"
+  val proofModes: Map[String, Seq[String]] = Map("lean" -> leanProofOptions, "quick" -> quickProofOptions)
+
+  def proofOptions(environment: Map[String, String]): Seq[String] =
+    environment.get(proofVariable).map(_.trim).filter(_.nonEmpty) match {
+      case None       => Seq.empty
+      case Some(mode) =>
+        val known = proofModes.keys.toSeq.sorted.mkString(", ")
+        proofModes.getOrElse(
+          mode,
+          sys.error(s"[M-NATIVE] $proofVariable=$mode is no proof mode; expected one of $known")
+        )
+    }
 
   private def binary(base: File, name: String): File = base / "target" / "native" / name
 
@@ -25,6 +44,7 @@ object NativeImage {
       "--no-fallback",
       "-J-Xmx12g"
     ),
+    nativeImageProofOptions := proofOptions(sys.env),
     nativeImageArguments := Def.uncached {
       val converter = fileConverter.value
       val classpath = (Runtime / fullClasspathAsJars).value
@@ -36,7 +56,7 @@ object NativeImage {
         sys.error(s"[M-NATIVE] no native-image beside the active JDK ($home): activate the pinned GraalVM")
       val out = binary((ThisBuild / baseDirectory).value, name)
       IO.createDirectory(out.getParentFile)
-      Seq(tool.getAbsolutePath) ++ nativeImageOptions.value ++ Seq(
+      Seq(tool.getAbsolutePath) ++ nativeImageOptions.value ++ nativeImageProofOptions.value ++ Seq(
         "-cp",
         classpath,
         "-o",

@@ -66,6 +66,13 @@ class RelinkKitTest(unittest.TestCase):
             for name in ("classpath", "inputs", "repositories"):
                 self.assertEqual((library / name).read_bytes(), b"")
 
+    def test_native_image_args_keep_full_settings_without_ci_proof_options(self):
+        arguments = (self.kit / "native-image.args").read_text().splitlines()
+        self.assertIn("--no-fallback", arguments)
+        self.assertTrue(any(a.startswith("-J-Xmx") for a in arguments), arguments)
+        for proof_only in ("--parallelism", "-Ob", "-J-XX:+UseParallelGC"):
+            self.assertFalse(any(a.startswith(proof_only) for a in arguments), arguments)
+
     def test_metadata_agrees_and_has_no_checkout_or_absolute_paths(self):
         self.assertEqual((self.kit / "graalvm-version").read_text().strip(), self.manifest["graalvmVersion"])
         self.assertEqual((self.kit / "main-class").read_text().strip(), self.manifest["mainClass"])
