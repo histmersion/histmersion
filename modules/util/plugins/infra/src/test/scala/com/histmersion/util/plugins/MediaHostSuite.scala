@@ -73,7 +73,7 @@ final class MediaHostSuite extends FunSuite:
     assertEquals(set.media, Vector.empty)
 
   test("targeted reload keeps old generations callable and disabled generations withdraw contributions"):
-    val (guard, plugins) = host
+    val (_, plugins) = host
     val first = plugins.generation(
       found(),
       configuration(enabled = true, granted = true),
@@ -93,9 +93,10 @@ final class MediaHostSuite extends FunSuite:
       carried,
       PluginSet.Rebuild.Only(Set(id))
     )
-    assertEquals(guard.media(first.media.head).describe.map(_.title.plain), Right("first"))
-    assertEquals(guard.media(rebuilt.media.head).describe.map(_.title.plain), Right("second"))
-    assertEquals(guard.media(first.media.head).search(place, client).map(_.size), Right(2))
+    val calls = Guarded(Duration.ofSeconds(5), clock, ProviderCalled.Journal.none)
+    assertEquals(calls.media(first.media.head).describe.map(_.title.plain), Right("first"))
+    assertEquals(calls.media(rebuilt.media.head).describe.map(_.title.plain), Right("second"))
+    assertEquals(calls.media(first.media.head).search(place, client).map(_.size), Right(2))
     assertEquals(
       plugins
         .generation(found(), configuration(enabled = false, granted = true), rebuilt, PluginSet.Rebuild.Only(Set(id)))
