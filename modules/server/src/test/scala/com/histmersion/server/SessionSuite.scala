@@ -27,7 +27,12 @@ final class SessionSuite extends FunSuite:
   private val lifetime = SessionKey.Lifetime(24L)
 
   private def keyAt(secret: String, at: Instant): SessionKey =
-    SessionKey(SessionKey.Material.of(secret), () => SessionKey.Material.of("a nonce"), Clock.fixed(at, UTC), lifetime)
+    new SessionKey(
+      SessionKey.Material.of(secret),
+      () => SessionKey.Material.of("a nonce"),
+      Clock.fixed(at, UTC),
+      lifetime
+    )
 
   private val issuedAt = Instant.parse("2026-12-23T10:00:00Z")
 

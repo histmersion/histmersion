@@ -56,14 +56,14 @@ final class ServerPolicySuite extends FunSuite:
     val public = authorizer.permissions(Principal.Anonymous)
     assertEquals(
       composition.requirements.callable(public).map(_.shown).sorted,
-      Vector("commands", "config", "data_credits", "health", "session", "version")
+      Vector("basemap", "basemap_tile", "commands", "config", "data_credits", "health", "session", "version")
     )
 
   test("the assistant's key holds every permission of the owner's but settings.admin"):
     val policy = authorizer
     assertEquals(
       policy.permitted(Principal.Delegated),
-      policy.permitted(Principal.Local).filterNot(_ == Grant.SettingsAdmin)
+      policy.permitted(Principal.Local).filterNot(Vector[Grant[?]](Grant.SettingsAdmin).contains)
     )
     assert(policy.permitted(Principal.Local).contains(Grant.SettingsAdmin))
 
