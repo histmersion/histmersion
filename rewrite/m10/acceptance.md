@@ -19,7 +19,7 @@ and required CI; browser-only evidence waits for S2 (owner Q1).
 | **S7** | Settings and Setup | built on `m10-s7` (§11); plugin discovery, browser replay and budgets notYet | every setting's control, draft/save/restart; wizard jobs; scratch settings file only |
 | **S8** | research goals and lists | built on `m10-s8` for available operations (§12); browser replay notYet (S2); schedules wait for M9 S11 | goals tree and page, backlog/acquire lists; schedules after M9 S11 |
 | **S9** | activity and item pages | built on `m10-s9` for the available operations (§13); browser replay and dependent operations notYet | polled structured log and worklog, job page, place/event/job pages; runs/managers after M9 S7/S11; jobs/counters after M9 S2, seen after M2 |
-| **S10** | research overview, state, decisions, models | notYet; waits on M9 S6–S12 | each view against its M9 operations |
+| **S10** | research overview, state, decisions, models | built on `m10-s10` over the M9 stack (§17), with S9's run/manager pages and goal schedules; jobs lists, counters and seen marks notYet (not on this base); replay and budgets notYet | each view against its M9 operations |
 | **S11** | phone and tablet layouts | built on `m10-s11` (§14); its own browser suite passes on the fixture; replays at 390 and 820 px and the live-density gesture budget notYet (S12) | layouts and gestures at 390 and 820 px widths |
 | **S12** | closure and equivalence | part built on `m10-s12` (§16): unreachable state, page script with the text width setting and the marks, themes from tokens, every browser suite green; replay equivalence (0 of 69 fixture scenarios match), live-density budgets and docs screenshots notYet | every row of §3 met; every S0 scenario replayed; budgets at live density; docs screenshots |
 
@@ -79,13 +79,13 @@ test passed in that run.
 |---|---|---|
 | `/explore` — the map × timeline | S3, S5 | map and timeline joined (§6, §9); browser replay pending |
 | `/library/{section}` (Sources, Articles, Upload, Doi, Merge) | S6 | implemented; replay pending (§10) |
-| `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | Goals, Backlog and Acquire built (§12); rest and browser replay notYet |
+| `/research/{section}` (Overview, State, Decisions, Goals, Activity, Backlog, Acquire, Models) | S8, S9, S10 | Goals, Backlog and Acquire built (§12); Overview, State, Decisions, Models built (§17); browser replay notYet |
 | `/research/activity/{tab}` (Everything … Worklog) | S8 (Worklog), S9 (rest) | structured log, Problems and Worklog implemented (§12, §13); merged feed, job/run lists and browser replay notYet |
 | `/research/goals/{slug}` | S8 | built (§12); browser replay notYet |
 | `/settings/{section}` (General … About) | S7 | built (§11); browser replay notYet |
 | `/setup` | S7 | built (§11); browser replay notYet |
 | `/source/{citekey}` and `/article/{slug}` | S12 | partly (pages served: M3 S9, M5); page script for search-term marking notYet |
-| `/place/{id}`, `/event/{id}`, `/run/{id}`, `/manager/{id}`, `/job/{id}` | S9 | place/event/job shell routes and details implemented (§13); run/manager notYet (M9 S7/S11) |
+| `/place/{id}`, `/event/{id}`, `/run/{id}`, `/manager/{id}`, `/job/{id}` | S9 | place/event/job shell routes and details implemented (§13); run/manager pages and shell routes built (§17) |
 | the hash carries open windows and filters (`UiState`) | S1 (windows), S5 (filters) | built (S1 windows, S5 filter and results tab); browser replay notYet |
 
 ### 3.2 Windows
@@ -93,10 +93,10 @@ test passed in that run.
 | row | slice | state |
 |---|---|---|
 | `source:{ck}` · `article:{slug}` · `graph:{ck}` · `edit:{ck}` | S1 (keys), S6 (content) | keys: S1; contents: S6; replay pending |
-| `jobs` · `upload` · `acquire` · `tasks` · `log` | S1 (keys), S6, S8, S9 | keys: S1; upload contents: S6 (§10); acquire/tasks/log contents: S8 (§12); jobs notYet |
-| `key` · `about` · `runs` · `run:{id}` · `models` | S1 (keys, About), S10 | keys but `run:{id}`: S1 (no run id on the wire before M9 S7) |
-| `approvals` · `goals` · `goal:{slug}` · `merge` | S1 (keys), S6, S8, S10 | keys: S1; merge contents: S6 (§10); goals/goal contents: S8 (§12); approvals notYet |
-| `managers` · `manager:{id}` | S1 (`managers`), S10 | `manager:{id}` waits on M9 S11's id |
+| `jobs` · `upload` · `acquire` · `tasks` · `log` | S1 (keys), S6, S8, S9 | keys: S1; upload contents: S6 (§10); acquire/tasks/log contents: S8 (§12); jobs notYet (no jobs list on the M9 base, PR #740) |
+| `key` · `about` · `runs` · `run:{id}` · `models` | S1 (keys, About), S10 | keys: S1, `run:{id}` §17; runs, run and models contents built (§17) |
+| `approvals` · `goals` · `goal:{slug}` · `merge` | S1 (keys), S6, S8, S10 | keys: S1; merge contents: S6 (§10); goals/goal contents: S8 (§12); approvals contents built (§17) |
+| `managers` · `manager:{id}` | S1 (`managers`), S10 | both keys and contents built (§17) |
 | move, resize, minimise to a task bar (bug #96), restored from the hash | S1 | built (§5); browser replay notYet |
 
 ### 3.3 Explore
@@ -120,9 +120,9 @@ test passed in that run.
 |---|---|---|
 | Library › Sources table, Articles, Upload, DOI, Merge | S6 | implemented; replay and budgets pending (§10) |
 | My library: bookmarks, notes, read marks, saved views, item menus | S6 | implemented; replay and budgets pending (§10) |
-| Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | Goals, Backlog and Acquire built (§12); schedules, S10 and browser replay notYet |
-| Activity tabs; run page; job page | S9 (runs after M9 S7) | structured log, Problems, Worklog and job page implemented (§13); merged activity/jobs/runs notYet |
-| counters and seen marks | S9 (counters after M9 S2, seen after M2) | notYet |
+| Research › Overview, State, Decisions, Goals, Backlog, Acquire, Models | S8 (Goals, Backlog, Acquire), S10 (rest) | Goals, Backlog and Acquire built (§12); schedules and S10 built (§17); browser replay notYet |
+| Activity tabs; run page; job page | S9 (runs after M9 S7) | structured log, Problems, Worklog and job page implemented (§13); run tabs and run page built (§17); merged activity and jobs notYet |
+| counters and seen marks | S9 (counters after M9 S2, seen after M2) | notYet (no operation on the M9 base); the pills poll their own reads (§17) |
 
 ### 3.5 Settings and setup
 
@@ -927,3 +927,41 @@ frozen answers (request shapes, addresses master settled on, the accessibility t
 
 No frozen answer or snapshot was re-recorded; the only database touched was the replay's own scratch
 `histmersion_browser_replay_test`, which the suite drops; no native build ran.
+
+## 17. S10: the automation surfaces (branch `m10-s10`, on the M9 stack with `m10-app-wide`, 2026-12-25)
+
+Built on `origin/m9-stack` (`9a1bc05c04`) with `origin/m10-app-wide` merged, in `web.automation` behind one facade
+(`Automation`) the shell, Activity and the goal page call:
+
+- Research › Overview (`OverviewView`), State (`SchedulerView`), Decisions (`DecisionsView`) and Models
+  (`ModelsView`), each against its M9 operations (autopilot, scheduler and focus, approvals and digest, models and
+  quota, managers, goals); writes take `Allowed[research.write]` or `Allowed[settings.write]`, readers see none.
+- `/run/{id}` (`RunPage`) and `/manager/{id}` (`ManagerPage`): new `Route` cases, served by the server's `WebPage`
+  like `/job/{id}`; the windows `runs`, `run:{id}`, `models`, `approvals`, `managers`, `manager:{id}` (new
+  `WindowKey.Run` and `WindowKey.Manager`).
+- Activity's Running now, Agent work, Your actions and Every agent run over `RunOperations.ListRuns` (`RunsView`),
+  with `runStatus` and `runPipeline` in the shared hash (`RunSelection`); goal schedules (`GoalSchedules`); the top
+  bar's agents and decisions pills (`TopPills`).
+- Polling uses `/api/config`'s `countersPollSeconds` (pills, managers, State) and `jobPollMs` (runs, a live run, a
+  busy manager), and stops when the view unmounts or the item settles; lists keep rows keyed by id and page with
+  the server's cursor.
+
+NotYet: the background jobs tabs and window (no jobs list on this base: `JobsOperations.Page` is PR #740), UI
+counters and seen marks (no operation on this base), the merged activity feed, master's per-item open-work history
+on State (no M9 operation; the scheduler's view replaces it — a migration §6 row to add), and the smaller controls
+listed per item in [missing-features.md](missing-features.md) (1–16).
+
+Verification (JDK 25.0.5, sbt server at 4 GB):
+
+| check | result |
+|---|---|
+| `web/compile` (E-STYLESHEET, E-FORMAT, E-ARG, E-INIT, capture and separation checking) | passed |
+| `web/testOnly *`, `web-kernel/testOnly *`, `boundary-dom/testOnly *` | 72 suites, 435 tests, 0 failed; S10 adds `AutomationLawSuite` (13, generated laws at 300 cases) and `AutomationViewSuite` (9) |
+| `server/compile` | passed (no server test source compiled) |
+| `web/fastLinkJS` + `node --test 'modules/web/test/**/*.test.mjs'` (Playwright 1.64.1, chromium 1248) | 56 tests: 45 passed, 11 skipped (budgets without `HISTMERSION_BUDGETS_SERVER_URL`, the replay without `HISTMERSION_TEST_DB_URL`), 0 failed; `automation.test.mjs` adds 2 |
+| `web/fullLinkJS` | not run to completion: the linker ran out of the 4 GB heap; the browser suites ran on `fastLinkJS` |
+| `scripts/enforcement/format-check.sh`; `ImportConventions.scala --check` on 29 changed files | passed; 0 require changes |
+
+The runs window's state filter updates the hash and asks the server within the click's own task (measured in the
+browser suite, under 100 ms); live-density budgets were not measured (no restored copy). No frozen answer was
+re-recorded; `WindowKeySuite` now expects `manager:<id>` to open a window, since M9 S11 brought the id.
