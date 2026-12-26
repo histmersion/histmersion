@@ -293,6 +293,85 @@ trait CompileWorkflowContract extends FunSuite:
       assertEquals(evidence.used, Vector(Citekey("zq2019_tin"), Citekey("zq2020_wreck")))
     }
 
+  test(
+    "L2: a compile run waiting on master's open publish approval, approved on next, writes once and chains a review"
+  ):
+    resumedFromMaster(MasterWaitingRuns.Stop.Open)
+
+  test("L2: a compile run waiting on master's open publish approval, rejected on next, writes nothing"):
+    resumedFromMaster(MasterWaitingRuns.Stop.Open, ApprovalService.Decision.Reject)
+
+  test("L2: a compile run master approved and re-queued writes on next once"):
+    resumedFromMaster(MasterWaitingRuns.Stop.Woken(ApprovalService.Decision.Approve, ApprovalService.Note("publish")))
+
+  private def resumedFromMaster(
+      stop: MasterWaitingRuns.Stop,
+      onNext: ApprovalService.Decision = ApprovalService.Decision.Approve
+  ): Unit =
+    withWorld { world =>
+      seed(world)
+      val rig = Rig(world, Scripted())
+      val left = rig.waitingByMaster(stop)
+      val opened = value(world.approvals.snapshot) match
+        case Vector(only) => only
+        case other        => fail(s"master's one approval, not ${other.size}")
+      assertEquals(opened.proposed.seq, Some(Checkpoint.Seq(7)))
+      assertEquals(opened.proposed.kind, Approval.Kind("article-publish"))
+      val done = stop match
+        case MasterWaitingRuns.Stop.Open =>
+          val _ = value(rig.engine.resumeDue(rig.lease))
+          assertEquals(value(world.storage.runs.found(left.row.id)).state, RunState.Waiting)
+          assertEquals(rig.names(left).size, 6)
+          rig.decided(left, opened.id, onNext)
+        case MasterWaitingRuns.Stop.Decided(_, _) | MasterWaitingRuns.Stop.Woken(_, _) =>
+          val _ = value(rig.engine.resumeDue(rig.lease))
+          rig.resumed(left)
+      assertEquals(done.state, RunState.Done, done.row.observed.toString)
+      assertEquals(rig.asked.get(), Vector.empty)
+      assertEquals(
+        rig.names(left),
+        Vector(
+          "snapshot",
+          "filter",
+          "extract-1",
+          "extract-2",
+          "evidence",
+          "draft",
+          "approve",
+          "write",
+          "review",
+          "close"
+        )
+      )
+      assertEquals(rig.seqs(left), Vector(1, 2, 3, 4, 5, 6, 7, 8, 9, 10))
+      val settled = value(world.approvals.snapshot) match
+        case Vector(only) => only
+        case other        => fail(s"no second approval, not ${other.size}")
+      assertEquals(settled.id, opened.id)
+      val approved = stop.decided(onNext) == ApprovalService.Decision.Approve
+      assertEquals(settled.state, if approved then DecisionState.Approved else DecisionState.Rejected)
+      val children = value(world.storage.runs.listed).filter(_.row.specification.parent.contains(left.row.id))
+      val logged = value(world.queues.listed(QueueItem.List.Log)).map(_.text.shown)
+      if approved then
+        val article = value(world.articles.load(slug)).getOrElse(fail("the article is written"))
+        assert(article.body.shown.contains("Tin reached the Aegean by sea [[zq2019_tin]]"), article.body.shown)
+        assertEquals(children.map(_.row.pipeline), Vector(RunJobs.Pipeline("review-article")))
+        val linked =
+          value(world.goals.snapshot).goals.find(_.goal.slug == Goal.Slug("zq-goal")).toVector.flatMap(_.links)
+        assertEquals(linked.map(link => (link.kind, link.ref)), Vector((Goal.Link.Kind.Article, Subject("zq-tin"))))
+        assertEquals(logged.count(_.startsWith("compile-article [[zq-tin]]: compiled a new article")), 1)
+      else
+        assertEquals(value(world.articles.load(slug)), None)
+        assertEquals(children, Vector.empty)
+        assert(logged.exists(_.contains("nothing written — the draft was rejected")), logged.mkString("\n"))
+      val _ = value(rig.engine.resumeDue(rig.lease))
+      assertEquals(rig.names(left).size, 10)
+      assertEquals(
+        value(world.storage.runs.listed).count(_.row.specification.parent.contains(left.row.id)),
+        children.size
+      )
+    }
+
 object CompileWorkflowContract:
   private given Creator = Creator.unrecorded
   def value[A](answer: Either[Problems, A]): A = ResearchWorkflowContract.value(answer)
@@ -427,6 +506,32 @@ object CompileWorkflowContract:
           """"confidence":"high","ratio":1.0}],"notUsed":null}"""
       )
     )
+  )
+
+  private def masterDraft: String =
+    s"""{"slug":"zq-tin","mode":"create","title":"Tin","kind":"concept","text":${json(created)},""" +
+      """"summary":"Where the Aegean's tin came from.","section":null,"cited":["zq2019_tin","zq2020_wreck"],""" +
+      """"notUsed":[],"problems":[],"filter":"search {topics:[zqtin]}","reasons":[]}"""
+
+  def waitingAtApproval: Vector[Seeded] = pausedAfterFirstExtract ++ Vector(
+    Seeded(
+      Checkpoint.Name("extract-2"),
+      output(
+        """{"citekey":"zq2020_wreck","claims":[{"citekey":"zq2020_wreck","claim":"the wreck is of 1300 BCE",""" +
+          """"quote":"The wreck dates to 1300 BCE.","date":"1300 BCE","place":null,"confidence":"medium",""" +
+          """"ratio":1.0}],"notUsed":null}"""
+      )
+    ),
+    Seeded(
+      Checkpoint.Name("evidence"),
+      output(
+        s"""{"filter":"search {topics:[zqtin]}","total":2,"sources":[${fact("zq2019_tin")},${fact(
+            "zq2020_wreck"
+          )}],""" +
+          """"claims":{"zq2019_tin":1,"zq2020_wreck":1},"edges":[],"disputed":[],"notUsed":[]}"""
+      )
+    ),
+    Seeded(Checkpoint.Name("draft"), output(masterDraft))
   )
 
   final case class Scripted(extract: Vector[String] = Vector.empty, draft: Vector[String] = Vector.empty)
@@ -694,6 +799,47 @@ object CompileWorkflowContract:
       value(world.storage.runs.transition(lease, run.row.id, expected = RunState.Paused, to = RunState.Queued))
 
     def resumed(run: RunService.Record): RunService.Record = value(engine.execute(lease, run.row.id))
+
+    def waitingByMaster(stop: MasterWaitingRuns.Stop): RunService.Record =
+      value(
+        world.master.left(
+          world.storage,
+          world.approvals,
+          lease,
+          MasterWaitingRuns.Run(
+            RunService.Request(
+              RunJobs.Pipeline("compile-article"),
+              RunJobs.Target.lift.carried(slug),
+              createParams,
+              RunJobs.Dry.No,
+              specification = RunJobs.Specification.empty
+                .modify(_.version)
+                .setTo(Some(RunJobs.Version(2)))
+                .modify(_.targetKind)
+                .setTo(Some(RunJobs.TargetKind("article")))
+                .modify(_.goal)
+                .setTo(Some(RunJobs.Goal("zq-goal")))
+                .modify(_.origin)
+                .setTo(Some(RunJobs.Origin("manager")))
+            ),
+            waitingAtApproval.zipWithIndex.map { (step, index) =>
+              val model = step.name.shown.startsWith("extract") || step.name.shown == "draft"
+              CurrencyWorkflowContract.Recorded(
+                Checkpoint(Checkpoint.Seq.lift.carried(Count.of(index + 1)), step.name, StepState.Done, step.document),
+                if model then StepAttempt.Kind.Model else StepAttempt.Kind.Code,
+                Option.when(model)(ModelRef.Wire("local:compile-fixture"))
+              )
+            },
+            MasterWaitingRuns.Opened(
+              Checkpoint.Seq(7),
+              Approval.Kind("article-publish"),
+              Subject("zq-tin"),
+              ApprovalService.Payload.lift.carried(Typed.of(masterDraft))
+            ),
+            stop
+          )
+        )
+      )
 
     def names(run: RunService.Record): Vector[String] = done(run).map(_.checkpoint.name.shown)
 

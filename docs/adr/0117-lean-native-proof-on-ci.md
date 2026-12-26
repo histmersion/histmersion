@@ -37,7 +37,10 @@ The owner decided (2026-12-26) that the native proof is built on the owner's 48 
   artifact are gone from CI.
 - The owner's local pre-push queue builds both images, one build at a time on the machine, at full optimisation
   (about 12 GB), for a branch whose changes touch the server, the native metadata, the build or the plugin SPI and
-  host, and runs both binaries' `--self-check` before the branch is pushed. A failure fails the queue item.
+  host, and runs both binaries' `--self-check` before the branch is pushed. A failure fails the queue item. It uses
+  the path the CI job used (`native.py prepare`, `trace`, `prepare --metadata`, `build`); `native.py build` runs
+  only in CI or where `HISTMERSION_NATIVE_HOST=owner-mac` is set, which the owner's queue and nightly job set and a
+  lane does not.
 - A nightly job on the same Mac builds `origin/next`'s images and runs both self-checks.
 - The merge job does not treat a native build as part of next's state: next's state is the `next` workflow's
   result, which no longer holds one.

@@ -94,7 +94,8 @@ final class PostgresCurrencyWorkflowSuite extends CurrencyWorkflowContract, Arti
               database.transactor,
               PostgresGazetteerRepository(),
               Live.fixed(GazetteerService.ToleranceKm(10.0))
-            )
+            ),
+            master = MasterWaitingRuns.Postgres(database.transactor)
           )
         )
       }
