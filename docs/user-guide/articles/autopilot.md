@@ -32,7 +32,10 @@ histmersion agent manager review pause --runs              # stop starting runs,
 A watcher's auto-ingest is opt-in: `agent manager new watch --goal <g> --config auto-ingest=on`. It
 uses the legal acquisition chain only. A find past the day's cap waits in the watcher's **ingest
 backlog** and is ingested on a later day; only a work with **no legal copy** goes to your
-acquisition list.
+acquisition list, with the sources it tried. If your acquisition list holds open-access works a
+watcher's sweep put there, `agent autopilot repair-acquire --body '{"dryRun":true}'` shows what it
+would move into the watchers' backlogs; without `dryRun` it moves them, removes the ones already in
+your library and leaves your own items alone.
 
 ### Steering a manager
 
