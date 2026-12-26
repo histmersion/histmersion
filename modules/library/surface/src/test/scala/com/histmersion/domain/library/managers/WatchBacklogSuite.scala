@@ -161,7 +161,7 @@ final class WatchBacklogSuite extends FunSuite:
     assert(tried.head.outcome match
       case Attempt.Outcome.Failed(_) => true
       case Attempt.Outcome.Closed(_) | Attempt.Outcome.Fetched(_) | Attempt.Outcome.NoCopy |
-          Attempt.Outcome.Legacy(_, _) =>
+          Attempt.Outcome.Legacy(_, _) | Attempt.Outcome.Unreadable(_, _, _) =>
         false)
 
   test("a work the library already holds is settled and linked to the goal, never fetched"):
