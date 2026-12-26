@@ -2,7 +2,7 @@ package com.histmersion
 package util.data.maintenance
 
 import kernel.Newtype
-import util.process.{Argument, ExitCode, Processes, Ran, Tool}
+import util.process.{Argument, ExitCode, Processes, ProcessSession, Ran, Run, Tool}
 import util.storage.{Content, Files, Key, Location, Root}
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -27,6 +27,37 @@ final class RelocationContractSuite extends FunSuite:
       Files.temporary(Location.Install)(work(summon[Files])).fold(problems => fail(problems.toString), identity)
     else work(Files.inMemory(Location.Install))
 
+  test("symbolic links are neither followed nor rewritten, the files they name are rewritten once"):
+    within(mounted = true) { files =>
+      assert(files.write(marker, old).isRight)
+      assert(files.write(Key("lib/libpq.5.dylib"), binary).isRight)
+      assert(files.write(Key("lib/pkgconfig/libpq.pc"), Content.utf8("prefix=old-prefix\n")).isRight)
+      val linker = Tool("ln")
+      val launching =
+        Processes.launching(Map(linker -> Run.Limits(Run.Time(5000L), Run.Output(8192), Run.Grace(1000L))))
+      Vector((Key("lib/libpq.5.dylib"), Key("lib/libpq.dylib")), (Key("lib/pkgconfig"), Key("pkgconfig"))).foreach {
+        (target, link) =>
+          val ran = launching.session(linker) {
+            summon[ProcessSession].run(
+              Vector(Argument("-s"), Argument.lift.carried(files.path(target)), Argument.lift.carried(files.path(link)))
+            )
+          }
+          assertEquals(ran.map(_.exit), Right(ExitCode.Success))
+      }
+      val relocation = StoredRelocation(
+        files,
+        Processes.scripted((_, _) => fail("portable relocation invoked a signer")),
+        signer,
+        Relocation.Mode.Portable
+      )
+      assertEquals(
+        relocation.relocate(),
+        Right(Some(Relocation.Report(Relocation.Files(2), Relocation.Signed(0), Relocation.TooLong(0))))
+      )
+      assert(!files.exists(Key("lib/libpq.dylib")))
+      assert(!files.plain(Key("pkgconfig")))
+    }
+
   Vector(false, true).foreach { mounted =>
     test(s"mounted=$mounted: text and NUL-padded paths relocate without changing adjacent bytes"):
       within(mounted) { files =>
@@ -48,6 +79,49 @@ final class RelocationContractSuite extends FunSuite:
         assertEquals(output.toBytes.last, 7.toByte)
         assert(output.text.contains(relocatedPrefix))
         assert(!output.text.contains(old.text))
+        assertEquals(relocation.relocate(), Right(None))
+      }
+
+    test(s"mounted=$mounted: every nested file that embeds the old prefix is relocated and counted"):
+      within(mounted) { files =>
+        assert(files.write(marker, old).isRight)
+        val untouched = Content.utf8("no prefix here")
+        assert(files.write(Key("bin/pg_config"), binary).isRight)
+        assert(
+          files.write(Key("lib/pkgconfig/libpq.pc"), Content.utf8("prefix=old-prefix\nlibdir=old-prefix/lib\n")).isRight
+        )
+        assert(files.write(Key("lib/postgresql/deep/er/plpgsql.so"), binary).isRight)
+        assert(files.write(Key("share/README"), untouched).isRight)
+        assert(files.write(Key("top.txt"), Content.utf8("old-prefix")).isRight)
+        val signedPaths = AtomicReference(Vector.empty[Argument])
+        val processes = Processes.scripted { (_, arguments) =>
+          val _ = signedPaths.updateAndGet(_ ++ arguments.lastOption)
+          Right(Ran(ExitCode.Success, Content.utf8("signed")))
+        }
+        val relocation = StoredRelocation(files, processes, signer, Relocation.Mode.MacOs)
+        assertEquals(
+          relocation.relocate(),
+          Right(Some(Relocation.Report(Relocation.Files(4), Relocation.Signed(2), Relocation.TooLong(0))))
+        )
+        val relocatedPrefix = files.read(marker).fold(problems => fail(problems.toString), identity).text
+        assertEquals(
+          files.read(Key("lib/pkgconfig/libpq.pc")).map(_.text),
+          Right(s"prefix=$relocatedPrefix\nlibdir=$relocatedPrefix/lib\n")
+        )
+        Vector(Key("bin/pg_config"), Key("lib/postgresql/deep/er/plpgsql.so")).foreach { key =>
+          val output = files.read(key).fold(problems => fail(problems.toString), identity)
+          assertEquals(output.size, binary.size)
+          assert(output.text.contains(relocatedPrefix))
+          assert(!output.text.contains(old.text))
+        }
+        assertEquals(files.read(Key("top.txt")).map(_.text), Right(relocatedPrefix))
+        assert(files.read(Key("share/README")).exists(_.sameAs(untouched)))
+        assertEquals(
+          signedPaths.get().toSet,
+          Set(Key("bin/pg_config"), Key("lib/postgresql/deep/er/plpgsql.so")).map(key =>
+            Argument.lift.carried(files.path(key))
+          )
+        )
         assertEquals(relocation.relocate(), Right(None))
       }
 
