@@ -42,7 +42,9 @@ final class PlanDroppedMigrationSuite extends FunSuite:
 
   private def reapplied(database: Database): Unit =
     val _ = ok(
-      database.transactor.write(Right(sql"DELETE FROM flyway_schema_history WHERE version = '118'".update.written))
+      database.transactor.write(
+        Right(sql"DELETE FROM flyway_schema_history WHERE version IN ('118', '119')".update.written)
+      )
     )
     val _ = ok(database.migrate())
 
