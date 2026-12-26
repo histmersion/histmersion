@@ -1,6 +1,8 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.util.settings.{Access, Forwarding, Setting}
+import util.settings.{Access, Forwarding, Setting}
+
 import munit.FunSuite
 
 final class AccessConfigSuite extends FunSuite:
