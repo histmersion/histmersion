@@ -65,7 +65,8 @@ final class PostgresResearchWorkflowSuite
             ledgers = LedgerService(database.transactor, PostgresLedgerRepository()),
             goals = GoalService(database.transactor, PostgresGoalRepository()),
             goalRecords = GoalRecordService(database.transactor, PostgresGoalRepository(), site),
-            managers = ManagerService(database.transactor, PostgresManagerRepository(), clock)
+            managers = ManagerService(database.transactor, PostgresManagerRepository(), clock),
+            master = MasterWaitingRuns.Postgres(database.transactor)
           )
         )
       }
