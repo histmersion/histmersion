@@ -151,12 +151,13 @@ jobs:
         run: sbt --server -batch -J-Xmx2g cli/assembly
       - name: compile the CLI and the server and write their native-image commands; sbt exits before the builder starts
         env:
-          HISTMERSION_NATIVE_PROOF: lean
+          HISTMERSION_NATIVE_PROOF: quick
         run: |
           sbt --server -batch "cli/nativeImageCommand; server/nativeImageCommand"
           for name in histmersion histmersion-server; do
             grep -Fqx -- --parallelism=2 "target/native/$name.command"
             grep -Fqx -- -J-XX:+UseParallelGC "target/native/$name.command"
+            grep -Fqx -- -Ob "target/native/$name.command"
           done
       - name: patch Runtime jars with Sloth and verify every output before the builder starts
         run: |

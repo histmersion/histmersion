@@ -33,16 +33,17 @@ The owner decided (2026-12-25) that only CI's native proof build gets cheaper se
 - The written native-image command (`nativeImageCommand`, `nativeImage`) is `nativeImageOptions` followed by these
   options. The relink kit still writes `nativeImageOptions` alone, so the kit and the release keep the full
   settings whatever the environment holds.
-- The `native` job sets `HISTMERSION_NATIVE_PROOF=lean` for the step that writes the commands, and checks that both
-  commands carry the options. `native.py build` records the builder's options in each image's evidence file.
+- The `native` job sets `HISTMERSION_NATIVE_PROOF=quick` for the step that writes the commands, and checks that both
+  commands carry the options. It started on `lean`; on 2026-12-26 `lean` still ran out of the 12 GB heap once M9
+  landed (89,432 reachable types), so the job moved to the allowed fallback. `native.py build` records the builder's options in each image's evidence file.
 - `-J-XX:+UseParallelGC` restates the driver's default. It keeps the proof on ParallelGC if a later driver changes
   its default.
 
 ## Consequences
 
-The CI proof build takes longer, because two threads do the work of four. The proof image is still built with full
-optimisation, so it proves the same code the kit links. With `quick`, the proof would no longer use the release's
-optimisation level. Changing the mode is a one-line change in the workflow.
+The CI proof build takes longer, because two threads do the work of four. With `quick`, the proof image is built at
+`-Ob`, not the release's optimisation level: it still proves that the image links and that both binaries' self-checks
+pass, while the kit and the release keep full optimisation. Changing the mode is a one-line change in the workflow.
 
 ## Code
 
