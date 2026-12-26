@@ -1,11 +1,15 @@
-package com.histmersion.util.ocr
+package com.histmersion
+package util.ocr
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.domain.kernel.capability.Io
-import com.histmersion.util.process.{Argument, ExitCode, Processes, Service, Tool}
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.storage.{Directory, Files, Key, Location}
+import domain.kernel.capability.Io
+import domain.kernel.problem.Problems
+import util.process.{Argument, ExitCode, Processes, Service, Tool}
+import util.runtime.{Scope, Shutdown}
+import util.storage.{Directory, Files, Key, Location}
+
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
+
 import scala.caps.SharedCapability
 
 trait ConverterSupervisor extends SharedCapability:
@@ -23,9 +27,10 @@ object ConverterSupervisor:
       probe: Probe,
       report: Reporter,
       healthEvery: Duration,
-      working: Files
+      working: Files,
+      shutdown: Shutdown = Shutdown
   ): ConverterSupervisor =
-    Implementation(processes, launch, logs = logs, probe, report, healthEvery, working = working)
+    Implementation(processes, launch, logs = logs, probe, report, healthEvery, working = working, shutdown)
 
   final private class Implementation(
       processes: Processes,
@@ -34,44 +39,53 @@ object ConverterSupervisor:
       probe: ConverterSupervisor.Probe,
       report: ConverterSupervisor.Reporter,
       healthEvery: Duration,
-      working: Files
+      working: Files,
+      shutdown: Shutdown
   ) extends ConverterSupervisor:
     def start()(using Scope): Unit =
-      val _ = Scope.fork(run())
+      val halted = AtomicBoolean(false)
+      val _ = Scope.fork(shutdown.releasing(halted.set(true))(run(halted)))
       Scope.every(healthEvery)(report.record(ConverterSupervisor.Event.Health(probe.health)))
 
-    private def run()(using Scope): Unit =
+    private def run(halted: AtomicBoolean)(using Scope): Unit =
       var backoff = Duration.ofSeconds(1)
       var running = true
       while running do
-        val started = System.nanoTime()
-        val finished = working
-          .directory(Key.Root) {
-            processes.service(
-              launch,
-              content =>
-                logs
-                  .append(Key("converter.log"), content)
-                  .left
-                  .foreach(problems => report.record(ConverterSupervisor.Event.LogFailed(problems))),
-              summon[Directory]
-            ) {
-              report.record(ConverterSupervisor.Event.Started)
-              summon[Service].await()
+        if halted.get() then
+          report.record(ConverterSupervisor.Event.Halted)
+          running = false
+        else
+          val started = System.nanoTime()
+          val finished = working
+            .directory(Key.Root) {
+              processes.service(
+                launch,
+                content =>
+                  logs
+                    .append(Key("converter.log"), content)
+                    .left
+                    .foreach(problems => report.record(ConverterSupervisor.Event.LogFailed(problems))),
+                summon[Directory]
+              ) {
+                shutdown.releasing(summon[Service].stop()) {
+                  report.record(ConverterSupervisor.Event.Started)
+                  summon[Service].await()
+                }
+              }
             }
-          }
-          .flatMap(identity)
-        finished match
-          case Left(problems) =>
-            report.record(ConverterSupervisor.Event.NotStarted(problems))
-            running = false
-          case Right(code) =>
-            report.record(ConverterSupervisor.Event.Exited(code))
-            if Duration.ofNanos(System.nanoTime() - started).compareTo(Duration.ofSeconds(60)) > 0 then
-              backoff = Duration.ofSeconds(1)
-            Scope.sleep(backoff)
-            val next = backoff.multipliedBy(2)
-            backoff = if next.compareTo(Duration.ofSeconds(60)) > 0 then Duration.ofSeconds(60) else next
+            .flatMap(identity)
+          finished match
+            case Left(problems) =>
+              report.record(ConverterSupervisor.Event.NotStarted(problems))
+              running = false
+            case Right(code) =>
+              report.record(ConverterSupervisor.Event.Exited(code))
+              if !halted.get() then
+                if Duration.ofNanos(System.nanoTime() - started).compareTo(Duration.ofSeconds(60)) > 0 then
+                  backoff = Duration.ofSeconds(1)
+                Scope.sleep(backoff)
+                val next = backoff.multipliedBy(2)
+                backoff = if next.compareTo(Duration.ofSeconds(60)) > 0 then Duration.ofSeconds(60) else next
 
   final private class Missing(report: Reporter) extends ConverterSupervisor:
     def start()(using Scope): Unit = report.record(Event.Missing)
@@ -85,6 +99,7 @@ object ConverterSupervisor:
     case Started
     case Missing
     case Exited(code: ExitCode)
+    case Halted
     case NotStarted(problems: Problems)
     case LogFailed(problems: Problems)
     case Health(result: Either[Problems, Unit])

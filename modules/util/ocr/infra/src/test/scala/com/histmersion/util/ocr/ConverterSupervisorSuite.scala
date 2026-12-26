@@ -1,25 +1,18 @@
-package com.histmersion.util.ocr
+package com.histmersion
+package util.ocr
 
-import com.histmersion.domain.kernel.problem.Problems
-import com.histmersion.util.process.{
-  Argument,
-  ExitCode,
-  Processes,
-  ProcessProblem,
-  ProcessSession,
-  Ran,
-  Run,
-  Service,
-  Tool
-}
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.util.http.Url
-import com.histmersion.util.runtime.Scope
-import com.histmersion.util.storage.{Content, Files, Key, Location, Root}
+import domain.kernel.problem.Problems
+import util.http.Url
+import util.nonempty.NonEmptyVector
+import util.process.{Argument, ExitCode, Processes, ProcessProblem, ProcessSession, Ran, Run, Service, Tool}
+import util.runtime.{Scope, Shutdown}
+import util.storage.{Content, Files, Key, Location, Root}
+
+import munit.FunSuite
+
 import java.time.Duration
 import java.util.concurrent.{CountDownLatch, TimeUnit}
-import java.util.concurrent.atomic.AtomicInteger
-import munit.FunSuite
+import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 final class ConverterSupervisorSuite extends FunSuite:
   test("the supervisor restarts an exited converter, appends each output and probes health in its scope"):
@@ -96,6 +89,93 @@ final class ConverterSupervisorSuite extends FunSuite:
       assert(failedLog.await(1L, TimeUnit.SECONDS))
     }
     assertEquals(attempts.get(), 2)
+
+  test("a shutdown stops the running converter process and the supervisor does not restart it"):
+    val bundle: Files = Files.mount(Location.Scratch, Root("target/converter-shutdown")).getOrElse(fail("no root"))
+    val result = bundle.temporary {
+      val files = summon[Files]
+      val converter = Key("converter")
+      assertEquals(files.write(converter, Content.utf8("#!/bin/sh\nexec sleep 30\n")), Right(()))
+      val processes = Processes.launching(
+        Map(Tool("chmod") -> Run.Limits(Run.Time(5000L), Run.Output(8192), Run.Grace(1000L)))
+      )
+      val changed = processes.session(Tool("chmod")) {
+        summon[ProcessSession].run(Vector(Argument("+x"), Argument.lift.carried(files.path(converter))))
+      }
+      assertEquals(changed.map(_.exit), Right(ExitCode(0)))
+      val shutdown = Shutdown.Signalled()
+      val started = CountDownLatch(1)
+      val halted = CountDownLatch(1)
+      val starts = AtomicInteger(0)
+      val exits = AtomicReference(Vector.empty[ExitCode])
+      val supervisor = ConverterSupervisor(
+        processes,
+        Service.Launch(
+          Tool.lift.carried(files.path(converter)),
+          Vector.empty,
+          Map.empty,
+          Run.Grace(5000L),
+          Run.Output(8192)
+        ),
+        logs = Files.inMemory(Location.Logs),
+        new ConverterSupervisor.Probe:
+          def health: Either[Problems, Unit] = Right(())
+        ,
+        new ConverterSupervisor.Reporter:
+          def record(event: ConverterSupervisor.Event): Unit = event match
+            case ConverterSupervisor.Event.Started =>
+              val _ = starts.incrementAndGet()
+              started.countDown()
+            case ConverterSupervisor.Event.Exited(code) => { val _ = exits.updateAndGet(_ :+ code) }
+            case ConverterSupervisor.Event.Halted       => halted.countDown()
+            case _                                      => ()
+        ,
+        Duration.ofSeconds(30),
+        working = files,
+        shutdown
+      )
+      Scope.supervisedWith(supervisor) {
+        supervisor.start()
+        assert(started.await(5L, TimeUnit.SECONDS))
+        shutdown.signal()
+        assert(halted.await(5L, TimeUnit.SECONDS))
+      }
+      assertEquals(starts.get(), 1)
+      assertEquals(exits.get().size, 1)
+      assert(exits.get().forall(_ != ExitCode(0)))
+    }
+    assertEquals(result, Right(()))
+
+  test("a shutdown during the restart backoff starts no new converter"):
+    val shutdown = Shutdown.Signalled()
+    val halted = CountDownLatch(1)
+    val attempts = AtomicInteger(0)
+    val working: Files = Files.mount(Location.Scratch, Root("target/converter-backoff")).getOrElse(fail("no root"))
+    val supervisor = ConverterSupervisor(
+      Processes.scripted { (_, _) =>
+        val _ = attempts.incrementAndGet()
+        Right(Ran(ExitCode(3), Content.utf8("exited\n")))
+      },
+      Service.Launch(Tool("converter"), Vector.empty, Map.empty, Run.Grace(1000L), Run.Output(8192)),
+      logs = Files.inMemory(Location.Logs),
+      new ConverterSupervisor.Probe:
+        def health: Either[Problems, Unit] = Right(())
+      ,
+      new ConverterSupervisor.Reporter:
+        def record(event: ConverterSupervisor.Event): Unit = event match
+          case ConverterSupervisor.Event.Exited(_) => shutdown.signal()
+          case ConverterSupervisor.Event.Halted    => halted.countDown()
+          case _                                   => ()
+      ,
+      Duration.ofSeconds(30),
+      working = working,
+      shutdown
+    )
+    Scope.supervisedWith(supervisor) {
+      supervisor.start()
+      assert(halted.await(5L, TimeUnit.SECONDS))
+    }
+    assertEquals(attempts.get(), 1)
 
   test("a missing bundled Python reports unavailable OCR without starting or probing"):
     val events = AtomicInteger(0)
