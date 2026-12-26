@@ -5,43 +5,52 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Problem, Problems}
 import domain.library.Citekey
-import domain.library.acquisition.{Acquiring, Discovery, Fetching, Work}
+import domain.library.acquisition.{Acquiring, Attempt, Discovery, Fetching, Work}
 import domain.library.ingest.Ingest
 import domain.library.managers.WatchBacklog
 import domain.library.sources.{Source, SourceService}
-import domain.library.workflows.AcquisitionSweep
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 
 final class BacklogLegal(sources: SourceService, discovery: Discovery, fetching: Fetching, queue: Ingest.Queue)
     extends WatchBacklog.Legal:
-  def ingest(doi: Work.Doi)(using Creator, Granted.LibraryWrite): Either[Problems, Citekey] =
-    val creator = summon[Creator]
+  def generation: Attempt.Generation = fetching.generation
+
+  def ingest(doi: Work.Doi)(using Creator, Granted.LibraryWrite): Either[Problems, WatchBacklog.Legal.Fetched] =
     val written = Work.Written.lift.carried(doi)
     for
       found <- discovery.meta(written)
       citekey <- Acquiring
         .named(explicit = None, Some(found), existing = None)
         .toRight(NonEmptyVector.one(Acquiring.Problem.NoRecord(written)))
-      copy <- fetching.fetch(
+      fetched <- fetching.fetch(
         Fetching.Wanted.of(Some(doi), found.work.arxiv, Some(found.work)),
         Fetching.Path.LegalOnly
       ) match
-        case Fetching.Fetched.Found(copy) => Right(copy)
-        case Fetching.Fetched.Missing(_)  => Left(NonEmptyVector.one(AcquisitionSweep.Refused.NoLegalCopy(doi)))
+        case Fetching.Fetched.Found(copy) =>
+          stored(citekey, doi, found.work, copy).map(WatchBacklog.Legal.Fetched.Ingested(_))
+        case Fetching.Fetched.Missing(answers) => Right(WatchBacklog.Legal.Fetched.NoCopy(found.work, answers))
+    yield fetched
+
+  private def stored(citekey: Citekey, doi: Work.Doi, work: Work, copy: Fetching.Copy)(using
+      Creator,
+      Granted.LibraryWrite
+  ): Either[Problems, Citekey] =
+    val creator = summon[Creator]
+    for
       existing <- sources.get(citekey) match
         case Right(source)                                                    => Right(Some(source))
         case Left(problems) if problems.toVector.forall(BacklogLegal.missing) => Right(None)
         case Left(problems)                                                   => Left(problems)
       source <- existing match
         case None =>
-          sources.put(citekey, Acquiring.put(citekey, Some(doi), Some(found.work), Some(copy), Vector.empty), creator)
+          sources.put(citekey, Acquiring.put(citekey, Some(doi), Some(work), Some(copy), Vector.empty), creator)
         case Some(source) =>
           sources.patch(
             source.citekey,
             Acquiring
-              .patch(Some(doi), Some(found.work), Some(copy), Vector.empty)
+              .patch(Some(doi), Some(work), Some(copy), Vector.empty)
               .modify(_.expected)
               .setTo(Some(source.updated)),
             creator

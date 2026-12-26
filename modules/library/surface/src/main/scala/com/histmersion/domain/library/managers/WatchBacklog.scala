@@ -11,7 +11,17 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.library.Citekey
-import domain.library.acquisition.{Work, Worklist, WorklistService}
+import domain.library.acquisition.{
+  AcquisitionIssue,
+  Attempt,
+  AttemptService,
+  BrowserAcquiring,
+  Fetching,
+  Recheck,
+  Work,
+  Worklist,
+  WorklistService
+}
 import domain.library.sources.{Source, SourceService}
 import domain.library.workflows.AcquisitionSweep
 import kernel.Newtype
@@ -32,11 +42,13 @@ final class WatchBacklog(
     managers: ManagerService,
     sources: SourceService,
     worklist: WorklistService,
+    attempts: AttemptService,
     goals: GoalRecordService,
     queues: QueueService,
     states: IngestBacklog.States,
     ingests: WatchKind.Ingests,
     settings: Live[IngestBacklog.Settings],
+    recheck: Live[Recheck.Settings],
     clock: Clock
 ) extends AcquisitionSweep.Backlog:
   def known(run: RunService.Record)(using Granted.LibraryWrite): Either[Problems, Set[Work.Doi]] =
@@ -166,7 +178,7 @@ final class WatchBacklog(
               )
             case None =>
               legal.ingest(doi) match
-                case Right(citekey) =>
+                case Right(WatchBacklog.Legal.Fetched.Ingested(citekey)) =>
                   linkedTo(linked, Goal.Link.Kind.Source, Subject.lift.carried(citekey), parked).flatMap(_ =>
                     settled(
                       item,
@@ -176,14 +188,40 @@ final class WatchBacklog(
                       IngestBacklog.Drained.Ingested(citekey)
                     )
                   )
-                case Left(problems) if problems.toVector.exists(WatchBacklog.noCopy) =>
-                  queued(item, doi, parked, linked, WatchBacklog.Lines.noCopy)
+                case Right(WatchBacklog.Legal.Fetched.NoCopy(work, answers)) =>
+                  queued(
+                    item,
+                    doi,
+                    parked,
+                    linked,
+                    WatchBacklog.Lines.noCopy,
+                    WatchBacklog.attempt(
+                      Worklist.Time.of(clock),
+                      legal.generation,
+                      Attempt.Outcome.NoCopy,
+                      answers,
+                      Some(work)
+                    )
+                  )
                 case Left(problems) =>
                   settings.current.retries.after(item.failures) match
                     case Manager.Retries.Next.Retry(failures, after) =>
                       retried(item, failures, Manager.Time.after(now, after), problems)
                     case Manager.Retries.Next.Stop(_) =>
-                      queued(item, doi, parked, linked, WatchBacklog.Lines.gaveUp(problems))
+                      queued(
+                        item,
+                        doi,
+                        parked,
+                        linked,
+                        WatchBacklog.Lines.gaveUp(problems),
+                        WatchBacklog.attempt(
+                          Worklist.Time.of(clock),
+                          legal.generation,
+                          Attempt.Outcome.Failed(problems.map(AcquisitionIssue.of)),
+                          Vector.empty,
+                          None
+                        )
+                      )
         yield drained
 
   private def queued(
@@ -191,7 +229,8 @@ final class WatchBacklog(
       doi: Work.Doi,
       parked: IngestBacklog.Parked,
       linked: Vector[Goal.Slug],
-      why: WatchBacklog.Why
+      why: WatchBacklog.Why,
+      attempt: Attempt
   )(using Creator, Granted.LibraryWrite): Either[Problems, IngestBacklog.Drained] =
     val creator = summon[Creator]
     val goal = linked.headOption
@@ -209,6 +248,7 @@ final class WatchBacklog(
           creator
         )
       )
+      _ <- attempts.record(arrived.item.id, attempt, recheck.current.kept)
       _ <- linkedTo(linked, Goal.Link.Kind.QueueItem, WatchBacklog.Lines.item(arrived.item.id), parked)
       drained <- settled(
         item,
@@ -309,7 +349,13 @@ final class WatchBacklog(
 
 object WatchBacklog:
   trait Legal extends SharedCapability:
-    def ingest(doi: Work.Doi)(using Creator, Granted.LibraryWrite): Either[Problems, Citekey]
+    def generation: Attempt.Generation
+    def ingest(doi: Work.Doi)(using Creator, Granted.LibraryWrite): Either[Problems, Legal.Fetched]
+
+  object Legal:
+    enum Fetched derives CanEqual:
+      case Ingested(citekey: Citekey)
+      case NoCopy(work: Work, answers: Vector[Fetching.Answer])
 
   enum Refused extends Problem derives CanEqual:
     case NoWatcher
@@ -319,9 +365,30 @@ object WatchBacklog:
   type Why = Why.T
   object Why extends Newtype[String, Pure]
 
-  private def noCopy(problem: Problem): Boolean = problem match
-    case AcquisitionSweep.Refused.NoLegalCopy(_) => true
-    case _                                       => false
+  private def attempt(
+      at: Worklist.Time,
+      generation: Attempt.Generation,
+      outcome: Attempt.Outcome,
+      answers: Vector[Fetching.Answer],
+      work: Option[Work]
+  ): Attempt =
+    Attempt(
+      attemptedAt = at,
+      trigger = Attempt.Trigger.WatcherBacklog,
+      generation = generation,
+      outcome = outcome,
+      answers = answers.flatMap(BrowserAcquiring.answer),
+      oa = work
+        .filter(_.access == Work.Access.Open)
+        .map(open =>
+          Attempt.Oa(
+            status = open.oaStatus.map(Attempt.Status.lift.carried(_)),
+            url = open.oaUrl.map(Attempt.Url.lift.carried(_)),
+            licence = open.licence.map(Attempt.Licence.lift.carried(_)),
+            scripts = Attempt.Scripts.Allowed
+          )
+        )
+    )
 
   private def raced(problem: Problem): Boolean = problem match
     case ManagerService.Refused.Raced(_, _, _) | ManagerService.Refused.MissingItem(_) => true

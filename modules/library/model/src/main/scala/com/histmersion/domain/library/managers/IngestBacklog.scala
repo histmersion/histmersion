@@ -6,7 +6,7 @@ import domain.automation.subjects.Goal
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import domain.library.Citekey
-import domain.library.acquisition.{Work, Worklist}
+import domain.library.acquisition.{Candidate, Work, Worklist}
 import domain.library.verified.backlog.BacklogCaps
 import kernel.Newtype
 
@@ -114,3 +114,75 @@ object IngestBacklog:
         then take(tail, taken :+ entry, left.updated(entry.manager, mine - 1), sharedLeft - 1)
         else take(tail, taken, left, sharedLeft)
     take(due, Vector.empty, ownLeft.view.mapValues(Count.counted).toMap, shared.fold(BigInt(0))(Count.counted))
+
+  object Repair:
+    enum Mode derives CanEqual:
+      case DryRun, Apply
+
+    type By = By.T
+    object By extends Newtype[String, Pure]:
+      def person: By = By("person")
+      def named(asked: Option[By]): By = asked.map(by => unwrap(by).trim).filter(_.nonEmpty).fold(person)(carry)
+
+    enum Standing derives CanEqual:
+      case Ingesting, Manual, Gone
+
+    object Standing:
+      def of(watcher: Option[Manager]): Standing = watcher match
+        case None => Gone
+        case Some(found)
+            if found.state != Manager.State.Stopped &&
+              found.config.autoIngest.contains(Manager.Config.Flag(literal = true)) =>
+          Ingesting
+        case Some(_) => Manual
+
+    enum Kept derives CanEqual:
+      case NoLegalCopyKnown
+      case WatcherGone(watcher: Manager.Id)
+      case WatcherManual(watcher: Manager.Id)
+      case SettledBefore(entry: Manager.Item.Id)
+
+    enum Action derives CanEqual:
+      case Move(entry: Option[Manager.Item.Id])
+      case Remove(citekey: Citekey)
+      case Keep(why: Kept)
+
+    final case class Facts(
+        access: Candidate.OpenAccess,
+        watcher: Manager.Id,
+        standing: Standing,
+        inCorpus: Option[Citekey]
+    ) derives CanEqual
+
+    def action(facts: Facts): Action =
+      if facts.access == Candidate.OpenAccess.Closed then Action.Keep(Kept.NoLegalCopyKnown)
+      else
+        (facts.inCorpus, facts.standing) match
+          case (Some(citekey), _)         => Action.Remove(citekey)
+          case (None, Standing.Gone)      => Action.Keep(Kept.WatcherGone(facts.watcher))
+          case (None, Standing.Manual)    => Action.Keep(Kept.WatcherManual(facts.watcher))
+          case (None, Standing.Ingesting) => Action.Move(None)
+
+    final case class Row(
+        item: Worklist.Id,
+        doi: Work.Doi,
+        goal: Option[Goal.Slug],
+        watcher: Manager.Id,
+        action: Action
+    ) derives CanEqual
+
+    final case class Report(mode: Mode, rows: Vector[Row], untouched: Count, backlog: Count) derives CanEqual:
+      def moved: Count = Count.counting(rows.filter(row => Report.moving(row.action)))
+      def removed: Count = Count.counting(rows.filter(row => Report.removing(row.action)))
+      def kept: Count = Count.counting(rows.filter(row => Report.keeping(row.action)))
+
+    object Report:
+      private def moving(action: Action): Boolean = action match
+        case Action.Move(_)                    => true
+        case Action.Remove(_) | Action.Keep(_) => false
+      private def removing(action: Action): Boolean = action match
+        case Action.Remove(_)                => true
+        case Action.Move(_) | Action.Keep(_) => false
+      private def keeping(action: Action): Boolean = action match
+        case Action.Keep(_)                    => true
+        case Action.Move(_) | Action.Remove(_) => false

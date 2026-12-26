@@ -1486,6 +1486,88 @@
         "title": "AutopilotDecisions",
         "type": "object"
       },
+      "AutopilotGoalProgress": {
+        "properties": {
+          "articles": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "doneLastWeek": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "etaDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "lastActivity": {
+            "type": "string"
+          },
+          "managers": {
+            "items": {
+              "$ref": "#/components/schemas/AutopilotManagerBrief"
+            },
+            "type": "array"
+          },
+          "open": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "openApprovals": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "parent": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "sources": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "stage": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "title",
+          "stage",
+          "managers",
+          "sources",
+          "articles",
+          "openApprovals",
+          "doneLastWeek",
+          "open"
+        ],
+        "title": "AutopilotGoalProgress",
+        "type": "object"
+      },
+      "AutopilotManagerBrief": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "state"
+        ],
+        "title": "AutopilotManagerBrief",
+        "type": "object"
+      },
       "AutopilotMode": {
         "properties": {
           "by": {
@@ -1534,6 +1616,12 @@
           "goalPlans": {
             "type": "string"
           },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/AutopilotGoalProgress"
+            },
+            "type": "array"
+          },
           "mode": {
             "type": "string"
           },
@@ -1550,7 +1638,8 @@
           "cadences",
           "decisions",
           "goalPlans",
-          "digestHour"
+          "digestHour",
+          "goals"
         ],
         "title": "AutopilotStatus",
         "type": "object"
@@ -16352,6 +16441,98 @@
         "title": "Renumbers",
         "type": "object"
       },
+      "RepairAcquireRequest": {
+        "properties": {
+          "by": {
+            "type": "string"
+          },
+          "dryRun": {
+            "type": "boolean"
+          }
+        },
+        "title": "RepairAcquireRequest",
+        "type": "object"
+      },
+      "RepairAcquireResult": {
+        "properties": {
+          "backlog": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "dryRun": {
+            "type": "boolean"
+          },
+          "kept": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "moved": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "removed": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/RepairAcquireRow"
+            },
+            "type": "array"
+          },
+          "untouched": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dryRun",
+          "moved",
+          "removed",
+          "kept",
+          "untouched",
+          "rows",
+          "backlog"
+        ],
+        "title": "RepairAcquireResult",
+        "type": "object"
+      },
+      "RepairAcquireRow": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "backlogItem": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "detail": {
+            "type": "string"
+          },
+          "doi": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "item": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "watcher": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "doi",
+          "watcher",
+          "action",
+          "detail"
+        ],
+        "title": "RepairAcquireRow",
+        "type": "object"
+      },
       "Replace": {
         "enum": [
           true,
@@ -23241,6 +23422,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AutopilotStatus"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/autopilot/repair-acquire": {
+      "post": {
+        "operationId": "postApiAgentsAutopilotRepairAcquire",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepairAcquireRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepairAcquireResult"
                 }
               }
             },
