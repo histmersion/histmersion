@@ -99,7 +99,7 @@ final class MigrationStampSuite extends FunSuite:
     )
     assertEquals(split.size, 3, split.toString)
     assert(split(1).contains("INSERT INTO public.t VALUES (1);"), split(1))
-    assertEquals(derivedTables("V119__library_source_places.sql").map(_.size), Some(2))
+    assertEquals(derivedTables("V120__library_source_places.sql").map(_.size), Some(2))
 
   test("a function that writes a table its migration does not create keeps the migration a data change"):
     val body = bodies(
@@ -117,7 +117,8 @@ final class MigrationStampSuite extends FunSuite:
     assertEquals(Migrator.lastDataChange(latest), Schema.Version("119"))
 
   test("a database below an index-only or derived-only migration is stamped with its own last data change"):
-    assertEquals(Migrator.lastDataChange(Schema.Version("119")), Schema.Version("118"))
+    assertEquals(Migrator.lastDataChange(Schema.Version("120")), Schema.Version("119"))
+    assertEquals(Migrator.lastDataChange(Schema.Version("119")), Schema.Version("119"))
     assertEquals(Migrator.lastDataChange(Schema.Version("117")), Schema.Version("116"))
     assertEquals(Migrator.lastDataChange(Schema.Version("116")), Schema.Version("116"))
     assertEquals(Migrator.lastDataChange(Schema.Version("117")), Schema.Version("116"))
