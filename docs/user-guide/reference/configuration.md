@@ -20,6 +20,13 @@ recalculates the projection without deciding anything. An admitted person's run 
 kinds using only its recorded starter's current research and owner permissions. Missing permission leaves an open
 proposal. Unattended execution remains disabled until configured system-role authority is available.
 
+With the bundled runtime on, the server starts the bundled PostgreSQL only while `histmersion.db.url` is a loopback
+URL on `histmersion.runtime.pg-port` (the URL the installer writes): it initialises `<data>/pg` on the first start,
+adopts its cluster if it is already running, creates the configured database, and stops the cluster when the server
+stops (fast, then immediately after `histmersion.runtime.postgres.stop-seconds`). It refuses to start when the data
+directory belongs to another PostgreSQL major version, is not a cluster, or when another server answers on the port.
+Any other URL is an external database the server does not start or stop.
+
 On `next`, `histmersion.acquire.candidates.stored-authors` (8) and
 `histmersion.acquire.candidates.abstract-chars` (2000) bound the authors and abstract characters
 retained for each newly discovered candidate. Override them with
@@ -998,6 +1005,8 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.runtime.postgres.maintenance-work-mem</code> | Text | <code>HISTMERSION&#95;PG&#95;MAINTENANCE&#95;WORK&#95;MEM</code> | <code>"64MB"</code> | SetOnce(BundledRuntime) | per VACUUM / CREATE INDEX (Postgres' default); "auto" = RAM/32, 64MB…1GB |
 | <code>histmersion.runtime.postgres.max-connections</code> | Number | <code>HISTMERSION&#95;PG&#95;MAX&#95;CONNECTIONS</code> | <code>100</code> | SetOnce(BundledRuntime) | Postgres' default; db.pool.max must fit: 2 × (pool + query pool) + 5 kept free |
 | <code>histmersion.runtime.postgres.shared-buffers</code> | Text | <code>HISTMERSION&#95;PG&#95;SHARED&#95;BUFFERS</code> | <code>"auto"</code> | SetOnce(BundledRuntime) | "auto" = RAM/16, 128MB…2GB: the gazetteer's hot pages stay in Postgres |
+| <code>histmersion.runtime.postgres.start-seconds</code> | Number | <code>HISTMERSION&#95;PG&#95;START&#95;SECONDS</code> | <code>300</code> | SetOnce(BundledRuntime) | how long the bundled cluster may take to accept connections at start |
+| <code>histmersion.runtime.postgres.stop-seconds</code> | Number | <code>HISTMERSION&#95;PG&#95;STOP&#95;SECONDS</code> | <code>60</code> | SetOnce(BundledRuntime) | how long a fast stop may take before the cluster is stopped immediately |
 | <code>histmersion.runtime.postgres.work-mem</code> | Text | <code>HISTMERSION&#95;PG&#95;WORK&#95;MEM</code> | <code>"16MB"</code> | SetOnce(BundledRuntime) | per sort/hash, per query node; "auto" = 16MB |
 | <code>histmersion.server.host</code> | Items | <code>HISTMERSION&#95;BIND</code> | <code>&#91;"127.0.0.1"&#93;</code> | SetOnce(Listener) | Every address the server listens on (at least one); each is reachable from beyond loopback only as auth.&#42; allows. Loopback plus a tailnet address, e.g. &#91;"127.0.0.1", "100.101.102.103"&#93;, is reachable from the tailnet but not from the LAN. HISTMERSION&#95;BIND lists them comma-separated ("127.0.0.1,100.101.102.103"), and a config file may too: host = "127.0.0.1" and host = "127.0.0.1,100.101.102.103" are lists of one and of two. A wildcard ("0.0.0.0" or "::", each reached from IPv4 and IPv6) must be the only address listed, and no address may be listed twice ("::1" and "&#91;::1&#93;" are one). |
 | <code>histmersion.server.port</code> | Number | <code>HISTMERSION&#95;PORT</code> | <code>8000</code> | SetOnce(Listener) |  |

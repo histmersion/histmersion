@@ -63,8 +63,9 @@ ModelChainRun, PlanQuotaRun, PlanRefreshRun, PluginAiRun, ProbeRetry, ReviewArti
 
 - [ ] `histmersion-server` (netty), `histmersion-access` and `histmersion-security-headers` (request gates),
       `histmersion-run-token` (token expiry)
-- [ ] `histmersion-jobs` (job pool), `histmersion-converter` (OCR sidecar supervision), `histmersion-pg-*` (bundled
-      Postgres supervision and relocation, ADR 0005)
+- [ ] `histmersion-jobs` (job pool), `histmersion-converter` (OCR sidecar supervision)
+- [x] `histmersion-pg-*` (bundled Postgres supervision and relocation, ADR 0005; next: `util.data.cluster.Supervisor`,
+      ADR 0118)
 - [ ] `histmersion-agents`, `histmersion-agents-resume`, `histmersion-agent-lease`, `histmersion-agent-managers`,
       `histmersion-continue`, `histmersion-probe-*`, `histmersion-claude-*`, `histmersion-codex-*`,
       `histmersion-opencode-*` (runtimes' process readers, ADR 0022)

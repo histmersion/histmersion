@@ -101,6 +101,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.agents.seed.vocabulary",
     "histmersion.agents.seed.overlap-sources",
     "histmersion.agents.watchdog.stall-grace-minutes",
+    "histmersion.runtime.postgres.start-seconds",
+    "histmersion.runtime.postgres.stop-seconds",
     "histmersion.basemap.fetch-hosts",
     "histmersion.basemap.sampling.max-pixels",
     "histmersion.basemap.sampling.decoded-cache-entries",
