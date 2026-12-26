@@ -6,10 +6,11 @@ import domain.automation.goals.GoalService
 import domain.automation.subjects.Goal
 import domain.kernel.creator.Creator
 import domain.kernel.problem.Problems
+import util.runtime.Scope
 
 import munit.FunSuite
 
-import java.util.concurrent.{CountDownLatch, Executors, TimeUnit}
+import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 abstract class FocusServiceContract extends FunSuite:
   protected def withFocus[A](goals: Vector[Goal.Slug])(use: FocusService => A): A
@@ -33,23 +34,21 @@ abstract class FocusServiceContract extends FunSuite:
 
   test("pins and priorities written at once on a goal never in the focus all survive"):
     withFocus(Vector(Goal.Slug("rome"), Goal.Slug("ostia"))) { focus =>
-      val pool = Executors.newFixedThreadPool(4)
       val start = CountDownLatch(1)
-      try
-        val writes = Vector(
-          () => focus.pinned(Goal.Slug("rome"), GoalFocus.Pin.Pinned).map(_ => ()),
-          () => focus.prioritised(Goal.Slug("rome"), GoalFocus.Level(7)).map(_ => ()),
-          () => focus.pinned(Goal.Slug("ostia"), GoalFocus.Pin.Pinned).map(_ => ()),
-          () => focus.prioritised(Goal.Slug("ostia"), GoalFocus.Level(-3)).map(_ => ())
-        ).map(write =>
-          pool.submit(() =>
-            start.await(30L, TimeUnit.SECONDS)
-            write()
-          )
-        )
+      def released[A](write: => Either[Problems, A]): Either[Problems, Unit] =
+        val _ = start.await(30L, TimeUnit.SECONDS)
+        write.map(_ => ())
+      Scope.supervised {
+        val romePinned = Scope.fork(released(focus.pinned(Goal.Slug("rome"), GoalFocus.Pin.Pinned)))
+        val romeLevel = Scope.fork(released(focus.prioritised(Goal.Slug("rome"), GoalFocus.Level(7))))
+        val ostiaPinned = Scope.fork(released(focus.pinned(Goal.Slug("ostia"), GoalFocus.Pin.Pinned)))
+        val ostiaLevel = Scope.fork(released(focus.prioritised(Goal.Slug("ostia"), GoalFocus.Level(-3))))
         start.countDown()
-        writes.foreach(found => ok(found.get(60L, TimeUnit.SECONDS)))
-      finally pool.shutdownNow()
+        ok(romePinned.join())
+        ok(romeLevel.join())
+        ok(ostiaPinned.join())
+        ok(ostiaLevel.join())
+      }
       assertEquals(
         ok(focus.state).rows.map(row => (row.goal, row.pin, row.priority)),
         Vector(
