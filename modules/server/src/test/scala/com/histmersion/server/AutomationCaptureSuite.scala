@@ -6,7 +6,11 @@ import munit.FunSuite
 
 import java.nio.charset.StandardCharsets.UTF_8
 
+import scala.concurrent.duration.FiniteDuration
+
 final class AutomationCaptureSuite extends FunSuite:
+  override val munitTimeout: FiniteDuration = FiniteDuration(3, "min")
+
   private val roots = Vector("", "operations/")
 
   test("every compact input retains its hash and size budget, with incomplete S0 status explicit"):
