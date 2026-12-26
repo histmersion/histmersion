@@ -60,7 +60,7 @@ final case class Patch(
       .modify(_.provenance)
       .setTo(metadata.kept(Patch.Field.Provenance, metadata.provenance.map(Some(_)), existing.provenance))
       .modify(_.calibre)
-      .setTo(metadata.kept(Patch.Field.Calibre, metadata.calibre.map(_.numeric), existing.calibre))
+      .setTo(metadata.kept(Patch.Field.CalibreId, metadata.calibre.map(_.numeric), existing.calibre))
       .modify(_.summary)
       .setTo(summary.orElse(existing.summary))
       .modify(_.notes)
@@ -102,7 +102,7 @@ object Patch:
       case Cleared         => None
 
   enum Field derives CanEqual:
-    case Year, Venue, Doi, Provenance, Calibre
+    case Year, Venue, Doi, Provenance, CalibreId
 
   final case class Metadata(
       title: Option[Source.Title],
@@ -130,7 +130,7 @@ object Patch:
       case Field.Venue      => venue.isDefined
       case Field.Doi        => doi.isDefined
       case Field.Provenance => provenance.isDefined
-      case Field.Calibre    => calibre.isDefined
+      case Field.CalibreId  => calibre.isDefined
 
     private[sources] def kept[A](field: Field, asked: Option[Option[A]], current: Option[A]): Option[A] =
       if clear.contains(field) then None else asked.getOrElse(current)

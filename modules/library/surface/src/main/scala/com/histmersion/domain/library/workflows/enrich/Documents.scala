@@ -31,89 +31,33 @@ private[library] object Documents:
     )
   )
 
-  private[enrich] def wire(value: Patch): WirePatch = WirePatch(
-    metadata = Option.when(
-      value.metadata.title.nonEmpty || value.metadata.authors.nonEmpty ||
-        value.metadata.year.nonEmpty || value.metadata.venue.nonEmpty || value.metadata.doi.nonEmpty ||
-        value.metadata.status.nonEmpty || value.metadata.provenance.nonEmpty || value.metadata.calibre.nonEmpty ||
-        value.metadata.clear.nonEmpty
-    )(
-      value.metadata
-        .into[WirePatch.Metadata]
-        .withFieldComputed(_.title, _.title.map(title => Some(WireSource.Title.lift.carried(title))))
-        .withFieldComputed(_.authors, _.authors.map(authors => Some(authors.map(WireSource.Author.lift.carried(_)))))
-        .withFieldComputed(_.year, _.year.map(year => Some(WireYear.lift.carried(year))))
-        .withFieldComputed(_.venue, _.venue.map(venue => Some(WireSource.Venue.lift.carried(venue))))
-        .withFieldComputed(_.doi, _.doi.map(doi => Some(WireSource.Doi.lift.carried(doi))))
-        .withFieldComputed(_.status, _.status.map(status => Some(status.transformInto[WireSource.Status])))
-        .withFieldComputed(
-          _.provenance,
-          _.provenance.map(provenance => Some(WireSource.Provenance.lift.carried(provenance)))
-        )
-        .withFieldComputed(_.calibreId, _.calibre.map(id => Some(WireSource.CalibreId.lift.carried(id))))
-        .withFieldComputed(
-          _.clear,
-          fields =>
-            Option.when(fields.clear.nonEmpty)(
-              fields.clear.toVector.sortBy(_.ordinal).map(field)
-            )
-        )
-        .transform
-    ),
-    summary = value.summary.map(WireSource.Summary.lift.carried(_)),
-    body = value.body.map(WireSource.Scan.lift.carried(_)),
-    notes = value.notes.map(WireSource.Notes.lift.carried(_)),
-    topics = value.topics.map(_.map(WireSource.Topic.lift.carried(_))),
-    regions = value.regions.map(_.map(WireSource.Region.lift.carried(_))),
-    period = value.period.map(_.transformInto[WirePatch.Span]),
-    tags = value.tags.map(tags =>
-      WirePatch.Tags(
-        add = Option.when(tags.add.nonEmpty)(tags.add.map(WireSource.Tag.lift.carried(_))),
-        remove = Option.when(tags.remove.nonEmpty)(tags.remove.map(WireSource.Tag.lift.carried(_))),
-        replace = tags.replace.map(_.map(WireSource.Tag.lift.carried(_)))
-      )
-    ),
-    findings = value.findings.map(findings =>
-      WirePatch.Findings(
-        add = Option.when(findings.add.nonEmpty)(findings.add.map(finding)),
-        Option.when(findings.remove.nonEmpty)(findings.remove.map(WireFinding.Id.lift.carried(_))),
-        replace = findings.replace.map(_.map(finding))
-      )
-    ),
-    edges = value.edges.map(edges =>
-      WirePatch.Edges(
-        add = Option.when(edges.add.nonEmpty)(edges.add.map(edge)),
-        remove = Option.when(edges.remove.nonEmpty)(edges.remove.map(edge))
-      )
-    ),
-    ifUpdatedAt = value.expected.map(WireSource.At.lift.carried(_)),
-    createdBy = None,
-    via = None
-  )
-
-  private def edge(value: Edge.Input): WireEdge.Input = value
-    .into[WireEdge.Input]
-    .withFieldComputed(_.dst, edge => WireCitekey.lift.carried(edge.to))
-    .withFieldComputed(_.src, _.from.map(WireCitekey.lift.carried(_)))
-    .transform
-
-  private def field(value: Patch.Field): WirePatch.Field = value match
-    case Patch.Field.Year       => WirePatch.Field.Year
-    case Patch.Field.Venue      => WirePatch.Field.Venue
-    case Patch.Field.Doi        => WirePatch.Field.Doi
-    case Patch.Field.Provenance => WirePatch.Field.Provenance
-    case Patch.Field.Calibre    => WirePatch.Field.CalibreId
-
-  private def finding(value: Finding.Input): WireFinding.Input = value
-    .into[WireFinding.Input]
-    .withFieldComputed(_.lat, _.point.map(point => WireFinding.Degrees.lift.carried(point.latitude)))
-    .withFieldComputed(_.lon, _.point.map(point => WireFinding.Degrees.lift.carried(point.longitude)))
-    .withFieldComputed(_.periodStart, _.period.map(period => WireYear.lift.carried(period.start)))
-    .withFieldComputed(_.periodEnd, _.period.map(period => WireYear.lift.carried(period.end)))
-    .withFieldComputed(
-      _.tags,
-      finding => Option.when(finding.tags.nonEmpty)(finding.tags.map(WireFinding.Tag.lift.carried(_)))
+  private[enrich] def wire(value: Patch): WirePatch = value
+    .into[WirePatch]
+    .withFieldRenamed(_.metadata.calibre, _.metadata.matchingSome.calibreId)
+    .withFieldComputedFrom(_.body)(_.body, _.map(WireSource.Scan.lift.carried(_)))
+    .withFieldComputedFrom(_.period)(
+      _.period,
+      {
+        case Patch.Edit.Kept             => None
+        case Patch.Edit.Cleared          => Some(None)
+        case Patch.Edit.Replaced(period) => Some(Some(period.transformInto[WirePatch.Span]))
+      }
     )
+    .forAll[Finding.Input, WireFinding.Input]
+    .withFieldComputed(_.lat, _.point.map(point => WireFinding.Degrees.lift.carried(point.latitude)))
+    .forAll[Finding.Input, WireFinding.Input]
+    .withFieldComputed(_.lon, _.point.map(point => WireFinding.Degrees.lift.carried(point.longitude)))
+    .forAll[Finding.Input, WireFinding.Input]
+    .withFieldComputed(_.periodStart, _.period.map(_.start.transformInto[WireYear]))
+    .forAll[Finding.Input, WireFinding.Input]
+    .withFieldComputed(_.periodEnd, _.period.map(_.end.transformInto[WireYear]))
+    .forAll[Edge.Input, WireEdge.Input]
+    .withFieldComputed(_.dst, edge => WireCitekey.lift.carried(edge.to))
+    .forAll[Edge.Input, WireEdge.Input]
+    .withFieldComputed(_.src, _.from.map(WireCitekey.lift.carried(_)))
+    .withFieldComputedFrom(_.expected)(_.ifUpdatedAt, _.map(WireSource.At.lift.carried(_)))
+    .withFieldConst(_.createdBy, None)
+    .withFieldConst(_.via, None)
     .transform
 
   private object Text extends Newtype[String, Pure]:

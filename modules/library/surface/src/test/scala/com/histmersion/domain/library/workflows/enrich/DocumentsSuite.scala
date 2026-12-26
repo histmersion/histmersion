@@ -31,7 +31,7 @@ final class DocumentsSuite extends FunSuite:
       .modify(_.summary)
       .setTo(Some(Source.Summary("A checked summary.")))
       .modify(_.period)
-      .setTo(Some(period))
+      .setTo(Patch.Edit.Replaced(period))
       .modify(_.tags)
       .setTo(Some(Patch.Tags(add = Vector(Source.Tag("tin")), remove = Vector.empty, replace = None)))
       .modify(_.findings)
@@ -55,12 +55,13 @@ final class DocumentsSuite extends FunSuite:
     assertEquals(restored.findings.toVector.flatMap(_.add).map(_.period), Vector(input.period))
     assertEquals(restored.edges.map(_.add), patch.edges.map(_.add))
 
-  test("an empty patch projects no metadata or replacement and clear operations remain explicit"):
+  test("an empty patch projects no change or replacement and clear operations remain explicit"):
     val wire = Documents.wire(Patch.empty)
-    assertEquals(wire.metadata, None)
+    val unchanged = WritingControllers.domain(wire).fold(error => fail(error.toString), identity)
+    assertEquals(unchanged.metadata, Patch.Metadata.unchanged)
     assertEquals(wire.findings, None)
     assertEquals(wire.tags, None)
-    val cleared = Patch.empty.modify(_.metadata.clear).setTo(Set(Patch.Field.Calibre, Patch.Field.Doi))
+    val cleared = Patch.empty.modify(_.metadata.clear).setTo(Set(Patch.Field.CalibreId, Patch.Field.Doi))
     val restored =
       WritingControllers.domain(Documents.wire(cleared)).fold(error => fail(error.toString), identity)
     assertEquals(restored.metadata.clear, cleared.metadata.clear)

@@ -150,7 +150,7 @@ final class PatchSuite extends FunSuite:
         status = None,
         provenance = None,
         calibre = None,
-        clear = Set(Patch.Field.Year, Patch.Field.Venue, Patch.Field.Doi, Patch.Field.Provenance, Patch.Field.Calibre)
+        clear = Set(Patch.Field.Year, Patch.Field.Venue, Patch.Field.Doi, Patch.Field.Provenance, Patch.Field.CalibreId)
       )
     )
     val patched = asked.applied(tell, Set.empty, now)
