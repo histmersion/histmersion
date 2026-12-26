@@ -84,8 +84,8 @@ final class BacklogRepair(
       case (Some(run), Some(doi)) =>
         runs.found(run) match
           case Left(problems) if problems.toVector.forall(BacklogRepair.missing) => Right(None)
-          case Left(problems)                                                   => Left(problems)
-          case Right(record)                                                    =>
+          case Left(problems)                                                    => Left(problems)
+          case Right(record)                                                     =>
             Right(
               record.row.specification.manager
                 .filter(_ => record.row.pipeline == RunJobs.Pipeline.lift.carried(AcquisitionSweep.definition.id))
@@ -106,9 +106,7 @@ final class BacklogRepair(
       .all(Candidate.State.values.toVector)(state => pages(Worklist.Goal.lift.carried(goal), state))
       .map(
         _.flatten
-          .flatMap(candidate =>
-            Work.Doi.parsed(Work.Written.lift.carried(candidate.doi)).map(doi => doi -> candidate)
-          )
+          .flatMap(candidate => Work.Doi.parsed(Work.Written.lift.carried(candidate.doi)).map(doi => doi -> candidate))
           .toMap
       )
 
@@ -133,7 +131,7 @@ final class BacklogRepair(
   )(using Creator, Granted.LibraryWrite): Either[Problems, IngestBacklog.Repair.Row] =
     val row = IngestBacklog.Repair.Row(found.item.id, found.doi, Some(found.goal), found.watcher, _)
     decided match
-      case IngestBacklog.Repair.Action.Keep(_) => Right(row(decided))
+      case IngestBacklog.Repair.Action.Keep(_)         => Right(row(decided))
       case IngestBacklog.Repair.Action.Remove(citekey) =>
         if mode == IngestBacklog.Repair.Mode.DryRun then Right(row(decided))
         else

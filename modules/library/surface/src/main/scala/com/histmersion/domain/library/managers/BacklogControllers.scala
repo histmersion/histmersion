@@ -1,12 +1,7 @@
 package com.histmersion
 package domain.library.managers
 
-import api.library.acquisition.{
-  BacklogRepaired,
-  Candidate as WireCandidate,
-  Rechecked,
-  Worklist as WireWorklist
-}
+import api.library.acquisition.{BacklogRepaired, Candidate as WireCandidate, Rechecked, Worklist as WireWorklist}
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems

@@ -50,7 +50,8 @@ object BacklogRepaired:
     val verb = if dry then "would " else ""
     val rows = answer.rows.map { row =>
       val what = row.action.shown match
-        case "move"   => s"${verb}move to ${row.watcher.shown}" + row.backlogItem.fold("")(id => s" (backlog item #${id.shown})")
+        case "move" =>
+          s"${verb}move to ${row.watcher.shown}" + row.backlogItem.fold("")(id => s" (backlog item #${id.shown})")
         case "remove" => s"${verb}remove"
         case _        => "keep"
       s"- #${row.item.shown} https://doi.org/${row.doi.shown} · goal ${row.goal.fold("none")(_.shown)} · $what" +
