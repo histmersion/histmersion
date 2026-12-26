@@ -254,6 +254,8 @@ class FixtureDatabase(unittest.TestCase):
         self.assertEqual((scratch / 'candidate/histmersion.conf').read_text(), config.read_text())
         mcp = json.loads((scratch / 'mcp/.mcp.json').read_text())
         self.assertIn(str(state['port']), mcp['mcpServers']['histmersion']['url'])
+        self.assertEqual(mcp['mcpServers']['histmersion']['headers'],
+                         {'Authorization': 'Bearer fixture-mcp-key'})
         refused = self.candidate('drop', *pg)
         self.assertNotEqual(refused.returncode, 0)
         self.assertIn('still runs', refused.stderr)

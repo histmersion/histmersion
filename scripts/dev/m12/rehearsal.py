@@ -579,7 +579,7 @@ class Candidate(Rehearsal):
         module = importlib.util.module_from_spec(mcp)
         mcp.loader.exec_module(module)
         (self.args.scratch / 'mcp').mkdir(exist_ok=True)
-        module.write(self.args.scratch / 'mcp', 'http://localhost:' + str(port))
+        module.write(self.args.scratch / 'mcp', 'http://localhost:' + str(port), module.key(self.environment))
         (self.args.scratch / 'history.txt').write_text(self.sql(
             self.args.database, "SELECT version || ' ' || success FROM flyway_schema_history "
                                 'ORDER BY installed_rank') + '\n')

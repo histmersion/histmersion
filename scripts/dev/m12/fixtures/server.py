@@ -44,6 +44,13 @@ else:
     assert sql("SELECT count(*) FROM flyway_schema_history WHERE version = '117'") == '0'
 
 
+for name in ('owner.key', 'mcp.key'):
+    key = Path(os.environ['HISTMERSION_CONFIG']).parent / name
+    if not key.exists():
+        key.write_text('fixture-' + name.split('.')[0] + '-key\n')
+        key.chmod(0o600)
+
+
 class Health(BaseHTTPRequestHandler):
     def do_GET(self):
         self.send_response(200)
