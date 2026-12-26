@@ -9,7 +9,7 @@ import util.database.{Database, DatabaseProblem, Instance, Schema, TestDatabase}
 import util.database.Sql.written
 import util.nonempty.NonEmptyVector
 
-import com.augustnagro.magnum.sql
+import com.augustnagro.magnum.{sql, SqlException}
 
 final class PostgresSubjectServiceSuite extends SubjectServiceContract:
   import SubjectServiceContract.*
@@ -73,6 +73,16 @@ final class PostgresSubjectServiceSuite extends SubjectServiceContract:
   test("a job of another kind is no run; a status outside the vocabulary refuses the read"):
     opened("automation_subjects_refused", world) { database =>
       val service = SubjectService(database.transactor, PostgresSubjectRepository())
+      val refused = intercept[SqlException](
+        database.transactor.write(
+          Right(sql"""UPDATE manager_items SET status = 'resting' WHERE id = 5""".update.written)
+        )
+      )
+      assert(refused.getMessage.contains("manager_items_status_check"), refused.getMessage)
+      val unconstrained = database.transactor.write(
+        Right(sql"""ALTER TABLE manager_items DROP CONSTRAINT manager_items_status_check""".update.written)
+      )
+      assertEquals(unconstrained, Right(0))
       val written = database.transactor.write(
         Right(
           (
