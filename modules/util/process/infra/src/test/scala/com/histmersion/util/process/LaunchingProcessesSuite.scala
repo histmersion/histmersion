@@ -63,6 +63,20 @@ final class LaunchingProcessesSuite extends ProcessesContractSuite("launching"):
     }
     assertEquals(result.map(_.output.text), Right("credential fixture"))
 
+  test("a bounded command sees only the passed names of the server's environment and its own puts"):
+    val wide = Run.Limits(time = Run.Time(10000L), output = Run.Output(100000), grace = Run.Grace(1000L))
+    val result = Processes.launching(Map(Tool("sh") -> wide)).session(Tool("sh")) {
+      summon[ProcessSession].run(
+        Vector(Argument("-c"), Argument("env | cut -d= -f1 | sort -u")),
+        Map(Service.Name("PROJ_DATA") -> Service.Value("/fixture/proj"))
+      )
+    }
+    val shell = Set("PWD", "OLDPWD", "SHLVL", "_")
+    val allowed = Service.Name.passed.map(_.text).toSet ++ shell + "PROJ_DATA"
+    val seen = result.map(_.output.text.linesIterator.toVector).getOrElse(fail("the command did not run"))
+    assert(seen.contains("PROJ_DATA"), seen.toString)
+    assert(seen.forall(allowed.contains), seen.filterNot(allowed.contains).toString)
+
   test("diagnostic capture discards large stdout while retaining bounded stderr"):
     val small = Run.Limits(time = Run.Time(10000L), output = Run.Output(100), grace = Run.Grace(1000L))
     val scripted = Processes.launching(Map(Tool("sh") -> small))
