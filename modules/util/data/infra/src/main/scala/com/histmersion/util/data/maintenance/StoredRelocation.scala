@@ -12,6 +12,7 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.nio.charset.StandardCharsets.UTF_8
 
+import scala.annotation.tailrec
 import scala.math.max
 
 final class StoredRelocation(files: Files, processes: Processes, signer: Tool, mode: Relocation.Mode) extends Io:
@@ -30,17 +31,42 @@ final class StoredRelocation(files: Files, processes: Processes, signer: Tool, m
               if previous == current then Right(None)
               else
                 for
-                  keys <- files.list(Key.Root)
-                  reports <- keys
-                    .filter(key => key != marker && files.plain(key))
-                    .foldLeft[Either[Problems, Vector[Relocation.Report]]](Right(Vector.empty)) { (prior, key) =>
-                      prior.flatMap(reports => relocated(key, previous = previous, current = current).map(reports :+ _))
-                    }
+                  roots <- files.list(Key.Root)
+                  keys <- walked(pending = roots.toList, found = Nil)
+                  reports <- relocatedAll(
+                    keys.filter(_ != marker),
+                    previous = previous,
+                    current = current,
+                    done = Nil
+                  )
                   _ <- files.write(marker, StoredRelocation.Prefix.content(current))
                 yield Some(Relocation.Report.total(reports))
           }
         }
     }
+
+  @tailrec private def walked(pending: List[Key], found: List[Key]): Either[Problems, List[Key]] =
+    pending match
+      case Nil                               => Right(found.reverse)
+      case key :: rest if files.plain(key)   => walked(pending = rest, found = key :: found)
+      case key :: rest if !files.exists(key) => walked(pending = rest, found = found)
+      case key :: rest                       =>
+        files.list(key) match
+          case Left(problems)  => Left(problems)
+          case Right(children) => walked(pending = children.toList ++ rest, found = found)
+
+  @tailrec private def relocatedAll(
+      pending: List[Key],
+      previous: StoredRelocation.Prefix,
+      current: StoredRelocation.Prefix,
+      done: List[Relocation.Report]
+  ): Either[Problems, Vector[Relocation.Report]] =
+    pending match
+      case Nil         => Right(done.reverse.toVector)
+      case key :: rest =>
+        relocated(key, previous = previous, current = current) match
+          case Left(problems) => Left(problems)
+          case Right(report)  => relocatedAll(rest, previous = previous, current = current, done = report :: done)
 
   private def relocated(
       key: Key,
