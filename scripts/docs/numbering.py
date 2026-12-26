@@ -4,19 +4,6 @@ from pathlib import Path
 
 RECORD = re.compile(r"(\d{4})-.+\.md")
 
-NUMBERS_SHARED_BEFORE_UNIQUENESS = frozenset(
-    {
-        "0018-research-state-from-stored-attempts.md",
-        "0018-structured-log.md",
-        "0066-http-readiness-before-listener-announcement.md",
-        "0066-map-tile-predicates-and-layer-inputs.md",
-        "0067-initialize-postgis-in-database-sessions.md",
-        "0067-worktree-scoped-database-fixtures.md",
-        "0068-page-media-keys-before-metadata.md",
-        "0068-share-site-tile-projections-and-period-selection.md",
-    }
-)
-
 
 def record_clashes(names):
     by_number = {}
@@ -27,7 +14,7 @@ def record_clashes(names):
     return [
         f"docs/adr: {number} numbers {', '.join(records)}; a new record takes the next free number"
         for number, records in sorted(by_number.items())
-        if len(records) > 1 and not set(records) <= NUMBERS_SHARED_BEFORE_UNIQUENESS
+        if len(records) > 1
     ]
 
 
