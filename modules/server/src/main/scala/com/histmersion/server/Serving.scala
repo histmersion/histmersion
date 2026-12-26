@@ -22,7 +22,7 @@ import config.automation.{
 }
 import config.basemap.BasemapConfig
 import config.catalogue.{EventsConfig, PeriodsConfig, PlacesConfig}
-import config.data.{BackupsConfig, DataConfig, LintConfig}
+import config.data.{BackupsConfig, ClusterConfig, DataConfig, LintConfig}
 import config.database.DatabaseConfig
 import config.http.HttpConfig
 import config.library.{
@@ -263,11 +263,12 @@ import util.basemap.{
   RasterTerrainSampler,
   TerrainSampler
 }
+import util.data.cluster.{Cluster, Supervisor}
 import util.data.credits.Credits
 import util.data.exchange.Carried
 import util.data.maintenance.Relocation
 import util.data.storage.{FileStorageReports, StorageReports}
-import util.database.{Database, Instance, Migrator, SharedMemory, SharedState}
+import util.database.{Database, DatabaseSettings, Instance, Migrator, SharedMemory, SharedState}
 import util.http.Response
 import util.http.{Header, Http, Request, Url}
 import util.identity.{
@@ -283,7 +284,7 @@ import util.identity.{
 import util.jobs.{JobService, PostgresJobRepository, RunJobs}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepository, Trace, TracedTransactor, Tracing}
 import util.nonempty.NonEmptyVector
-import util.ocr.ConverterSupervisor
+import util.ocr.{ConverterRuntime, ConverterSupervisor}
 import util.plugins.Grants
 import util.plugins.PluginSet
 import util.plugins.ProviderCalled
@@ -349,6 +350,26 @@ object Serving:
       asked
 
   def netty: NettyConfig = NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+
+  private def cluster(
+      context: SystemContext^,
+      runtime: Option[ConverterRuntime],
+      settings: Cluster.Settings,
+      database: DatabaseSettings
+  ): Supervisor = runtime match
+    case None        => Supervisor.none
+    case Some(local) =>
+      Supervisor.chosen(
+        Supervisor.Layout.bundled(home = local.home, data = local.data),
+        settings,
+        database,
+        if context.platform == SystemContext.Platform.MacOs then Cluster.Platform.MacOs else Cluster.Platform.Linux,
+        new Supervisor.Reporter:
+          def record(event: Supervisor.Event): Unit = event match
+            case Supervisor.Event.StopFailed(_, _) | Supervisor.Event.StopProblems(_) =>
+              Logger.root.error(s"bundled PostgreSQL: ${event.toString}")
+            case other => Logger.root.info(s"bundled PostgreSQL: ${other.toString}")
+      )
 
   def selfCheck(bundled: Bundled, allocator: ByteBufAllocator, clock: Clock): ServerExit =
     val resources = for
@@ -795,6 +816,7 @@ object Serving:
           s"Postgres relocation: ${report.files.shown} files, ${report.signed.shown} signed, ${report.tooLong.shown} paths too long"
         )
       )
+      clusterSettings <- ClusterConfig.settings(layers.resolved).left.map(_.sentence)
       converterSettings = runtime.fold(ocr.converter.settings)(local => ocr.converter.settings.at(local.url))
       originalFiles <- Files
         .mount(Location.IngestOriginals, runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")))
@@ -841,7 +863,8 @@ object Serving:
         codex = codexHome
       )
       gazetteerTargets = gazetteerRoots.targets(dataHome)
-    yield Database.open(database, Instance.Holder("histmersion-server")) { opened =>
+      holder = Instance.Holder("histmersion-server")
+    yield cluster(context, runtime, clusterSettings, database).supervised(Database.open(database, holder) { opened =>
       opened.holding {
         val logIds = Ids(clock, SecureRandom())
         val journal = JournalFiles(logFiles)
@@ -2231,14 +2254,17 @@ object Serving:
               }
             }
       }
-    } match
+    }) match
       case Left(problems) =>
-        Logger.root.error(s"the database could not be opened: ${problems.toString}")
+        Logger.root.error(s"the bundled PostgreSQL could not be supervised: ${problems.toString}")
         ServerExit.Failed
       case Right(Left(problems)) =>
+        Logger.root.error(s"the database could not be opened: ${problems.toString}")
+        ServerExit.Failed
+      case Right(Right(Left(problems))) =>
         Logger.root.error(s"another server holds the database: ${problems.toString}")
         ServerExit.Failed
-      case Right(Right(exit)) => exit
+      case Right(Right(Right(exit))) => exit
     started.left.map { problem =>
       Logger.root.error(s"the settings could not be read: $problem")
       ServerExit.Failed
