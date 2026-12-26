@@ -42,7 +42,7 @@ object NativeImage {
   def settings(name: String, mainClassName: String): Seq[Setting[?]] = Seq(
     nativeImageOptions := Seq(
       "--no-fallback",
-      "-J-Xmx12g"
+      "-J-Xmx16g"
     ),
     nativeImageProofOptions := proofOptions(sys.env),
     nativeImageArguments := Def.uncached {

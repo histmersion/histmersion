@@ -13,7 +13,7 @@ substitute master's remembered version or binary sizes for current evidence. Sta
 with the pinned JDK; {{ repo_file("scripts/bundle/native.py") }} refuses other JDK versions.
 
 The application task names are `cli/nativeImage` and `server/nativeImage`. CI does not build
-the images: the server's image needs about 12 GB, more than a CI runner can give it. The owner's
+the images: the server's image needs a 16 GB builder heap, more than a CI runner can give it. The owner's
 Mac builds and self-checks both images, one build at a time: its pre-push queue does it for a
 branch that touches the server, the native metadata, the build or the plugin SPI and host, and a
 nightly job does it for `next`. **Lanes do not run native-image themselves on the shared

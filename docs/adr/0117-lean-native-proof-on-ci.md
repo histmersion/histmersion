@@ -37,7 +37,8 @@ The owner decided (2026-12-26) that the native proof is built on the owner's 48 
   artifact are gone from CI.
 - The owner's local pre-push queue builds both images, one build at a time on the machine, at full optimisation
   (about 12 GB), for a branch whose changes touch the server, the native metadata, the build or the plugin SPI and
-  host, and runs both binaries' `--self-check` before the branch is pushed. A failure fails the queue item. It uses
+  host, and runs both binaries' `--self-check` before the branch is pushed. (The figure was 12 GB when this was
+  decided; the heap is now 16 GB, below.) A failure fails the queue item. It uses
   the path the CI job used (`native.py prepare`, `trace`, `prepare --metadata`, `build`); `native.py build` runs
   only in CI or where `HISTMERSION_NATIVE_HOST=owner-mac` is set, which the owner's queue and nightly job set and a
   lane does not.
@@ -45,6 +46,9 @@ The owner decided (2026-12-26) that the native proof is built on the owner's 48 
 - The merge job does not treat a native build as part of next's state: next's state is the `next` workflow's
   result, which no longer holds one.
 - The relink kit and the release still build natively, at full optimisation, with `nativeImageOptions` alone.
+- The builder's heap is `-J-Xmx16g` (owner, 2026-12-26). At 12 GB the server image's builds on the Mac peaked at
+  about 11.6 GiB and spent about 70 % of their time in garbage collection, and one ran out of heap. Only the Mac,
+  one build at a time, now builds with these options: the queue, the nightly job and the owner's relink.
 
 The proof modes of the first decision stay in the build:
 
