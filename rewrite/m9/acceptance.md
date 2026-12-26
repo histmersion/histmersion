@@ -4607,5 +4607,6 @@ Q6 row), #124's history table after cut-over, plan models exempt from the token 
 |---|---|---|
 | CHECK migration (owner, 2026-12-22) | automation infra `V119__automation_manager_vocabularies.sql`: a guard that raises, naming every unknown `table.column 'word'`, when `agent_managers.state`, `manager_items.status`, `manager_items.origin` or `manager_events.kind` holds a word next's vocabularies do not write; then the four CHECKs, each dropped first so the migration applies again. Flyway rolls back on the refusal and the server exits 3. The live census (2026-12-23, `rewrite/m12/live-data-audit.md`) found only known words. migration §6 records the row | automation-infra `ManagerVocabularyMigrationSuite` 3 (the CHECK and guard lists equal `Manager.State`, `Item.Status`, `Item.Origin`, `Event.Kind`); util-database-infra `ManagerVocabularyMigrationSuite` 2 on `histmersion_test` (every word accepted, one outside each refused; the refusal over stored unknown words names them and adds nothing; re-applied); `MigrationStampSuite` (the bundle stamp is now 119); util-database-infra `testOnly *` 27 suites pass |
 
-`PlanDroppedMigrationSuite` re-applies V118 by removing both later history rows; `DataMergeLawSuite` expects
-117–119 (server suite, queue).
+`PlanDroppedMigrationSuite` and `ManagerVocabularyMigrationSuite` re-apply V118 and V119 by running each migration's
+own SQL on their scratch database (Flyway will not re-run a version below source_places' V120); `DataMergeLawSuite`
+expects 117–120 (server suite, queue).
