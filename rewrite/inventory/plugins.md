@@ -28,7 +28,7 @@ The SPI types (`com.histmersion.plugin`): `Plugin`, `Plugin.Context`, `Registry`
 `Processes`, `LocalFiles`, `Header`, `Access`, `UpstreamQuota`, `Licence`, `LicenceReader`, the plugin's own newtypes
 (`Year`, `Period`, `Latitude`, `Longitude`, `Doi`, `WikidataId`, `WorkKey`, `CollectionId`) and per kind:
 
-- [ ] source fetching: `SourceFetcher`, `Fetch` (typed `Miss(absence)` / `Refused(refusal)`, ADR 0018), `FetchedFile`
+- [ ] source fetching: `SourceFetcher`, `Fetch` (typed `Miss(absence)` / `Refused(refusal)`, ADR 0119), `FetchedFile`
 - [ ] source collections: `SourceCollection`, `CollectionQuery`, `CollectionItem`, `CollectionRecord`,
       `CollectionMetadata`, `CollectionFile`, `CollectionLink`, `CollectionChange`, `CollectionUpdateEntry`,
       `CollectionUpdateOutcome`, `CollectionIssue`, `CollectionFinding`, `CollectionCapability`

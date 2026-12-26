@@ -28,8 +28,9 @@ What follows from it, good and bad, and what would change it.
 The files (and functions) that implement it, so a reader of the code can find the reason and the reverse.
 ```
 
-Records are never renumbered, and a new record takes a number no other record has (`scripts/docs/numbering.py`, run by
-the docs check; 0018 and 0066–0068 number two records each from before that check). A record that no longer holds is marked superseded rather than edited into a
+Every record has a number no other record has, and a new record takes the next free one (`scripts/docs/numbering.py`,
+run by the docs check). A record keeps its number; the four that shared theirs with an older record (0018 and 0066–0068)
+were given 0119–0122. A record that no longer holds is marked superseded rather than edited into a
 different decision. Group related decisions into one record; one record per comment is too fine.
 
 ## Rewrite status
@@ -37,7 +38,7 @@ different decision. Group related decisions into one record; one record per comm
 [The target design](https://github.com/histmersion/histmersion/blob/next/rewrite/design/README.md#adrs-the-design-inherits-unchanged) states which decisions
 next inherits. Old Code sections remain historical pointers, not claims about next's module paths. The complete
 [M11 audit](https://github.com/histmersion/histmersion/blob/next/rewrite/m11/docs-audit.md#inherited-adrs) accounts for every master record, including the two
-records numbered 0018. Packaging records remain binding requirements pending their M11 implementation evidence.
+records once numbered 0018 (now 0018 and 0119). Packaging records remain binding requirements pending their M11 implementation evidence.
 0017, 0020, 0023 and 0032 are superseded by next's enforcement without suppressions; 0041's old refactor machinery
 has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historical years have no year zero.
 
@@ -149,3 +150,8 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0114](0114-share-durable-run-operations-across-surfaces.md) | Share durable run operations across surfaces |
 | [0115](0115-fence-quota-reports-through-publication.md) | Fence quota reports through publication |
 | [0116](0116-canonicalize-durable-run-documents-before-publication.md) | Canonicalize durable run documents before publication |
+| [0117](0117-lean-native-proof-on-ci.md) | Lean native-image builder settings for CI's proof build only |
+| [0119](0119-research-state-from-stored-attempts.md) | The research state is computed from stored, typed acquisition attempts |
+| [0120](0120-http-readiness-before-listener-announcement.md) | Verify HTTP readiness before announcing the listener |
+| [0121](0121-initialize-postgis-in-database-sessions.md) | Initialize PostGIS in database sessions |
+| [0122](0122-share-site-tile-projections-and-period-selection.md) | Share site tile projections and period selection |

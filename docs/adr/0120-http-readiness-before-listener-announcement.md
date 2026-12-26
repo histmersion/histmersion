@@ -19,7 +19,7 @@ The health controller reads already-established schema information. The restored
 runs the same check before publishing its port and asserts zero application SQL and zero media
 service calls at that point. Each measured media request still performs its own SQL reads. The
 report distinguishes first requests after HTTP readiness, twenty warm samples and servers which
-have already served media traffic. Database-session initialization is recorded in ADR 0067.
+have already served media traffic. Database-session initialization is recorded in ADR 0121.
 
 On the restored 26,220-asset copy, an initial diagnostic unmatched-root probe reduced the first
 media list request from the previously observed 159–271 ms to 80.171 ms. The first list still

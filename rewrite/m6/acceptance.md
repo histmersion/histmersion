@@ -1707,7 +1707,7 @@ and undated flags in the existing tile byte cache. PostgreSQL retains period
 and finding/event evidence selection. Places changes reload the projection;
 places, corpus and events generations invalidate masks. Cell grouping is
 shared with the InMemory twin, and singleton properties retain their existing
-repository decoding. ADR [0068](../../docs/adr/0068-share-site-tile-projections-and-period-selection.md)
+repository decoding. ADR [0122](../../docs/adr/0122-share-site-tile-projections-and-period-selection.md)
 records the memory, startup and invalidation tradeoffs.
 
 An intermediate implementation repeated native array binding for every tile
@@ -1802,5 +1802,5 @@ need their existing owner review.
 | Commit subject | Files |
 |---|---|
 | `Return accepted job responses for catalogue starters` (`e7ee83846d`) | `util/jobs/wire/.../JobInfo.scala`; catalogue model `places/refinement/SiteType.scala`, surface `places/PlacesControllers.scala`, wire `events/EventsOperations.scala`, `places/{Place,PlacesOperations}.scala` and `events/StartedJobsSuite.scala`; server `RefineSites.scala`, `CatalogueOracleSuite.scala`, `CataloguePluginsHostSuite.scala`, `OpenApiContractSuite.scala`; `scripts/dev/catalogue-copy-equivalence.py`; `docs/user-guide/reference/rest-api.md`; `rewrite/migration.md` |
-| `Share site projections and period selection across tiles` (`e7270163b4`) | catalogue model `maptiles/{MapTileService,TileCell,TileCoord,GridCell}.scala` and `TileGeometrySuite.scala`; catalogue infra `maptiles/{TileRepo,SiteTileRepo}.scala`, `maptiles/stored/SiteTileRow.scala`, `places/{PlaceSql,SiteTypesSql}.scala`, tests `maptiles/{MapTileServiceContract,PostgresMapTileServiceSuite,SiteTileRowSuite}.scala`, `places/SiteTypesSqlSuite.scala` and `resources/maptiles/zero-period.sql`; server `MapTilesComponents.scala`; `docs/adr/0068-share-site-tile-projections-and-period-selection.md` and ADR index |
+| `Share site projections and period selection across tiles` (`e7270163b4`) | catalogue model `maptiles/{MapTileService,TileCell,TileCoord,GridCell}.scala` and `TileGeometrySuite.scala`; catalogue infra `maptiles/{TileRepo,SiteTileRepo}.scala`, `maptiles/stored/SiteTileRow.scala`, `places/{PlaceSql,SiteTypesSql}.scala`, tests `maptiles/{MapTileServiceContract,PostgresMapTileServiceSuite,SiteTileRowSuite}.scala`, `places/SiteTypesSqlSuite.scala` and `resources/maptiles/zero-period.sql`; server `MapTilesComponents.scala`; `docs/adr/0068-share-site-tile-projections-and-period-selection.md` (now 0122) and ADR index |
 | `Record accepted job starts and passing cold tile budgets` | `rewrite/m6/acceptance.md`, `rewrite/STATUS.md`; `rewrite/migration.md`'s stale import `NotYet(S7)` row is narrowed to the remaining early-refusal proposal |

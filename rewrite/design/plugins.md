@@ -11,7 +11,7 @@ Maven repository, plugins never shade. What changes is the authority a plugin ge
   problems or upstream services. Its newtypes are its own (`Pure`); the host converts them (chimney-iron, same names).
   The owner-approved JSON libraries stay behind the API's own value wrappers.
 - **Its own small error type** (E38): `PluginFailure` = `Unreachable | RateLimited(retryAfter) | Refused(reason) |
-  NotFound | Invalid(field) | Broken(kind)`, with the fetcher's typed `Miss`/`Refused` answers of ADR 0018. The host's
+  NotFound | Invalid(field) | Broken(kind)`, with the fetcher's typed `Miss`/`Refused` answers of ADR 0119. The host's
   guard translates a `PluginFailure` into the area's problem.
 - The SPI surface is generated from `plugin-api`'s public signatures (as `plugin-api-api.txt` is today) and stored under
   the SPI version; a surface that changes without a version change fails the build (G99). Before the first release the
@@ -449,7 +449,7 @@ takes it when it is built.
   compile, including a cached one. A mismatch fails E-TESTKITAPI; `plugin-testkit/testkitApiUpdate` compiles and
   deliberately updates the record. The record's scope and commands are in `modules/plugin-testkit/api/README.md`.
 - As built (M4 P2, first slice: the fetcher kind): plugin-api `SourceFetcher` (`access`, `fetch(work, context)` →
-  `Fetched.Found(file) | Miss(absence, failure) | Refused(refusal, failure)`, ADR 0018's typed answers over the SPI's
+  `Fetched.Found(file) | Miss(absence, failure) | Refused(refusal, failure)`, ADR 0119's typed answers over the SPI's
   own `Plugin.Failure`; `Work` is master's `WorkKey` without `format`; `Context` holds only the log), registered through
   `Plugin.Context.sourceFetchers` under the grant `source-fetchers`; SPI generation 2. The host stages, carries and
   withdraws fetchers as it does vaults (`PluginSet.fetchers`), calls them through `Guarded.fetch`/`access`, and the

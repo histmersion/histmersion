@@ -83,7 +83,7 @@ command examples must be reconciled with S8 before release, without duplicating 
 
 ## Inherited ADRs
 
-All 43 master decision files remain, including both 0018 records. There is no 0024. New next
+All 43 master decision files remain, including both records once numbered 0018 (now 0018 and 0119). There is no 0024. New next
 ADRs are outside this inherited count. The authority is `rewrite/design/README.md`, “ADRs the
 design inherits unchanged”; this audit records those existing decisions, not new owner choices.
 The original Code sections remain historical master pointers. Current implementation owners
@@ -98,7 +98,7 @@ are mapped below instead of silently treating old paths as next's modules.
 | 0012, 0013 | retain tooling and stateless Python converter; M11 S10 and M4/M7 converter boundaries |
 | 0014, 0015, 0016 | retain CLI exits/following, web build identity and shared markup; cli-kernel, web/server composition and boundary-markdown |
 | 0017 | superseded on next by rewrite/enforcement; no comment/newtype/test count baseline |
-| 0018-research-state-from-stored-attempts, 0018-structured-log | retain both records; M9 typed attempts/state and util-log parts respectively |
+| 0119-research-state-from-stored-attempts, 0018-structured-log | retain both records; M9 typed attempts/state and util-log parts respectively |
 | 0019 | retain wire codecs; boundary-json/text/cli parts |
 | 0020 | superseded on next by rewrite/enforcement; no lifted-instance/type-name ratchet |
 | 0021, 0022 | retain interrupt-before-kill watchdog and complete process-session output; M9 runtime and util-process |

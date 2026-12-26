@@ -1048,7 +1048,7 @@ three SQL calls; twenty warm samples had p50 14.097, p95 17.871 and max 18.933 m
 100 ms, with largest warm sample 24.402 ms (`target/m7-startup-probe-experiment.json`). This is explicitly a
 diagnostic experiment rather than acceptance of a test-only warm-up.
 
-[ADR 0066](../../docs/adr/0066-http-readiness-before-listener-announcement.md) applies HTTP readiness to
+[ADR 0120](../../docs/adr/0120-http-readiness-before-listener-announcement.md) applies HTTP readiness to
 production startup. The server checks its existing health operation through the configured HTTP client before
 announcing the actual bound port; failure stops the binding. The health answer or a configured authentication
 refusal verifies the HTTP security path. The fixture uses the same implementation and asserts that HTTP
@@ -1071,7 +1071,7 @@ proposed total. A single faster diagnostic sample did not establish the budget.
 
 The geo query's fresh-backend plan had no JIT, 67.950 ms total execution and only 4.269 ms inside its plan
 nodes. Calling `postgis_lib_version()` first reduced execution to 2.391 ms, with 2.306 ms in plan nodes.
-[ADR 0067](../../docs/adr/0067-initialize-postgis-in-database-sessions.md) establishes the library when each
+[ADR 0121](../../docs/adr/0121-initialize-postgis-in-database-sessions.md) establishes the library when each
 physical application-pool connection is created. Empty databases open before the extension exists; successful
 migration replaces bootstrap connections and borrows an initialized replacement. The separate advisory-lock
 pool retains its ownership. There are no schema, index or global PostgreSQL configuration changes.
