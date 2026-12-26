@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.library.workflows
 
+import domain.kernel.time.Period
 import domain.library.findings.Finding
 import domain.library.sources.{Body, Patch as SourcePatch, Source}
 import kernel.Newtype
@@ -37,7 +38,9 @@ object Enrichment:
         notes = Option.when(loaded.hasNotes == EnrichSource.Filled.No)(notes),
         topics = merged(have = loaded.topics, added = classified.topics),
         regions = merged(have = loaded.regions, added = classified.regions),
-        period = classified.period.filter(_ => loaded.hasPeriod == EnrichSource.Filled.No),
+        period = classified.period
+          .filter(_ => loaded.hasPeriod == EnrichSource.Filled.No)
+          .fold[SourcePatch.Edit[Period]](SourcePatch.Edit.Kept)(SourcePatch.Edit.Replaced(_)),
         tags = Option.when(tags.nonEmpty)(SourcePatch.Tags(add = tags, remove = Vector.empty, replace = None)),
         findings = Option.when(findings.nonEmpty)(SourcePatch.Findings(findings, Vector.empty, None)),
         edges = None,
@@ -53,7 +56,7 @@ object Enrichment:
         patch.notes.map(_ => EnrichmentCheck.Text("notes")),
         patch.topics.map(_ => EnrichmentCheck.Text("topics")),
         patch.regions.map(_ => EnrichmentCheck.Text("regions")),
-        patch.period.map(_ => EnrichmentCheck.Text("period")),
+        Option.when(patch.period != SourcePatch.Edit.Kept)(EnrichmentCheck.Text("period")),
         patch.tags.map(_ => EnrichmentCheck.Text("tags")),
         patch.findings.map(_ => Text.findings(findings))
       ).flatten
