@@ -291,7 +291,7 @@ import util.plugins.guard.{GrantedAiRun, Guarded, HeldHomes, HostDownload}
 import util.process.Processes
 import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Live, Periodic, Scope, Serial, Startup}
-import util.settings.{Page, Reload, Setting, Write}
+import util.settings.{Access, OwnerKey, Page, Reload, Setting, Write}
 import util.storage.{Content, Files, Key, Location, Root, Watcher}
 
 import hearth.kindlings.sconfigderivation.ConfigReader
@@ -586,6 +586,33 @@ object Serving:
     def quiesced[A](work: => Either[Problems, A]): Either[Problems, A] = work
     def close(): Either[Problems, Unit] = Right(())
 
+  private def owned(directory: Root, access: Access, source: SecureRandom): Either[Problems, OwnerKey] =
+    access.ownKey match
+      case Some(configured) => Right(OwnerKey.Configured(configured))
+      case None             => kept(directory, OwnerKey.file, source)
+
+  private def kept(directory: Root, file: Key, source: SecureRandom): Either[Problems, OwnerKey] =
+    for
+      files <- Files.mount(Location.Credentials, directory)
+      stored <-
+        if files.exists(file) then
+          files
+            .read(file)
+            .map(content => summon[Codec[String, OwnerKey.Text, CodecFormat.TextPlain]].decode(content.text))
+            .map {
+              case DecodeResult.Value(text) => Some(text)
+              case _                        => None
+            }
+        else Right(None)
+      owner = OwnerKey.kept(stored, source)
+      _ <- owner match
+        case OwnerKey.Drawn(_, line) =>
+          files.writePrivate(file, Content.utf8(line.shown)).map { _ =>
+            Logger.root.info(s"created an API key in ${files.path(file).shown}")
+          }
+        case OwnerKey.Configured(_) | OwnerKey.Stored(_) => Right(())
+    yield owner
+
   def serve(context: SystemContext^, bundled: Bundled, listening: Listening): ServerExit =
     run(context, bundled, listening, SpanCorrecting.Start.Serve)
 
@@ -709,7 +736,14 @@ object Serving:
         userHome = userHome
       )
       database <- DatabaseConfig.settings(layers.resolved).left.map(_.sentence)
-      access <- AccessConfig.access(layers.resolved).left.map(_.toString)
+      configuredAccess <- AccessConfig.access(layers.resolved).left.map(_.toString)
+      owner <- owned(root, configuredAccess, SecureRandom()).left.map(_.toString)
+      assistant <- kept(root, OwnerKey.assistantFile, SecureRandom()).left.map(_.toString)
+      access = configuredAccess.keyedBy(owner = owner, assistant = assistant)
+      sessionLifetime <- ConfigReader[SessionKey.Lifetime]
+        .from(layers.resolved.getValue("histmersion.auth.session-hours"))
+        .left
+        .map(_.toString)
       catalogue = ReferenceConf.of(reference).catalogue
       roles <- RolesConfig.roles(layers, catalogue, ServerPolicy.known).left.map(_.toString)
       systemRoles <- SystemRolesConfig.roles(layers.resolved, ServerPolicy.known).left.map(_.toString)
@@ -1561,7 +1595,10 @@ object Serving:
                               ),
                               decisionModes = decisionModes,
                               settings = settings,
-                              access = access,
+                              authentication = ServerAuthentication(
+                                access,
+                                SessionKey.random(SecureRandom(), clock, sessionLifetime)
+                              ),
                               roles = roles,
                               systemRoles = systemRoles,
                               info = Info(Info.Name("Histmersion"), Info.Version("next")),
@@ -1663,7 +1700,6 @@ object Serving:
                               physicalStats = opened.maintenance,
                               ui = ui,
                               webBuild = build,
-                              sessions = SessionKey.random(SecureRandom()),
                               articles = articles,
                               ledgers = LedgerService(opened.transactor, PostgresLedgerRepository()),
                               subjects = SubjectService(opened.transactor, PostgresSubjectRepository()),
@@ -1908,7 +1944,8 @@ object Serving:
                                       bounds.output,
                                       bounds.diagnostics,
                                       drain = bounds.drain,
-                                      grace = bounds.grace
+                                      grace = bounds.grace,
+                                      inherited = bounds.inherit
                                     ),
                                   codex = retainedHome
                                 )

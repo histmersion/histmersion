@@ -7,6 +7,7 @@ import api.kernel.operation.Permission
 import config.settings.{Layers, ReferenceConf, RolesConfig, SystemRolesConfig}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.{Principal, SystemRole}
+import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import util.settings.{Roles, SystemRoles}
 
@@ -34,14 +35,37 @@ final class ServerPolicySuite extends FunSuite:
 
   private def write(using grant: Granted.ResearchWrite): Principal = grant.principal
 
-  test("the bundled anonymous role lends research reads and refuses research writes"):
+  test("the bundled anonymous role lends only the public instance reads: no research read, no write"):
     val policy = authorizer
-    assertEquals(policy.permitted(Principal.Anonymous), Vector(Grant.InstanceRead, Grant.ResearchRead))
-    assertEquals(policy.lend(Grant.ResearchRead, Principal.Anonymous)(read), Right(Principal.Anonymous))
+    assertEquals(policy.permitted(Principal.Anonymous), Vector(Grant.InstanceRead))
+    assertEquals(
+      policy.lend(Grant.ResearchRead, Principal.Anonymous)(read).left.map(_.toVector),
+      Left(Vector(Grant.Problem.NotPermitted(Principal.Anonymous, Grant.ResearchRead.name)))
+    )
     assertEquals(
       policy.lend(Grant.ResearchWrite, Principal.Anonymous)(write).left.map(_.toVector),
       Left(Vector(Grant.Problem.NotPermitted(Principal.Anonymous, Grant.ResearchWrite.name)))
     )
+
+  test("the public operations, all a request without the key may call, are the instance's own facts and the map"):
+    val composition = TestComposition(
+      "histmersion {\n  server {\n    port = 8000\n  }\n}\n",
+      trusted = Vector.empty,
+      trustedAs = TestComposition.owner
+    ).composition
+    val public = authorizer.permissions(Principal.Anonymous)
+    assertEquals(
+      composition.requirements.callable(public).map(_.shown).sorted,
+      Vector("basemap", "basemap_tile", "commands", "config", "data_credits", "health", "session", "version")
+    )
+
+  test("the assistant's key holds every permission of the owner's but settings.admin"):
+    val policy = authorizer
+    assertEquals(
+      policy.permitted(Principal.Delegated),
+      policy.permitted(Principal.Local).filterNot(Vector[Grant[?]](Grant.SettingsAdmin).contains)
+    )
+    assert(policy.permitted(Principal.Local).contains(Grant.SettingsAdmin))
 
   test("each system role is lent exactly its configured permissions and never the trusted role's"):
     val policy = authorizer

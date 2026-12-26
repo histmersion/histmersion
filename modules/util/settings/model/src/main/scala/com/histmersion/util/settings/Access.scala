@@ -7,7 +7,7 @@ import kernel.{Newtype, Secret}
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.nio.charset.StandardCharsets.UTF_8
-import java.security.MessageDigest
+import java.security.{MessageDigest, SecureRandom}
 import java.util.Locale
 
 final case class Access(
@@ -17,13 +17,16 @@ final case class Access(
     proxies: Vector[Access.Network],
     hosts: Vector[Access.Written],
     origins: Vector[Access.Written],
-    key: Option[Secret[Access.Written]]
+    key: Option[Secret[Access.Written]],
+    delegate: Option[Secret[Access.Written]]
 ):
   def admit(request: Access.Request): Either[Access.Problem, Access.Admission] =
-    val keyed =
+    def opens(secret: Option[Secret[Access.Written]]): Boolean =
       request.bearer
-        .zip(key)
+        .zip(secret)
         .exists((offered, expected) => expected.verifies(offered)((own, other) => other.sameKey(own)))
+    val keyed = opens(key)
+    val delegated = !keyed && opens(delegate)
     placed(request) match
       case Left(problem) => Left(problem)
       case Right(client) =>
@@ -32,18 +35,35 @@ final case class Access(
         else if request.change == Access.Change.Writes && request.session == Access.Session.Unproven then
           Left(Access.Problem.ForgedRequest)
         else if keyed then Right(Access.Admission.Keyed)
+        else if delegated then Right(Access.Admission.Delegated)
         else if request.bearer.isDefined then Left(Access.Problem.WrongKey)
         else if request.session == Access.Session.Proven || request.session == Access.Session.Unproven then
           Right(Access.Admission.Sessioned)
-        else if client == Access.Standing.Trusted then Right(Access.Admission.Trusted)
+        else if client == Access.Standing.Trusted then Right(Access.Admission.Anonymous)
         else Left(Access.Problem.KeyRequired)
+
+  def ownKey: Option[Secret[Access.Written]] =
+    key.filter(secret => secret.verifies(Access.Written(""))((own, _) => !own.blank))
+
+  def keyedBy(owner: OwnerKey, assistant: OwnerKey): Access =
+    Access(
+      trusted = trusted,
+      authenticated = authenticated,
+      refused = refused,
+      proxies = proxies,
+      hosts = hosts,
+      origins = origins,
+      key = Some(owner.secret),
+      delegate = Some(assistant.secret)
+    )
 
   def reached(request: Access.Request): Either[Access.Problem, Unit] =
     placed(request).map(_ => ())
 
   private def placed(request: Access.Request): Either[Access.Problem, Access.Standing] =
     standing(request).flatMap { client =>
-      if !request.host.forall(host => host.loopbackHost || hosts.exists(_.sameName(host))) then
+      if request.host.isEmpty then Left(Access.Problem.MissingHost)
+      else if !request.host.exists(host => host.loopbackHost || hosts.exists(_.sameName(host))) then
         Left(Access.Problem.UnknownHost)
       else if request.change == Access.Change.Writes &&
         !request.origin.forall(origin => origin.loopbackOrigin || origins.exists(_.sameName(origin)))
@@ -90,11 +110,11 @@ object Access:
     case Absent, Stale, Unproven, Proven
 
   enum Admission derives CanEqual:
-    case Trusted, Keyed, Sessioned
+    case Anonymous, Keyed, Delegated, Sessioned
 
   enum Problem extends KernelProblem derives CanEqual:
-    case RefusedNetwork, UndeclaredProxy, UnknownHost, ForeignOrigin, KeyRequired, WrongKey, StaleSession,
-      ForgedRequest
+    case RefusedNetwork, UndeclaredProxy, MissingHost, UnknownHost, ForeignOrigin, KeyRequired, WrongKey,
+      StaleSession, ForgedRequest
 
     def outcome: Outcome = Outcome.Refused
 
@@ -110,7 +130,17 @@ object Access:
 
   type Written = Written.T
   object Written extends Newtype[String, Pure]:
+    def drawn(source: SecureRandom): Written =
+      carry(Vector.fill(32)(source.nextInt(256)).map(byte => Integer.toHexString(byte | 256).substring(1)).mkString)
+
+    private[settings] def firstLine(text: String): Option[Written] =
+      text.linesIterator.map(_.trim).find(_.nonEmpty).map(carry)
+
     extension (written: Written)
+      private[settings] def blank: Boolean = unwrap(written).trim.isEmpty
+
+      private[settings] def line: String = s"${unwrap(written)}\n"
+
       def address: Option[Address] =
         val text = unwrap(written).trim.stripPrefix("[").stripSuffix("]")
         if text.contains(':') then six(text).map(Address(_)) else four(text).map(octets => Address(mapped ++ octets))

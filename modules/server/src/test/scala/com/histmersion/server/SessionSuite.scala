@@ -12,6 +12,9 @@ import sttp.client4.{basicRequest, DefaultSyncBackend, Response, UriContext}
 import sttp.model.HeaderNames
 import sttp.tapir.server.netty.sync.NettySyncServer
 
+import java.time.{Clock, Instant}
+import java.time.ZoneOffset.UTC
+
 final class SessionSuite extends FunSuite:
   private val reference =
     """histmersion {
@@ -21,15 +24,33 @@ final class SessionSuite extends FunSuite:
       |}
       |""".stripMargin
 
-  private val key = SessionKey(SessionKey.Material.of("a secret"), () => SessionKey.Material.of("a nonce"))
+  private val lifetime = SessionKey.Lifetime(24L)
+
+  private def keyAt(secret: String, at: Instant): SessionKey =
+    new SessionKey(
+      SessionKey.Material.of(secret),
+      () => SessionKey.Material.of("a nonce"),
+      Clock.fixed(at, UTC),
+      lifetime
+    )
+
+  private val issuedAt = Instant.parse("2026-12-23T10:00:00Z")
+
+  private val key = keyAt("a secret", issuedAt)
 
   test("an issued session opens as the local principal; one signed with another secret does not"):
     val issued = key.issued(SessionKey.Material.of("first"))
     assertEquals(key.open(issued.cookie), Some(Principal.Local))
-    val other = SessionKey(SessionKey.Material.of("another secret"), () => SessionKey.Material.of("a nonce"))
+    val other = keyAt("another secret", issuedAt)
     assertEquals(other.open(issued.cookie), None)
     assertEquals(key.open(SessionKey.Cookie.of("local.Zmlyc3Q.forged")), None)
     assertEquals(key.open(SessionKey.Cookie.of("person.Zmlyc3Q")), None)
+
+  test("a session expires after its lifetime, and one issued in the future does not open"):
+    val issued = key.issued(SessionKey.Material.of("first"))
+    assertEquals(keyAt("a secret", issuedAt.plusSeconds(23L * 3600L)).open(issued.cookie), Some(Principal.Local))
+    assertEquals(keyAt("a secret", issuedAt.plusSeconds(24L * 3600L)).open(issued.cookie), None)
+    assertEquals(keyAt("a secret", issuedAt.minusSeconds(3600L)).open(issued.cookie), None)
 
   test("a session's token proves that session and no other"):
     val first = key.issued(SessionKey.Material.of("first"))
@@ -38,12 +59,12 @@ final class SessionSuite extends FunSuite:
     assert(!key.proves(first.cookie, second.token))
     assert(SessionToken.read(SessionToken.written(first.token)).isDefined)
 
-  test("the session cookie is HttpOnly and SameSite=Strict, and Secure only when served over https"):
+  test("the session cookie is HttpOnly, SameSite=Strict, ends with its lifetime, and is Secure only over https"):
     val issued = key.issued(SessionKey.Material.of("first"))
     val plain = ServerAuthentication.Opened(issued, secure = false).setCookie
     assertEquals(
       plain,
-      s"histmersion-session=${SessionKey.Cookie.text(issued.cookie)}; Path=/; HttpOnly; SameSite=Strict"
+      s"histmersion-session=${SessionKey.Cookie.text(issued.cookie)}; Path=/; Max-Age=86400; HttpOnly; SameSite=Strict"
     )
     assert(ServerAuthentication.Opened(issued, secure = true).setCookie.endsWith("; SameSite=Strict; Secure"))
 
@@ -119,7 +140,7 @@ final class SessionSuite extends FunSuite:
         )
       finally backend.close()
     }
-    assert(seen.opened.exists(_.endsWith("; Path=/; HttpOnly; SameSite=Strict")), seen.opened.toString)
+    assert(seen.opened.exists(_.endsWith("; Path=/; Max-Age=604800; HttpOnly; SameSite=Strict")), seen.opened.toString)
     assert(SessionToken.read(seen.token).isDefined, seen.token)
     assertEquals(seen.refused, 403)
     assertEquals(seen.read, 200)
@@ -191,7 +212,10 @@ final class SessionSuite extends FunSuite:
     assertEquals(seen.bare, (None, ""))
     assertEquals(seen.wrong, (403, None))
     assertEquals(seen.opened._1, 204)
-    assert(seen.opened._2.exists(_.endsWith("; Path=/; HttpOnly; SameSite=Strict")), seen.opened._2.toString)
+    assert(
+      seen.opened._2.exists(_.endsWith("; Path=/; Max-Age=604800; HttpOnly; SameSite=Strict")),
+      seen.opened._2.toString
+    )
     assertEquals(seen.resumed._1, None)
     assert(SessionToken.read(seen.resumed._2).isDefined, seen.resumed._2)
     assertEquals(seen.session, 200)

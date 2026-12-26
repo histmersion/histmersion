@@ -86,7 +86,7 @@ final class ArticlePagesSuite extends FunSuite:
       assertEquals(state.get(), before)
     }
 
-  test("the anonymous role reads article and index pages and fragments without credentials, but cannot write"):
+  test("the anonymous role, public operations only, neither reads article pages and fragments nor writes"):
     val state = SharedState(ResearchState.empty)
     val article = """{"title":"Open article","kind":"concept","body":"## Open reading\n\nAvailable to readers."}"""
     served(TestComposition.owner, state) { (_, send) =>
@@ -98,14 +98,11 @@ final class ArticlePagesSuite extends FunSuite:
     served(Roles.anonymousRole, state) { (_, send) =>
       Vector("index", "zr_open").foreach { slug =>
         val full = send(Method.GET, s"/article/$slug", "")
-        assertEquals((full.status, full.policy), (200, Some(WebPage.policy)))
-        assert(full.body.contains("<title>Open article · Histmersion</title>"), full.body)
-        assert(full.body.contains("<h2>Open reading</h2>"), full.body)
+        assertEquals((full.status, full.policy), (403, Some(WebPage.policy)))
+        assert(!full.body.contains("Open reading"), full.body)
         val fragment = send(Method.GET, s"/article/$slug?fragment=true", "")
-        assertEquals((fragment.status, fragment.policy), (200, Some(WebPage.policy)))
-        assert(fragment.body.startsWith("<h1>Open article</h1>"), fragment.body)
-        assert(fragment.body.contains("<h2>Open reading</h2>"), fragment.body)
-        assert(!fragment.body.contains("<!doctype"), fragment.body)
+        assertEquals((fragment.status, fragment.policy), (403, Some(WebPage.policy)))
+        assert(!fragment.body.contains("Open reading"), fragment.body)
       }
       val refused = send(Method.PUT, "/api/articles/zr_open", article)
       assertEquals(refused.status, 403, refused.body)

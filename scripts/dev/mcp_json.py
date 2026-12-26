@@ -16,9 +16,37 @@ def endpoint(public_url):
     return public_url.rstrip("/") + "/mcp"
 
 
-def write(directory, public_url):
+def assistant_key_file(environment):
+    configured = environment.get("HISTMERSION_CONFIG", "").strip()
+    home = environment.get("HOME", "")
+    if configured:
+        if configured == "~" or configured.startswith("~/"):
+            configured = home + configured[1:]
+        return Path(configured).parent / "mcp.key"
+    base = environment.get("XDG_CONFIG_HOME", "").strip() or f"{home}/.config"
+    return Path(base) / "histmersion" / "mcp.key"
+
+
+def key(environment):
+    value = environment.get("HISTMERSION_MCP_TOKEN", "").strip()
+    if value:
+        return value
+    path = assistant_key_file(environment)
+    try:
+        lines = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    except OSError:
+        lines = []
+    if not lines:
+        raise ValueError(f"no API key: start the server once (it writes {path}), or set HISTMERSION_MCP_TOKEN")
+    if any(c.isspace() or ord(c) < 32 or c == '"' for c in lines[0]):
+        raise ValueError(f"the key in {path} is malformed")
+    return lines[0]
+
+
+def write(directory, public_url, api_key):
     content = json.dumps({"mcpServers": {"histmersion": {
-        "type": "http", "url": endpoint(public_url)}}}, indent=2) + "\n"
+        "type": "http", "url": endpoint(public_url),
+        "headers": {"Authorization": f"Bearer {api_key}"}}}}, indent=2) + "\n"
     root = Path(directory).resolve(strict=True)
     outputs = [root / ".mcp.json", root / "plugin" / ".mcp.json"]
     for path in outputs:
@@ -26,7 +54,10 @@ def write(directory, public_url):
             raise ValueError("refusing a symlinked MCP output")
     for path in outputs:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content, encoding="utf-8")
+        descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        os.fchmod(descriptor, 0o600)
+        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+            output.write(content)
 
 
 def main():
@@ -37,7 +68,7 @@ def main():
     if not public:
         parser.error("set HISTMERSION_PUBLIC_URL to the configured public URL")
     try:
-        write(args.directory, public)
+        write(args.directory, public, key(os.environ))
     except (ValueError, OSError) as error:
         parser.error(str(error))
 

@@ -43,7 +43,7 @@ final class FigureUploads(assets: AssetService, measured: NewFigure.Measure, lim
         size = measured.file(name, value)
       yield previous :+ NewFigure(
         name,
-        Mime.lift.carried(input.mime),
+        Mime.sniffed(value),
         value,
         input.width.map(NewFigure.Width.lift.carried(_)).orElse(size.width),
         input.height.map(NewFigure.Height.lift.carried(_)).orElse(size.height)

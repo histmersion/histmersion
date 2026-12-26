@@ -7,6 +7,10 @@ import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.util.Locale
+
+import scala.util.matching.Regex
+
 final case class Setting(
     key: Setting.Key,
     section: Setting.Section,
@@ -29,6 +33,46 @@ object Setting:
         else Placement.Outside
       def endsWith(suffix: Key): Placement =
         if unwrap(key).endsWith(unwrap(suffix)) then Placement.Inside else Placement.Outside
+      def reach: Reach =
+        val text = unwrap(key).toLowerCase(Locale.ROOT)
+        val leaf = text.substring(text.lastIndexOf('.') + 1)
+        if administrativeBlocks.exists(block => text == block || text.startsWith(s"$block.")) ||
+          administrativeLeaves.exists(leaf.contains)
+        then Reach.Administrative
+        else Reach.Ordinary
+
+    private def administrativeBlocks: Vector[String] = Vector(
+      "histmersion.auth",
+      "histmersion.people",
+      "histmersion.db",
+      "histmersion.runtime",
+      "histmersion.plugins",
+      "histmersion.plugin-host",
+      "histmersion.server.host",
+      "histmersion.server.public-url",
+      "histmersion.agents.system-roles",
+      "histmersion.agents.runtimes"
+    )
+
+    private def administrativeLeaves: Vector[String] =
+      Vector(
+        "command",
+        "args",
+        "home",
+        "url",
+        "dir",
+        "path",
+        "bin",
+        "exec",
+        "key",
+        "token",
+        "password",
+        "secret",
+        "curl"
+      )
+
+  enum Reach derives CanEqual:
+    case Ordinary, Administrative
 
   enum Placement derives CanEqual:
     case Inside, Outside
@@ -40,7 +84,17 @@ object Setting:
   object Doc extends Newtype[String, Pure]
 
   type Value = Value.T
-  object Value extends Newtype[String, Pure]
+  object Value extends Newtype[String, Pure]:
+    extension (value: Value)
+      def redacted: Value =
+        carry(
+          userinfo.replaceAllIn(
+            unwrap(value),
+            found => Regex.quoteReplacement(Option(found.group(1)).fold("")(identity) + "***@")
+          )
+        )
+
+    private def userinfo = "([A-Za-z][A-Za-z0-9+.-]*://[^/@\\s:\"]*:)[^/@\\s\"]*@".r
 
   type Variable = Variable.T
   object Variable extends Newtype[String, Pure]

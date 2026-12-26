@@ -191,8 +191,9 @@ dimensions and an id based on `server.public-url`. Image requests use
 `/iiif/{citekey}/{name}/{region}/{size}/{rotation}/{filename}`: regions are `full`, the legacy `square` alias,
 or `x,y,width,height`; sizes are `max`, `^max`, `width,`, `,height`, `width,height`, and `!width,height`.
 Percentage regions, the legacy size `full` and nonzero rotations return 400. Filenames are `default.jpg`, `default.jpeg` or
-`default.png`; JPEG composites transparency onto white. Both routes emit `Access-Control-Allow-Origin: *`;
-image responses retain `Cache-Control: public, max-age=31536000, immutable`.
+`default.png`; JPEG composites transparency onto white. Neither route answers a CORS header (the viewer is
+same-origin); like every response they carry `X-Content-Type-Options: nosniff` and a sandboxing
+`Content-Security-Policy`, and image responses retain `Cache-Control: public, max-age=31536000, immutable`.
 The strictly positive `media.image.*` budgets bound input bytes, decoded pixels, resized pixels and
 encoded bytes; a corrupt image or an exceeded budget returns 400. These budgets and the public URL are
 rebuilt on reload.
@@ -662,7 +663,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 
 | operation | method | path | permission | description |
 | --- | --- | --- | --- | --- |
-| <code>about</code> | <code>GET</code> | <code>/api/about</code> | <code>instance.read</code> | the server's build, health, jobs, corpus counts, storage and configuration file, with what went wrong |
+| <code>about</code> | <code>GET</code> | <code>/api/about</code> | <code>settings.read</code> | the server's build, health, jobs, corpus counts, storage and configuration file, with what went wrong |
 | <code>archive&#95;import</code> | <code>POST</code> | <code>/api/acquire/archive/import</code> | <code>library.write</code> | import a public archive.org item; lending-only items are refused |
 | <code>archive&#95;info</code> | <code>GET</code> | <code>/api/acquire/archive/info</code> | <code>library.read</code> | archive.org metadata and downloadable formats |
 | <code>archive&#95;search</code> | <code>GET</code> | <code>/api/acquire/archive/search</code> | <code>library.read</code> | search archive.org's public texts and lending catalogue |
@@ -843,7 +844,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>init</code> | <code>POST</code> | <code>/api/init</code> | <code>catalogue.write</code> | import the bundled gazetteer and period presets, optionally also fetching the network sources |
 | <code>bundle&#95;instance</code> | <code>GET</code> | <code>/api/instance</code> | <code>settings.read</code> | read the instance identity and label |
 | <code>bundle&#95;instance&#95;label</code> | <code>PUT</code> | <code>/api/instance</code> | <code>settings.write</code> | set or clear the instance label with a comparison |
-| <code>job</code> | <code>GET</code> | <code>/api/jobs/{id}</code> | <code>instance.read</code> | one background job: its kind, status, progress and problems |
+| <code>job</code> | <code>GET</code> | <code>/api/jobs/{id}</code> | <code>settings.read</code> | one background job: its kind, status, progress and problems |
 | <code>job&#95;cancel</code> | <code>POST</code> | <code>/api/jobs/{id}/cancel</code> | <code>settings.write</code> | cancel a stoppable background job |
 | <code>job&#95;pause</code> | <code>POST</code> | <code>/api/jobs/{id}/pause</code> | <code>settings.write</code> | request a cooperative pause of a stoppable background job |
 | <code>job&#95;resume</code> | <code>POST</code> | <code>/api/jobs/{id}/resume</code> | <code>settings.write</code> | resume a background job paused by this server |
@@ -911,7 +912,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>place&#95;remove</code> | <code>POST</code> | <code>/api/places/{id}/remove</code> | <code>catalogue.write</code> | remove a place nothing refers to (refused while an event, attestation, child, hand-added name or a finding with no other place does); no re-seed brings it back |
 | <code>place&#95;rename</code> | <code>POST</code> | <code>/api/places/{id}/rename</code> | <code>catalogue.write</code> | give a place a new id; the old one stays an alias and every reference is rewritten |
 | <code>place&#95;tree</code> | <code>GET</code> | <code>/api/places/{id}/tree</code> | <code>catalogue.read</code> | one place and its descendants as an indented tree, up to depth levels |
-| <code>plugins</code> | <code>GET</code> | <code>/api/plugins</code> | <code>instance.read</code> | the plugins and the kinds they registered in this generation |
+| <code>plugins</code> | <code>GET</code> | <code>/api/plugins</code> | <code>settings.read</code> | the plugins and the kinds they registered in this generation |
 | <code>log&#95;problem</code> | <code>GET</code> | <code>/api/problems/{id}</code> | <code>settings.read</code> | every step of the trace a problem was raised in, oldest first |
 | <code>query</code> | <code>POST</code> | <code>/api/query</code> | <code>library.read</code> | the rows one read-only SQL statement answers |
 | <code>acquire&#95;list</code> | <code>GET</code> | <code>/api/queue/acquire</code> | <code>library.read</code> | the acquisition list, with its stored checks |

@@ -75,8 +75,8 @@ final class SettingsHandlersSuite extends FunSuite:
 
   private val readers = new Authorizer.Policy:
     def permits(principal: Principal): Set[Grant.Name] = principal match
-      case Principal.Person(_) | Principal.Local     => Set(Grant.SettingsRead.name)
-      case Principal.Anonymous | Principal.System(_) => Set.empty
+      case Principal.Person(_) | Principal.Local | Principal.Delegated => Set(Grant.SettingsRead.name)
+      case Principal.Anonymous | Principal.System(_)                   => Set.empty
 
   private def worded: Answers = new Answers:
     def wire(problem: KernelProblem): WireProblem = problem match
@@ -206,6 +206,34 @@ final class SettingsHandlersSuite extends FunSuite:
         .left
         .map(_.toVector),
       Left(Vector(Grant.Problem.NotPermitted(owner, Grant.SettingsWrite.name)))
+    )
+
+  test("a setting that runs programs, opens the network or holds a secret needs settings.admin as well"):
+    val command = change(Vector(Change(Field.Key("histmersion.agents.providers.claude-code.extra-args"), None)))
+    assertEquals(
+      writing.answer(SettingsOperations.Save, command, owner).left.map(_.toVector),
+      Left(Vector(Grant.Problem.NotPermitted(owner, Grant.SettingsAdmin.name)))
+    )
+    val administering = SettingsHandlers(
+      SettingsControllers(SettingsService.InMemory(SharedState(state)), worded),
+      Authorizer(new Authorizer.Policy:
+        def permits(principal: Principal): Set[Grant.Name] =
+          Set(Grant.SettingsRead.name, Grant.SettingsWrite.name, Grant.SettingsAdmin.name))
+    )
+    assertEquals(
+      administering
+        .answer(SettingsOperations.Save, change(Vector(Change(Field.Key("histmersion.server.port"), None))), owner)
+        .map(_.changed),
+      Right(Vector(Field.Key("histmersion.server.port")))
+    )
+    assert(
+      administering
+        .answer(SettingsOperations.Save, command, owner)
+        .left
+        .forall(!_.toVector.exists {
+          case Grant.Problem.NotPermitted(_, _) => true
+          case _                                => false
+        })
     )
 
   private def unchanged: WireWritten.ReloadReport =

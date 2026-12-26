@@ -47,6 +47,7 @@ import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerS
 import domain.catalogue.maptiles.{MapTilesAnswers, MapTileService}
 import domain.catalogue.periods.HistoricalPeriod
 import domain.catalogue.places.Place
+import domain.kernel.principal.Principal
 import domain.kernel.problem.Problem
 import domain.kernel.time.Period
 import domain.library.LibraryControllers
@@ -111,6 +112,7 @@ import util.database.{DatabaseProblem, Replacement, Statement}
 import util.identity.Origin
 import util.jobs.{Job, JobsAnswers, MergeApplyRuns, RunJobs}
 import util.log.{LogAnswers, LogProblem}
+import util.plugins.PluginSet
 import util.plugins.guard.PluginCall
 import util.runtime.Graph
 import util.runtime.Request
@@ -204,6 +206,12 @@ final class ServerAnswers extends Answers:
     case image: IiifControllers.Problem       => MediaWording.iiifRequest(image)
     case Histogram.Refusal.UnknownGrouping(_) =>
       ServerAnswers.library(LibraryControllers.Problem.Malformed(Histogram.AxisWord.typeName))
+    case Grant.Problem.NotPermitted(Principal.Anonymous, _) =>
+      ServerAnswers.entry(
+        WireProblem.Group("access"),
+        WireProblem.Case("KeyRequired"),
+        WireProblem.Text("this is not public: send the API key, or open a session with it")
+      )
     case Grant.Problem.NotPermitted(_, _) =>
       ServerAnswers.entry(
         WireProblem.Group("grant"),
@@ -679,6 +687,24 @@ final class ServerAnswers extends Answers:
         WireProblem.Case("Unrouted"),
         WireProblem.Text("the agent endpoint is /mcp/agent or /mcp/agent/<agent>")
       )
+    case PluginSet.Problem.Unapproved(plugin, digest) =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugins"),
+        WireProblem.Case("Unapproved"),
+        ServerAnswers.text(
+          s"the grants of ${plugin.shown} (sha256:${digest.shown}) are not approved: " +
+            s"run `histmersion plugin approve ${plugin.shown}`"
+        )
+      )
+    case PluginSet.Problem.Unpassable(plugin, key, variable) =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugins"),
+        WireProblem.Case("Unpassable"),
+        ServerAnswers.text(
+          s"${plugin.shown}'s ${key.shown} names the variable ${variable.shown}, which is no plugin secret: " +
+            "name a HISTMERSION_PLUGIN_SECRET_ variable, or list it in plugin-host.secret-variables"
+        )
+      )
     case _ =>
       ServerAnswers.entry(
         WireProblem.Group("server"),
@@ -833,6 +859,8 @@ object ServerAnswers:
           WireProblem.Case("UndeclaredProxy"),
           WireProblem.Text("the request came through a proxy from a network no proxy-networks setting declares")
         )
+      case Access.Problem.MissingHost =>
+        entry(group, WireProblem.Case("MissingHost"), WireProblem.Text("the request names no host in a Host header"))
       case Access.Problem.UnknownHost =>
         entry(group, WireProblem.Case("UnknownHost"), WireProblem.Text("the Host header names no host of this server"))
       case Access.Problem.ForeignOrigin =>
@@ -842,7 +870,7 @@ object ServerAnswers:
           WireProblem.Text("a change from another site's page is refused")
         )
       case Access.Problem.KeyRequired =>
-        entry(group, WireProblem.Case("KeyRequired"), WireProblem.Text("requests from this network need the API key"))
+        entry(group, WireProblem.Case("KeyRequired"), WireProblem.Text("this request needs the API key"))
       case Access.Problem.WrongKey =>
         entry(group, WireProblem.Case("WrongKey"), WireProblem.Text("the API key is not this server's"))
       case Access.Problem.StaleSession =>
@@ -908,6 +936,14 @@ object ServerAnswers:
           group,
           WireProblem.Case("NotReadBack"),
           WireProblem.Text("the edited file does not read back as the change asked")
+        )
+      case Write.Problem.Administrative(_) =>
+        entry(
+          group,
+          WireProblem.Case("Administrative"),
+          WireProblem.Text(
+            "this setting runs programs, opens the network or holds a secret: changing it needs settings.admin"
+          )
         )
 
   private def owner(problem: Personal.Problem): WireProblem = problem match

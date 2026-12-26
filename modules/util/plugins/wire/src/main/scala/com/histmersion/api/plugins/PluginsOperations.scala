@@ -8,7 +8,7 @@ import kernel.boundary.text.Show.shown
 sealed trait PluginsOperations[I, O]
 
 object PluginsOperations extends Catalogue[PluginsOperations], Rendered[PluginsOperations]:
-  case object List extends PluginsOperations[Unit, PluginsReport] with Requires[Permission.InstanceRead]
+  case object List extends PluginsOperations[Unit, PluginsReport] with Requires[Permission.SettingsRead]
 
   def operations: Vector[Catalogue.Declared[PluginsOperations, ?, ?]] = Vector(declare(List))
 

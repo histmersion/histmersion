@@ -201,7 +201,8 @@ object ClaudeCodeKitSuite:
             PluginHarness.Runtimes(
               trees.map(tree => Text.root(tree.path)),
               Text.root(path),
-              GrantedAiRun.Bounds(Run.Output(1048576), Run.Output(4000), Run.Grace(2000L), Run.Grace(2000L))
+              GrantedAiRun
+                .Bounds(Run.Output(1048576), Run.Output(4000), Run.Grace(2000L), Run.Grace(2000L), Vector.empty)
             )
           )
         )

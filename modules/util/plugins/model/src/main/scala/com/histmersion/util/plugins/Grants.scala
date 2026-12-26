@@ -46,3 +46,10 @@ object Grants:
 
   enum Lent derives CanEqual:
     case Granted, Withheld
+
+  type Digest = Digest.T
+  object Digest extends Newtype[String, Pure]
+
+  enum Approval derives CanEqual:
+    case Approved
+    case Awaiting(digest: Digest)

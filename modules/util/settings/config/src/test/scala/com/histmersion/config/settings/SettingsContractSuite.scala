@@ -52,6 +52,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.acquire.download.max-bytes",
     "histmersion.acquire.candidates.stored-authors",
     "histmersion.acquire.candidates.abstract-chars",
+    "histmersion.auth.session-hours",
     "histmersion.people.roles.owner",
     "histmersion.people.roles.reader",
     "histmersion.people.roles.anonymous",
@@ -119,6 +120,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.http.connect-timeout-seconds",
     "histmersion.http.read-timeout-seconds",
     "histmersion.plugin-host.call-seconds",
+    "histmersion.plugin-host.secret-variables",
     "histmersion.plugin-host.tools.calibredb.time",
     "histmersion.plugin-host.tools.calibredb.output",
     "histmersion.plugin-host.tools.calibredb.grace",
@@ -128,7 +130,8 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.plugin-host.runtimes.output",
     "histmersion.plugin-host.runtimes.diagnostics",
     "histmersion.plugin-host.runtimes.drain",
-    "histmersion.plugin-host.runtimes.grace"
+    "histmersion.plugin-host.runtimes.grace",
+    "histmersion.plugin-host.runtimes.inherit"
   )
 
   private val withoutDefault: List[String] = List("histmersion.db.url")

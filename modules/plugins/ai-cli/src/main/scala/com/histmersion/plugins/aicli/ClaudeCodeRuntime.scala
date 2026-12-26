@@ -19,6 +19,7 @@ final class ClaudeCodeRuntime(settings: ClaudeCodeSettings) extends AiRuntime:
   def step(request: AiRuntime.Step, run: AiRun^): Either[AiFailure, AiRuntime.Ran] =
     val mcp = request.mcp.filter(_ => request.offered.nonEmpty)
     for
+      _ <- ArgvWord.step(ClaudeCodeSettings.command, request)
       _ <- mcp.fold(Right(()))(server =>
         run.write(ClaudeCodeRuntime.mcpFile, AiRun.Content.of(ClaudeCodeRuntime.mcpConfig(server).render))
       )
@@ -40,18 +41,22 @@ final class ClaudeCodeRuntime(settings: ClaudeCodeSettings) extends AiRuntime:
     yield answered
 
   override def plan(request: AiRuntime.Plan.Request, run: AiRun^): Either[AiFailure, AiRuntime.Plan] =
-    run
-      .launch(
-        AiRun.Launch(
-          ClaudeCodeSettings.command,
-          ClaudeCodeRuntime.probeArgv(settings, request.model),
-          ClaudeCodeRuntime.probeEnvironment(settings, request.maxTokens),
-          ClaudeCodeRuntime.probePrompt,
-          request.timeout
-        )
+    ArgvWord
+      .model(ClaudeCodeSettings.command, request.model)
+      .flatMap(_ =>
+        run
+          .launch(
+            AiRun.Launch(
+              ClaudeCodeSettings.command,
+              ClaudeCodeRuntime.probeArgv(settings, request.model),
+              ClaudeCodeRuntime.probeEnvironment(settings, request.maxTokens),
+              ClaudeCodeRuntime.probePrompt,
+              request.timeout
+            )
+          )
+          .left
+          .map(ClaudeCodeRuntime.unlaunched)
       )
-      .left
-      .map(ClaudeCodeRuntime.unlaunched)
       .flatMap(ran => ClaudeCodeRuntime.probed(ClaudeStream.parse(ran.lines.map(_.plain), ""), ran))
 
   override def login(request: AiRuntime.Login.Request, run: AiRun^): Either[AiFailure, AiRuntime.Login] =

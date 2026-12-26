@@ -1,6 +1,8 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.util.settings.{Access, Forwarding, Setting}
+import util.settings.{Access, Forwarding, Setting}
+
 import munit.FunSuite
 
 final class AccessConfigSuite extends FunSuite:
@@ -17,7 +19,7 @@ final class AccessConfigSuite extends FunSuite:
       Access.Request(
         remote,
         forwarding = Forwarding.Absent,
-        host = None,
+        host = Some(Access.Written("localhost:8000")),
         origin = None,
         bearer = None,
         change = Access.Change.Reads,
@@ -25,9 +27,9 @@ final class AccessConfigSuite extends FunSuite:
       )
     )
 
-  test("the bundled defaults trust the loopback and nothing else"):
+  test("the bundled defaults admit the loopback without a key as no one, and nothing else"):
     val found = access(None).fold(problem => fail(problem.toString), identity)
-    assertEquals(loopback(found), Right(Access.Admission.Trusted))
+    assertEquals(loopback(found), Right(Access.Admission.Anonymous))
     assertEquals(found.authenticated, Vector.empty)
 
   test("a network that does not parse is refused, naming its setting"):

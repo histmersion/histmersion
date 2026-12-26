@@ -1,7 +1,10 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
+
 import java.net.{URI, URISyntaxException}
 import java.util.Locale
 
@@ -22,6 +25,20 @@ object Url extends Newtype[String, Pure]:
         }
       catch case _: URISyntaxException => None
 
+    def origin: Option[Origin] =
+      try
+        val parsed = URI(unwrap(url))
+        for
+          scheme <- Option(parsed.getScheme).map(_.toLowerCase(Locale.ROOT))
+          host <- Option(parsed.getHost).map(_.toLowerCase(Locale.ROOT))
+          port <- (parsed.getPort, scheme) match
+            case (-1, "https") => Some(443)
+            case (-1, "http")  => Some(80)
+            case (-1, _)       => None
+            case (stated, _)   => Some(stated)
+        yield Origin.of(s"$scheme://$host:${port.toString}")
+      catch case _: URISyntaxException => None
+
     def resolved(location: Header.Value): Option[Url] =
       try
         val target = URI(unwrap(url)).resolve(location.text.trim)
@@ -32,6 +49,10 @@ object Url extends Newtype[String, Pure]:
           .map(_ => carry(target.toString))
       catch case _: (URISyntaxException | IllegalArgumentException) => None
   private[http] def of(text: String): Url = carry(text)
+
+  type Origin = Origin.T
+  object Origin extends Newtype[String, Pure]:
+    private[Url] def of(text: String): Origin = carry(text)
 
   type Host = Host.T
   object Host extends Newtype[String, Pure]:

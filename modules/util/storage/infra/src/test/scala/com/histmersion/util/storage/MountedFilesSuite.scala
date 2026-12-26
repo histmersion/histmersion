@@ -3,6 +3,7 @@ package util.storage
 
 import java.io.IOException
 import java.nio.file.{Files as Disk, Path}
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.concurrent.atomic.AtomicReference
 
 final class MountedFilesSuite extends FilesContractSuite("mounted"):
@@ -30,6 +31,19 @@ final class MountedFilesSuite extends FilesContractSuite("mounted"):
     assert(result.isLeft)
     val root = reached.get().getOrElse(fail("temporary store was never reached"))
     assert(!Disk.exists(Path.of(root.text)))
+
+  test("a private write leaves a file only its owner can read, even over a readable one"):
+    val directory = Disk.createTempDirectory("files-private")
+    val store =
+      Files.mount(Location.Credentials, Root.of(directory.toString)).fold(problems => fail(problems.toString), identity)
+    val _ = Disk.write(directory.resolve("owner.key"), "old".getBytes("UTF-8"))
+    val _ = Disk.setPosixFilePermissions(directory.resolve("owner.key"), PosixFilePermissions.fromString("rw-r--r--"))
+    assertEquals(store.writePrivate(Key("owner.key"), Content.utf8("secret")), Right(()))
+    assertEquals(
+      PosixFilePermissions.toString(Disk.getPosixFilePermissions(directory.resolve("owner.key"))),
+      "rw-------"
+    )
+    assertEquals(store.read(Key("owner.key")).map(_.text), Right("secret"))
 
   test("a mounted store reports its filesystem's usable bytes"):
     val directory = Disk.createTempDirectory("files-usable")

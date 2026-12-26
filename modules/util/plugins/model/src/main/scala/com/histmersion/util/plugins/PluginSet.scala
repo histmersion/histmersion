@@ -75,6 +75,7 @@ object PluginSet:
     def order: Either[Problems, Vector[Plugin.Info.Id]]
     def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Block]
     def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants]
+    def approval(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants.Approval]
 
   trait Block:
     def enabled: Either[Problems, Boolean]
@@ -93,6 +94,8 @@ object PluginSet:
     case Unreadable(plugin: Plugin.Info.Id, key: Settings.Key)
     case NoReference(plugin: Plugin.Info.Id, key: Settings.Key)
     case Unset(plugin: Plugin.Info.Id, key: Settings.Key, variable: Variable)
+    case Unpassable(plugin: Plugin.Info.Id, key: Settings.Key, variable: Variable)
+    case Unapproved(plugin: Plugin.Info.Id, digest: Grants.Digest)
     case NoVault(plugin: Plugin.Info.Id, key: Settings.Key, vault: Registry.Id)
     case UnreadableOrder
     case UnreadableDefaults(plugin: Plugin.Info.Id)
@@ -102,4 +105,5 @@ object PluginSet:
       case Unloadable(_) | Duplicate(_) | OtherSpi(_, _, _) | Misnamed(_) | Reserved(_)  => Outcome.Fault
       case UnreadableDefaults(_) | UnreadableGrants(_)                                   => Outcome.Fault
       case NotInstalled(_) | UnknownSetting(_, _) | Unreadable(_, _) | NoReference(_, _) => Outcome.Usage
-      case Unset(_, _, _) | NoVault(_, _, _) | UnreadableOrder                           => Outcome.Usage
+      case Unset(_, _, _) | Unpassable(_, _, _) | NoVault(_, _, _) | UnreadableOrder     => Outcome.Usage
+      case Unapproved(_, _)                                                              => Outcome.Refused

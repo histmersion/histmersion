@@ -15,15 +15,21 @@ Use your server's public address followed by `/mcp`. On your own computer the de
   "mcpServers": {
     "histmersion": {
       "type": "http",
-      "url": "http://localhost:8000/mcp"
+      "url": "http://localhost:8000/mcp",
+      "headers": { "Authorization": "Bearer ${HISTMERSION_MCP_TOKEN}" }
     }
   }
 }
 ```
 
-For other clients, use their HTTP MCP settings. If authentication is required, configure an
-`Authorization: Bearer <token>` header using the client's secret storage. Never share a file
-containing a key. See [Who can reach your server](how-to/access.md).
+The server answers MCP only with a key, on your own computer too: without one the assistant sees
+just the public tools (version, health, session). Give the assistant its own key, `mcp.key`, which
+the server writes beside your settings file on its first start: it may do everything you may do
+except change the settings that run programs, open the network or hold secrets. Put it in the
+assistant's environment, for example
+`export HISTMERSION_MCP_TOKEN="$(cat ~/.config/histmersion/mcp.key)"`, or in the client's secret
+storage. For other clients, use their HTTP MCP settings with the same `Authorization: Bearer <key>`
+header. Never share a file containing the key. See [Who can reach your server](how-to/access.md).
 
 ## 2. What the MCP tools cover
 

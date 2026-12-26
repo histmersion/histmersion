@@ -122,8 +122,8 @@ mistyped value changes **nothing**, and says why.
   are started once), `agents.enabled`, `agents.max-concurrent-runs`, `agents.max-llm-calls-in-flight` and
   `converter.parallelism` (pool sizes), and who is let in — `auth.trusted-networks`,
   `auth.authenticated-networks`, `auth.refused-networks`, `auth.proxy-networks`, `auth.trusted-as`, `auth.hosts`,
-  `auth.origins` (checked against the bind addresses once, when the listener is bound; `auth.api-key` itself
-  applies at once).
+  `auth.origins` (checked against the bind addresses once, when the listener is bound), and `auth.api-key` and
+  `auth.session-hours` (read once at start; a new key ends every browser session).
 - **The environment** is the one read at startup: a reload re-reads the file only.
 
 The report lists the settings applied, the restart-only ones not applied, the components rebuilt, the
@@ -547,14 +547,15 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.agents.watchdog.resume-minutes</code> | Number |  | <code>10</code> | Rebuilt | a stalled run is re-queued this long after the stall |
 | <code>histmersion.agents.watchdog.stall-grace-minutes</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;STALL&#95;GRACE&#95;MINUTES</code> | <code>5</code> | Rebuilt | the automatic stall threshold's margin over the rounded-up longest provider timeout |
 | <code>histmersion.agents.watchdog.stall-minutes</code> | Number | <code>HISTMERSION&#95;AGENTS&#95;STALL&#95;MINUTES</code> | <code>0</code> | Rebuilt | 0 = the longest provider timeout + 5 minutes |
-| <code>histmersion.auth.api-key</code> | Text | <code>HISTMERSION&#95;API&#95;KEY</code> | credential: FromEnvironment | Rebuilt | what an authenticated network's request sends as &#96;Authorization: Bearer &lt;key&gt;&#96; — reads and writes alike |
+| <code>histmersion.auth.api-key</code> | Text | <code>HISTMERSION&#95;API&#95;KEY</code> | credential: FromEnvironment | Rebuilt | The owner's API key: every request that may do more than the public operations sends it as &#96;Authorization: Bearer &lt;key&gt;&#96; (the CLI, the MCP clients), or opens a browser session with it once. It is required from every network, the loopback included: no network makes a request the owner's. Empty (the default): the server keeps the key in &#96;owner.key&#96; beside the user config file (readable by you alone), drawing a new one on its first start. A change takes effect at the next start and ends every session. |
 | <code>histmersion.auth.authenticated-networks</code> | Items |  | <code>&#91;&#93;</code> | SetOnce(Access) | requests from these need api-key, e.g. &#91;"0.0.0.0/0", "::/0"&#93; |
 | <code>histmersion.auth.hosts</code> | Items |  | <code>&#91;&#93;</code> | SetOnce(Access) | more names a request may give in its Host header |
 | <code>histmersion.auth.origins</code> | Items |  | <code>&#91;&#93;</code> | SetOnce(Access) | more page origins that may send changes (https://name&#91;:port&#93;) |
 | <code>histmersion.auth.proxy-networks</code> | Items |  | <code>&#91;&#93;</code> | SetOnce(Access) | The networks a reverse proxy connects from: &#91;"127.0.0.0/8", "::1/128"&#93; for one on this machine (tailscale serve, Caddy, nginx), a load balancer's address or network for one elsewhere; empty, no proxy. A request that carries Forwarded, X-Forwarded-For, X-Forwarded-Host, X-Forwarded-Proto, X-Real-IP or Via came through a proxy. From a peer in no proxy network it is refused (403) whatever it carries. From a peer in one, the client address the proxy reports decides, judged against the three lists above exactly as a direct connection from it would be: it is read from Forwarded's for=, else X-Forwarded-For, else X-Real-IP, walking the chain from the right past every address in these networks (a chain of proxies only: its leftmost). Every one of those headers present must parse and name that client or a proxy; a report that is missing, unknown, obfuscated, malformed, longer than 16 hops or contradictory needs api-key. A proxy network lets nothing in by itself: its peers must also be in trusted- or authenticated-networks. Required to cover loopback when public-url is https and loopback is trusted. |
 | <code>histmersion.auth.refused-networks</code> | Items |  | <code>&#91;&#93;</code> | SetOnce(Access) | Requests from these are refused (403), whatever they carry. Bound to 0.0.0.0 with no key, list everything the trusted networks leave out: refused-networks = &#91;"0.0.0.0/0", "::/0"&#93; |
-| <code>histmersion.auth.trusted-as</code> | Text |  | <code>"owner"</code> | SetOnce(Access) | who a trusted request acts as; "owner" is the one principal so far |
-| <code>histmersion.auth.trusted-networks</code> | Items |  | <code>&#91;"127.0.0.0/8","::1/128"&#93;</code> | SetOnce(Access) | Requests from these act as &#96;trusted-as&#96;, with no key. With a tailnet (Tailscale), every device on it as well: trusted-networks = &#91;"127.0.0.0/8", "::1/128", "100.64.0.0/10", "fd7a:115c:a1e0::/48"&#93; |
+| <code>histmersion.auth.session-hours</code> | Number | <code>HISTMERSION&#95;AUTH&#95;SESSION&#95;HOURS</code> | <code>168</code> | Rebuilt | how long a browser session opened with the key lasts |
+| <code>histmersion.auth.trusted-as</code> | Text |  | <code>"owner"</code> | SetOnce(Access) | the role the API key holds; "owner" is the one key so far |
+| <code>histmersion.auth.trusted-networks</code> | Items |  | <code>&#91;"127.0.0.0/8","::1/128"&#93;</code> | SetOnce(Access) | Requests from these are let in without the key as no one: they may do what the &#96;anonymous&#96; role holds (the public operations) and nothing else. With a tailnet (Tailscale), every device on it as well: trusted-networks = &#91;"127.0.0.0/8", "::1/128", "100.64.0.0/10", "fd7a:115c:a1e0::/48"&#93; |
 | <code>histmersion.backups.dir</code> | Text | <code>HISTMERSION&#95;BACKUPS&#95;DIR</code> | <code>"backups"</code> | Rebuilt | SERVER-side directory for pg&#95;dump archives (the bundle: &lt;data-dir&gt;/backups) |
 | <code>histmersion.backups.keep</code> | Number | <code>HISTMERSION&#95;BACKUPS&#95;KEEP</code> | <code>5</code> | Rebuilt | archives left after a dump (the newest; older ones are deleted); 0 keeps every one. Each is a full dump — they add up fast |
 | <code>histmersion.backups.pg-bin-dir</code> | Text | <code>HISTMERSION&#95;PG&#95;BIN&#95;DIR</code> | <code>""</code> | Rebuilt | where pg&#95;dump/pg&#95;restore live when they are not on PATH macOS/homebrew: /opt/homebrew/opt/libpq/bin (libpq is keg-only) |
@@ -935,7 +936,7 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.merge.weights.year-far</code> | Number | <code>HISTMERSION&#95;MERGE&#95;W&#95;YEAR&#95;FAR</code> | <code>-2</code> | Rebuilt |  |
 | <code>histmersion.merge.weights.year-near</code> | Number | <code>HISTMERSION&#95;MERGE&#95;W&#95;YEAR&#95;NEAR</code> | <code>1.5</code> | Rebuilt | one year apart: online first vs print |
 | <code>histmersion.merge.weights.year-reprint</code> | Number | <code>HISTMERSION&#95;MERGE&#95;W&#95;YEAR&#95;REPRINT</code> | <code>0.5</code> | Rebuilt | further apart, and a citekey, alias or note says the other year |
-| <code>histmersion.people.roles.anonymous</code> | Items | <code>HISTMERSION&#95;ROLES&#95;ANONYMOUS</code> | <code>&#91;"instance.read","research.read"&#93;</code> | Rebuilt | what a request the server admits as no one may do |
+| <code>histmersion.people.roles.anonymous</code> | Items | <code>HISTMERSION&#95;ROLES&#95;ANONYMOUS</code> | <code>&#91;"instance.read"&#93;</code> | Rebuilt | what a request the server admits as no one may do: the public operations |
 | <code>histmersion.people.roles.owner</code> | Items | <code>HISTMERSION&#95;ROLES&#95;OWNER</code> | <code>&#91;"&#42;"&#93;</code> | Rebuilt | every permission: the default of auth.trusted-as |
 | <code>histmersion.people.roles.reader</code> | Items | <code>HISTMERSION&#95;ROLES&#95;READER</code> | <code>&#91;"instance.read","settings.read","library.read","catalogue.read"&#93;</code> | Rebuilt | reads the instance, settings, library and catalogue |
 | <code>histmersion.periods.max-year</code> | Number | <code>HISTMERSION&#95;PERIODS&#95;MAX&#95;YEAR</code> | <code>2100</code> | Rebuilt | an imported period whose span lies outside min-year..max-year is skipped (OutOfRange) |
@@ -974,7 +975,9 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.plugin-host.runtimes.diagnostics</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;DIAGNOSTICS</code> | <code>4000</code> | Rebuilt | how much of a run's standard error is kept, in bytes |
 | <code>histmersion.plugin-host.runtimes.drain</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;DRAIN</code> | <code>5000</code> | Rebuilt | how long a run's output is still read after it exited, in milliseconds |
 | <code>histmersion.plugin-host.runtimes.grace</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;GRACE</code> | <code>5000</code> | Rebuilt | how long a run that overran is given to stop, in milliseconds |
+| <code>histmersion.plugin-host.runtimes.inherit</code> | Items | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;INHERIT</code> | <code>&#91;&#93;</code> | Rebuilt | Every program the server starts gets PATH, HOME, the user, shell, locale, time zone and temporary folder of the server's environment and nothing else of it: not its API keys nor the database password. These names of the server's environment are passed to the AI runtimes as well, e.g. &#91;"OPENAI&#95;API&#95;KEY"&#93; for codex with use-api-key. |
 | <code>histmersion.plugin-host.runtimes.output</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;RUNTIMES&#95;OUTPUT</code> | <code>67108864</code> | Rebuilt | the most output one run may write, in bytes |
+| <code>histmersion.plugin-host.secret-variables</code> | Items | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;SECRET&#95;VARIABLES</code> | <code>&#91;&#93;</code> | Rebuilt | A plugin's credential written &#96;env:NAME&#96; may name a variable that starts with HISTMERSION&#95;PLUGIN&#95;SECRET&#95;, or one listed here; any other is refused, so a plugin setting cannot read the server's own secrets. |
 | <code>histmersion.plugin-host.tools.calibredb.grace</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;TOOLS&#95;CALIBREDB&#95;GRACE</code> | <code>250</code> | Rebuilt | how long a calibredb run that overran is given to stop, in milliseconds |
 | <code>histmersion.plugin-host.tools.calibredb.output</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;TOOLS&#95;CALIBREDB&#95;OUTPUT</code> | <code>16777216</code> | Rebuilt | the most output one calibredb run may write, in bytes |
 | <code>histmersion.plugin-host.tools.calibredb.time</code> | Number | <code>HISTMERSION&#95;PLUGIN&#95;HOST&#95;TOOLS&#95;CALIBREDB&#95;TIME</code> | <code>20000</code> | Rebuilt | the longest one calibredb run may take, in milliseconds |
@@ -1063,13 +1066,14 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.agents.providers.claude-code.env</code> |
 | <code>histmersion.media.collections.per-collection</code> |
 | <code>histmersion.people.roles</code> |
+| <code>histmersion.plugin-host.approved-grants</code> |
 | <code>histmersion.plugins</code> |
 
 ### Default access roles
 
 | role | permissions |
 | --- | --- |
-| <code>anonymous</code> | <code>&#91;"instance.read","research.read"&#93;</code> |
+| <code>anonymous</code> | <code>&#91;"instance.read"&#93;</code> |
 | <code>owner</code> | <code>&#91;"&#42;"&#93;</code> |
 | <code>reader</code> | <code>&#91;"instance.read","settings.read","library.read","catalogue.read"&#93;</code> |
 

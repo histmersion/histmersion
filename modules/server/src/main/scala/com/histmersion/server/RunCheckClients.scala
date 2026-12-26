@@ -72,7 +72,8 @@ object RunCheckClients:
                 output = bounds.output,
                 diagnostics = bounds.diagnostics,
                 drain = bounds.drain,
-                grace = bounds.grace
+                grace = bounds.grace,
+                inherited = bounds.inherit
               ),
               codex = CodexHome(
                 HeldHomes.Home(Location.CodexSessions, files.path(Key("codex"))),

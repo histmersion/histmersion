@@ -18,6 +18,9 @@ final class ProbeConfiguration(
   def block(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, PluginSet.Block] =
     Right(ProbeConfiguration.Probe(blocks.getOrElse(plugin.id, ProbeConfiguration.Written.off)))
 
+  def approval(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants.Approval] =
+    Right(Grants.Approval.Approved)
+
   def grants(plugin: Plugin.Info, loader: ClassLoader): Either[Problems, Grants] =
     Right(
       Grants(

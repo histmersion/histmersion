@@ -91,13 +91,35 @@ class McpTest(unittest.TestCase):
     def test_json_round_trip_and_repeat_are_identical(self):
         with tempfile.TemporaryDirectory() as directory:
             url = 'https://example.invalid/a"b'
-            mcp_json.write(directory, url)
+            mcp_json.write(directory, url, "the-key")
             root = Path(directory)
             first = (root / ".mcp.json").read_bytes()
             self.assertEqual(first, (root / "plugin/.mcp.json").read_bytes())
-            self.assertEqual(json.loads(first)["mcpServers"]["histmersion"]["url"], url + "/mcp")
-            mcp_json.write(directory, url)
+            server = json.loads(first)["mcpServers"]["histmersion"]
+            self.assertEqual(server["url"], url + "/mcp")
+            self.assertEqual(server["headers"], {"Authorization": "Bearer the-key"})
+            self.assertEqual((root / ".mcp.json").stat().st_mode & 0o777, 0o600)
+            mcp_json.write(directory, url, "the-key")
             self.assertEqual(first, (root / ".mcp.json").read_bytes())
+
+    def test_the_key_is_the_variable_else_the_assistant_key_beside_the_settings(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Path(directory) / "histmersion"
+            config.mkdir()
+            environment = {"HOME": directory, "XDG_CONFIG_HOME": directory}
+            (config / "owner.key").write_text("owner-key\n", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                mcp_json.key(environment)
+            (config / "mcp.key").write_text("\n  stored-key \n", encoding="utf-8")
+            self.assertEqual(mcp_json.key(environment), "stored-key")
+            self.assertEqual(mcp_json.key({**environment, "HISTMERSION_TOKEN": "owner-key"}), "stored-key")
+            self.assertEqual(mcp_json.key({**environment, "HISTMERSION_MCP_TOKEN": " env-key "}), "env-key")
+            elsewhere = Path(directory) / "elsewhere"
+            elsewhere.mkdir()
+            (elsewhere / "mcp.key").write_text("other-key\n", encoding="utf-8")
+            self.assertEqual(
+                mcp_json.key({**environment, "HISTMERSION_CONFIG": str(elsewhere / "histmersion.conf")}),
+                "other-key")
 
     def test_invalid_urls_leave_outputs_untouched(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -108,7 +130,7 @@ class McpTest(unittest.TestCase):
                         "https://example.invalid/?", "https://example.invalid/#", "https://@example.invalid",
                         "https://example.invalid\\other"]:
                 with self.assertRaises(ValueError):
-                    mcp_json.write(directory, url)
+                    mcp_json.write(directory, url, "the-key")
                 self.assertEqual(list(root.iterdir()), [])
 
     def test_symlink_refusal_precedes_any_write(self):
@@ -117,7 +139,7 @@ class McpTest(unittest.TestCase):
             (root / "other").mkdir()
             (root / "plugin").symlink_to(root / "other", target_is_directory=True)
             with self.assertRaises(ValueError):
-                mcp_json.write(directory, "https://example.invalid")
+                mcp_json.write(directory, "https://example.invalid", "the-key")
             self.assertFalse((root / ".mcp.json").exists())
             self.assertEqual(list((root / "other").iterdir()), [])
 

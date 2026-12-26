@@ -491,7 +491,6 @@ import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Hot, Live, Plan, Scope, Serial}
 import util.settings.Setting
 import util.settings.{
-  Access,
   Restarter,
   Roles,
   SettingsControllers,
@@ -527,7 +526,7 @@ import scala.caps.SharedCapability
 
 final class Composition(
     val settings: SettingsSource,
-    val access: Access,
+    val authentication: ServerAuthentication,
     val roles: Roles,
     val systemRoles: SystemRoles,
     val info: Info,
@@ -536,7 +535,6 @@ final class Composition(
     val jobs: JobService,
     val ui: Ui,
     val webBuild: BuildId,
-    val sessions: SessionKey,
     val articles: ArticleService,
     val ledgers: LedgerService,
     val subjects: SubjectService,
@@ -888,7 +886,6 @@ final class Composition(
   )
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]
-  lazy val authentication: ServerAuthentication = DI.wire[ServerAuthentication]
   lazy val answers: ServerAnswers = DI.wire[ServerAnswers]
   lazy val registry: Registry = Registry(authentication, authorizer, log.answers(answers))
   private lazy val requestAdmission: Admission = new Admission:
@@ -2309,13 +2306,21 @@ final class Composition(
     NettySyncServerOptions.customiseInterceptors
       .decodeFailureHandler(registry.decodeFailures)
       .prependInterceptor(Composition.stamped(webBuild))
+      .prependInterceptor(Composition.contained)
       .prependInterceptor(log.requests)
       .options
 
   private[server] def transport(base: NettyConfig): NettyConfig =
     val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
     val refusal = Composition.BodyLimit.refusal(limit, registry)
-    base.initPipeline(BodyCap.installed(registry.documented(IngestOperations).map(BodyCap.Route.of(_, limit, refusal))))
+    val streamed = Composition.BodyLimit.streamed
+    base.initPipeline(
+      BodyCap.installed(
+        registry.documented(IngestOperations).map(BodyCap.Route.of(_, limit, refusal)) ++
+          registry.documented(BundleOperations).map(BodyCap.Route.of(_, streamed, refusal)) :+
+          BodyCap.Route.everything(limit, refusal)
+      )
+    )
 
   private[server] def documented: Vector[AnyEndpoint] =
     references.flatMap(_.endpoint)
@@ -2658,6 +2663,8 @@ object Composition:
 
     def exceeded(limit: BodyLimit, bytes: Long): Boolean = bytes > unwrap(limit)
 
+    def streamed: BodyLimit = carry(Long.MaxValue)
+
     def refusal(limit: BodyLimit, registry: Registry): BodyCap.Refusal =
       val (status, error) = registry.oversized(unwrap(limit))
       BodyCap.Refusal(status.code, writeToArray(error))
@@ -2672,6 +2679,21 @@ object Composition:
         home = Event.CatalogueInfo.Home.lift.carried(c.home)
       )
     )
+
+  def contentPolicy: String = "default-src 'none'; frame-ancestors 'none'; sandbox"
+
+  def contained: RequestInterceptor[Identity] =
+    RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
+      def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match
+        case RequestResult.Response(response, source) =>
+          val policed =
+            if response.header(WebPage.policyHeader).isDefined then Seq.empty
+            else Seq(Header(WebPage.policyHeader, contentPolicy))
+          RequestResult.Response[B](
+            response.addHeaders(Header("X-Content-Type-Options", "nosniff") +: policed),
+            source
+          )
+        case failure: RequestResult.Failure => failure)
 
   def stamped(build: BuildId): RequestInterceptor[Identity] =
     RequestInterceptor.transformResult(new RequestResultTransform[Identity]:

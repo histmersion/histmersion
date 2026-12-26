@@ -29,12 +29,19 @@ final class RolesConfigSuite extends FunSuite:
       .left
       .map(_.toVector.collect { case problem: Roles.Problem => problem })
 
-  test("the bundled roles read: a trusted request is the owner, holding every permission"):
+  test("the bundled roles read: the key is the owner's, holding every permission; no one holds only the public one"):
     val found = roles(None).fold(problems => fail(problems.toString), identity)
     assertEquals(found.trusted, Roles.Holds.Every)
+    assertEquals(found.anonymous, Roles.Holds.Listed(Set(Roles.Permission("instance.read"))))
+
+  test("an anonymous role that reaches past the public operations keeps the server from starting"):
     assertEquals(
-      found.anonymous,
-      Roles.Holds.Listed(Set(Roles.Permission("instance.read"), Roles.Permission("research.read")))
+      roles(Some("histmersion.people.roles.anonymous = [\"instance.read\", \"research.read\"]")),
+      Left(Vector(Roles.Problem.NotPublic(Roles.Permission("research.read"))))
+    )
+    assertEquals(
+      roles(Some("histmersion.people.roles.anonymous = [\"*\"]")),
+      Left(Vector(Roles.Problem.NotPublic(Roles.Permission.every)))
     )
 
   test("trusted-as names a role of the user's own"):
@@ -46,10 +53,10 @@ final class RolesConfigSuite extends FunSuite:
       Roles.Holds.Listed(Set(Roles.Permission("settings.read"), Roles.Permission("settings.write")))
     )
 
-  test("an explicit anonymous role replaces the bundled research read permission"):
-    val found = roles(Some("histmersion.people.roles.anonymous = [\"instance.read\"]"))
+  test("an explicit anonymous role may hold nothing at all"):
+    val found = roles(Some("histmersion.people.roles.anonymous = []"))
       .fold(problems => fail(problems.toString), identity)
-    assertEquals(found.anonymous, Roles.Holds.Listed(Set(Roles.Permission("instance.read"))))
+    assertEquals(found.anonymous, Roles.Holds.Listed(Set.empty))
 
   test("a role that names an unknown permission, or a trusted-as no role has, keeps the server from starting"):
     val user = "histmersion.people.roles.reader = [\"settings.burn\"]\nhistmersion.auth.trusted-as = nobody"

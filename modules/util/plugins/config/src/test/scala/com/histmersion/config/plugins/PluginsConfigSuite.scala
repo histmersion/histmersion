@@ -1,14 +1,21 @@
 package com.histmersion
 package config.plugins
 
+import kernel.boundary.config.NewtypeConfig.given
 import plugin.api.{Credential, Files, Plugin, Processes, Registry, SecretVault, Settings}
 import util.http.Url
 import util.nonempty.NonEmptyVector
 import util.plugins.{Grants, Lineup, PluginSet}
 import util.runtime.Plan
 
+import hearth.kindlings.sconfigderivation.ConfigWriter
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
+
+import java.net.URL
+import java.util.{Collections, Enumeration as JavaEnumeration}
+
+import scala.jdk.CollectionConverters.*
 
 final class PluginsConfigSuite extends FunSuite:
   private val loader: ClassLoader = getClass.getClassLoader
@@ -150,11 +157,11 @@ final class PluginsConfigSuite extends FunSuite:
   test("the credentials a plugin asks for are references: the environment, a literal, or a vault"):
     val read = block(
       """histmersion.plugins.zq-probe {
-        |  api-key = "env:ZQ_PROBE_KEY"
+        |  api-key = "env:HISTMERSION_PLUGIN_SECRET_ZQ_PROBE_KEY"
         |  plain-key = "value:zq-literal"
         |  vault-key = "zq-vault:entry/one"
         |}""".stripMargin,
-      Map("ZQ_PROBE_KEY" -> "zq-secret")
+      Map("HISTMERSION_PLUGIN_SECRET_ZQ_PROBE_KEY" -> "zq-secret")
     )
     assertEquals(read.asked.map(_.isEmpty), Right(true))
     assertEquals(
@@ -197,6 +204,43 @@ final class PluginsConfigSuite extends FunSuite:
       Lineup(Vector(core), Vector(PluginSet.Problem.NotInstalled(formerIndex)))
     )
 
+  test("a grants or defaults file another jar on the class path also carries is refused, never picked first"):
+    val shadowed = new ClassLoader(loader):
+      override def getResources(name: String): JavaEnumeration[URL] =
+        val found = loader.getResources(name).asScala.toVector
+        Collections.enumeration((found ++ found).asJava)
+    assertEquals(
+      configured("").grants(probe, shadowed),
+      Left(NonEmptyVector.one(PluginSet.Problem.UnreadableGrants(Plugin.Info.Id("zq-probe"))))
+    )
+    assertEquals(
+      configured("").block(probe, shadowed).left.map(_.toVector),
+      Left(Vector(PluginSet.Problem.UnreadableDefaults(Plugin.Info.Id("zq-probe"))))
+    )
+    assert(configured("").grants(probe, loader).isRight)
+
+  test("grants that reach outside await the owner's approval of their digest; approving lets them in"):
+    val awaiting = configured("").approval(probe, loader)
+    val digest = awaiting match
+      case Right(Grants.Approval.Awaiting(found))    => found
+      case Right(Grants.Approval.Approved) | Left(_) => fail("expected grants awaiting approval")
+    val written = ConfigWriter[Grants.Digest].to(digest).unwrapped.toString
+    assertEquals(written.length, 64)
+    assertEquals(
+      configured(s"histmersion.plugin-host.approved-grants.zq-probe = \"$written\"").approval(probe, loader),
+      Right(Grants.Approval.Approved)
+    )
+    assertEquals(
+      configured("histmersion.plugin-host.approved-grants.zq-probe = \"0000\"").approval(probe, loader),
+      Right(Grants.Approval.Awaiting(digest))
+    )
+    assertEquals(
+      PluginsConfig.approving(ConfigFactory.empty, Map.empty).approval(probe, loader),
+      Right(Grants.Approval.Approved)
+    )
+    val unlisted = Plugin.Info(Plugin.Info.Id("zq-unlisted"), Plugin.Info.Version("1.0.0"), Plugin.Spi.current)
+    assertEquals(configured("").approval(unlisted, loader), Right(Grants.Approval.Approved))
+
   test("the grants are the jar's manifest, never the user's settings; a manifest of another shape is a problem"):
     assertEquals(
       configured("histmersion.plugins.zq-probe.hosts = [\"evil.example\"]").grants(probe, loader),
@@ -216,9 +260,45 @@ final class PluginsConfigSuite extends FunSuite:
     val unlisted = Plugin.Info(Plugin.Info.Id("zq-unlisted"), Plugin.Info.Version("1.0.0"), Plugin.Spi.current)
     assertEquals(configured("").grants(unlisted, loader), Right(Grants.none))
 
+  test("an env: reference names only a plugin secret variable or one the host lists, never the server's own"):
+    val environment = Map(
+      "HISTMERSION_DB_PASS" -> "db-secret",
+      "ZQ_LISTED" -> "listed-secret",
+      "HISTMERSION_PLUGIN_SECRET_" -> "bare-prefix"
+    )
+    val read = block(
+      """histmersion.plugin-host.secret-variables = ["ZQ_LISTED"]
+        |histmersion.plugins.zq-probe {
+        |  api-key = "env:HISTMERSION_DB_PASS"
+        |  plain-key = "env:ZQ_LISTED"
+        |  vault-key = "env:HISTMERSION_PLUGIN_SECRET_"
+        |}""".stripMargin,
+      environment
+    )
+    val _ = read.credential(Settings.Key("api-key"))
+    val _ = read.credential(Settings.Key("plain-key"))
+    val _ = read.credential(Settings.Key("vault-key"))
+    assertEquals(
+      read.asked.left.map(_.toVector),
+      Left(
+        Vector(
+          PluginSet.Problem.Unpassable(
+            Plugin.Info.Id("zq-probe"),
+            Settings.Key("api-key"),
+            PluginSet.Variable("HISTMERSION_DB_PASS")
+          ),
+          PluginSet.Problem.Unpassable(
+            Plugin.Info.Id("zq-probe"),
+            Settings.Key("vault-key"),
+            PluginSet.Variable("HISTMERSION_PLUGIN_SECRET_")
+          )
+        )
+      )
+    )
+
   test("an unset variable and a value that is no reference are problems naming the key"):
     val read = block(
-      """histmersion.plugins.zq-probe { api-key = "env:ZQ_UNSET", plain-key = "just-a-key" }"""
+      """histmersion.plugins.zq-probe { api-key = "env:HISTMERSION_PLUGIN_SECRET_ZQ_UNSET", plain-key = "just-a-key" }"""
     )
     val _ = read.credential(Settings.Key("api-key"))
     val _ = read.credential(Settings.Key("plain-key"))
@@ -226,7 +306,11 @@ final class PluginsConfigSuite extends FunSuite:
       read.asked.left.map(_.toVector),
       Left(
         Vector(
-          PluginSet.Problem.Unset(Plugin.Info.Id("zq-probe"), Settings.Key("api-key"), PluginSet.Variable("ZQ_UNSET")),
+          PluginSet.Problem.Unset(
+            Plugin.Info.Id("zq-probe"),
+            Settings.Key("api-key"),
+            PluginSet.Variable("HISTMERSION_PLUGIN_SECRET_ZQ_UNSET")
+          ),
           PluginSet.Problem.NoReference(Plugin.Info.Id("zq-probe"), Settings.Key("plain-key"))
         )
       )

@@ -278,11 +278,11 @@ final class AiProvidersSuite extends FunSuite:
 
   test("a credential the provider asks for must resolve; doctor says it was given, never what it is"):
     Http.open(client) {
-      val tokened = scripted + "\nhistmersion.plugins.hello-ai.token = \"env:ZQ_HELLO_AI_TOKEN\""
+      val tokened = scripted + "\nhistmersion.plugins.hello-ai.token = \"env:HISTMERSION_PLUGIN_SECRET_ZQ_HELLO_AI\""
       val missing = generation(tokened)
       assert(missing.status(Plugin.Info.Id("hello-ai")).exists(_ != PluginSet.Status.Registered))
       assertEquals(missing.ai.filter(_.id == Registry.Id("hello-ai")), Vector.empty)
-      val given_ = generation(tokened, Map("ZQ_HELLO_AI_TOKEN" -> "t-sentinel-0815"))
+      val given_ = generation(tokened, Map("HISTMERSION_PLUGIN_SECRET_ZQ_HELLO_AI" -> "t-sentinel-0815"))
       val checks = clients(given_).doctor(echo, ModelClients.Reach.Offline).map(_.checks.map(_.detail))
       assertEquals(
         checks,

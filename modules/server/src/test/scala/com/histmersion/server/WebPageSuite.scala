@@ -173,7 +173,8 @@ object WebPageSuite:
         proxies = Vector.empty,
         hosts = Vector.empty,
         origins = Vector.empty,
-        key = None
+        key = None,
+        delegate = None
       ),
       TestComposition.sessions
     )

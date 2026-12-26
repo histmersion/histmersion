@@ -1,12 +1,52 @@
 # Who can reach your server
 
-Histmersion decides who it lets in by **where a request comes from**. Its settings list networks, and
-for each one what a request from it gets:
+Histmersion lets a request act as you, the owner, only when it carries **your API key**, from any
+network, your own computer included. Without the key a request may use only the **public operations**:
+the version, the health check, the session, the web page's settings, the command list and the data
+credits. Nothing else, not even reading your library or your articles.
 
-- a **trusted** network acts as you, the owner, with no sign-in. On your own computer this is the
-  default: you open `http://localhost:8000` and nothing asks for a password;
-- an **authenticated** network must send the server's API key (`auth.api-key`) with every request,
-  reads as well as changes;
+## Your API key
+
+The server makes the key the first time it starts and keeps it in the file `owner.key`, beside your
+settings file (`~/.config/histmersion/owner.key`, or the folder of `$HISTMERSION_CONFIG`), readable by
+your user alone. The server's log says where it wrote it. To use a key of your own instead, set
+`HISTMERSION_API_KEY` in the server's environment; a new key takes effect when the server restarts and
+ends every open browser session.
+
+Beside it the server keeps a second key, `mcp.key`, for your AI assistants. It may do everything the
+owner's key may do except change the administrative settings (below), so an assistant tricked by a
+document it read cannot change which programs the server runs, who may connect, or where a secret goes.
+
+- **The `histmersion` command** reads `$HISTMERSION_TOKEN`, else the file `cli.token-file` names, else
+  `owner.key` beside its settings file. On the computer the server runs on, nothing needs setting.
+- **Your AI assistant (MCP)** sends the assistant key as `Authorization: Bearer <key>`. In a checkout,
+  `just mcp-json` writes `.mcp.json` with the key from `mcp.key` (or `$HISTMERSION_MCP_TOKEN`), readable
+  by you alone. For another client, add the header to its MCP server entry, for example in Claude Code:
+
+  ```json
+  { "mcpServers": { "histmersion": { "type": "http", "url": "http://localhost:8000/mcp",
+      "headers": { "Authorization": "Bearer ${HISTMERSION_MCP_TOKEN}" } } } }
+  ```
+
+  with `export HISTMERSION_MCP_TOKEN="$(cat ~/.config/histmersion/mcp.key)"` in your shell.
+- **The browser** asks for the key once, the first time a page needs more than the public operations,
+  and opens a session with it (`auth.session-hours`, a week by default). The key itself is not kept in
+  the browser.
+- **The agents the server runs** do not use your key: each step gets a token of its own that allows
+  only what its role may do.
+
+Changing a setting that runs a program, opens the network, holds a secret or decides who is let in (the
+`auth`, `people`, `db`, `plugins` and `plugin-host` blocks, `server.host`, `server.public-url`, and
+every command, arguments, home, address, folder, path or key setting) needs the permission
+`settings.admin` besides `settings.write`. Only the role your owner key holds can have it (the bundled
+`owner` role does); the assistant key never does. Change those settings with the `histmersion`
+command or in the browser.
+
+The rest of this page is about networks. Each listed network says what a request from it gets:
+
+- a **trusted** network is let in: without the key it gets the public operations, with the key
+  everything you may do. On your own computer this is the default;
+- an **authenticated** network must send the key with every request, reads as well as changes;
 - a **refused** network is turned away (403), whatever it sends;
 - a request from a network that no list names is refused too.
 
@@ -23,7 +63,8 @@ unless your config file or `HISTMERSION_BIND` lists more.
 ### On this computer only (the default)
 
 Nothing to set. The server listens on `127.0.0.1`, and only programs on your computer can reach it.
-The browser, the `histmersion` command and your AI assistant all work without a key.
+The `histmersion` command finds the key by itself; the browser asks for it once; your AI assistant
+sends it from its MCP settings (above).
 
 ```hocon
 histmersion {
@@ -36,8 +77,8 @@ histmersion {
 
 [Tailscale](https://tailscale.com) gives each of your devices an address in `100.64.0.0/10` (and
 `fd7a:115c:a1e0::/48`). Listen on loopback and on this computer's tailnet address only (find it with
-`tailscale ip -4`), and trust the tailnet: your phone or laptop reach the server as you do, with no key,
-and nothing on the local network you are on can connect.
+`tailscale ip -4`), and trust the tailnet: your phone or laptop reach the server as you do, with the
+key, and nothing on the local network you are on can connect.
 
 ```hocon
 histmersion {
@@ -58,10 +99,10 @@ reaches the tailnet address from elsewhere gets 403.
 Trusting the tailnet trusts **every device on it**. If you share your tailnet with others, list only
 your own devices' addresses (`100.101.102.103/32`) instead of the whole range.
 
-### Every interface, no key, everyone else refused
+### Every interface, everyone else refused
 
-The same trust, listening on every interface (`0.0.0.0`): the networks you trust get in and every
-other network is refused, so no key is needed. `0.0.0.0` listens for IPv6 as well (Java binds it as
+The same trust, listening on every interface (`0.0.0.0`): the networks you trust get in (with the key,
+as always, for anything beyond the public operations) and every other network is refused. `0.0.0.0` listens for IPv6 as well (Java binds it as
 `::`, the wildcard of both families), so the IPv6 networks are named too.
 
 ```hocon
@@ -105,10 +146,11 @@ histmersion {
 
 `tailscale serve` marks every request it forwards with `X-Forwarded-For`, the tailnet address of the
 device that connected. Because loopback is a declared proxy, the server judges that address, not
-loopback's: a device in `100.64.0.0/10` or `fd7a:115c:a1e0::/48` is trusted and needs no key, over
-HTTPS. The `histmersion` command and a browser on this computer still reach `http://localhost:8000`
-directly, trusted as before. `public-url` names the HTTPS address with its port, so the pages served
-there may send changes (the port is part of a page's origin); no key is needed for any of it.
+loopback's: a device in `100.64.0.0/10` or `fd7a:115c:a1e0::/48` is trusted, over HTTPS, and like every
+client it sends the key (or opens a browser session with it) for anything beyond the public operations.
+The `histmersion` command and a browser on this computer still reach `http://localhost:8000` directly.
+`public-url` names the HTTPS address with its port, so the pages served there may send changes (the
+port is part of a page's origin).
 
 Trusting the tailnet trusts **every device on it** (see the tailnet setup above). The recipe is for
 `tailscale serve`, which only your tailnet reaches; Tailscale Funnel puts the same port on the public
@@ -139,7 +181,7 @@ histmersion {
 ### A reverse proxy on this computer
 
 A proxy on the same machine (Caddy, nginx) connects from `127.0.0.1` (or `::1`). If loopback stays
-trusted (so that your own `histmersion` command needs no key), **declare the proxy** by listing loopback
+trusted, **declare the proxy** by listing loopback
 in `auth.proxy-networks`, make it mark every request it forwards with `X-Forwarded-For` (Caddy does by
 default; in nginx, `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), and list the
 networks its clients come from, which are judged as if they connected directly — here everyone, with
@@ -199,7 +241,8 @@ proxy's, not the client's.
 
 **From a peer in `auth.proxy-networks`** (a declared proxy), the server reads the client's address
 from what the proxy reports and judges it **exactly as it would judge a direct connection from that
-address**: in a trusted network, it is trusted with no key; in an authenticated one, it needs the key;
+address**: in a trusted network, it gets the public operations without the key; in an authenticated one,
+it needs the key for everything;
 in a refused one, or in none, it is refused (403). `Host`, the page a change comes from, and
 `trusted-as` are checked as for any request.
 
@@ -315,26 +358,31 @@ for the developers in `architecture/get-writes.tsv`.
 
 ## What answers without a key
 
-From an authenticated network, without the key, the server answers only:
+From a trusted network, without the key, the server answers only the public operations — the ones the
+`anonymous` role holds, `instance.read`: `version`, `health`, `session`, `config` (what the web page is
+drawn with), `commands` and `data credits` — and the web page itself (`/`, `/explore`, `/library…`, …)
+with its files under `/web/`, so the page can ask you for the key. The `anonymous` role can be narrowed
+(`people.roles.anonymous = []`) but never widened: the server does not start when it names any other
+permission, or `"*"`.
 
-- `GET /api/health` and `GET /api/version`;
-- the web page itself (`/`, `/explore`, `/library…`, …) and its files under `/web/`, so the page can
-  ask you for the key.
+From an authenticated network, without the key, nothing answers but the web page and its files.
 
-Everything else — the sources, the settings, the backups, the agents' state and transcripts — answers
-**401** until the request carries `Authorization: Bearer <key>`. A refused network gets **403** even for
-these, and so does a request a proxy forwarded from a peer in no proxy network. A request a declared
-proxy forwarded is answered as its reported client's network says.
+Everything else — the sources, the articles, the settings, the backups, the agents' state and
+transcripts — answers **403** (`KeyRequired`) until the request carries `Authorization: Bearer <key>` or
+a session opened with it. A refused network gets **403** even for these, and so does a request a proxy
+forwarded from a peer in no proxy network, or one with no `Host` header. A request a declared proxy
+forwarded is answered as its reported client's network says.
 
 ## Sending the key
 
-- **The web page** asks for the key once and keeps it in the browser's storage; it is sent with every
-  request, never in a link. Opened from a trusted network it never asks.
+- **The web page** asks for the key once and opens a session with it: a cookie the page cannot read,
+  valid for `auth.session-hours`; the key itself is not kept.
 - **The `histmersion` command** reads it from `HISTMERSION_TOKEN`, or else from the first line of the
-  file `cli.token-file` names (keep that file readable by you alone). There is no command-line option:
-  another user of the computer could read it in the process list.
+  file `cli.token-file` names, or else from `owner.key` beside its settings file (keep these files
+  readable by you alone). There is no command-line option: another user of the computer could read it in
+  the process list.
 - **An MCP client** sends it as a header, for example in `.mcp.json`:
   `{"type": "http", "url": "https://histmersion.example.edu/mcp", "headers": {"Authorization": "Bearer …"}}`.
 
-The addresses, the networks, `proxy-networks`, `trusted-as`, `hosts` and `origins` are read when the server
-starts; the key itself is read again by `histmersion config reload`.
+The addresses, the networks, `proxy-networks`, `trusted-as`, `hosts`, `origins`, the key and
+`session-hours` are read when the server starts.

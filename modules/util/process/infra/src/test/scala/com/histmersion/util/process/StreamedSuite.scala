@@ -127,6 +127,31 @@ final class StreamedSuite extends FunSuite:
       assertEquals(answer.map(_.lines), Right(Vector(Streamed.Line.of("put unset"))))
     }
 
+  test("a program sees only the passed names of the server's environment, the kept ones and its own puts"):
+    inScratch {
+      val launched = launch("env | cut -d= -f1 | sort -u", roomy)
+      val answer = streamed(
+        Streamed.Launch(
+          launched.tool,
+          launched.arguments,
+          Vector(
+            Streamed.Change.Keep(Service.Name("STREAMED_KEPT_BUT_ABSENT")),
+            Streamed.Change.Put(Service.Name("STREAMED_PUT"), Service.Value("put"))
+          ),
+          launched.input,
+          launched.closing,
+          launched.limits
+        ),
+        Streamed.Watch.none[String]
+      )
+      val shell = Set("PWD", "OLDPWD", "SHLVL", "_")
+      val allowed = Service.Name.passed.map(name => Streamed.Line.of(name.text)).toSet ++
+        (shell + "STREAMED_PUT").map(Streamed.Line.of)
+      val seen = answer.map(_.lines).getOrElse(fail("the program did not run"))
+      assert(seen.contains(Streamed.Line.of("STREAMED_PUT")), seen.toString)
+      assert(seen.forall(allowed.contains), seen.filterNot(allowed.contains).toString)
+    }
+
   test("stdout and bounded stderr report progress as they arrive, including split Unicode diagnostics"):
     inScratch {
       val progressed = AtomicInteger()

@@ -1,6 +1,8 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.domain.kernel.problem.Outcome
+import domain.kernel.problem.Outcome
+
 import munit.FunSuite
 
 final class RolesSuite extends FunSuite:
@@ -43,3 +45,19 @@ final class RolesSuite extends FunSuite:
       )
     )
     assertEquals(found.left.map(_.toVector.map(_.outcome).distinct), Left(Vector(Outcome.Usage)))
+
+  test("no one holds only public permissions, and only the key's role may name settings.admin"):
+    val admin = Roles.admin
+    val found = Roles.of(
+      Map(
+        owner -> Vector(admin),
+        reader -> Vector(read, admin),
+        Roles.anonymousRole -> Vector(read, write)
+      ),
+      trustedAs = owner,
+      known = known + admin
+    )
+    assertEquals(
+      found.left.map(_.toVector),
+      Left(Vector(Roles.Problem.NotPublic(write), Roles.Problem.AdminBeyondKey(reader)))
+    )

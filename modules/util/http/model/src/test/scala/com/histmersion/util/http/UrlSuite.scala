@@ -1,4 +1,5 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
 import munit.FunSuite
 
@@ -27,6 +28,16 @@ final class UrlSuite extends FunSuite:
     assertEquals(from.resolved(Header.Value("file:///etc/passwd")), None)
     assertEquals(from.resolved(Header.Value("ftp://example.org/x")), None)
     assertEquals(from.resolved(Header.Value("https://exa mple.org/")), None)
+
+  test("an origin is the scheme, host and port: a change of any of them is another origin"):
+    val origin = Url("https://API.example.org/works/1").origin
+    assert(origin.isDefined)
+    assertEquals(Url("https://api.example.org:443/other").origin, origin)
+    assertNotEquals(Url("http://api.example.org/works/1").origin, origin)
+    assertNotEquals(Url("https://api.example.org:8443/works/1").origin, origin)
+    assertNotEquals(Url("https://cdn.example.org/works/1").origin, origin)
+    assertEquals(Url("http://example.org/").origin, Url("http://example.org:80/x").origin)
+    assertEquals(Url("mailto:someone@example.org").origin, None)
 
   test("a header name is lowered"):
     assertEquals(Header.Name("Retry-After").lowered, Header.Name("retry-after"))

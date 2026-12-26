@@ -349,6 +349,7 @@ object Shell:
     case Refused(text: String)
 
   def gate(loaded: Loaded[Session]): Gate = loaded match
+    case loaded @ Loaded.Ready(_) if locked(loaded)    => Gate.Waiting
     case Loaded.Ready(_)                               => Gate.Open
     case Loaded.Loading(Some(_))                       => Gate.Open
     case Loaded.Unreachable(Some(_))                   => Gate.Open
@@ -368,8 +369,9 @@ object Shell:
     case Gate.Refused(text) => Some(p(Classes.of(Class.Status, Class.StatusFailed), text))
 
   def locked(loaded: Loaded[Session]): Boolean = loaded match
-    case Loaded.Failed(error) => KeyGate.needed(error)
-    case Loaded.Ready(_) | Loaded.Loading(_) | Loaded.Idle | Loaded.Unreachable(_) | Loaded.Garbled => false
+    case Loaded.Failed(error)  => KeyGate.needed(error)
+    case Loaded.Ready(session) => session.principal == Session.Principal.Anonymous
+    case Loaded.Loading(_) | Loaded.Idle | Loaded.Unreachable(_) | Loaded.Garbled => false
 
   def principal(session: Session): String = session.principal match
     case Session.Principal.Local     => "this computer's owner"

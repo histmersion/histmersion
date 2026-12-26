@@ -68,6 +68,19 @@ A plugin runs in the server's process. Install only code you trust. Next gives a
 network hosts, file locations, external programs and registration kinds declared in its grants
 manifest. These limits reduce accidental access; they do not make arbitrary third-party code safe.
 
+A plugin you add whose grants reach outside the server (network hosts, folders, programs, endpoints,
+commands) does not register until you approve those grants once. `histmersion plugins` lists it as
+failed with the digest of its grants; read the plugin's grants manifest, then run
+
+```bash
+histmersion plugin approve <id>
+```
+
+with your owner key (the assistant key cannot approve). It writes the digest to
+`plugin-host.approved-grants.<id>` and reloads the plugins. A new version that changes its grants has a
+new digest and needs approving again. The plugins Histmersion ships need no approval, and a plugin's
+grants are read from its own jar only: a grants file another jar also carries is refused.
+
 The host checks downloaded copies and their licences. A plugin does not override the rules on
 legal acquisition. See [Responsible use](../responsible-use.md).
 

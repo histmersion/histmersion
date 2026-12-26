@@ -1,8 +1,10 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
-import com.histmersion.kernel.Newtype
-import com.histmersion.util.nonempty.NonEmptyVector
+import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import kernel.Newtype
+import util.nonempty.NonEmptyVector
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Write(edits: NonEmptyVector[Write.Edit], expected: Option[Page.File.Version], consent: Write.Consent)
@@ -16,6 +18,19 @@ final case class Write(edits: NonEmptyVector[Write.Edit], expected: Option[Page.
       case None           => Right(judged.collect { case Right(Some(note)) => note })
 
   def lastOfEach: Vector[Write.Edit] = edits.toVector.reverse.distinctBy(_.key).reverse
+
+  def reach: Setting.Reach =
+    if edits.toVector.exists(_.key.reach == Setting.Reach.Administrative) then Setting.Reach.Administrative
+    else Setting.Reach.Ordinary
+
+  def ordinary: Either[Problems, Write] =
+    NonEmptyVector
+      .from(
+        lastOfEach
+          .filter(_.key.reach == Setting.Reach.Administrative)
+          .map(edit => Write.Problem.Administrative(edit.key))
+      )
+      .toLeft(this)
 
   def unlocked(readings: Vector[Setting.Reading]): Either[Problems, Unit] =
     val locked = lastOfEach.flatMap(edit =>
@@ -94,8 +109,10 @@ object Write:
     case Substituted(key: Setting.Key)
     case Included(key: Setting.Key, file: Setting.Lock.File)
     case NotReadBack(key: Setting.Key)
+    case Administrative(key: Setting.Key)
 
     def outcome: Outcome = this match
+      case Administrative(_) => Outcome.Refused
       case NothingToChange | Unknown(_) | WrongKind(_, _) | OnlyFromEnvironment(_, _) | NotAReference(_) |
           LiteralWithheld(_) =>
         Outcome.Usage

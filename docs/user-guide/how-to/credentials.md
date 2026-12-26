@@ -9,7 +9,7 @@ looks it up when it needs it. It never stores, logs or shows the value.
 
 | form | example | the value comes from |
 |---|---|---|
-| `env:<NAME>` | `"env:HISTMERSION_CORE_KEY"` | an environment variable of the server |
+| `env:<NAME>` | `"env:HISTMERSION_PLUGIN_SECRET_CORE_KEY"` | an environment variable of the server whose name starts with `HISTMERSION_PLUGIN_SECRET_`, or one listed in `plugin-host.secret-variables`; any other name is refused, so a plugin setting can never read the server's own secrets (its API key, the database password) |
 | `keepassxc:<entry>[#<attribute>]` | `"keepassxc:Histmersion/CORE#password"` | your KeePassXC database |
 | `1password:op://<vault>/<item>/<field>` | `"1password:op://Research/CORE/credential"` | your 1Password account |
 | `bitwarden:<item>[#<field>]` | `"bitwarden:CORE#password"` | your Bitwarden vault |
@@ -36,7 +36,7 @@ The installed server reads only its own environment:
   service so it reads the file again:
 
     ```bash
-    plutil -insert EnvironmentVariables.HISTMERSION_CORE_KEY -string '<the key>' \
+    plutil -insert EnvironmentVariables.HISTMERSION_PLUGIN_SECRET_CORE_KEY -string '<the key>' \
       ~/Library/LaunchAgents/com.histmersion.server.plist
     launchctl bootout gui/$(id -u) ~/Library/LaunchAgents/com.histmersion.server.plist
     launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.histmersion.server.plist
@@ -68,7 +68,7 @@ histmersion {
     database = "/path/to/research.kdbx"
     # how to open it — any combination:
     key-file = "/path/to/research.keyx"            # optional
-    password = "env:HISTMERSION_KEEPASSXC_PASSWORD"  # optional, a secret reference itself
+    password = "env:HISTMERSION_PLUGIN_SECRET_KEEPASSXC"  # optional, a secret reference itself
     yubikey  = ["2:12345678", "2:87654321", "1"]     # optional, see below
   }
 }
@@ -106,7 +106,7 @@ histmersion {
   plugins.1password {
     enabled = true
     account = ""                                            # optional, with several accounts
-    service-account-token = "env:HISTMERSION_OP_TOKEN"     # optional; otherwise the desktop app signs `op` in
+    service-account-token = "env:HISTMERSION_PLUGIN_SECRET_OP_TOKEN"     # optional; otherwise the desktop app signs `op` in
   }
 }
 ```
@@ -121,7 +121,7 @@ Needs the Bitwarden CLI, `bw`.
 histmersion {
   plugins.bitwarden {
     enabled = true
-    session = "env:HISTMERSION_BW_SESSION"   # the session `bw unlock` prints; without it the vault is locked
+    session = "env:HISTMERSION_PLUGIN_SECRET_BW_SESSION"   # the session `bw unlock` prints; without it the vault is locked
   }
 }
 ```

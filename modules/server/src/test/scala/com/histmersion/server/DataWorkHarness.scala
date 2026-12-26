@@ -15,7 +15,7 @@ import util.storage.{Content, Files, Key, Location, Root}
 
 import munit.Assertions.fail
 import sttp.client4.{asByteArrayAlways, basicRequest, DefaultSyncBackend, SyncBackend}
-import sttp.model.{Method, Uri}
+import sttp.model.{HeaderNames, Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.nio.charset.StandardCharsets.UTF_8
@@ -152,10 +152,13 @@ object DataWorkHarness:
       finally client.close()
     }
 
-  private def exchanged(client: SyncBackend, port: Int, call: Call): Exchange =
-    val addressed = basicRequest
+  def ownerKey: String = "zq-data-work-owner-key"
+
+  private def exchanged(client: SyncBackend, port: Int, call: Call, keyed: Boolean = false): Exchange =
+    val unkeyed = basicRequest
       .method(call.method, Uri.unsafeParse(s"http://127.0.0.1:${port.toString}${call.path}"))
       .response(asByteArrayAlways)
+    val addressed = if keyed then unkeyed.header(HeaderNames.Authorization, s"Bearer $ownerKey") else unkeyed
     val request = call.accept.fold(addressed)(accepted => addressed.header("Accept", accepted))
     val answer = call.body.fold(request.send(client))(body =>
       request.body(body.bytes.toArray).contentType(body.contentType).send(client)
@@ -197,6 +200,7 @@ object DataWorkHarness:
       environment = Map(
         "XDG_CONFIG_HOME" -> files.path(served.at / Key("config")).shown,
         "HISTMERSION_PORT" -> "0",
+        "HISTMERSION_API_KEY" -> ownerKey,
         "HISTMERSION_DB_USER" -> database.login.shown,
         "HISTMERSION_DB_PASS" -> "",
         "HISTMERSION_CONVERTER_URL" -> "http://127.0.0.1:9"
@@ -233,6 +237,7 @@ object DataWorkHarness:
         environment = Map(
           "HISTMERSION_CONFIG" -> s"$root/config/histmersion.conf",
           "HISTMERSION_PORT" -> "0",
+          "HISTMERSION_API_KEY" -> ownerKey,
           "HISTMERSION_DB_USER" -> database.login.shown,
           "HISTMERSION_DB_PASS" -> "",
           "HISTMERSION_CONVERTER_URL" -> "http://127.0.0.1:9",
@@ -255,7 +260,7 @@ object DataWorkHarness:
       (_, port, _) =>
         val client: SyncBackend = DefaultSyncBackend()
         try
-          conversation(call => exchanged(client, port, call))
+          conversation(call => exchanged(client, port, call, keyed = true))
           ServerExit.Stopped
         finally client.close()
     )

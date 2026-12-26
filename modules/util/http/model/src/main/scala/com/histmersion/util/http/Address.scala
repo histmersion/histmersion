@@ -1,6 +1,8 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
-import com.histmersion.kernel.Newtype
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 
 type Address = Address.T
@@ -43,7 +45,11 @@ object Address extends Newtype[Vector[Byte], Pure]:
     val translated = bytes(0) == 0x00 && bytes(1) == 0x64 && bytes(2) == 0xff && bytes(3) == 0x9b &&
       bytes.slice(4, 12).forall(_ == 0)
     if mapped || translated then v4(bytes.slice(12, 16))
-    else if zeroPrefix && bytes.slice(10, 15).forall(_ == 0) && (bytes(15) == 0 || bytes(15) == 1) then Reach.Internal
+    else if zeroPrefix && bytes(10) == 0 && bytes(11) == 0 then Reach.Internal
+    else if bytes(0) == 0x20 && bytes(1) == 0x02 then v4(bytes.slice(2, 6))
+    else if bytes(0) == 0x20 && bytes(1) == 0x01 && bytes(2) == 0x00 && bytes(3) == 0x00 then Reach.Internal
+    else if bytes(0) == 0x01 && bytes(1) == 0x00 && bytes.slice(2, 8).forall(_ == 0) then Reach.Internal
+    else if bytes(0) == 0xfe && (bytes(1) & 0xc0) == 0xc0 then Reach.Internal
     else if (bytes(0) & 0xfe) == 0xfc then Reach.Internal
     else if bytes(0) == 0xfe && (bytes(1) & 0xc0) == 0x80 then Reach.Internal
     else if bytes(0) == 0xff then Reach.Internal
