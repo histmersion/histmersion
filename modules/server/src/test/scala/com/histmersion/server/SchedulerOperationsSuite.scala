@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import api.automation.goals.Goal as WireGoal
+import api.automation.goals.{Goal as WireGoal, GoalOperations}
 import api.automation.scheduler.{SchedulerInfo, SchedulerOperations}
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problems}
@@ -80,7 +80,21 @@ final class SchedulerOperationsSuite extends FunSuite:
     assertEquals((stalls.days, stalls.stalls), (SchedulerInfo.Days(5), Vector.empty))
 
   test("the focus: max from config until a person sets it, pins and priorities kept, an unknown action refused"):
-    val handlers = composition.schedulerHandlers
+    val served = composition
+    val handlers = served.schedulerHandlers
+    val rome = WireGoal.Put(
+      title = WireGoal.Title("Rome"),
+      status = None,
+      notes = None,
+      tags = None,
+      regions = None,
+      periodStart = None,
+      periodEnd = None,
+      parentSlug = None,
+      createdBy = None,
+      via = None
+    )
+    val _ = ok(served.goalHandlers.answer(GoalOperations.PutGoal, (WireGoal.Slug("rome"), rome), Principal.Local))
     val shown = ok(handlers.answer(SchedulerOperations.ShowFocus, (), Principal.Local))
     assertEquals((shown.from, shown.inForce), (SchedulerInfo.Text("config"), SchedulerInfo.Flag(literal = false)))
     val capped = ok(
@@ -97,6 +111,16 @@ final class SchedulerOperationsSuite extends FunSuite:
         SchedulerInfo.FocusSet(SchedulerInfo.Action("pin"), Some(WireGoal.Slug("rome")), None),
         Principal.Local
       )
+    )
+    assertEquals(
+      outcomes(
+        handlers.answer(
+          SchedulerOperations.SetFocus,
+          SchedulerInfo.FocusSet(SchedulerInfo.Action("pin"), Some(WireGoal.Slug("carthage")), None),
+          Principal.Local
+        )
+      ),
+      Vector(Outcome.NotFound)
     )
     val reset = ok(
       handlers.answer(
