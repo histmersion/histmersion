@@ -187,7 +187,8 @@ final class AutomationViewSuite extends FunSuite:
                 cadences = Vector.empty,
                 decisions = Vector.empty,
                 goalPlans = AutopilotInfo.Text("manual"),
-                digestHour = AutopilotInfo.Count(8)
+                digestHour = AutopilotInfo.Count(8),
+                goals = Vector.empty
               )
             )
           )
