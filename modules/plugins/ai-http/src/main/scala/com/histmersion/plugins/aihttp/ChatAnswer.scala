@@ -16,9 +16,14 @@ final case class ChatAnswer(url: Http.Url, answer: AiHttp.Answer):
           ChatAnswer
             .response(AnswerNode.root(json))
             .left
-            .map(reason => AiFailure.Unreadable(url, AiFailure.Reason.of(reason)))
+            .map(reason =>
+              ChatAnswer.charged(AnswerNode.root(json), AiFailure.Unreadable(url, AiFailure.Reason.of(reason)))
+            )
 
 object ChatAnswer:
+  private def charged(node: AnswerNode, failure: AiFailure): AiFailure =
+    usage(node.field("usage")).fold(_ => failure, spent => AiFailure.Charged(failure, spent))
+
   private def rawErrorChars: Int = 500
 
   private def said(answer: AiHttp.Answer): String =

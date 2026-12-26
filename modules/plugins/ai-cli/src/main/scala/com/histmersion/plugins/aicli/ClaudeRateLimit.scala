@@ -83,7 +83,8 @@ object ClaudeRateLimit:
     case AiFailure.Limited(_)             => Some(spent(None))
     case AiFailure.Unset(_) | AiFailure.Unusable(_, _) | AiFailure.Unsupported(_) | AiFailure.Answered(_, _, _) |
         AiFailure.Unreadable(_, _) | AiFailure.Unreachable(_, _) | AiFailure.Ungranted(_) |
-        AiFailure.UngrantedCommand(_) | AiFailure.Unlaunched(_, _) | AiFailure.Overran(_, _) =>
+        AiFailure.UngrantedCommand(_) | AiFailure.Unlaunched(_, _) | AiFailure.Overran(_, _) |
+        AiFailure.Charged(_, _) =>
       None
 
   private def spent(resetsAt: Option[AiFailure.EpochSeconds]): AiRuntime.Plan.Window =

@@ -42,6 +42,19 @@ final class SpiSurfaceSuite extends FunSuite:
       added.take(8)
     )
 
+  test("generation 25 keeps every signature of generation 24 and adds the charged AI failure"):
+    val earlier = SpiSurfaceSuite.recorded(Plugin.Spi(24))
+    val current = SpiSurfaceSuite.recorded(Plugin.Spi(25))
+    assertEquals(earlier.filterNot(current.toSet), Vector.empty)
+    val added = current.filterNot(earlier.toSet)
+    assert(added.exists(_.startsWith("class 16433 com/histmersion/plugin/api/AiFailure$Charged ")), added.take(5))
+    assert(
+      added.forall(line =>
+        line.contains("AiFailure$Charged") || line.startsWith("method ") || line.startsWith("field ")
+      ),
+      added
+    )
+
   test("the surface reader rejects an invalid classfile"):
     intercept[IllegalArgumentException](SpiSurface.of(Vector[Byte](0, 0, 0, 0)))
 
