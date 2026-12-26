@@ -12,12 +12,14 @@ in {{ repo_file("scripts/bundle/graalvm-pins.txt") }}; changes must keep these c
 substitute master's remembered version or binary sizes for current evidence. Start the sbt server
 with the pinned JDK; {{ repo_file("scripts/bundle/native.py") }} refuses other JDK versions.
 
-The application task names are `cli/nativeImage` and `server/nativeImage`. The required `native`
-CI job prepares, builds and self-checks both images. **Do not run native-image locally on the
-shared machine.** Exporting commands, patching jars, tracing on the JVM and running JVM tests
-do not build an image. A passing JVM
-compile or a staged executable is not proof of native behavior. Record the exact commit, job
-URL and artifact identity in {{ repo_file("rewrite/m11/acceptance.md") }}.
+The application task names are `cli/nativeImage` and `server/nativeImage`. CI does not build
+the images: the server's image needs about 12 GB, more than a CI runner can give it. The owner's
+Mac builds and self-checks both images, one build at a time: its pre-push queue does it for a
+branch that touches the server, the native metadata, the build or the plugin SPI and host, and a
+nightly job does it for `next`. **Lanes do not run native-image themselves on the shared
+machine.** Exporting commands, patching jars, tracing on the JVM and running JVM tests do not
+build an image. A passing JVM compile or a staged executable is not proof of native behavior.
+Record the exact commit and the local build's log in {{ repo_file("rewrite/m11/acceptance.md") }}.
 
 To inspect the build command without linking an image:
 
@@ -27,22 +29,23 @@ sbt --client "cli/nativeImageCommand; server/nativeImageCommand"
 
 This writes argument files beside the intended outputs. It does not run native-image.
 
-The CI `native` job sets `HISTMERSION_NATIVE_PROOF=lean`. This adds `--parallelism=2 -J-XX:+UseParallelGC` to the
-written commands, so the proof build fits the runner's memory. `quick` also adds `-Ob`. The relink kit's
-`native-image.args` never carries these options
+The Mac builds at full optimisation, the settings the relink kit and the release use. Setting
+`HISTMERSION_NATIVE_PROOF=lean` adds `--parallelism=2 -J-XX:+UseParallelGC` to the written
+commands, for a machine short of memory; `quick` also adds `-Ob`. No build sets it today, and the
+relink kit's `native-image.args` never carries these options
 ({{ repo_file("docs/adr/0117-lean-native-proof-on-ci.md") }}).
 
-CI builds the pinned Sloth assembly, patches copies of the Runtime jars and verifies them with
-{{ repo_file("scripts/bundle/SlothVerify.java") }} before linking. It preserves classpath order
-and source jars. The cache key includes the input jar, Sloth, verifier and ordered hierarchy
-digests; cache hits are checked and verified again. Failed preparation cannot publish a prepared
-command. CI traces each verified classpath, attaches the consolidated metadata through another
-verified cache pass, and checks its digest again before linking both images sequentially.
-
-The `native-linux-x64-<head>` CI artifact contains both executables in a tar archive, consolidated
-tracing output and per-image evidence: the exact branch head, binary SHA-256, Sloth input/output
-identities and self-check output. Native acceptance requires that job's URL and artifact identity
-in the M11 ledger; local JVM results do not supply native evidence.
+The native build path builds the pinned Sloth assembly, patches copies of the Runtime jars and
+verifies them with {{ repo_file("scripts/bundle/SlothVerify.java") }} before linking. It
+preserves classpath order and source jars. The cache key includes the input jar, Sloth, verifier
+and ordered hierarchy digests; cache hits are checked and verified again. Failed preparation
+cannot publish a prepared command. It traces each verified classpath, attaches the consolidated
+metadata through another verified cache pass, and checks its digest again before linking both
+images sequentially. `native.py build` refuses to run unless `HISTMERSION_NATIVE_HOST=owner-mac`
+(the owner's queue and nightly job) or CI is set, and writes per-image evidence beside each executable: the
+exact branch head, binary SHA-256, Sloth input/output identities and self-check output. CI keeps
+the cheap part: `native.py check` and the Sloth and verification tests (the `native-scripts`
+job). Local JVM results do not supply native evidence.
 
 ## Metadata and runtime constraints
 

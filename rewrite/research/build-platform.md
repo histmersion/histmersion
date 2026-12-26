@@ -108,6 +108,11 @@ the ScalaLibrary half with #80. **Owner:** none beyond signing.
 
 ## 4. #70 CI native image (remaining work)
 
+**Superseded (2026-12-26, ADR 0117).** With M9 in, the server's image ran out of heap on the 16 GB runner even at
+`-Ob`, and the owner moved the native proof to the Mac's pre-push queue and a nightly build of next. CI keeps only
+`native.py check` and the Sloth/verification tests (`native-scripts`). The canary, the smoke and the stale-entry
+check below now belong in those local builds, not in a CI job. The text below is the plan as it stood before.
+
 **State on next.** The `native` job (`next.yml:105-175`) runs on every pull request, push and merge group:
 - pinned GraalVM;
 - Sloth assembly;

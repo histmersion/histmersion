@@ -131,8 +131,9 @@ successful `next` CI run at the exact assembly head:
 | `m11-native-linux-64` | `native.tar`, holding `native/histmersion` and `native/histmersion-server`, preserving executable modes |
 | `m11-release-support-linux-64` | `release-support.tar`, holding `kit/`, `maven/`, `records/` and `dependencies.json` |
 
-`next.yml` uploads the native tar after its existing native check. S3/S4 must produce the support artifact in that
-same run; a missing support artifact fails before runtimes are built. S6 adds no sbt producer or architecture edge.
+`next.yml` no longer builds or uploads the native tar (ADR 0117: the server's image does not fit a CI runner), so
+the release must build the images itself, at full optimisation, before it consumes them. S3/S4 must produce the
+support artifact in the same run as the native tar; a missing support artifact fails before runtimes are built. S6 adds no sbt producer or architecture edge.
 Linux x64 is the only assembly runner declared here. The validator also understands `osx-arm64` and
 `linux-aarch64`; their same-platform native/runtime producers and artifact validation remain release gates. No
 local assembly or native linking is substituted for a missing platform job.

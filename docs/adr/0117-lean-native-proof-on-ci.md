@@ -1,11 +1,11 @@
-# 0117. Lean native-image builder settings for CI's proof build only
+# 0117. The native proof moves from CI to the owner's Mac
 
-- Status: accepted
+- Status: accepted (amended 2026-12-26: CI no longer builds the images)
 - Date: 2026-12-25
 
 ## Context
 
-CI's `native` job builds both images on a 16 GB, 4-core GitHub runner. next's server image already peaked at
+CI's `native` job built both images on a 16 GB, 4-core GitHub runner. next's server image already peaked at
 12.85 GiB RSS at `-J-Xmx12g`. With the M9 stack (PR #722), the builder took 719 s for the analysis and then stopped
 at `[3/8] Building universe` with `OutOfMemoryError: Java heap space`. The 12 GB heap is 77 % of the runner's memory,
 so there is no room to raise it.
@@ -23,30 +23,51 @@ a throughput-oriented task") and `-XX:GCTimeRatio=9`, which allows 10 % of the t
 also reduces peak RSS. G1 would add remembered-set memory outside the heap, which is the wrong trade on a runner
 that is short of memory.
 
+The first decision (2026-12-25, below) gave CI's proof build cheaper settings: `lean`, then `quick` (`-Ob`). On
+2026-12-26, with M9 in, even `quick` ran out of heap in the analysis on the runner (about 11 GB used of a 10.9 GB
+maximum, PR #760). next stayed red on that job alone, and the merge job lands nothing but fixes while next is red.
+
 ## Decision
 
-The owner decided (2026-12-25) that only CI's native proof build gets cheaper settings. Full optimisation stays.
+The owner decided (2026-12-26) that the native proof is built on the owner's 48 GB Mac, not on CI:
+
+- `next.yml` has no `native` job. The cheap checks it ran first stay on CI as the `native-scripts` job:
+  `native.py check` (the legacy-metadata refusal) and the Sloth cache and JVM verification tests of
+  `scripts/bundle/tests/test_native.py`. The Sloth assembly, the image builds and the `native-linux-x64-<head>`
+  artifact are gone from CI.
+- The owner's local pre-push queue builds both images, one build at a time on the machine, at full optimisation
+  (about 12 GB), for a branch whose changes touch the server, the native metadata, the build or the plugin SPI and
+  host, and runs both binaries' `--self-check` before the branch is pushed. A failure fails the queue item. It uses
+  the path the CI job used (`native.py prepare`, `trace`, `prepare --metadata`, `build`); `native.py build` runs
+  only in CI or where `HISTMERSION_NATIVE_HOST=owner-mac` is set, which the owner's queue and nightly job set and a
+  lane does not.
+- A nightly job on the same Mac builds `origin/next`'s images and runs both self-checks.
+- The merge job does not treat a native build as part of next's state: next's state is the `next` workflow's
+  result, which no longer holds one.
+- The relink kit and the release still build natively, at full optimisation, with `nativeImageOptions` alone.
+
+The proof modes of the first decision stay in the build:
 
 - `NativeImage.nativeImageProofOptions` reads `HISTMERSION_NATIVE_PROOF`. It is empty when the variable is unset.
-  `lean` adds `--parallelism=2 -J-XX:+UseParallelGC`. `quick` adds the same plus `-Ob`, the fallback the owner
-  allowed if `lean` still runs out of heap. Any other value fails the build's load.
+  `lean` adds `--parallelism=2 -J-XX:+UseParallelGC`. `quick` adds the same plus `-Ob`. Any other value fails the
+  build's load.
 - The written native-image command (`nativeImageCommand`, `nativeImage`) is `nativeImageOptions` followed by these
   options. The relink kit still writes `nativeImageOptions` alone, so the kit and the release keep the full
-  settings whatever the environment holds.
-- The `native` job sets `HISTMERSION_NATIVE_PROOF=quick` for the step that writes the commands, and checks that both
-  commands carry the options. It started on `lean`; on 2026-12-26 `lean` still ran out of the 12 GB heap once M9
-  landed (89,432 reachable types), so the job moved to the allowed fallback. `native.py build` records the builder's options in each image's evidence file.
-- `-J-XX:+UseParallelGC` restates the driver's default. It keeps the proof on ParallelGC if a later driver changes
-  its default.
+  settings whatever the environment holds. `native.py build` records the builder's options in each image's
+  evidence file.
+
+No workflow sets `HISTMERSION_NATIVE_PROOF` any more, and the Mac builds without it.
 
 ## Consequences
 
-The CI proof build takes longer, because two threads do the work of four. With `quick`, the proof image is built at
-`-Ob`, not the release's optimisation level: it still proves that the image links and that both binaries' self-checks
-pass, while the kit and the release keep full optimisation. Changing the mode is a one-line change in the workflow.
+A pull request's CI no longer proves that the images link. The proof is the Mac's pre-push build for the changes
+that can break it, and the nightly build of next for the rest. Native evidence in an acceptance ledger names the
+local build (head, log) instead of a CI job URL. The Mac's build runs at full optimisation, the settings the kit and
+the release use, so it proves more than the `-Ob` proof did. A machine with less memory than the Mac cannot take
+over the proof without the lean modes, which stay available for that.
 
 ## Code
 
 `project/enforcement/NativeImage.scala` (`proofOptions`, `nativeImageProofOptions`), `.github/workflows/next.yml`
-(the `native` job), `scripts/bundle/native.py` (`builder_options`), `scripts/bundle/tests/test_native.py`,
+(the `native-scripts` job), `scripts/bundle/native.py` (`builder_options`), `scripts/bundle/tests/test_native.py`,
 `scripts/bundle/tests/test_relink_kit.py`.

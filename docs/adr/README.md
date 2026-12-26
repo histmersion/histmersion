@@ -111,7 +111,7 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0083](0083-graalvm-innovation-line.md) | GraalVM follows the innovation line, pinned by SHA-256 |
 | [0084](0084-superseded-research-doc-decisions.md) | Superseded decisions of the retired research documents |
 | [0085](0085-bound-local-sbt-memory.md) | Bound local sbt memory by concurrency, not by a bigger heap |
-| [0117](0117-lean-native-proof-on-ci.md) | Lean native-image builder settings for CI's proof build only |
+| [0117](0117-lean-native-proof-on-ci.md) | The native proof moves from CI to the owner's Mac |
 | [0075](0075-decode-agent-attempts-through-magnum-tuples.md) | Decode agent attempts through Magnum tuples |
 | [0076](0076-retain-named-captures-through-model-execution.md) | Retain named captures through model execution |
 | [0077](0077-fence-run-model-tokens-at-admission.md) | Fence run model tokens at admission |
