@@ -4572,6 +4572,23 @@ Server suites edited and not compiled here (`server/Test` is over the 4 GB cap):
 `SteeringContract`, `AcquisitionWorkflowReplay`, `DurableWorkerContract`, `QuotaPublicationContract`,
 `RunWatchdogFixture`, and the new `ShippedPolicy`.
 
+### 18.8 M9 leftovers (branch `m9-leftovers`, 2026-12-25)
+
+| item | done | proof |
+|---|---|---|
+| S13 ingest backlog | parking past the day's allowance (`WatchBacklog`, state `oa` in master's shape via `OaWorkDocument`), the sweep's allowance leaving the backlog its share (`WatchKind.ingesting` over `IngestBacklog.sweepAllowance`, `oaBacklog` on when wired), the drain within each watcher's day and the shared allowance (`IngestBacklog.drain`, `drain-per-tick` now read), legal chain only (`BacklogLegal`, `Fetching.Path.LegalOnly`), run off the tick as `library-housework` (`BacklogDrains`). Differences in `migration.md` | `WatchBacklogSuite` 4, `OaWorkDocumentSuite` 3, `WatchAllowanceSuite` (+1) |
+| shipped-policy workflow contracts | enrich (library-housework), plan-goal, review, propose (research-kinds) run under `ShippedPolicy.authorizer` past their first write; no role widened | `CurrencyWorkflowContract` (+2 cases), `ReviewWorkflowContract` (+1), `ProposeWorkflowContract` (+1); not compiled here |
+| L16 candidate-watch errors | — (reader was right) | `PostgresCandidateServiceSuite` (+1, `histmersion_test`) |
+| L10 pending items with a finished run | live census 2026-12-25: all have `evaluated_run = run_id`; they are queued work, never settled from the old run | `SupervisorStartSuite` (+1) |
+| L20 seven pipelines | production registers all when their settings read | `PipelineRegistrationSuite` (new); not compiled here |
+| per-goal stage, pace, ETA | `ManagerService.pace` (one grouped query, both twins), `AutopilotProgress`, `AutopilotInfo.goals` | `AutopilotProgressSuite` 2, `ManagerServiceContract` (+1, not compiled here) |
+| L1 focus writes | row claimed and locked, unknown goal refused, one attributed worklog line per change | `InMemoryFocusSuite` (automation model) 4, `FocusServiceContract` (+2, not compiled here; its concurrent writes run on `util.runtime` forks, as E-THREAD requires on next) |
+| L2 stderr heartbeat | only stdout beats | `StreamedSuite` (14) |
+| backlog repair-acquire | `repair_acquire` on REST, MCP and the CLI (`BacklogOperations`, `BacklogRoutes`, `BacklogControllers` over `BacklogRepair`): a watcher's sweep item found by its creating run, master's decision (`IngestBacklog.Repair.action`), dry run changes nothing, idempotent. A held or failed backlog entry is listed, released, reopened or skipped through the managers' item operations, as on master | `BacklogRepairRulesSuite` 6, `WatchBacklogSuite` (+2 repair cases) |
+| drain attempts | a work the drain sends to the acquisition list records one `watcher-backlog` attempt (no copy with the chain's answers, or failed once the retries are spent) | `WatchBacklogSuite` (no-copy case extended, +1 gave-up case) |
+| drain of a held work | a work the library already holds is settled, goal-linked and never fetched | `WatchBacklogSuite` (+1, a source seeded in the in-memory library) |
+| snapshots | `AutopilotStatus.goals` and `repair_acquire` written into `docs/user-guide/reference/openapi.json`, `rest-api.md`, `mcp-tools.md`, `cli.md`, and `McpSuite`/`McpContractSuite` by hand in the generator's format; not re-recorded (server tests not compiled here) | `ReferencePagesSuite`, `McpSuite`, `McpContractSuite` to run |
+
 ## 19. Audit of every slice against `next` (branch `m9-audit`, 2026-12-26)
 
 Read on `next` at `f37925be4d`, after the M9 stack landed (its last commits through `V118` and the second review's
@@ -4609,20 +4626,3 @@ Q6 row), #124's history table after cut-over, plan models exempt from the token 
 
 `PlanDroppedMigrationSuite` re-applies V118 by removing both later history rows; `DataMergeLawSuite` expects
 117–119 (server suite, queue).
-### 18.8 M9 leftovers (branch `m9-leftovers`, 2026-12-25)
-
-| item | done | proof |
-|---|---|---|
-| S13 ingest backlog | parking past the day's allowance (`WatchBacklog`, state `oa` in master's shape via `OaWorkDocument`), the sweep's allowance leaving the backlog its share (`WatchKind.ingesting` over `IngestBacklog.sweepAllowance`, `oaBacklog` on when wired), the drain within each watcher's day and the shared allowance (`IngestBacklog.drain`, `drain-per-tick` now read), legal chain only (`BacklogLegal`, `Fetching.Path.LegalOnly`), run off the tick as `library-housework` (`BacklogDrains`). Differences in `migration.md` | `WatchBacklogSuite` 4, `OaWorkDocumentSuite` 3, `WatchAllowanceSuite` (+1) |
-| shipped-policy workflow contracts | enrich (library-housework), plan-goal, review, propose (research-kinds) run under `ShippedPolicy.authorizer` past their first write; no role widened | `CurrencyWorkflowContract` (+2 cases), `ReviewWorkflowContract` (+1), `ProposeWorkflowContract` (+1); not compiled here |
-| L16 candidate-watch errors | — (reader was right) | `PostgresCandidateServiceSuite` (+1, `histmersion_test`) |
-| L10 pending items with a finished run | live census 2026-12-25: all have `evaluated_run = run_id`; they are queued work, never settled from the old run | `SupervisorStartSuite` (+1) |
-| L20 seven pipelines | production registers all when their settings read | `PipelineRegistrationSuite` (new); not compiled here |
-| per-goal stage, pace, ETA | `ManagerService.pace` (one grouped query, both twins), `AutopilotProgress`, `AutopilotInfo.goals` | `AutopilotProgressSuite` 2, `ManagerServiceContract` (+1, not compiled here) |
-| L1 focus writes | row claimed and locked, unknown goal refused, one attributed worklog line per change | `InMemoryFocusSuite` (automation model) 4, `FocusServiceContract` (+2, not compiled here) |
-| L2 stderr heartbeat | only stdout beats | `StreamedSuite` (14) |
-
-| backlog repair-acquire | `repair_acquire` on REST, MCP and the CLI (`BacklogOperations`, `BacklogRoutes`, `BacklogControllers` over `BacklogRepair`): a watcher's sweep item found by its creating run, master's decision (`IngestBacklog.Repair.action`), dry run changes nothing, idempotent. A held or failed backlog entry is listed, released, reopened or skipped through the managers' item operations, as on master | `BacklogRepairRulesSuite` 6, `WatchBacklogSuite` (+2 repair cases) |
-| drain attempts | a work the drain sends to the acquisition list records one `watcher-backlog` attempt (no copy with the chain's answers, or failed once the retries are spent) | `WatchBacklogSuite` (no-copy case extended, +1 gave-up case) |
-| drain of a held work | a work the library already holds is settled, goal-linked and never fetched | `WatchBacklogSuite` (+1, a source seeded in the in-memory library) |
-| snapshots | `AutopilotStatus.goals` and `repair_acquire` written into `docs/user-guide/reference/openapi.json`, `rest-api.md`, `mcp-tools.md`, `cli.md`, and `McpSuite`/`McpContractSuite` by hand in the generator's format; not re-recorded (server tests not compiled here) | `ReferencePagesSuite`, `McpSuite`, `McpContractSuite` to run |
