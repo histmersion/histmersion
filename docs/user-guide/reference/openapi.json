@@ -23614,7 +23614,7 @@
     },
     "/api/agents/autopilot/repair-acquire": {
       "post": {
-        "operationId": "postApiAgentsAutopilotRepairAcquire",
+        "operationId": "postApiAgentsAutopilotRepair-acquire",
         "requestBody": {
           "content": {
             "application/json": {
