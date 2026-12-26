@@ -48,10 +48,14 @@ import util.storage.Root
 
 import munit.Assertions
 import sttp.client4.{DefaultSyncBackend, SyncBackend}
+import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.time.Clock
 import java.util.Random
+import java.util.concurrent.TimeUnit
+
+import scala.concurrent.duration.FiniteDuration
 
 object LibraryOracleServer:
   def bundled: String = TestComposition.bundled
@@ -63,6 +67,18 @@ object LibraryOracleServer:
       .map(_.toString)
       .flatMap(layers => LibraryConfig.settings(layers.resolved).left.map(_.toString))
       .fold(problem => Assertions.fail(problem), identity)
+
+  def netty: NettyConfig =
+    Layers
+      .of(bundled, Layers.UserFile.none, Map.empty)
+      .map { layers =>
+        val requestTimeout = FiniteDuration(
+          layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
+          TimeUnit.SECONDS
+        )
+        Serving.netty.requestTimeout(requestTimeout).idleTimeout(requestTimeout)
+      }
+      .fold(problems => Assertions.fail(problems.toString), identity)
 
   def checks: LibraryConfig.Lint =
     Layers
@@ -173,7 +189,7 @@ object LibraryOracleServer:
         )
       Scope.supervisedWith(composition) {
         val binding = summon[Scope].lendingWith(composition)(
-          NettySyncServer(composition.options)
+          NettySyncServer(composition.options, netty)
             .host("127.0.0.1")
             .port(0)
             .addEndpoints(composition.served.toList)

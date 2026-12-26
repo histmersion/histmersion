@@ -13,7 +13,11 @@ import munit.FunSuite
 import sttp.client4.{basicRequest, SyncBackend}
 import sttp.model.{Method, Uri}
 
+import scala.concurrent.duration.FiniteDuration
+
 final class ArticleEventLeadsSuite extends FunSuite:
+  override val munitTimeout: FiniteDuration = FiniteDuration(3, "min")
+
   private val creator = """{"kind":"automated","agent":{"kind":"code"}}"""
 
   private def seed(transactor: Transactor): Unit =

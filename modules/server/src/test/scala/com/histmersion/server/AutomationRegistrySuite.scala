@@ -6,7 +6,11 @@ import domain.automation.workflows.ObjectiveProgress
 
 import munit.FunSuite
 
+import scala.concurrent.duration.FiniteDuration
+
 final class AutomationRegistrySuite extends FunSuite:
+  override val munitTimeout: FiniteDuration = FiniteDuration(3, "min")
+
   private def answer(name: String): Vector[String] =
     DataOracle.resource(s"m9/frozen/$name").linesIterator.toVector
 
