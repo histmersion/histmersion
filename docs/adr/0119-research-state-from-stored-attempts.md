@@ -1,4 +1,4 @@
-# 0018 — The research state is computed from stored, typed acquisition attempts
+# 0119 — The research state is computed from stored, typed acquisition attempts
 
 Status: accepted (owner decisions 2026-11-20, queue row 22). Design: `notes/design-research-state.md` (coordinator's notes).
 

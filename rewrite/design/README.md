@@ -54,8 +54,8 @@ The decisions these records describe stay; the new code satisfies them, and the 
 new code it governs: 0001–0008 (bundle, signing, provenance, Sloth, relocatable runtimes, installers, shell scripts,
 plugin authoring), 0009 and 0019 (the newtype kernel and its wire codecs, sharpened in `kernel.md`), 0010 (value
 conventions, except the year question below), 0011 (test plugins), 0012 (developer tooling), 0013 (the converter),
-0014 (CLI exit codes), 0015 (web build identity), 0016 (server pages on one markup type), 0018 (research state from
-typed attempts; the structured log), 0021 and 0022 (watchdog order; process output read to the end), 0025 (canvas
+0014 (CLI exit codes), 0015 (web build identity), 0016 (server pages on one markup type), 0018 (the structured log),
+0119 (research state from typed attempts), 0021 and 0022 (watchdog order; process output read to the end), 0025 (canvas
 markers), 0026 (one config for codecs and schemas), 0027 (states are enums), 0028 (declared proxy), 0029 (named
 provenance), 0030 (problem cases and the read-back of old entries), 0031 (Linux CI), 0033 (sbt-kubuszok), 0034–0040
 (dependency, native-image, persistence, security, fetching, browser and concurrency quirks), 0042 (the scripted-edit

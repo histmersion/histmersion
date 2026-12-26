@@ -12,7 +12,7 @@ created by user manually or by a triple (plugin, workflow, agent) — perhaps ag
 (agent definition, ai provider, model) to give us enough information to determine who creates something (in addition
 to when and how)".
 
-Row 22's lane did it for the work lists first (ADR 0018 items 5–8, migration V113): the kernel's `domain.Creator`
+Row 22's lane did it for the work lists first (ADR 0119 items 5–8, migration V113): the kernel's `domain.Creator`
 (`Manual(surface) | Automated(plugin, workflow, agent) | Unattributed(surface) | Unknown(facts)`), its write side
 `Creator.New` (no `Unknown`), the checked names (`Creator.Plugin.Name`, `Workflow.Name`, `Definition.Name`,
 `Provider.Name`, `LanguageModel.Name`), the stored document (`StoredCreator`, in the work lists' package), the wire
@@ -39,7 +39,7 @@ Scalafix rule rather than by hand.
 - **`Creator.Surface`** stays `Rest | Mcp | Cli | Web | Internal`. The owner's "API" is `rest`, "scheduler" is
   `internal`: the server's own processes (the scheduler, the managers, a run's steps, a merge's follow-ups).
 - **The names are required and typed.** A plugin is named by its `Plugin.Info.Id` (the SPI's id, checked by
-  `Creator.Plugin.Name`'s rule when read); an in-tree contributor by `engine`, `library`, `research` (ADR 0018 item 8),
+  `Creator.Plugin.Name`'s rule when read); an in-tree contributor by `engine`, `library`, `research` (ADR 0119 item 8),
   and from this record also `catalogue` and `media`; a workflow by its `WorkflowId` or its `InTreeWorkflow` case; an
   agent by `Model(definition, provider, model)` or `Code`. A run whose steps call a model names that model's
   definition, provider and model on the records its model steps write.
@@ -50,7 +50,7 @@ Scalafix rule rather than by hand.
 - **Providers of the given** (where a creator comes from):
   - a controller method takes the given too; its binding provides it. A `Routes` or `Tools` class gives its
     endpoints `Unattributed(rest)` or `Unattributed(mcp)` (the request names no identity yet: the web page, the CLI and
-    a script all call the same REST endpoint, as ADR 0018 item 7 found for the ingest), and an endpoint whose input
+    a script all call the same REST endpoint, as ADR 0119 item 7 found for the ingest), and an endpoint whose input
     carries `createdBy`/`via` gives what they say: `Manual(web)` for the web page, `Manual(cli)` or the CLI's
     identity (`Automated(…, cli)`), the MCP caller's `createdBy` (`Automated(…, mcp)`, refused without one where V113
     refuses it);
