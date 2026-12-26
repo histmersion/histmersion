@@ -2,7 +2,7 @@
   "name": "histmersion-build",
   "private": true,
   "scripts": {
-    "test:browser": "node --test --test-concurrency=1 'modules/web/test/**/*.test.mjs'",
+    "test:browser": "node --test --test-concurrency=1 --test-force-exit 'modules/web/test/**/*.test.mjs'",
     "test:replay": "node --test --test-concurrency=1 modules/web/test/replay.test.mjs",
     "test:budgets": "node --test --test-concurrency=1 --test-force-exit modules/web/test/budgets.test.mjs",
     "budgets:local": "npm run test:budgets; full=$?; HISTMERSION_CPU_THROTTLE=3 npm run test:budgets; slow=$?; echo \"budgets: full speed exit $full, CPU throttled 3x exit $slow\"; [ $full = 0 ] && [ $slow = 0 ]"
