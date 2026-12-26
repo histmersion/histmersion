@@ -7,6 +7,7 @@ import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.models.ModelsInfo
+import api.kernel.contribution.PluginStanding
 import web.activity.{Activity, ActivitySuite}
 import web.automation.AutomationFixtures.read
 import web.kernel.route.{Addressed, Hashed}
@@ -191,7 +192,13 @@ final class AutomationLawSuite extends FunSuite:
         source = ModelsInfo.Source.Saved,
         models = models.map(found =>
           ModelsInfo
-            .ChainEntry(model = found, standing = ModelsInfo.Standing.Usable, why = Vector.empty, freesAt = None)
+            .ChainEntry(
+              model = found,
+              standing = ModelsInfo.Standing.Usable,
+              why = Vector.empty,
+              freesAt = None,
+              plugin = PluginStanding.Installed(PluginStanding.Plugin("ai-anthropic"))
+            )
         ),
         active = None,
         fallthrough = ModelsInfo.Fallthrough.Refused,
