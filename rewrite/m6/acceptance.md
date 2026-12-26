@@ -4,7 +4,8 @@ The M6 row of `../roadmap.md` (the catalogue: places, periods, events, attestati
 event-catalogue plugins), slice by slice: the evidence that it holds on `next`, what is in flight, and what is
 missing and why. "CI" is the `next` workflow. This audit starts at `next-base`
 `53b52608cc`. Sections 1 and 12 describe the current state; sections 4–11 retain
-dated checkpoints, including failures subsequently resolved. M6 is **not accepted**.
+dated checkpoints, including failures subsequently resolved. M6 is **not accepted**: §14 (2026-12-26) re-reads the
+last open slices under the functional bar, and only the owner's formal acceptance and two budget figures remain.
 
 ## 1. The slice state
 
@@ -17,11 +18,11 @@ dated checkpoints, including failures subsequently resolved. M6 is **not accepte
 | **S4** the gazetteer | met locally; landed (#437, #438, #446, #448), site-type handoff in #503, configured pruning in `b61bd15b88` | Both production consumers receive the configured set. The Chimney conversion, custom words, normalization and empty-set disabling pass their regressions. Both gazetteer twins, trigger/land cases and captured gazetteer replay pass in the final isolated run (§12). |
 | **S5 / S5b** the basemap | met: S5 (1/7–3/7) in #451–#453, the rest of S5 and S5b in #461, merged 2026-12-11 with its required checks | Complete original archives and cache trees, job descriptions, dataset credits and basemap storage entries match the original records. All 383 aggregate suites and both native builds/self-checks passed on the current base. §4 records the evidence and the boundary with the separate About storage report. |
 | **S6** the plugin kinds and upstreams | met: #460, merged 2026-12-11 | SPI generation 12 and `SpiSurfaceSuite`; `CatalogueHostSuite`; `PluginCataloguesSuite`; `PluginsConfigSuite`; crafted Wikidata/dating suites; `plugins.json` over the real composition |
-| **S7** the first-party plugins | met locally; landed in #503, production event adapter in `e2f19c74a6` | All plugin, host, SPI and testkit suites pass. Real contributions run under manifest grants, pacing, record validation and Chimney mappings. Full-copy GVP and Wikidata completed reports and stored name enrichment match master. Refinement's job response remains an owner proposal, separately listed in §12. |
+| **S7** the first-party plugins | **met** (§14, 2026-12-26); landed in #503, production event adapter in `e2f19c74a6`, refinement's job answer settled by §13 | All plugin, host, SPI and testkit suites pass. Real contributions run under manifest grants, pacing, record validation and Chimney mappings. Full-copy GVP and Wikidata completed reports and stored name enrichment match master. Refinement's job response remains an owner proposal, separately listed in §12. |
 | **S8** events: model, store, reads | met; landed in #504, 2026-12-13 | `InMemoryEventServiceSuite` 36 / `PostgresEventServiceSuite` 37 (the shared contract plus the S9 write cases), `PostgresGeometrySuite`, `GeometryCodecSuite`, `EventReadSuite` and `CatalogueOracleSuite` replaying `events.txt`; the 2026-12-12 restored-copy proof: 3,525 reads, 0 differences outside §6 — the 35 Zanclean differences are gone with the −10,000,000 bound (§6 "S8 restored-copy re-check"). This is historical evidence, not a run on the 2026-12-14 backup. |
-| **S9** events writes/import | met locally; landed in #504, production adapter and replay corrections committed | Both original import/patch captures replay as `Same`; fixture and answer bytes are unchanged. The full-copy run matches completed GVP/Wikidata imports, the stored event-id mapping, the successful 200/200 patch and ordered enriched names. Job-start 200 versus master's 202 remains an owner proposal (§12). |
+| **S9** events writes/import | **met** (§14, 2026-12-26); landed in #504, production adapter and replay corrections committed, 202 job starts in §13 | Both original import/patch captures replay as `Same`; fixture and answer bytes are unchanged. The full-copy run matches completed GVP/Wikidata imports, the stored event-id mapping, the successful 200/200 patch and ordered enriched names. Job-start 200 versus master's 202 remains an owner proposal (§12). |
 | **S10** attestations, leads, passages | met; landed in #504, 2026-12-13 | Review items 1–8 checked in code: reader-only reads, missing/renamed events refused or followed, master's recompute rule, live link settings, total `COLLATE "C"` orders, aliases from the shared state, next's captured fixture byte for byte; catalogue-owned source references with contracts on both twins; `AttestationServiceContract` 5+5, `EventMatcherSuite` 4, `EvidenceControllersSuite` 2; `CatalogueOracleSuite` replaying `evidence.txt`, `passages.txt` and the attestation lines. §6 records the evidence-surface differences. |
-| **S11** tiles | landed in #512; **cold latency remains open** | The captured replay passes 106 exact successes, 76 individually checked ordering differences and three refusals. The newest-backup full run checks 726 requests and proves all 258 sites / 83 events byte differences individually against the InMemory order, with zero field/status/ETag/conditional differences and passing invalidation probes. Sites first p95/max remain 142.29/2,188.59 ms; events max is 199.39 ms (§12). No latency waiver is claimed. |
+| **S11** tiles | **met + budget re-run** (§14, 2026-12-26); landed in #512, cold p95 closed in §13 (57.46 / 61.55 ms); the first-read maxima and the changed-cell read are re-measured at M12 S1 | The captured replay passes 106 exact successes, 76 individually checked ordering differences and three refusals. The newest-backup full run checks 726 requests and proves all 258 sites / 83 events byte differences individually against the InMemory order, with zero field/status/ETag/conditional differences and passing invalidation probes. Sites first p95/max remain 142.29/2,188.59 ms; events max is 199.39 ms (§12). No latency waiver is claimed. |
 
 The roadmap's three gates are audited individually in §10. `map.txt`'s twenty
 feed/aggregate reads and four tools replay; its sites/events tile responses are
@@ -1804,3 +1805,35 @@ need their existing owner review.
 | `Return accepted job responses for catalogue starters` (`e7ee83846d`) | `util/jobs/wire/.../JobInfo.scala`; catalogue model `places/refinement/SiteType.scala`, surface `places/PlacesControllers.scala`, wire `events/EventsOperations.scala`, `places/{Place,PlacesOperations}.scala` and `events/StartedJobsSuite.scala`; server `RefineSites.scala`, `CatalogueOracleSuite.scala`, `CataloguePluginsHostSuite.scala`, `OpenApiContractSuite.scala`; `scripts/dev/catalogue-copy-equivalence.py`; `docs/user-guide/reference/rest-api.md`; `rewrite/migration.md` |
 | `Share site projections and period selection across tiles` (`e7270163b4`) | catalogue model `maptiles/{MapTileService,TileCell,TileCoord,GridCell}.scala` and `TileGeometrySuite.scala`; catalogue infra `maptiles/{TileRepo,SiteTileRepo}.scala`, `maptiles/stored/SiteTileRow.scala`, `places/{PlaceSql,SiteTypesSql}.scala`, tests `maptiles/{MapTileServiceContract,PostgresMapTileServiceSuite,SiteTileRowSuite}.scala`, `places/SiteTypesSqlSuite.scala` and `resources/maptiles/zero-period.sql`; server `MapTilesComponents.scala`; `docs/adr/0068-share-site-tile-projections-and-period-selection.md` and ADR index |
 | `Record accepted job starts and passing cold tile budgets` | `rewrite/m6/acceptance.md`, `rewrite/STATUS.md`; `rewrite/migration.md`'s stale import `NotYet(S7)` row is narrowed to the remaining early-refusal proposal |
+
+## 14. The open slices under the functional bar (2026-12-26)
+
+A documentation audit at `next` `f37925be4d`; no code or test changed. The owner's decision of 2026-12-22
+(`../roadmap.md`, "What parity means"; `../migration.md`, "Owner decisions of 2026-12-22") makes parity functional:
+every capability exists, no data is lost, research in flight continues. Master's recorded answers are scaffolding
+(#626) and restored-copy *equivalence* is replaced by M12 S1's single functional check on a restored copy
+(`../m12/plan.md` S1). Each item that §1 still showed as open for S7, S9 and S11 is classified here as **met**
+(an existing test proves it), **dropped** (open only for exact equality, no longer required) or a **real gap**
+(capability or data safety). `CatalogueOracleSuite` and its answer files were retired on `next` in `6e2a6afe56`;
+`../m12/oracle-retirement.md` §2.11 maps each capability it exercised to its tests, with mutations 32–43.
+
+| slice | item still open in §1 | class | evidence |
+|---|---|---|---|
+| S7 | refinement's job answer (200 against master's 202) | met | §13: `JobInfo.started` returns 202 for the four catalogue starters; `StartedJobsSuite`, `OpenApiContractSuite` |
+| S7 | the plugins' recorded-answer suites and registration | met | `GvpSuite`, `NoaaSuite`, `WikidataSuite`, `SiteRefinementSuite`, `AwmcSuite`, `ChronOntologySuite`, `CliopatriaSuite` (recorded upstream answers, no network); `CataloguePluginsHostSuite`, `CatalogueHostSuite`, `PluginCataloguesSuite`, `RegisteredCataloguesSuite` |
+| S7 | full-copy GVP/Wikidata reports equal to master's | dropped | copy equivalence; the import capability is held by `EventImportServiceContract` (both twins) and the M12 S1 check |
+| S9 | `written.txt`'s event writes, the GVP import and the patch of an imported event replayed | dropped | replay retired (`6e2a6afe56`); the capabilities are held by `EventServiceContract`, `EventImportServiceContract`, `EventLinkServiceContract` (both twins), `CorrectionSuite` and `EventsControllersSuite` (§2.11) |
+| S9 | import job starts answer 202 | met | §13; the import replay required 202 before its retirement, `StartedJobsSuite` keeps it |
+| S9 | an import plus a patch compared on restored copies (plan §4) | dropped | copy equivalence; §12 ran it once (completed imports, the event-id mapping, the 200/200 patch); M12 S1 checks import and patch functionally on the candidate |
+| S11 | cold first-read p95 ≤ 100 ms at live density | met | §13: 57.46 ms sites, 61.55 ms events, on the newest backup, every byte difference proved an ordering difference |
+| S11 | tile equivalence on the live copy | dropped | equivalence; §13 nonetheless proved all 258 + 83 byte differences as ordering only. Lasting proofs: `MapTileServiceContract` (both twins), `CapturedTileOrderSuite`, `GridTileOrderSuite`, `TileGeometrySuite`, `SiteTileRowSuite` |
+| S11 | `map.txt`'s tile section replayed | dropped | retired with `CatalogueOracleSuite`; the 91 media lines went with M7 (`MediaReadRoutesSuite`, oracle-retirement §2.1) |
+| S11 | first-read maxima (1,051 ms sites, 1,835 ms events) and the changed-cell read after an edit (1,780 ms, master 12 ms) | budget re-run | not part of the p95 gate (§13); re-measured with the interactive budgets at restored density in M12 S1, where a miss needs the owner's acceptance |
+
+**Counts.** Met 4, dropped 5, real gap 0, budget re-run 1. No item protects stored data on its own: the
+catalogue's data paths (bundles, merges, restore) are M8's and are audited there.
+
+Outside these slices and unchanged: the owner's formal acceptance of M6 (`../STATUS.md`); the `Gone.unlocated`
+proposal for place removal and merge (`../migration.md` §6). Two items `../milestone-status.md` listed beside M6
+are fixed on `next`: the leads reach research's coverage (`fe68bc9ece`), and the `/api/places?q=` result-set
+difference found in M8 §70 (`b0b85a72ba`, `4bfd89afa0`, `7ea8acb058`).
