@@ -70,7 +70,7 @@ const serveReading = async (linked, permissions) => {
     }
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  return { origin: `http://127.0.0.1:${server.address().port}`, state, close: () => new Promise((resolve) => server.close(resolve)) };
+  return { origin: `http://127.0.0.1:${server.address().port}`, state, close: () => new Promise((resolve) => { server.closeAllConnections(); server.close(resolve); }) };
 };
 
 const measure = (page) => page.locator(".reading").evaluate((element) => element.getBoundingClientRect().width);
