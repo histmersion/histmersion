@@ -1,0 +1,20 @@
+{
+  "http-port": 18000,
+  "converter-port": 18100,
+  "database-host": "127.0.0.1",
+  "database-port": 55473,
+  "database-user": "histmersion",
+  "live-ports": [8000, 5433, 8100],
+  "live-label": "com.histmersion.server",
+  "live-unit": "histmersion.service",
+  "live-install": ["~/Applications/Histmersion", "~/.local/opt/histmersion"],
+  "live-data": ["~/Library/Application Support/Histmersion", "~/.local/share/histmersion"],
+  "live-config": ["~/.config/histmersion"],
+  "live-services": ["~/Library/LaunchAgents/com.histmersion.server.plist", "~/.config/systemd/user/histmersion.service"],
+  "test-label": "com.histmersion.test.smoke",
+  "scratch": "target/smoke",
+  "health-seconds": 300,
+  "stop-seconds": 60,
+  "command-seconds": 900,
+  "jvm-heap": "1g"
+}

@@ -258,3 +258,55 @@ directory. This lane does not execute the script; only its pure refusal logic ru
 Run `python3 -B -m unittest discover -s scripts/bundle/tests -p test_installers.py -v` for portable installer,
 config, quoting, fallback, uninstall and rehearsal-refusal tests. Linux CI runs that suite and the real temporary-keyring
 `provenance-test.sh`; service commands are fakes, so neither needs a user session or database.
+
+## Smoke test beside the live install (M11 S7)
+
+`scripts/bundle/smoke.sh <bundle> [--mode native|jvm]` (a wrapper of `smoke.py`) runs a bundle end to end next to an
+installed Histmersion without touching it. Every port, the test cluster and the live paths it protects come from
+`smoke.json`; `HISTMERSION_SMOKE_<KEY>` overrides a key (`HISTMERSION_SMOKE_HTTP_PORT=18555`). It refuses, before
+anything starts:
+
+- a bundle or scratch directory that is, contains or lies inside the live install, data, settings or service paths
+  (macOS and Linux both), and the live ports (8000, 5433, 8100), the test cluster's port, or a port already in use;
+- any database but a fresh `smoke_<UTC>_<pid>_test` on 127.0.0.1:55473 (`--pg-bin` names the PostgreSQL client tools;
+  the bundle's `pg/bin` or this checkout's `runtime/postgres` pixi environment otherwise).
+
+It copies the bundle into `target/smoke/<UTC>-<pid>/install` (an APFS or reflink clone), so relinking and runtime
+relocation change only the copy, and runs every program under `env -i` with a scratch `HOME`, `TMPDIR`, XDG
+directories, GnuPG home, settings file, token file and data directory, `HISTMERSION_SERVICE=none` and the label
+`com.histmersion.test.smoke`; no LaunchAgent or unit is installed, nothing of the caller's environment is inherited.
+Before and after it records the live install's `bin/`, the data directory's entries and plugins, the settings
+directory, the service file, the service's state and pid and the live `/api/health`, and fails when any changed.
+
+The run, in order: an unknown server flag exits 1 without a listener; `--self-check` of server and CLI; the scratch
+database; first start (migrations); access by key only (`auth.api-key` in the scratch settings, loopback an
+authenticated network: no key and a wrong key are refused, the CLI without its token file exits 2); `health` and
+`about` through the CLI; MCP `tools/list`; a source note imported, an article citing it, search, the `/source` and
+`/article` pages and `state`; with a bundled converter, `ingest file` of a generated PDF and search of its OCR text;
+`backup`, a later write, `restore --force`: the later source is gone and the fixture stays; stop, `--correct-spans`
+with the server stopped, start again; `plugin add` of the hello fixture plugin, `plugin rebuild --jvm`, a restart in
+JVM mode with the plugin registered (`histmersion plugins`), `plugin rm` and `plugin rollback` back to the bundle's
+server; stop, with no process of the server's group left. Cleanup drops the database and the restore's
+`_restoring_test`/`_replaced_test` names and removes the scratch directory (`--keep` keeps it).
+
+**JVM mode, locally** (no native image is built on the shared machine). Stage a JVM bundle from the relink kit, the
+CLI's class path and the plugin repository, then run it:
+
+```bash
+export JAVA_HOME=~/.sdkman/candidates/java/25.6.5.1-graalce SLOTH_JAR=<sloth.jar>
+sbt --server -batch server/relinkKit cli/nativeImageCommand server/pluginRepo plugin-fixtures-hello/package
+bash scripts/bundle/stage-jvm.sh jvm-smoke
+bash scripts/bundle/smoke.sh target/bundle/jvm-smoke --mode jvm --pg-bin <pixi env>/bin
+```
+
+`stage-jvm.sh` lays out `bin/histmersion` as `cli-jvm.sh` over the CLI's jars in `cli-jvm/` (a local stand-in for
+the native CLI, never shipped) and `bin/histmersion-server` as the JVM launcher, beside `kit/`, `maven/`, the relink
+and signing scripts. `--mode native` on such a stage runs the native-mode path with the JVM launcher standing in for
+the image.
+
+**Native mode** needs the two images from CI's `native` job (a 12 GB builder heap; never built locally). CI's bundle
+job, or the owner on a Mac, assembles the complete bundle from the job's artifacts (`assemble.py`, §S6), unpacks it
+under `target/`, and runs `bash scripts/bundle/smoke.sh <bundle> --mode native` with the test cluster on 55473;
+`--native-relink` also relinks the server with the hello plugin and checks that the new binary registers it (the
+pinned GraalVM, a C toolchain and about 12 GB). Run the suite of the pure guards with
+`python3 -B -m unittest discover -s scripts/bundle/tests -p test_smoke.py -v`.

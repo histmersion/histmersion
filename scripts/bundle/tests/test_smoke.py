@@ -1,0 +1,201 @@
+import json
+import os
+from pathlib import Path
+import socket
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import smoke
+
+
+SETTINGS = Path(__file__).resolve().parents[1] / "smoke.json"
+
+
+class SettingsTest(unittest.TestCase):
+    def test_every_port_comes_from_the_settings_file_and_the_environment_overrides_it(self):
+        written = smoke.read_settings(SETTINGS, {})
+        self.assertEqual(written["database-port"], 55473)
+        chosen = smoke.read_settings(SETTINGS, {
+            "HISTMERSION_SMOKE_HTTP_PORT": "18555",
+            "HISTMERSION_SMOKE_LIVE_PORTS": "8000, 5433 8100 9000",
+            "HISTMERSION_SMOKE_SCRATCH": "/tmp/elsewhere",
+        })
+        self.assertEqual(chosen["http-port"], 18555)
+        self.assertEqual(chosen["live-ports"], [8000, 5433, 8100, 9000])
+        self.assertEqual(chosen["scratch"], "/tmp/elsewhere")
+        self.assertEqual(chosen["converter-port"], written["converter-port"])
+
+    def test_the_script_names_no_port_of_its_own(self):
+        source = (SETTINGS.parent / "smoke.py").read_text()
+        for port in ("8000", "5433", "8100", "18000", "18100", "55473", "15433"):
+            self.assertNotIn(port, source)
+
+
+class GuardTest(unittest.TestCase):
+    def setUp(self):
+        self.settings = smoke.read_settings(SETTINGS, {})
+        self.home = Path("/Users/someone")
+
+    def test_live_ports_the_test_cluster_and_duplicates_are_refused(self):
+        for ports in ([8000, 18100], [18000, 5433], [18000, 8100], [18000, 55473], [18000, 18000], [80, 18100]):
+            with self.assertRaises(smoke.Refused, msg=str(ports)):
+                smoke.check_ports(ports, self.settings)
+        self.assertEqual(smoke.check_ports([18100, 18000], self.settings), [18000, 18100])
+
+    def test_a_bundle_or_scratch_inside_or_around_the_live_installation_is_refused(self):
+        protected = smoke.protected_paths(self.settings, self.home)
+        for path in ("/Users/someone/Applications/Histmersion", "/Users/someone/Applications/Histmersion/bin",
+                     "/Users/someone/Library/Application Support/Histmersion/plugins",
+                     "/Users/someone/.config/histmersion", "/Users/someone/Library/LaunchAgents",
+                     "/Users/someone/.local/opt/histmersion", "/Users/someone/Applications"):
+            with self.assertRaises(smoke.Refused, msg=path):
+                smoke.check_separate(Path(path), protected, "the bundle")
+        self.assertEqual(smoke.check_separate(Path("/Users/someone/work/target/bundle/x"), protected, "the bundle"),
+                         Path("/Users/someone/work/target/bundle/x").resolve())
+
+    def test_only_a_fresh_smoke_test_database_on_the_test_cluster(self):
+        name = smoke.database_name("20261226120000", 4242)
+        self.assertEqual(name, "smoke_20261226120000_4242_test")
+        url = smoke.check_database_target("127.0.0.1", 55473, name, self.settings)
+        self.assertEqual(url, "jdbc:postgresql://127.0.0.1:55473/smoke_20261226120000_4242_test")
+        for host, port, database in (("127.0.0.1", 5433, name), ("localhost", 55473, name),
+                                     ("127.0.0.1", 55473, "histmersion"), ("127.0.0.1", 55473, "histmersion_test"),
+                                     ("127.0.0.1", 55473, "smoke_live")):
+            with self.assertRaises(smoke.Refused, msg=f"{host}:{port}/{database}"):
+                smoke.check_database_target(host, port, database, self.settings)
+
+    def test_the_restore_scratch_and_replaced_names_follow_the_servers_rule(self):
+        self.assertEqual(smoke.replacement_names("smoke_1_2_test"),
+                         ["smoke_1_2_restoring_test", "smoke_1_2_replaced_test"])
+        long = "smoke_" + "x" * 52 + "_test"
+        restoring, replaced = smoke.replacement_names(long)
+        self.assertEqual(len(restoring), 63)
+        self.assertTrue(restoring.endswith("_restoring_test") and replaced.endswith("_replaced_test"))
+
+    def test_a_port_with_a_listener_is_not_free(self):
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            listener.listen()
+            self.assertFalse(smoke.port_free(listener.getsockname()[1]))
+
+
+class EnvironmentTest(unittest.TestCase):
+    def test_nothing_of_the_callers_environment_or_the_live_service_leaks_in(self):
+        settings = smoke.read_settings(SETTINGS, {})
+        scratch = Path("/scratch/run")
+        environment = smoke.isolated_environment(
+            scratch, scratch / "install", scratch / "data", scratch / "config", settings,
+            "jdbc:postgresql://127.0.0.1:55473/smoke_1_2_test", Path("/jdk"), Path("/pg/bin"), 18000, 18100, False,
+        )
+        self.assertEqual(environment["HOME"], "/scratch/run/home")
+        self.assertEqual(environment["HISTMERSION_SERVICE"], "none")
+        self.assertEqual(environment["HISTMERSION_SERVICE_LABEL"], "com.histmersion.test.smoke")
+        self.assertEqual(environment["HISTMERSION_INSTALL_DIR"], "/scratch/run/install")
+        self.assertEqual(environment["HISTMERSION_DATA_DIR"], "/scratch/run/data")
+        self.assertEqual(environment["HISTMERSION_RUNTIME"], "false")
+        self.assertEqual(environment["HISTMERSION_CONVERTER_URL"], "http://127.0.0.1:1")
+        self.assertIn("-Duser.home=/scratch/run/home", environment["HISTMERSION_JVM_OPTS"])
+        self.assertIn("-Duser.home=/scratch/run/home", environment["HISTMERSION_CLI_JVM_OPTS"])
+        for name, value in environment.items():
+            self.assertNotIn("/Users/", value, name)
+            self.assertNotIn("Application Support", value, name)
+        self.assertFalse(set(environment) & {"HISTMERSION_API_KEY", "HISTMERSION_TOKEN", "SSH_AUTH_SOCK"})
+        bundled = smoke.isolated_environment(
+            scratch, scratch / "install", scratch / "data", scratch / "config", settings,
+            "jdbc:postgresql://127.0.0.1:55473/smoke_1_2_test", None, Path("/pg/bin"), 18000, 18100, True,
+        )
+        self.assertEqual(bundled["HISTMERSION_RUNTIME"], "true")
+        self.assertNotIn("HISTMERSION_CONVERTER_URL", bundled)
+        self.assertNotIn("HISTMERSION_JAVA_HOME", bundled)
+
+    def test_the_settings_file_requires_the_key_from_loopback(self):
+        text = smoke.smoke_config("ab" * 32)
+        self.assertIn('api-key = "' + "ab" * 32 + '"', text)
+        self.assertIn("trusted-networks = []", text)
+        self.assertIn('authenticated-networks = ["127.0.0.0/8", "::1/128"]', text)
+
+
+class LiveStateTest(unittest.TestCase):
+    def test_a_changed_live_file_service_or_lost_health_is_reported(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            home = Path(temporary)
+            settings = smoke.read_settings(SETTINGS, {})
+            config = home / ".config/histmersion"
+            config.mkdir(parents=True)
+            (config / "histmersion.conf").write_text("histmersion {}\n")
+            plugins = home / "Library/Application Support/Histmersion/plugins"
+            plugins.mkdir(parents=True)
+            (plugins / "own-0.1.0.jar").write_bytes(b"jar")
+            bin_dir = home / "Applications/Histmersion/bin"
+            bin_dir.mkdir(parents=True)
+            (bin_dir / "histmersion-server").write_bytes(b"binary")
+            service = {"loaded": True, "lines": ["state = running", "pid = 7"]}
+            before = smoke.live_snapshot(settings, home, lambda: service, lambda: 200)
+            self.assertEqual(smoke.live_differences(before, smoke.live_snapshot(settings, home, lambda: service,
+                                                                               lambda: 200)), [])
+            (config / "histmersion.conf").write_text("histmersion { changed = 1 }\n")
+            (plugins / "own-0.1.0.jar").write_bytes(b"other")
+            (bin_dir / "histmersion-server").write_bytes(b"relinked")
+            moved = {"loaded": True, "lines": ["state = running", "pid = 8"]}
+            after = smoke.live_snapshot(settings, home, lambda: moved, lambda: None)
+            self.assertEqual(smoke.live_differences(before, after),
+                             ["install", "data", "config", "service", "health"])
+
+    def test_absent_live_paths_compare_equal(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            settings = smoke.read_settings(SETTINGS, {})
+            state = smoke.live_snapshot(settings, Path(temporary), lambda: {"loaded": False}, lambda: None)
+            self.assertEqual(smoke.live_differences(state, state), [])
+
+
+class AnswersTest(unittest.TestCase):
+    def test_tools_list_in_plain_json_and_in_an_event_stream(self):
+        answer = {"jsonrpc": "2.0", "id": 1, "result": {"tools": [{"name": "search"}, {"name": "about"}]}}
+        self.assertEqual(smoke.mcp_tools(json.dumps(answer)), ["search", "about"])
+        self.assertEqual(smoke.mcp_tools("event: message\ndata: " + json.dumps(answer) + "\n\n"), ["search", "about"])
+        self.assertEqual(smoke.mcp_tools('{"error": {"code": -32601}}'), [])
+
+    def test_the_backup_archive_is_read_from_the_clis_answer(self):
+        self.assertEqual(smoke.found_backup("backup written: histmersion-20261226T101500Z.dump (12 MB)"),
+                         "histmersion-20261226T101500Z.dump")
+        second = "histmersion-20261226T101500Z-2.dump"
+        self.assertEqual(smoke.found_backup(second), second)
+        self.assertIsNone(smoke.found_backup("no archive"))
+
+    def test_self_check_verdicts(self):
+        said = "WARNING: x\nhello from the capture-checked native server: reference.conf read\n"
+        self.assertEqual(smoke.self_check_verdict(said, "server"),
+                         "hello from the capture-checked native server: reference.conf read")
+        with self.assertRaises(smoke.Failed):
+            smoke.self_check_verdict("self-check passed", "CLI")
+
+    def test_health_parts(self):
+        self.assertEqual(smoke.health_part('{"status":"ok","converter":"ok"}', "converter"), "ok")
+        self.assertIsNone(smoke.health_part('{"status":"ok","converter":null}', "converter"))
+        self.assertIsNone(smoke.health_part("<html>", "converter"))
+
+    def test_fixture_notes_carry_their_citekey_and_link(self):
+        named = smoke.FIXTURE_SOURCE
+        note = smoke.source_note(named, "A title", "One sentence.")
+        self.assertTrue(note.startswith(f"---\ncitekey: {named}\n"))
+        self.assertIn(f"[[{named}]]", smoke.article_note("smoke_x", named))
+
+
+class LayoutTest(unittest.TestCase):
+    def test_each_mode_requires_its_programs(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            bundle = Path(temporary)
+            (bundle / "bin").mkdir()
+            for name in ("histmersion", "histmersion-server"):
+                (bundle / "bin" / name).write_text("#!/bin/sh\n")
+                os.chmod(bundle / "bin" / name, 0o755)
+            self.assertEqual(smoke.bundle_layout(bundle, "native"), ["bin/histmersion", "bin/histmersion-server"])
+            with self.assertRaises(smoke.Refused):
+                smoke.bundle_layout(bundle, "jvm")
+
+
+if __name__ == "__main__":
+    unittest.main()
