@@ -63,6 +63,7 @@ final class InMemoryCurrencyWorkflowSuite extends CurrencyWorkflowContract, Arti
         transaction = memory,
         clock = clock,
         placements =
-          FindingPlacements.InMemory(catalogue, GeometryCodec(), Live.fixed(GazetteerService.ToleranceKm(10.0)))
+          FindingPlacements.InMemory(catalogue, GeometryCodec(), Live.fixed(GazetteerService.ToleranceKm(10.0))),
+        master = MasterWaitingRuns.Services(clock)
       )
     )
