@@ -19,7 +19,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.principal.{Principal, SystemRole}
-import domain.kernel.problem.{Outcome, Problems}
+import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import operations.grant.{Authorizer, Grant}
 import util.database.SharedTransactor
@@ -55,7 +55,8 @@ abstract class CheckedDecisionsContract extends FunSuite:
       standings: Map[String, Int] = Map.empty,
       unfinished: Int = 0,
       openSubGoals: Int = 0,
-      managed: Option[AutoDecisions.Mode] = None
+      managed: Option[AutoDecisions.Mode] = None,
+      records: CheckedDecisions.Records = CheckedDecisions.Records.none
   ): Either[Problems, Vector[CheckedDecisions.Outcome]] =
     val authorizer = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] =
@@ -72,7 +73,7 @@ abstract class CheckedDecisionsContract extends FunSuite:
     )
     authorizer
       .lend(Grant.ResearchWrite, Principal.System(SystemRole.Autopilot)) {
-        decisions.sweep(rules, drain)(using summon[Granted.ResearchWrite], summon[Creator])
+        decisions.sweep(rules, drain, records)(using summon[Granted.ResearchWrite], summon[Creator])
       }
       .flatten
 
@@ -291,7 +292,34 @@ abstract class CheckedDecisionsContract extends FunSuite:
       assert(outcomes.flatMap(_.event).exists(text => Text.raw(text).contains("approved by the autopilot's checks")))
     }
 
+  test("the decision's records are written in its transaction: both land, or neither"):
+    withApprovals { world =>
+      val kept = plan(world, "goal-a", Shape.Free)
+      val _ = ok(sweep(world, rules(AutoDecisions.Mode.Automatic, perDay = 5), records = Noting(world, fails = false)))
+      assertEquals(state(world, kept.id), DecisionState.Approved)
+      assertEquals(ok(world.approvals.snapshot).count(_.proposed.subject == Text.subject("noted")), 1)
+    }
+    withApprovals { world =>
+      val undone = plan(world, "goal-b", Shape.Free)
+      val outcomes =
+        ok(sweep(world, rules(AutoDecisions.Mode.Automatic, perDay = 5), records = Noting(world, fails = true)))
+      assertEquals(outcomes, Vector(CheckedDecisions.Outcome.Failed(undone.id, NonEmptyVector.one(Unrecorded.Lost))))
+      assertEquals(state(world, undone.id), DecisionState.Open)
+      assertEquals(ok(world.approvals.snapshot).count(_.proposed.subject == Text.subject("noted")), 0)
+    }
+
 object CheckedDecisionsContract:
+  enum Unrecorded extends Problem derives CanEqual:
+    case Lost
+    def outcome: Outcome = Outcome.Fault
+
+  final class Noting(world: World, fails: Boolean) extends CheckedDecisions.Records:
+    def recorded(outcome: CheckedDecisions.Outcome): Either[Problems, Unit] =
+      given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
+      world.approvals
+        .open(proposed(ownerKind, "noted", Shape.Free))
+        .flatMap(_ => if fails then Left(NonEmptyVector.one(Unrecorded.Lost)) else Right(()))
+
   final case class World(approvals: ApprovalService, transaction: SharedTransactor, storage: RunStorage)
 
   def clock: Clock = TestComposition.clock

@@ -12,7 +12,6 @@ import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import kernel.Newtype
 import operations.grant.{Authorizer, Grant}
-import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -37,16 +36,16 @@ final class AutoApprovals(
   def run(facts: Housework.Facts): Either[Problems, Housework.Done] =
     authorizer
       .lend(Grant.ResearchWrite, Principal.System(SystemRole.Autopilot)) {
-        decisions.sweep(rules.current, facts.drainage)(using summon[Granted.ResearchWrite], AutoApprovals.creator)
+        decisions.sweep(rules.current, facts.drainage, records)(using
+          summon[Granted.ResearchWrite],
+          AutoApprovals.creator
+        )
       }
       .flatten
-      .flatMap { outcomes =>
-        val unrecorded = outcomes.flatMap(outcome => recorded(outcome).left.toOption)
-        NonEmptyVector.from(unrecorded.flatMap(_.toVector)) match
-          case Some(problems) => Left(problems)
-          case None           =>
-            Right(Housework.Done.Written(AutoApprovals.note(outcomes.map(AutoApprovals.decidedCount).sum)))
-      }
+      .map(outcomes => Housework.Done.Written(AutoApprovals.note(outcomes.map(AutoApprovals.decidedCount).sum)))
+
+  private val records: CheckedDecisions.Records = new CheckedDecisions.Records:
+    def recorded(outcome: CheckedDecisions.Outcome): Either[Problems, Unit] = AutoApprovals.this.recorded(outcome)
 
   private def recorded(outcome: CheckedDecisions.Outcome): Either[Problems, Unit] =
     for
