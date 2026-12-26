@@ -1,6 +1,8 @@
-package com.histmersion.util.settings
+package com.histmersion
+package util.settings
 
-import com.histmersion.domain.kernel.problem.Outcome
+import domain.kernel.problem.Outcome
+
 import munit.FunSuite
 
 final class RolesSuite extends FunSuite:

@@ -1,7 +1,9 @@
-package com.histmersion.cli
+package com.histmersion
+package cli
 
-import com.histmersion.api.kernel.problem.Problem
-import com.histmersion.api.plugins.PluginsReport
+import api.kernel.problem.Problem
+import api.plugins.PluginsReport
+
 import munit.FunSuite
 
 final class PluginApprovalSuite extends FunSuite:

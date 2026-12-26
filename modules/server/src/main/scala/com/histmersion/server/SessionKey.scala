@@ -1,10 +1,13 @@
-package com.histmersion.server
+package com.histmersion
+package server
 
-import com.histmersion.api.kernel.SessionToken
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.kernel.Newtype
+import api.kernel.SessionToken
+import domain.kernel.principal.Principal
+import kernel.Newtype
+
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
+
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.{MessageDigest, SecureRandom}
 import java.time.{Clock, Duration, Instant}

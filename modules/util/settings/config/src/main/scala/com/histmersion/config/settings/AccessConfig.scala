@@ -1,8 +1,10 @@
-package com.histmersion.config.settings
+package com.histmersion
+package config.settings
 
-import com.histmersion.kernel.Secret
-import com.histmersion.kernel.boundary.config.NewtypeConfig.given
-import com.histmersion.util.settings.{Access, Setting}
+import kernel.Secret
+import kernel.boundary.config.NewtypeConfig.given
+import util.settings.{Access, Setting}
+
 import hearth.kindlings.sconfigderivation.ConfigReader
 import org.ekrich.config.Config
 
