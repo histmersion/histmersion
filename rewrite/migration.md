@@ -56,9 +56,8 @@ does not change, and with the old app installed beside it so that rollback is sw
   records every changed row as a `Written` event of the structured log (table, key, `before -> after`) and stops
   without migrating. A span the rule cannot make historical (only year 0, an end before −10,000,000, a bound after
   1,000,000) is left as it was and logged by table, column, key and value for the owner to fix by hand; every other
-  span is still corrected, and the data check keeps listing the ones left (`UncorrectableSpan`). It is no Flyway migration, so V117 stays the cut-over's only one; the corrected years are ones the
-  current app reads, so the rollback below needs nothing more. Until it has run, a read meeting such a span answers
-  without migrating. It is no Flyway migration; the corrected years are ones the current app reads. Until it has run, a read meeting such a span answers
+  span is still corrected, and the data check keeps listing the ones left (`UncorrectableSpan`). It is no Flyway migration; the corrected years are ones the
+  current app reads. Until it has run, a read meeting such a span answers
   `database`/`UncorrectedSpan` (409) naming the table, the column and the command.
 - Bundles carry the newest migration that changes tables or rows (owner decision 2026-12-19): index-only migrations
   (V117) and derived-only ones (V119, `source_places`: every table it creates is a registered cache whose rows backups
