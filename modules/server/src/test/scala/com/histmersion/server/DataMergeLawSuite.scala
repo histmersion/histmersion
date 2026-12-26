@@ -1088,7 +1088,7 @@ final class DataMergeLawSuite extends FunSuite:
         val stored = TestDatabase.contents(database, Set("spatial_ref_sys"))
         def rows(table: String): Vector[Json] = stored.getOrElse(table, Vector.empty).map(DataMergeLawSuite.json)
         val versions = rows("flyway_schema_history").map(DataMergeLawSuite.text(_, "version"))
-        assertEquals(versions.filter(_.toInt > 116), Vector("117", "118"))
+        assertEquals(versions.filter(_.toInt > 116), Vector("117", "118", "119", "120"))
         val merges = rows("merges").map(DataMergeLawSuite.text(_, "bundle_sha256"))
         assertEquals(merges.sorted, Vector(initialImport.digest.shown, uploaded.sha256.shown).sorted)
         val bumped = mapChanges.filter(_._1 > changedBefore).map(_._2)

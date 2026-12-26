@@ -40,11 +40,14 @@ final class PlanDroppedMigrationSuite extends FunSuite:
       )
     ).headOption.getOrElse(fail(s"approval $id is gone"))
 
-  private def reapplied(database: Database): Unit =
-    val _ = ok(
-      database.transactor.write(Right(sql"DELETE FROM flyway_schema_history WHERE version = '118'".update.written))
-    )
-    val _ = ok(database.migrate())
+  private def suite: String = "plan_dropped_migration"
+
+  private def migration: String =
+    val stream = getClass.getResourceAsStream("/db/migration/V118__automation_plan_dropped_issues.sql")
+    try String(stream.readAllBytes(), "UTF-8")
+    finally stream.close()
+
+  private def reapplied(): Unit = TestDatabase.scripted(suite = suite, script = migration)
 
   private def seeded(database: Database): Unit =
     val _ = ok(
@@ -65,15 +68,15 @@ final class PlanDroppedMigrationSuite extends FunSuite:
     )
 
   test("N1: V118 rewrites master's plain-string dropped entries of article plans, in place and in order, once"):
-    TestDatabase.scratch("plan_dropped_migration") { settings =>
+    TestDatabase.scratch(suite) { settings =>
       TestDatabase.opened(settings, application) { database =>
         val _ = ok(database.migrate())
         seeded(database)
         assert(equal(database, 291, masterPlan))
-        reapplied(database)
+        reapplied()
         assert(equal(database, 291, nextPlan), "the article plan's strings became Content/Text issues")
         assert(equal(database, 292, goalPlan), "another kind's proposal is untouched")
-        reapplied(database)
+        reapplied()
         assert(equal(database, 291, nextPlan), "a second application changes nothing")
       }
     }

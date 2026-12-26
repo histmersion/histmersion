@@ -141,17 +141,16 @@ final class PostgresSearchRepository extends Search.Repository:
         total = total.headOption.getOrElse(Paging.Total(0))
       )
 
-  def linked(filter: Filter, scope: Search.Scope)(using ReadTx): Either[Problems, Vector[Place.Id]] =
-    sql"""SELECT DISTINCT fp.place_id FROM sources s JOIN findings f ON f.citekey = s.citekey
-           JOIN finding_places fp ON fp.finding_id = f.id
-           WHERE ${where(filter, scope)} ORDER BY fp.place_id"""
-      .query[Place.Id]
+  def links(using ReadTx): Either[Problems, Vector[SourcePlaces.Link]] =
+    sql"SELECT citekey, place_id FROM source_places ORDER BY citekey, place_id"
+      .query[(Citekey, Place.Id)]
       .rows
+      .map(_.map((citekey, place) => SourcePlaces.Link(citekey = citekey, place = place)))
 
-  def facets(field: Facet.Field, filter: Filter, scope: Search.Scope, labels: Vector[Place])(using
+  def facets(field: Facet.Field, filter: Filter, scope: Search.Scope)(using
       ReadTx
   ): Either[Problems, Vector[Facet.Counted]] =
-    faceted(field, filter, scope, labels)
+    faceted(field, filter, scope)
       .query[(Facet.Value, Facet.Count)]
       .rows
       .map(_.map((value, count) => Facet.Counted(value = value, count = count)))
@@ -210,7 +209,22 @@ object PostgresSearchRepository:
         case Tree.Places.Omitted => timedSources(filter, scope)
 
   private def regionalSources(filter: Filter, scope: Search.Scope): Frag =
-    val gate = if filter.placeCriteria then sql" AND fp.matched > 0" else sql""
+    if filter.placeCriteria then matchedRegionalSources(filter, scope) else placedSources(filter, scope)
+
+  private def placedSources(filter: Filter, scope: Search.Scope): Frag =
+    sql"""SELECT NULL::text, s.citekey, s.title, coalesce(lower(s.period), fp.first),
+                 coalesce(upper(s.period) - 1, fp.last), coalesce(pl.places, '{}'::text[])
+          FROM sources s LEFT JOIN LATERAL (
+            SELECT min(lower(f.period)) AS first, max(upper(f.period) - 1) AS last,
+                   count(*) FILTER (WHERE f.period && ${window(filter.span)}) AS within
+              FROM findings f WHERE f.citekey = s.citekey) fp ON true
+          LEFT JOIN LATERAL (
+            SELECT array_agg(sp.place_id ORDER BY sp.place_id) AS places
+              FROM source_places sp WHERE sp.citekey = s.citekey) pl ON true
+          WHERE ${where(filter.sourceOnly, scope)}
+            AND (s.period && ${window(filter.span)} OR fp.within > 0) ${ranked(filter, scope)}"""
+
+  private def matchedRegionalSources(filter: Filter, scope: Search.Scope): Frag =
     sql"""SELECT NULL::text, s.citekey, s.title, coalesce(lower(s.period), fp.first),
                  coalesce(upper(s.period) - 1, fp.last), coalesce(fp.places, '{}'::text[])
           FROM sources s LEFT JOIN LATERAL (
@@ -220,7 +234,7 @@ object PostgresSearchRepository:
                    array_agg(DISTINCT l.place_id) FILTER (WHERE l.place_id IS NOT NULL) AS places
               FROM findings f LEFT JOIN finding_places l ON l.finding_id = f.id
              WHERE f.citekey = s.citekey AND ${findingWhere(filter.spanning(Filter.Bounds.open), scope)}) fp ON true
-          WHERE ${where(filter.sourceOnly, scope)}$gate
+          WHERE ${where(filter.sourceOnly, scope)} AND fp.matched > 0
             AND (s.period && ${window(filter.span)} OR fp.within > 0) ${ranked(filter, scope)}"""
 
   private def timedSources(filter: Filter, scope: Search.Scope): Frag =
@@ -263,29 +277,25 @@ object PostgresSearchRepository:
             WHERE ${where(filter.sourceOnly, scope)}$gate
               AND (s.period && ${window(filter.span)} OR fp.within > 0)"""
 
-  private def valued(field: Facet.Field, labels: Vector[Place]): Frag = field match
+  private def valued(field: Facet.Field): Frag = field match
     case Facet.Field.Tags =>
       sql"""SELECT c.citekey, x FROM chosen c, unnest(c.tags) x
             UNION SELECT f.citekey, y FROM findings f JOIN chosen c ON c.citekey = f.citekey, unnest(f.tags) y"""
     case Facet.Field.Authors => sql"SELECT c.citekey, x FROM chosen c, unnest(c.authors) x"
     case Facet.Field.Places  =>
-      val ids = labels.map(_.id)
-      val names = labels.map(_.label)
       sql"""SELECT c.citekey, x FROM chosen c, unnest(c.regions) x
             UNION SELECT f.citekey, f.region_name FROM findings f JOIN chosen c ON c.citekey = f.citekey
                    WHERE f.region_name IS NOT NULL
-            UNION SELECT f.citekey, pl.label FROM findings f JOIN chosen c ON c.citekey = f.citekey
-                   JOIN finding_places fp ON fp.finding_id = f.id
-                   JOIN unnest($ids::text[], $names::text[]) AS pl(id, label) ON pl.id = fp.place_id"""
+            UNION SELECT l.citekey, l.label FROM source_place_labels l JOIN chosen c ON c.citekey = l.citekey"""
     case Facet.Field.Topics     => sql"SELECT c.citekey, x FROM chosen c, unnest(c.topics) x"
     case Facet.Field.Status     => sql"SELECT c.citekey, c.status FROM chosen c"
     case Facet.Field.Provenance => sql"SELECT c.citekey, coalesce(c.source, 'unknown') FROM chosen c"
 
-  def faceted(field: Facet.Field, filter: Filter, scope: Search.Scope, labels: Vector[Place]): Frag =
+  def faceted(field: Facet.Field, filter: Filter, scope: Search.Scope): Frag =
     sql"""WITH chosen AS MATERIALIZED (
             SELECT s.citekey, s.tags, s.authors, s.regions, s.topics, s.status, s.source FROM sources s
              WHERE ${where(filter, scope)}),
-              valued(citekey, v) AS (${valued(field, labels)})
+              valued(citekey, v) AS (${valued(field)})
           SELECT mode() WITHIN GROUP (ORDER BY v), count(DISTINCT citekey)::int FROM valued
            WHERE v IS NOT NULL AND v <> ''
            GROUP BY lower(v) ORDER BY count(DISTINCT citekey) DESC, lower(v) ASC"""

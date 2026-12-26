@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.catalogue.gazetteer
 
-import util.database.{Instance, TestDatabase}
+import util.database.{Instance, SourcePlacesLaw, TestDatabase}
 import util.database.Sql.written
 
 import com.augustnagro.magnum.sql
@@ -33,14 +33,16 @@ final class PostgresFindingCheckServiceSuite extends FindingCheckServiceContract
           }
         )
         val _ = seeded.getOrElse(fail("seeding failed"))
-        use(
-          GazetteerService(database.transactor, PostgresGazetteerRepository(), site),
-          FindingCheckService(
-            database.transactor,
-            PostgresFindingCheckRepository(),
-            PostgresGazetteerRepository(),
-            settings,
-            Clock.fixed(Instant.parse("2026-12-17T00:00:00Z"), ZoneOffset.UTC)
+        SourcePlacesLaw.held(database)(
+          use(
+            GazetteerService(database.transactor, PostgresGazetteerRepository(), site),
+            FindingCheckService(
+              database.transactor,
+              PostgresFindingCheckRepository(),
+              PostgresGazetteerRepository(),
+              settings,
+              Clock.fixed(Instant.parse("2026-12-17T00:00:00Z"), ZoneOffset.UTC)
+            )
           )
         )
       }

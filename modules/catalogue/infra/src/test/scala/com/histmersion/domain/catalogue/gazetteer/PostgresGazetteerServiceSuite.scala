@@ -1,11 +1,13 @@
-package com.histmersion.domain.catalogue.gazetteer
+package com.histmersion
+package domain.catalogue.gazetteer
+
+import domain.kernel.creator.Creator
+import domain.kernel.grant.Granted
+import domain.kernel.principal.Principal
+import util.database.{Database, Instance, SourcePlacesLaw, TestDatabase}
+import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.sql
-import com.histmersion.domain.kernel.creator.Creator
-import com.histmersion.domain.kernel.grant.Granted
-import com.histmersion.domain.kernel.principal.Principal
-import com.histmersion.util.database.Sql.{rows, written}
-import com.histmersion.util.database.{Database, Instance, TestDatabase}
 
 final class PostgresGazetteerServiceSuite extends GazetteerServiceContract:
   private def application: Instance.Holder = Instance.Holder("gazetteer-service-suite")
@@ -28,13 +30,15 @@ final class PostgresGazetteerServiceSuite extends GazetteerServiceContract:
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         seed(database)
-        use(
-          GazetteerService(
-            transactor = database.transactor,
-            repository = PostgresGazetteerRepository(),
-            site = site
-          ),
-          gazetteerFiles()
+        SourcePlacesLaw.held(database)(
+          use(
+            GazetteerService(
+              transactor = database.transactor,
+              repository = PostgresGazetteerRepository(),
+              site = site
+            ),
+            gazetteerFiles()
+          )
         )
       }
     }

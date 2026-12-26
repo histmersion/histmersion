@@ -65,16 +65,44 @@ final class DataContributionsSuite extends FunSuite:
       value.tasks.map(task => s"  task\t${task.name.shown}") ++
       value.checks.map(rule => s"  check\t${rule.name.shown}\tfix=${rule.fix.nonEmpty}")
 
+  private def sourcePlacesTables: String = ",source_places,source_place_labels"
+  private def sourcePlacesCache: String =
+    "  cache\tsource-places\tsources by placed finding\tInTables(List(source_places, source_place_labels))\tstale=Restored"
+  private def sourcePlacesCheck: String = "  check\tsource-places-current\tfix=true"
+  private def sourcePlacesRule: String = ",source-places-current"
+
+  private def asMasterHadIt(lines: Vector[String]): Vector[String] =
+    lines
+      .filterNot(line => line == sourcePlacesCache || line == sourcePlacesCheck)
+      .map(line =>
+        if line.startsWith("  tables\tsources,") then line.stripSuffix(sourcePlacesTables)
+        else if line.startsWith("lint report\t") || line.startsWith("lint fixes\t") then
+          line.stripSuffix(sourcePlacesRule)
+        else line
+      )
+
+  test("the library's derived source_places tables are its one intended addition to master's registry"):
+    val lines = registry.contributions.flatMap(contribution)
+    assert(lines.exists(_.endsWith(sourcePlacesTables)), lines.mkString("\n"))
+    assert(lines.contains(sourcePlacesCache), lines.mkString("\n"))
+    assert(lines.contains(sourcePlacesCheck), lines.mkString("\n"))
+    assertEquals(
+      registry.fixes(registry.checks.map(_._2.name)).map(_._2.name.shown).lastOption,
+      Some("source-places-current")
+    )
+
   test("every owner, table, entry, stage, rank, cache, check and task matches the unchanged master registry"):
     val original = resource("/oracle/registries/data.txt")
-    val actual = registry.contributions.flatMap(contribution) ++ Vector(
-      "lint report\t" + registry
-        .reports(Vector.empty)
-        .fold(conflict => fail(conflict.toString), identity)
-        .map(_._2.name.shown)
-        .mkString(","),
-      "lint fixes\t" + registry.fixes(registry.checks.map(_._2.name)).map(_._2.name.shown).mkString(",")
-    ) ++ registry.aliases.map((_, alias) => s"alias kind\t${alias.noun.shown}\t${alias.word.shown}")
+    val actual = asMasterHadIt(
+      registry.contributions.flatMap(contribution) ++ Vector(
+        "lint report\t" + registry
+          .reports(Vector.empty)
+          .fold(conflict => fail(conflict.toString), identity)
+          .map(_._2.name.shown)
+          .mkString(","),
+        "lint fixes\t" + registry.fixes(registry.checks.map(_._2.name)).map(_._2.name.shown).mkString(",")
+      ) ++ registry.aliases.map((_, alias) => s"alias kind\t${alias.noun.shown}\t${alias.word.shown}")
+    )
     assertNoDiff(actual.mkString("\n"), original.stripSuffix("\n"))
     DataOracle.steps.filter(_.answer == "registries/data.txt").foreach { step =>
       assertEquals(DataOracle.replay(step)(actual(step.line - 1) + "\n"), Right(actual(step.line - 1) + "\n"), step.id)
@@ -113,11 +141,16 @@ final class DataContributionsSuite extends FunSuite:
     )
     assertEquals(
       registry.fixes(Vector(Rule.Name("unknown"))).map(_._2.name),
-      Vector(Rule.Name("unresolved-short-citekeys"), Rule.Name("stale-chunks"))
+      Vector(Rule.Name("unresolved-short-citekeys"), Rule.Name("stale-chunks"), Rule.Name("source-places-current"))
     )
     assertEquals(
       registry.fixes(Vector(Rule.Name("article-critique-pairing"))).map(_._2.name),
-      Vector(Rule.Name("unresolved-short-citekeys"), Rule.Name("stale-chunks"), Rule.Name("article-critique-pairing"))
+      Vector(
+        Rule.Name("unresolved-short-citekeys"),
+        Rule.Name("stale-chunks"),
+        Rule.Name("article-critique-pairing"),
+        Rule.Name("source-places-current")
+      )
     )
 
   test("blob capabilities, guarded restore counts and excluded log rows are retained"):
@@ -129,7 +162,7 @@ final class DataContributionsSuite extends FunSuite:
     assertEquals(registry.backups.flatMap(_._2.guarded).map(_.table.shown), Vector("sources"))
     assertEquals(
       registry.backups.flatMap(_._2.rowsLeftOut).map(_.shown),
-      Vector("log_events", "log_writes", "log_counts")
+      Vector("source_places", "source_place_labels", "log_events", "log_writes", "log_counts")
     )
     assertEquals(registry.carried.flatMap(_._2.record).toSet, Kind.values.toSet)
     assertEquals(registry.carried.size, 26)

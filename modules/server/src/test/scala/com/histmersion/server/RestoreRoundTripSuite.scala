@@ -10,6 +10,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import domain.library.Citekey
+import domain.library.search.{PostgresSourcePlacesRepository, SourcePlacesService}
 import domain.library.sources.{Body, Put, Source}
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
@@ -140,12 +141,16 @@ final class RestoreRoundTripSuite extends FunSuite:
                               quiet: Writes.Quiet
                           ): Vector[Problems] =
                             val _ = creator
-                            OriginService(transactor, PostgresOriginRepository())
-                              .here()
-                              .flatMap(here => sources.restored(here.id))
-                              .left
-                              .toOption
-                              .toVector
+                            SourcePlacesService(
+                              transactor,
+                              PostgresSourcePlacesRepository()
+                            ).restored.left.toOption.toVector ++
+                              OriginService(transactor, PostgresOriginRepository())
+                                .here()
+                                .flatMap(here => sources.restored(here.id))
+                                .left
+                                .toOption
+                                .toVector
                       )
                       val memory =
                         TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition

@@ -463,6 +463,24 @@ abstract class SearchServiceContract extends FunSuite:
       )
     }
 
+  test("two places of one label count each source once under that label, whichever of its findings they hold"):
+    val both = Vector(
+      Search.Placed(finding = walls, places = Vector(SearchServiceContract.zqtell, SearchServiceContract.zqtellToo)),
+      Search.Placed(finding = harbour, places = Vector(SearchServiceContract.zqtellToo))
+    )
+    withService(library, both) { search =>
+      assertEquals(
+        facets(search, Facet.Field.Places).map(_.map((value, count, _) => value -> count)),
+        Right(
+          Vector(
+            Facet.Value("Zqtell") -> Facet.Count(2),
+            Facet.Value("Anatolia") -> Facet.Count(1),
+            Facet.Value("Zqcove") -> Facet.Count(1)
+          )
+        )
+      )
+    }
+
   private def timeline(most: Int): Histogram.Limits =
     Histogram.Limits(
       window = Histogram.Window(earliest = Year(-12000L), latest = Year(2026L), from = Year(-3500L), to = Year(-500L)),
@@ -677,10 +695,12 @@ abstract class SearchServiceContract extends FunSuite:
 object SearchServiceContract:
   def zqland: Place.Id = Place.Id("zq_land")
   def zqtell: Place.Id = Place.Id("zq_tell")
+  def zqtellToo: Place.Id = Place.Id("zq_tell_upper")
 
   def catalogue: CatalogueState = CatalogueState(
     places = Map(
       zqland -> Place(id = zqland, label = Place.Label("Zqland"), provenance = Place.Provenance.Curated),
+      zqtellToo -> Place(id = zqtellToo, label = Place.Label("Zqtell"), provenance = Place.Provenance.Curated),
       zqtell -> Place(
         id = zqtell,
         label = Place.Label("Zqtell"),

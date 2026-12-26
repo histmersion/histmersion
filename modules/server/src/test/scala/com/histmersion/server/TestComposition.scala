@@ -96,7 +96,7 @@ import domain.library.formatting.MarkdownParser
 import domain.library.ingest.{ConversionService, Converter, Ingest, Originals, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
-import domain.library.search.{Search, SearchService}
+import domain.library.search.{Search, SearchService, SourcePlacesService}
 import domain.library.sources.{
   AttestationSourceReferrer,
   Body,
@@ -825,6 +825,7 @@ final case class TestComposition(
       sources = sources,
       originals = originals,
       search = search,
+      sourcePlaces = SourcePlacesService.InMemory(transactions.cell(Vector.empty)),
       searchLimits = TestComposition.searching,
       timeline = LibraryConfig
         .timeline(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
