@@ -845,7 +845,9 @@ final case class TestComposition(
       managersSettings = ManagersConfig
         .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
         .toOption,
-      focusStore = Some(FocusService.InMemory(transactions.cell(FocusService.State.empty), TestComposition.clock)),
+      focusStore = Some(
+        FocusService.InMemory(transactions.cell(FocusService.State.empty), goals, queues, TestComposition.clock)
+      ),
       schedulerStore = Some(
         SchedulerService.InMemory.store(
           transactions.cell(Option.empty[SchedulerService.Chosen]),

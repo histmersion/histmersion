@@ -127,7 +127,7 @@ final class StreamedSuite extends FunSuite:
       assertEquals(answer.map(_.lines), Right(Vector(Streamed.Line.of("put unset"))))
     }
 
-  test("stdout and bounded stderr report progress as they arrive, including split Unicode diagnostics"):
+  test("only stdout reports progress; bounded stderr, split Unicode included, is kept but is no sign of life"):
     inScratch {
       val progressed = AtomicInteger()
       val watch = new Streamed.Watch[Unit]:
@@ -155,7 +155,7 @@ final class StreamedSuite extends FunSuite:
       val answer = streamed(bounded, watch)
       assertEquals(answer.map(_.lines), Right(Vector(Streamed.Line.of("out"))))
       assertEquals(answer.map(_.diagnostics), Right(Streamed.Diagnostics.of("é" * 14 + "END")))
-      assert(progressed.get() > 2)
+      assertEquals(progressed.get(), 1)
     }
 
   test("a missing program fails at start"):
@@ -180,13 +180,21 @@ final class StreamedSuite extends FunSuite:
       )
     }
 
-  test("stderr activity reaches the observer while the process remains blocked"):
-    val running = StreamedSuite.Running(launch("printf active >&2; sleep 300", roomy))
+  test("stdout activity reaches the observer while the process remains blocked"):
+    val running = StreamedSuite.Running(launch("echo active; sleep 300", roomy))
     val active = Scope.supervisedWith(running) {
       val _ = Scope.fork(running.run())
-      running.activity()
+      running.activity(10L)
     }
-    assert(active, "stderr progress was buffered until process exit")
+    assert(active, "stdout progress was buffered until process exit")
+
+  test("a program that only writes to stderr gives no sign of life, so a watchdog can see it stalled"):
+    val running = StreamedSuite.Running(launch("printf retrying >&2; printf again >&2; sleep 300", roomy))
+    val active = Scope.supervisedWith(running) {
+      val _ = Scope.fork(running.run())
+      running.activity(2L)
+    }
+    assert(!active, "stderr counted as progress")
 
   test("a program that never reads a 200 KB input is killed at its time"):
     inScratch {
@@ -317,7 +325,7 @@ object StreamedSuite:
 
     override def progress(): Unit = progressed.countDown()
 
-    def activity(): Boolean = progressed.await(10L, TimeUnit.SECONDS)
+    def activity(seconds: Long): Boolean = progressed.await(seconds, TimeUnit.SECONDS)
 
     def seen(line: Streamed.Line): Option[String] =
       if line == Streamed.Line.of("started") then started.countDown()

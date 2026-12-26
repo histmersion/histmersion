@@ -48,7 +48,7 @@ import domain.automation.subjects.{Approval, Goal, Proposal, Subject}
 import domain.automation.worklists.QueueItem
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
-import domain.kernel.principal.Principal
+import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.sources.{Put, Source}
@@ -64,7 +64,6 @@ import domain.research.workflows.{
 }
 import kernel.{Newtype, Secret}
 import kernel.boundary.text.Show.shown
-import operations.grant.{Authorizer, Grant}
 import util.database.{SharedMemory, SharedState}
 import util.jobs.RunJobs
 import util.runtime.Live
@@ -115,6 +114,17 @@ trait ProposeWorkflowContract extends FunSuite:
         rig.asked.get().headOption.exists(_.tools.map(_.name).contains(ToolName("search"))),
         rig.asked.get().map(_.tools.map(_.name)).toString
       )
+    }
+
+  test("a seed manager's propose run, as research-kinds under the shipped policy, reads and opens its plan"):
+    withWorld { world =>
+      seed(world)
+      val rig = Rig(world, Vector(mixed), starter = Principal.System(SystemRole.ResearchKinds))
+      val (run, done) = rig.started(RunJobs.Dry.No)
+      assertEquals(run.row.starter, Some(Principal.System(SystemRole.ResearchKinds)))
+      assertEquals(done.state, RunState.Done, done.row.observed.toString)
+      assertEquals(rig.names(run), Vector("load", "propose", "record", "close"))
+      assertEquals(value(world.approvals.snapshot).map(_.proposed.kind), Vector(Approval.Kind("article-plan")))
     }
 
   test("a plan that nothing survives goes back with the reasons; on the last round no approval is opened"):
@@ -284,11 +294,13 @@ object ProposeWorkflowContract:
     )
   )
 
-  final class Rig(world: ResearchWorkflowContract.World, answers: Vector[String]) extends SharedCapability:
+  final class Rig(
+      world: ResearchWorkflowContract.World,
+      answers: Vector[String],
+      starter: Principal = Principal.Local
+  ) extends SharedCapability:
     val asked: SharedState[Vector[ModelTurn.Request]] = SharedState(Vector.empty)
-    private val authorizer = Authorizer(new Authorizer.Policy:
-      def permits(principal: Principal): Set[Grant.Name] =
-        if principal == Principal.Local then Grant.all.map(_.name).toSet else Set.empty)
+    private val authorizer = ShippedPolicy.authorizer
     private val settings = Live.fixed(
       ProposeArticles.Settings(
         maxArticles = ArticlePlanning.Count(6),
@@ -385,7 +397,8 @@ object ProposeWorkflowContract:
     private val programs = RunPrograms(
       Vector(program),
       new RunPrograms.Principals:
-        def starter(record: RunService.Record): Either[Problems, Principal] = Right(Principal.Local)
+        def starter(record: RunService.Record): Either[Problems, Principal] =
+          Right(record.row.starter.getOrElse(Principal.Local))
       ,
       composition.agentRegistry.contributions,
       authorizer,
@@ -434,7 +447,7 @@ object ProposeWorkflowContract:
             RunJobs.Target("zq-area"),
             RunJobs.Document("{}"),
             dry,
-            starter = Some(Principal.Local)
+            starter = Some(starter)
           )
         )
       )

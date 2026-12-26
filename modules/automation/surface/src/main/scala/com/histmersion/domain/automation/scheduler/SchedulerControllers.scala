@@ -7,9 +7,11 @@ import domain.automation.focus.{FocusService, GoalFocus}
 import domain.automation.managers.Manager
 import domain.automation.subjects.Goal
 import domain.automation.workflows.ManagerKindDefinition
+import domain.kernel.creator.Creator
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
+import operations.registry.{Caller, RequestedCreator}
 import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -63,7 +65,10 @@ final class SchedulerControllers(
         inForce = SchedulerInfo.Flag(literal = false)
       )
 
-  def focused(asked: SchedulerInfo.FocusSet): Either[Problems, SchedulerInfo.Focus] =
+  def focused(asked: SchedulerInfo.FocusSet, caller: Caller): Either[Problems, SchedulerInfo.Focus] =
+    RequestedCreator.of(caller).flatMap(creator => refocused(asked)(using creator))
+
+  private def refocused(asked: SchedulerInfo.FocusSet)(using Creator): Either[Problems, SchedulerInfo.Focus] =
     val action = SchedulerControllers.Words.action(asked.action)
     val goal =
       asked.goal.map(Goal.Slug.lift.rewrapped(_)).toRight(NonEmptyVector.one(SchedulerControllers.Refused.NoGoal))

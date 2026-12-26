@@ -2,14 +2,20 @@ package com.histmersion
 package server
 
 import domain.automation.focus.{FocusService, PostgresFocusRepository}
+import domain.automation.goals.{GoalService, PostgresGoalRepository}
 import domain.automation.subjects.Goal
+import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.kernel.creator.Creator
 import kernel.boundary.db.NewtypeDb.given
+import util.data.exchange.Carried
 import util.database.{Instance, TestDatabase}
 import util.database.Sql.written
 import util.database.stored.StoredCreator
+import util.identity.Ids
 
 import com.augustnagro.magnum.sql
+
+import java.util.Random
 
 import scala.concurrent.duration.Duration
 
@@ -30,6 +36,16 @@ final class PostgresFocusSuite extends FocusServiceContract:
             )
           }
           .getOrElse(fail("the goal rows"))
-        use(FocusService(database.transactor, PostgresFocusRepository(), TestComposition.clock))
+        val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(47)), TestComposition.origin)
+        use(
+          FocusService(
+            database.transactor,
+            database.transactor,
+            PostgresFocusRepository(),
+            GoalService(database.transactor, PostgresGoalRepository()),
+            QueueService(database.transactor, PostgresQueueRepository(), site),
+            TestComposition.clock
+          )
+        )
       }
     }

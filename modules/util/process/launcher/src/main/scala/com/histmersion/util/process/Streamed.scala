@@ -180,7 +180,6 @@ object Streamed:
               val chunk = buffer.toString
               val _ = buffer.clear()
               val _ = diagnostics.updateAndGet(before => (before + chunk).takeRight(limits.diagnostics.bytes))
-              watch.progress()
             count = reader.read(buffer)
         catch case _: IOException => ()
         finally diagnosticsDone.countDown()

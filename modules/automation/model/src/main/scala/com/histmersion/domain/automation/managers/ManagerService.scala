@@ -39,6 +39,7 @@ trait ManagerService:
   def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]]
   def item(id: Manager.Item.Id): Either[Problems, Manager.Item]
   def itemFor(key: Manager.Item.Key): Either[Problems, Option[Manager.Item]]
+  def pace(since: Manager.Time): Either[Problems, Vector[Manager.Pace]]
   def add(added: Manager.Item.Added): Either[Problems, Manager.Item]
   def transition(
       id: Manager.Item.Id,
@@ -98,6 +99,7 @@ object ManagerService:
     ): Either[Problems, Vector[Manager.Item]]
     def item(id: Manager.Item.Id)(using ReadTx): Either[Problems, Option[Manager.Item]]
     def itemFor(key: Manager.Item.Key)(using ReadTx): Either[Problems, Option[Manager.Item]]
+    def pace(since: Manager.Time)(using ReadTx): Either[Problems, Vector[Manager.Pace]]
     def lockedItem(id: Manager.Item.Id)(using WriteTx): Either[Problems, Option[Manager.Item]]
     def insertedItem(added: Manager.Item.Added, at: Manager.Time)(using WriteTx): Either[Problems, Manager.Item]
     def changed(id: Manager.Item.Id, change: Manager.Item.Change, at: Manager.Time)(using
@@ -260,6 +262,8 @@ object ManagerService:
 
     def itemFor(key: Manager.Item.Key): Either[Problems, Option[Manager.Item]] =
       transactor.read(repository.itemFor(key))
+
+    def pace(since: Manager.Time): Either[Problems, Vector[Manager.Pace]] = transactor.read(repository.pace(since))
 
     def add(added: Manager.Item.Added): Either[Problems, Manager.Item] = transactor.write {
       present(added.key.manager).flatMap(_ =>
@@ -454,6 +458,16 @@ object ManagerService:
 
     def itemFor(key: Manager.Item.Key): Either[Problems, Option[Manager.Item]] =
       Right(state.get().items.values.find(item => Manager.Item.Key(item.manager, item.kind, item.target) == key))
+
+    def pace(since: Manager.Time): Either[Problems, Vector[Manager.Pace]] =
+      val items = state.get().items.values.toVector
+      Right(
+        items
+          .map(_.manager)
+          .distinct
+          .sorted(using Manager.Id.collated)
+          .map(manager => Manager.Pace.of(manager, items.filter(_.manager == manager), since))
+      )
 
     def add(added: Manager.Item.Added): Either[Problems, Manager.Item] = state.atomically {
       present(added.key.manager).flatMap(_ =>

@@ -76,6 +76,16 @@ final class PostgresManagerRepository extends ManagerService.Repository:
         ORDER BY priority DESC, not_before ASC NULLS FIRST, id""".query[ItemRow.Columns].rows
     )(ItemRow.model).map(_.filter(item => statuses.isEmpty || statuses.contains(item.status)))
 
+  def pace(since: Manager.Time)(using ReadTx): Either[Problems, Vector[Manager.Pace]] =
+    sql"""SELECT manager_id,
+        count(*) FILTER (WHERE status IN ('pending', 'held', 'active'))::int,
+        count(*) FILTER (WHERE status = 'done' AND updated_at > $since)::int,
+        max(updated_at) FILTER (WHERE status IN ('done', 'active'))
+      FROM manager_items GROUP BY manager_id ORDER BY manager_id COLLATE "C""""
+      .query[(Manager.Id, Manager.Pace.Count, Manager.Pace.Count, Option[Manager.Time])]
+      .rows
+      .map(_.map((manager, open, done, last) => Manager.Pace(manager, open = open, done = done, last = last)))
+
   def item(id: Manager.Item.Id)(using ReadTx): Either[Problems, Option[Manager.Item]] =
     decoded(sql"${ItemRow.selected} WHERE id = $id ORDER BY id".query[ItemRow.Columns].rows)(ItemRow.model)
       .map(_.headOption)

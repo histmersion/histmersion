@@ -32,7 +32,13 @@ import api.kernel.time.Year
 import api.library.Citekey as WireCitekey
 import api.library.{LibraryOperations, SourceFiles}
 import api.library.acquisition.DiscoveryOperations
-import api.library.acquisition.{AcquireOperations, AcquisitionOperations, RecheckOperations, SweepOperations}
+import api.library.acquisition.{
+  AcquireOperations,
+  AcquisitionOperations,
+  BacklogOperations,
+  RecheckOperations,
+  SweepOperations
+}
 import api.library.collections.CollectionsOperations
 import api.library.ingest.IngestOperations
 import api.library.notes.SeedOperations
@@ -301,12 +307,21 @@ import domain.library.findings.FindingService
 import domain.library.formatting.{FormatControllers, MarkdownParser}
 import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
 import domain.library.ingest.{CorpusDocuments, IngestJobKinds, Worker}
-import domain.library.managers.{LibraryKinds, WatchKind}
+import domain.library.managers.{
+  BacklogControllers,
+  BacklogRepair,
+  BacklogRoutes,
+  IngestBacklog,
+  LibraryKinds,
+  WatchBacklog,
+  WatchKind
+}
 import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceMirror, SourceNote}
 import domain.library.page.SourcePages
 import domain.library.query.QueryService
 import domain.library.search.{Histogram, Search, SearchService}
 import domain.library.sources.{Source, SourceService}
+import domain.library.stored.OaWorkDocument
 import domain.library.workflows.{
   AcquisitionSweep,
   AutoEnrich,
@@ -318,6 +333,7 @@ import domain.library.workflows.{
   SourceObjectives,
   WorkflowStorage
 }
+import domain.library.workflows.acquire.BacklogLegal
 import domain.media.assets.{
   Asset,
   AssetService,
@@ -677,6 +693,7 @@ final class Composition(
     val scheduleStore: Option[ScheduleService] = None,
     val managersSettings: Option[ManagersConfig.Settings] = None,
     val watchSettings: Option[WatchKind.Settings] = None,
+    val backlogSettings: Option[IngestBacklog.Settings] = None,
     val researchManagers: Option[ResearchManagersConfig] = None,
     val focusStore: Option[FocusService] = None,
     val schedulerStore: Option[SchedulerService.Store] = None,
@@ -774,6 +791,9 @@ final class Composition(
       converterSupervisor.start()
       val _ = Scope.fork(backups.jobs.run())
       val _ = Scope.fork(housekeeping.run(housekeepingJobs))
+      watchBacklog.foreach { backlog =>
+        val _ = Scope.fork(backlogDrains.serve(backlogWork(backlog)))
+      }
       val _ = Scope.fork(vacuumJobs.run())
       val _ = Scope.fork(mergeApplyJobs.run())
       val _ = Scope.fork(mediaRunner.run(problems => Logger.root.error(s"a media job failed: ${problems.toString}")))
@@ -951,6 +971,7 @@ final class Composition(
       registry.commands[ResolveOperations](ResolveOperations) ++
       registry.commands[AcquisitionOperations](AcquisitionOperations) ++
       registry.commands[RecheckOperations](RecheckOperations) ++
+      registry.commands[BacklogOperations](BacklogOperations) ++
       registry.commands[SweepOperations](SweepOperations) ++
       registry.commands[DiscoveryOperations](DiscoveryOperations) ++
       registry.commands[AcquireOperations](AcquireOperations) ++
@@ -1002,6 +1023,7 @@ final class Composition(
       ResolveOperations.requirements ++
       AcquisitionOperations.requirements ++
       RecheckOperations.requirements ++
+      BacklogOperations.requirements ++
       SweepOperations.requirements ++
       DiscoveryOperations.requirements ++
       AcquireOperations.requirements ++
@@ -1507,8 +1529,49 @@ final class Composition(
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
   lazy val managerKinds: Vector[ManagerKindDefinition] = libraryManagerKinds ++ researchManagerKinds
   lazy val libraryManagerKinds: Vector[ManagerKindDefinition] =
-    val ports = LibraryKindPorts(sources, articles, subjects, runStorage.map(_.runs), managerStore, recheckSchedule)
+    val ports = libraryKindPorts(watchBacklog)
     LibraryKinds(ports, ports, ports, RunOptionsParser).kinds(watchSettings.map(Live.fixed))
+  private def libraryKindPorts(parking: Option[WatchBacklog]): LibraryKindPorts =
+    LibraryKindPorts(sources, articles, subjects, runStorage.map(_.runs), managerStore, recheckSchedule, parking)
+  lazy val watchBacklog: Option[WatchBacklog] = (managerStore, backlogSettings) match
+    case (Some(store), Some(settings)) =>
+      Some(
+        WatchBacklog(
+          store,
+          sources,
+          worklist,
+          attempts,
+          goalRecords,
+          queues,
+          OaWorkDocument,
+          libraryKindPorts(None),
+          Live.fixed(settings),
+          recheckSettings,
+          clock
+        )
+      )
+    case _ => None
+  lazy val backlogControllers: Option[BacklogControllers] =
+    (watchBacklog, managerStore, runStorage) match
+      case (Some(backlog), Some(store), Some(storage)) =>
+        Some(
+          BacklogControllers(
+            BacklogRepair(backlog, store, storage.runs, worklist, candidates, sources, goalRecords, queues, clock)
+          )
+        )
+      case _ => None
+  lazy val backlogHandlers: BacklogRoutes = BacklogRoutes(backlogControllers, authorizer)
+  lazy val backlogDrains: BacklogDrains = BacklogDrains()
+  private def backlogWork(backlog: WatchBacklog): BacklogDrains.Drains^ =
+    BacklogDrains.Drains(
+      backlog,
+      BacklogLegal(sources, discovery, fetching, ingestQueue),
+      authorizer,
+      clock,
+      new BacklogDrains.Failures:
+        def failed(problems: Problems): Unit =
+          Logger.root.error(s"ingest backlog: the drain failed: ${problems.toString}")
+    )
   lazy val researchManagerKinds: Vector[ManagerKindDefinition] = (runStorage, researchManagers) match
     case (Some(storage), Some(settings)) =>
       ResearchWorkflowsWiring.managerKinds(
@@ -1579,6 +1642,7 @@ final class Composition(
             store,
             approvals,
             AutopilotGoals(approvalProposals, goals, focus),
+            AutopilotProgressFacts(goals, goalObjectives),
             Live.fixed(AutopilotControllers.Settings(settings.rules, settings.digestHour)),
             clock,
             mediaTransactions
@@ -1616,7 +1680,8 @@ final class Composition(
           case Some(autopilot) =>
             Housekeeper(
               autopilot,
-              agentRegistry.contributions.housework ++ housekeeping.entries ++ autopilotWork,
+              agentRegistry.contributions.housework ++ housekeeping.entries ++ autopilotWork ++
+                watchBacklog.map(_ => backlogDrains).toVector,
               busy,
               clock
             )
@@ -2106,6 +2171,7 @@ final class Composition(
           choice.selection,
           promptSource,
           ManagerIngests(managerStore),
+          watchBacklog,
           clock
         ).program
       )
@@ -2368,6 +2434,7 @@ final class Composition(
       registry.references(ResolveOperations) ++
       registry.references(AcquisitionOperations) ++
       registry.references(RecheckOperations) ++
+      registry.references(BacklogOperations) ++
       registry.references(SweepOperations) ++
       registry.references(DiscoveryOperations) ++
       registry.references(AcquireOperations) ++
@@ -2429,6 +2496,7 @@ final class Composition(
       admitted[ArticleOperations](ArticleOperations, articleHandlers) ++
       admitted[ResolveOperations](ResolveOperations, resolveHandlers) ++
       admitted[RecheckOperations](RecheckOperations, recheckHandlers) ++
+      admitted[BacklogOperations](BacklogOperations, backlogHandlers) ++
       admitted[SweepOperations](SweepOperations, sweepHandlers) ++
       admitted[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
       admitted[AcquireOperations](AcquireOperations, acquireHandlers) ++
@@ -2482,6 +2550,7 @@ final class Composition(
       registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
       registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++
       registry.tools[RecheckOperations](RecheckOperations, Tool.Rendering.of(RecheckOperations)) ++
+      registry.tools[BacklogOperations](BacklogOperations, Tool.Rendering.of(BacklogOperations)) ++
       registry.tools[SweepOperations](SweepOperations, Tool.Rendering.of(SweepOperations)) ++
       registry.tools[DiscoveryOperations](DiscoveryOperations, Tool.Rendering.of(DiscoveryOperations)) ++
       registry.tools[AcquireOperations](AcquireOperations, Tool.Rendering.of(AcquireOperations)) ++
