@@ -60,7 +60,8 @@ CLI, REST, MCP, configuration and role/tool references are being moved to regist
 in M11 S8. Do not edit generated marker contents. The docs check validates the site; it does not
 claim that pending generated references are current. S8 owns the generator's stale-output check.
 
-Native images run in CI, not on this shared machine. Next outputs are
+Native images are built by the owner's pre-push queue and a nightly job, one at a time, not by
+lanes or CI ([Native image](native-image.md)). Next outputs are
 `target/native/histmersion` and `target/native/histmersion-server`. The staging script copies
 existing outputs without building or running them:
 

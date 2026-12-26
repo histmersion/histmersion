@@ -21,14 +21,15 @@ Next's `project/enforcement/NativeImage.scala` uses `Runtime / fullClasspathAsJa
 `histmersion-cli` in `target/out`, builds while assembling, and calls `server/relinkKit` and `server/pluginRepo`.
 The retained `scripts/bundle/server.sh` still does that: **do not use it to stage next**. S2/S6 replace that entry
 point after its producers exist. Next has the runtime scripts, seeds, docs source, operation catalogues and a
-required CI `native` job, but no complete next relink-kit/repository/template production chain. `THIRD-PARTY.md`
+native proof on the owner's Mac (ADR 0117; CI's `native` job was dropped on 2026-12-26), but no complete next relink-kit/repository/template production chain. `THIRD-PARTY.md`
 is absent at this base; S6 must generate it from the shipped dependency set, not copy master's stale report.
 
 All slices obey these boundaries:
 
-- No local native-image builds, including installer defaults, relink tests or smoke paths that would link an image.
-  CI's `native` job owns image builds and their self-checks. Native evidence is **CI-proved**, with the exact head,
-  job URL and artifact identity; until recorded it is pending, not a local success.
+- No native-image builds in a lane, including installer defaults, relink tests or smoke paths that would link an
+  image. The owner's pre-push queue and nightly build of next on the owner's Mac own image builds and their
+  self-checks (ADR 0117; CI no longer builds them). Native evidence names the exact head and that build's log;
+  until recorded it is pending, not a lane's success. Older ledger entries say **CI-proved** for the same thing.
 - Never touch the live install or live data. Staging is confined to fresh directories under `target/bundle/`.
   Installer tests use an isolated home, service files and command fakes; no real service or user keychain calls.
   Database-backed checks use only port **55473** and names ending `_test`. Master's smoke port 15433 and old
@@ -60,7 +61,7 @@ named independent work; it does not waive later acceptance dependencies. Milesto
 | **S7 — Bundle smoke beside the live install** | adapt `smoke.sh` to next's operations and test-cluster guard; isolated install/config/home/keyring, non-live HTTP/converter ports and only `*_test` DBs on 55473; self-check before runtime, health, CLI, source/article pages, MCP tools/list, `state`, scripted agent probe, offline converter, plugins, clean shutdown and cleanup; native and JVM mode; preservation of pre-existing install/config/service state | M1 lifecycle/health; M3 source; M5 article; M8 backup/bundle cross-reading; M9 S7 runs, S12 state, S15 integration; M10 final web assets | S2–S6; harness can start **now**; end-to-end acceptance **waits for M9/M10** and CI-built artifacts. No real provider/vault credentials |
 | **S8 — Reference pages from the registry** | generate CLI usage/arguments, REST operation index/OpenAPI links, MCP tools, configuration and role/tool tables from the same declared catalogues/settings/roles used in production; generator/check mode, total stable order, surface exclusions with reasons, descriptions/Markdown escaping; tests prove registry coverage, determinism and stale-page refusal; no native binary required | M1 operation/settings registries already available; M2–M8 owner catalogues; M9 S3 tool grants/roles and S15 final registry | **now** against landed catalogues; final regeneration **waits for M9**. No second handwritten endpoint/command inventory |
 | **S9 — Docs site and screenshots** | strict Zensical build and every link/anchor checked; all user-guide sections, `llms.txt`, writing/visualization guides and inherited ADRs accounted for; install/plugin/native/contributing guides use next's actual commands; M10 screenshots; clean-tree stale-generation/link check | M9 final automation behavior, M10 S12 screenshots and layouts, M12 #87 refresh; M1–M8 accepted operations/settings | S4/S5/S7/S8 for final examples; site/link infrastructure and retained prose audit **now**; automation prose/screenshots **wait for M9/M10** |
-| **S10 — Developer tooling, CI and cut-over handoff** | restore next recipes for bundle, test DB, affected tests, licences, format, docs, cli/api docs and `.mcp.json` from configured public URL; pinned sbt/sbt-kubuszok and per-checkout cache; forked `*_test` groups and no skipped tests; converter/scripts/build/lint/test/shards/browser/Chromium+Firefox/budgets/native jobs and on-demand platform bundles; inventory closure check and M12 rehearsal inputs | M0 enforcement/CI, M1 DB guard, M10 browser/budgets; all M9 integration and M12 rehearsal owner | tooling/CI audit **now**, final closure after S0–S9 and M9. Every workflow/build/enforcement change has its own commit; native jobs required, never a local build |
+| **S10 — Developer tooling, CI and cut-over handoff** | restore next recipes for bundle, test DB, affected tests, licences, format, docs, cli/api docs and `.mcp.json` from configured public URL; pinned sbt/sbt-kubuszok and per-checkout cache; forked `*_test` groups and no skipped tests; converter/scripts/build/lint/test/shards/browser/Chromium+Firefox/budgets/native-scripts jobs and on-demand platform bundles; inventory closure check and M12 rehearsal inputs | M0 enforcement/CI, M1 DB guard, M10 browser/budgets; all M9 integration and M12 rehearsal owner | tooling/CI audit **now**, final closure after S0–S9 and M9. Every workflow/build/enforcement change has its own commit; native images built by the owner's pre-push and nightly builds (ADR 0117), never in a lane |
 
 Start order: S0/S1, then independent S2 mechanics, S5 isolation, S8 generation and S9 link checks. S3 and S4 follow
 their producers; S6 integrates them. S7 and S10 close the release after M9's final composition and M10's assets.
@@ -114,8 +115,8 @@ and isolated commands, not a claim that cut-over has happened.
 No owner decision blocks S0/S1. S1 changes no application operation, stored shape or installed behavior, so it
 proposes no migration §6 row. Record any later incompatibility in the owning slice before closure.
 
-The outstanding decisions are release-time evidence and coordination: the coordinator must attach the native job
-URLs/artifact identities for the exact release head, and M12 must schedule its owner-present rehearsals. Master's
+The outstanding decisions are release-time evidence and coordination: the coordinator must attach the native build's
+log and image identities for the exact release head, and M12 must schedule its owner-present rehearsals. Master's
 on-demand macOS/Linux bundle matrix and next's Linux-only CI policy need reconciling in S10: propose Linux required
 CI plus owner-run macOS artifact validation, or take an explicit macOS runner policy change to the owner. Never add
 a macOS workflow contrary to the current rule. A Linux green job alone does not prove a macOS installer/native
