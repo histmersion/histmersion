@@ -4,7 +4,6 @@ package domain.automation.models
 import domain.automation.agents.ToolName
 import domain.kernel.problem.Problems
 import plugin.api.{AiCapabilities, AiHttp, AiMessage, AiStop, AiTool, AiTurn, AiUsage}
-import util.nonempty.NonEmptyVector
 import util.plugins.guard.AiCall
 
 final class PluginModelClient(
@@ -16,7 +15,7 @@ final class PluginModelClient(
   def turn(request: ModelTurn.Request): Either[Problems, ModelTurn] =
     call
       .turn(PluginModelClient.request(ref, request), http)
-      .flatMap(_.left.map(failure => NonEmptyVector.one(PluginModelClients.problem(ref, failure))))
+      .flatMap(_.left.map(failure => PluginModelClients.problems(ref, failure)))
       .map(PluginModelClient.turn(ref, _))
 
 object PluginModelClient:

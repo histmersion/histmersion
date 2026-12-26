@@ -18,9 +18,18 @@ final case class AnthropicAnswer(url: Http.Url, answer: AiHttp.Answer):
             case Left(_)     =>
               AnthropicAnswer.error(AnswerNode.root(json)) match
                 case Right(message) => Left(AiFailure.Answered(url, answer.status, AiFailure.Reason.of(message)))
-                case Left(reason)   => Left(AiFailure.Unreadable(url, AiFailure.Reason.of(reason)))
+                case Left(reason)   =>
+                  Left(
+                    AnthropicAnswer.charged(
+                      AnswerNode.root(json),
+                      AiFailure.Unreadable(url, AiFailure.Reason.of(reason))
+                    )
+                  )
 
 object AnthropicAnswer:
+  private def charged(node: AnswerNode, failure: AiFailure): AiFailure =
+    usage(node.field("usage")).fold(_ => failure, spent => AiFailure.Charged(failure, spent))
+
   private enum Block:
     case Text(text: String)
     case Use(call: AiTool.Call)

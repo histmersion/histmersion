@@ -23,6 +23,7 @@ trait RunJobs:
   def found(id: Id[RunJobs.Row]): Either[Problems, RunJobs.Row]
   def locked(id: Id[RunJobs.Row])(using Creator): Either[Problems, RunJobs.Row]
   def listed: Either[Problems, Vector[RunJobs.Row]]
+  def recent(statuses: Set[RunJobs.Status], since: RunJobs.Stamp): Either[Problems, Vector[RunJobs.Row]]
   def latest(
       pipeline: RunJobs.Pipeline,
       target: RunJobs.Target,
@@ -195,6 +196,7 @@ object RunJobs:
   type Stamp = Stamp.T
   object Stamp extends Newtype[Instant, Pure]:
     def now(clock: Clock): Stamp = carry(clock.instant().truncatedTo(ChronoUnit.MICROS))
+    def dayStart(clock: Clock): Stamp = carry(clock.instant().truncatedTo(ChronoUnit.DAYS))
     def after(stamp: Stamp, period: Duration): Stamp = carry(unwrap(stamp).plus(period))
     def elapsed(since: Stamp, now: Stamp): Duration = Duration.between(unwrap(since), unwrap(now))
     given Ordering[Stamp] = Ordering.by(unwrap)
@@ -216,6 +218,7 @@ object RunJobs:
     def found(id: Id[Row])(using ReadTx): Either[Problems, Option[Row]]
     def locked(id: Id[Row])(using WriteTx): Either[Problems, Option[Row]]
     def listed(using ReadTx): Either[Problems, Vector[Row]]
+    def recent(statuses: Set[Status], since: Stamp)(using ReadTx): Either[Problems, Vector[Row]]
     def latest(pipeline: Pipeline, target: Target, excluded: Set[Status], dry: Dry)(using
         ReadTx
     ): Either[Problems, Option[Row]]
@@ -234,6 +237,8 @@ object RunJobs:
     def found(id: Id[Row]): Either[Problems, Row] =
       transactor.read(repository.found(id)).flatMap(_.toRight(NonEmptyVector.one(Refused.Missing(id))))
     def listed: Either[Problems, Vector[Row]] = transactor.read(repository.listed)
+    def recent(statuses: Set[Status], since: Stamp): Either[Problems, Vector[Row]] =
+      transactor.read(repository.recent(statuses, since))
     def latest(pipeline: Pipeline, target: Target, excluded: Set[Status], dry: Dry): Either[Problems, Option[Row]] =
       transactor.read(repository.latest(pipeline, target, excluded, dry))
     def matching(status: Status, limit: Limit, pipelines: Option[Set[Pipeline]]): Either[Problems, Vector[Row]] =
@@ -248,6 +253,9 @@ object RunJobs:
       transactor.write(repository.transition(row, expected))
 
   def ordered(rows: Vector[Row]): Vector[Row] = rows.sortWith(newer)
+
+  private[jobs] def isRecent(row: Row, statuses: Set[Status], since: Stamp): Boolean =
+    statuses.contains(row.status) || Ordering[Stamp].gteq(row.created, since)
 
   private def newer(left: Row, right: Row): Boolean =
     val time = Ordering[Stamp].compare(left.created, right.created)
@@ -264,6 +272,8 @@ object RunJobs:
     def found(id: Id[Row]): Either[Problems, Row] =
       state.get().get(id).toRight(NonEmptyVector.one(Refused.Missing(id)))
     def listed: Either[Problems, Vector[Row]] = Right(ordered(state.get().values.toVector))
+    def recent(statuses: Set[Status], since: Stamp): Either[Problems, Vector[Row]] =
+      Right(ordered(state.get().values.toVector.filter(row => isRecent(row, statuses, since))))
     def latest(pipeline: Pipeline, target: Target, excluded: Set[Status], dry: Dry): Either[Problems, Option[Row]] =
       Right(
         state

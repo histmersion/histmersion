@@ -29,7 +29,7 @@ final class CheckedDecisions(
     effects: ApprovalService.Effects,
     clock: Clock
 ):
-  def sweep(rules: CheckedDecisions.Rules, drain: AutoDecisions.Drainage)(using
+  def sweep(rules: CheckedDecisions.Rules, drain: AutoDecisions.Drainage, recording: CheckedDecisions.Records)(using
       Granted[Permission.ResearchWrite],
       Creator
   ): Either[Problems, Vector[CheckedDecisions.Outcome]] =
@@ -47,7 +47,9 @@ final class CheckedDecisions(
       .take(AutopilotPolicy.Count.counted(rules.most))
       .map(record =>
         transaction
-          .atomically(decided(record.id, rules, drain))
+          .atomically(
+            decided(record.id, rules, drain).flatMap(outcome => recording.recorded(outcome).map(_ => outcome))
+          )
           .fold(problems => CheckedDecisions.Outcome.Failed(record.id, problems), identity)
       )
 
@@ -172,6 +174,13 @@ object CheckedDecisions:
   object Owners:
     def none: Owners = new Owners:
       def of(record: ApprovalService.Record): Either[Problems, Option[Owner]] = Right(None)
+
+  trait Records:
+    def recorded(outcome: Outcome): Either[Problems, Unit]
+
+  object Records:
+    def none: Records = new Records:
+      def recorded(outcome: Outcome): Either[Problems, Unit] = Right(())
 
   final case class Owner(
       manager: Manager.Id,

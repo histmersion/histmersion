@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.RunService
+import domain.automation.agents.{RunService, RunState}
 import domain.automation.focus.FocusService
 import domain.automation.goals.GoalService
 import domain.automation.managers.{Manager, ManagerService}
@@ -9,6 +9,7 @@ import domain.automation.scheduler.{ModelStanding, Pass, SchedulerService, Snaps
 import domain.automation.subjects.{Autopilot, Goal, SubjectService}
 import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
 import domain.kernel.problem.Problems
+import util.jobs.RunJobs
 import util.runtime.Live
 
 import java.time.Clock
@@ -34,7 +35,9 @@ final class SchedulerSnapshots(
           found <- managers.items(manager.id, Set.empty)
         yield kept ++ found
       )
-      records <- runs.fold[Either[Problems, Vector[RunService.Record]]](Right(Vector.empty))(_.listed)
+      records <- runs.fold[Either[Problems, Vector[RunService.Record]]](Right(Vector.empty))(
+        _.recent(SchedulerSnapshots.occupying, RunJobs.Stamp.dayStart(clock))
+      )
       state <- focus.fold[Either[Problems, FocusService.State]](Right(FocusService.State.empty))(_.state)
       stored <- goals.snapshot
       facts <- ObjectiveProgress.gathered(objectives, listed.flatMap(_.goal).toSet)
@@ -66,3 +69,6 @@ final class SchedulerSnapshots(
     (item.run, runs) match
       case (Some(id), Some(service)) => service.found(id).map(Some(_))
       case _                         => Right(None)
+
+object SchedulerSnapshots:
+  def occupying: Set[RunState] = Set(RunState.Queued, RunState.Running)

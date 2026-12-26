@@ -51,7 +51,7 @@ final class PluginStepClient(
           def beat(): Unit = progress.beat()
       )(run => call.step(PluginStepClient.request(ref, request), run))
       .flatten
-      .flatMap(_.left.map(failure => NonEmptyVector.one(PluginModelClients.problem(ref, failure))))
+      .flatMap(_.left.map(failure => PluginModelClients.problems(ref, failure)))
       .map(PluginStepClient.ran(ref, _))
 
 object PluginStepClient:

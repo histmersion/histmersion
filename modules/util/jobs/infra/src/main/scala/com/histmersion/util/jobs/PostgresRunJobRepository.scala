@@ -48,6 +48,13 @@ final class PostgresRunJobRepository extends RunJobs.Repository:
   def listed(using ReadTx): Either[Problems, Vector[RunJobs.Row]] =
     sql"$selected ORDER BY created_at DESC, id COLLATE \"C\" DESC".query[RunJobRow].rows.flatMap(decoded)
 
+  def recent(statuses: Set[RunJobs.Status], since: RunJobs.Stamp)(using ReadTx): Either[Problems, Vector[RunJobs.Row]] =
+    sql"""$selected AND (status = ANY(${statuses.toVector.sorted}::text[]) OR created_at >= $since)
+          ORDER BY created_at DESC, id COLLATE "C" DESC"""
+      .query[RunJobRow]
+      .rows
+      .flatMap(decoded)
+
   def matching(status: RunJobs.Status, limit: RunJobs.Limit, pipelines: Option[Set[RunJobs.Pipeline]])(using
       ReadTx
   ): Either[Problems, Vector[RunJobs.Row]] =

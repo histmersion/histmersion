@@ -44,6 +44,11 @@ enum AiFailure derives CanEqual:
   /** The program did not finish within its time and was killed with every process it started. */
   case Overran(command: Settings.Key, seconds: Plugin.Failure.Seconds)
 
+  /** The call failed as `failure` says, yet the upstream billed it: `spent` is the usage its answer reported. The host
+    * treats the call as `failure` and counts `spent` against the run's budgets and the spending caps. Since generation 25.
+    */
+  case Charged(failure: AiFailure, spent: AiUsage)
+
 object AiFailure:
   type Reason = Reason.T
   object Reason extends Plugin.Value[String]

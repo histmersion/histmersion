@@ -12,14 +12,15 @@ final class AnswerReadingSuite extends FunSuite:
     AiHttp.Answer(AiHttp.Answer.Status.of(status), Map.empty, AiHttp.Body.of(body))
 
   private def usage(input: Long, output: Long, read: Long, written: Long, reasoning: Long): Option[AiUsage] =
-    Some(
-      AiUsage(
-        input = AiUsage.Tokens.of(input),
-        output = AiUsage.Tokens.of(output),
-        cacheRead = AiUsage.Tokens.of(read),
-        cacheWrite = AiUsage.Tokens.of(written),
-        reasoning = AiUsage.Tokens.of(reasoning)
-      )
+    Some(spent(input = input, output = output, read = read, written = written, reasoning = reasoning))
+
+  private def spent(input: Long, output: Long, read: Long, written: Long, reasoning: Long): AiUsage =
+    AiUsage(
+      input = AiUsage.Tokens.of(input),
+      output = AiUsage.Tokens.of(output),
+      cacheRead = AiUsage.Tokens.of(read),
+      cacheWrite = AiUsage.Tokens.of(written),
+      reasoning = AiUsage.Tokens.of(reasoning)
     )
 
   private val claudeUsage =
@@ -130,13 +131,33 @@ final class AnswerReadingSuite extends FunSuite:
         )
     )
 
+  test("anthropic: an unreadable answer that reports its usage is charged with it, one without is not"):
+    val unknown = claude(content = """{"type":"hologram"}""", stop = "end_turn")
+    val unreadable = AiFailure.Unreadable(url, AiFailure.Reason("error: missing required field"))
+    assertEquals(
+      AnthropicAnswer(url, answered(200, unknown)).turn,
+      Left(
+        AiFailure.Charged(unreadable, spent(input = 2000L, output = 80L, read = 500L, written = 300L, reasoning = 0L))
+      )
+    )
+    val unpriced = unknown.replace(""","usage":""" + claudeUsage, "")
+    assertEquals(
+      AnthropicAnswer(url, answered(200, unpriced)).turn,
+      Left(AiFailure.Unreadable(url, AiFailure.Reason("error: missing required field")))
+    )
+
   test("openai: a choice without its role and an answer without its usage, named by their path"):
     val roleless = openai(message = """{"content":"x"}""", finish = "stop")
     val unused = openai(message = """{"role":"assistant","content":"x"}""", finish = "stop")
       .replaceAll(""","usage":\{.*\}\},"system""", ""","system""")
     assertEquals(
       ChatAnswer(url, answered(200, roleless)).turn,
-      Left(AiFailure.Unreadable(url, AiFailure.Reason("choices[0].message.role: missing required field")))
+      Left(
+        AiFailure.Charged(
+          AiFailure.Unreadable(url, AiFailure.Reason("choices[0].message.role: missing required field")),
+          spent(input = 900L, output = 40L, read = 256L, written = 0L, reasoning = 12L)
+        )
+      )
     )
     assertEquals(
       ChatAnswer(url, answered(200, unused)).turn,

@@ -139,6 +139,8 @@ object EngineResumeSuite:
     def found(id: Id[RunJobs.Row]): Either[Problems, RunJobs.Row] = stored.found(id)
     def locked(id: Id[RunJobs.Row])(using Creator): Either[Problems, RunJobs.Row] = stored.locked(id)
     def listed: Either[Problems, Vector[RunJobs.Row]] = stored.listed
+    def recent(statuses: Set[RunJobs.Status], since: RunJobs.Stamp): Either[Problems, Vector[RunJobs.Row]] =
+      stored.recent(statuses, since)
     def latest(
         pipeline: RunJobs.Pipeline,
         target: RunJobs.Target,
