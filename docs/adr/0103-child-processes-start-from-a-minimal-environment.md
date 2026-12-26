@@ -27,4 +27,8 @@ explicit environment.
 
 - `use-api-key = true` on the Claude Code or codex runtime passes the provider key only when its name is
   in `plugin-host.runtimes.inherit`.
-- `StreamedSuite` holds a launched program to the passed names, the kept ones and its own puts.
+- `StreamedSuite` holds a launched program to the passed names, the kept ones and its own puts;
+  `LaunchingProcessesSuite` holds a bounded command to the passed names and its puts.
+- The bundled PostgreSQL's supervisor (`util.data.cluster.Supervisor`, ADR 0118) launches `initdb`, `pg_ctl`
+  and `pg_isready` as bounded commands: they, and the cluster `pg_ctl` starts, see only the passed names and
+  `PROJ_DATA`; the superuser's password reaches `initdb` as a scratch file, never the environment.

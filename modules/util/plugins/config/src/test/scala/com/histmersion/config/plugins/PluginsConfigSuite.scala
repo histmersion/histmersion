@@ -189,9 +189,9 @@ final class PluginsConfigSuite extends FunSuite:
     val config = configured(
       """histmersion.plugins {
         |  order = [oa-index]
-        |  oa-index { enabled = true, api-key = "env:ZQ_CORE_KEY" }
+        |  oa-index { enabled = true, api-key = "env:HISTMERSION_PLUGIN_SECRET_ZQ_CORE" }
         |}""".stripMargin,
-      Map("ZQ_CORE_KEY" -> "zq-core-secret")
+      Map("HISTMERSION_PLUGIN_SECRET_ZQ_CORE" -> "zq-core-secret")
     )
     val read = config.block(core, loader).fold(problems => fail(problems.toString), identity)
     assertEquals(read.enabled, Right(false))

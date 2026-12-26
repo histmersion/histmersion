@@ -29,7 +29,7 @@ The owner decided on 2026-12-23:
   key's naming `settings.admin` (`AdminBeyondKey`). The bundled `anonymous` drops `research.read`.
   `instance.read` was narrowed to facts about the instance that any visitor may see: version, health,
   session, the web page's configuration, the command list, the data credits and the base map. About,
-  the plugin list and a job's details moved to `settings.read`.
+  the plugin list, the job list and a job's details moved to `settings.read`.
 - A `NotPermitted` refusal of `Principal.Anonymous` is answered as `access`/`KeyRequired`, so the web
   page shows its key gate and a client is told to send the key.
 - The owner key: `auth.api-key` (from `HISTMERSION_API_KEY`) when set; otherwise the first line of

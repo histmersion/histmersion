@@ -18,7 +18,7 @@ import scala.caps.SharedCapability
 import scala.util.Try
 
 final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^, limits: Job.Limits) extends SharedCapability:
-  def page(asked: JobPage.Asked)(using granted: Granted.InstanceRead): Either[Problems, JobPage] =
+  def page(asked: JobPage.Asked)(using granted: Granted.SettingsRead): Either[Problems, JobPage] =
     val _ = granted
     JobsControllers.query(asked, limits).flatMap(jobs.page).map(JobsControllers.page)
 

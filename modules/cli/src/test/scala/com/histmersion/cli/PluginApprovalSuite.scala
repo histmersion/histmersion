@@ -19,7 +19,7 @@ final class PluginApprovalSuite extends FunSuite:
     )
 
   private def report(entries: PluginsReport.Entry*): PluginsReport =
-    PluginsReport(PluginsReport.SpiVersion(23), entries.toVector, Vector.empty)
+    PluginsReport(PluginsReport.SpiVersion(23), entries.toVector, Vector.empty, Vector.empty)
 
   private val unapproved = Problem(
     Problem.Group("plugins"),

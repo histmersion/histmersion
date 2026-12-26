@@ -65,9 +65,11 @@ final class JobsHandlersSuite extends FunSuite:
       Job.Limits(standard = Job.Limit(1), most = Job.Limit(1))
     )
     val reader = Authorizer(new Authorizer.Policy:
-      def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name))
+      def permits(principal: Principal): Set[Grant.Name] = Set(Grant.SettingsRead.name))
     val nobody = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set.empty)
+    val anonymous = Authorizer(new Authorizer.Policy:
+      def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name))
     val handlers = new JobsHandlers(controller, reader)
     val ingest = jobs.create(Job.Kind("ingest"), Creator.unrecorded, None).getOrElse(fail("no job"))
     val ocr = jobs.create(Job.Kind("reocr"), Creator.unrecorded, None).getOrElse(fail("no job"))
@@ -119,15 +121,17 @@ final class JobsHandlersSuite extends FunSuite:
       outcome(handlers.answer(JobsOperations.Page, asked(before = Some(JobPage.Cursor("page-2"))), Principal.Local)),
       Some(Outcome.Usage)
     )
-    assert(
-      new JobsHandlers(controller, nobody)
-        .answer(JobsOperations.Page, asked(), Principal.Local)
-        .left
-        .toOption
-        .exists(
-          _.toVector.exists {
-            case Grant.Problem.NotPermitted(_, _) => true
-            case _                                => false
-          }
-        )
-    )
+    Vector(nobody, anonymous).foreach { refused =>
+      assert(
+        new JobsHandlers(controller, refused)
+          .answer(JobsOperations.Page, asked(), Principal.Local)
+          .left
+          .toOption
+          .exists(
+            _.toVector.exists {
+              case Grant.Problem.NotPermitted(_, _) => true
+              case _                                => false
+            }
+          )
+      )
+    }
