@@ -41,7 +41,8 @@ preserves classpath order and source jars. The cache key includes the input jar,
 and ordered hierarchy digests; cache hits are checked and verified again. Failed preparation
 cannot publish a prepared command. It traces each verified classpath, attaches the consolidated
 metadata through another verified cache pass, and checks its digest again before linking both
-images sequentially. `native.py build` writes per-image evidence beside each executable: the
+images sequentially. `native.py build` refuses to run unless `HISTMERSION_NATIVE_HOST=owner-mac`
+(the owner's queue and nightly job) or CI is set, and writes per-image evidence beside each executable: the
 exact branch head, binary SHA-256, Sloth input/output identities and self-check output. CI keeps
 the cheap part: `native.py check` and the Sloth and verification tests (the `native-scripts`
 job). Local JVM results do not supply native evidence.

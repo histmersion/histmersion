@@ -190,8 +190,8 @@ def trace(root, exported, output, merge=None):
 
 
 def build(exported):
-    if os.environ.get("GITHUB_ACTIONS") != "true":
-        raise ValueError("native builds run only in the CI native job")
+    if os.environ.get("GITHUB_ACTIONS") != "true" and os.environ.get("HISTMERSION_NATIVE_HOST") != "owner-mac":
+        raise ValueError("native builds run only on the owner's Mac (HISTMERSION_NATIVE_HOST=owner-mac) or in CI")
     arguments, index, entries = command(exported)
     receipt = json.loads(exported.with_suffix(".json").read_text())
     configurations = [a.split("=", 1)[1] for a in arguments if a.startswith("-H:ConfigurationFileDirectories=")]

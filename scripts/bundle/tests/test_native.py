@@ -209,9 +209,18 @@ public class Sloth {
         self.assertFalse(self.exported.with_suffix(".prepared.command").exists())
         self.assertEqual(list((self.root / "target/native/sloth-cache").rglob("*.sha256")), [])
 
-    def test_native_build_is_refused_outside_ci_before_running_a_tool(self):
-        with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}):
-            with self.assertRaisesRegex(ValueError, "only in the CI native job"):
+    def test_native_build_is_refused_outside_ci_and_the_owners_mac_before_running_a_tool(self):
+        for host in (None, "lane"):
+            with patch.dict(os.environ, {"GITHUB_ACTIONS": "false"}):
+                os.environ.pop("HISTMERSION_NATIVE_HOST", None)
+                if host is not None:
+                    os.environ["HISTMERSION_NATIVE_HOST"] = host
+                with self.assertRaisesRegex(ValueError, "only on the owner's Mac"):
+                    NATIVE.build(self.root / "absent.command")
+
+    def test_native_build_runs_on_the_owners_mac_outside_ci(self):
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "false", "HISTMERSION_NATIVE_HOST": "owner-mac"}):
+            with self.assertRaises(FileNotFoundError):
                 NATIVE.build(self.root / "absent.command")
 
     def test_build_rechecks_verified_receipts_before_invoking_any_builder(self):
