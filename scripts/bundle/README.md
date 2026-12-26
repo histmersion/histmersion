@@ -310,3 +310,40 @@ under `target/`, and runs `bash scripts/bundle/smoke.sh <bundle> --mode native` 
 `--native-relink` also relinks the server with the hello plugin and checks that the new binary registers it (the
 pinned GraalVM, a C toolchain and about 12 GB). Run the suite of the pure guards with
 `python3 -B -m unittest discover -s scripts/bundle/tests -p test_smoke.py -v`.
+
+## The cut-over handoff of settings, environment and plugins (M11 §2.6)
+
+`scripts/bundle/handoff.py` prepares what the cut-over keeps: the user's settings file and the service's environment,
+their backups and bundles, and the user's own plugins rebuilt against the candidate's SPI. `plan` and `plugins` write
+only into a fresh output directory (refused inside the live paths); `apply` is the one step that writes the settings
+file and the service file, and it is run by the owner in the cut-over session (runbook §5.5).
+
+```bash
+python3 -B scripts/bundle/handoff.py plan --config <copy of histmersion.conf> --environment <copy of the plist> \
+  --kit <candidate>/kit --data "$HOME/Library/Application Support/Histmersion" \
+  --plugin ~/Workspaces/GitHub/histmersion-plugin-oabooks-next --plugin ~/Workspaces/GitHub/histmersion-plugin-scadu-next \
+  --validate-with <candidate> --out target/handoff/plan
+python3 -B scripts/bundle/handoff.py plugins --bundle <candidate> --config <a settings file enabling them> \
+  --installed "$HOME/Library/Application Support/Histmersion" --plugin <repository>… --out target/handoff/plugins
+python3 -B scripts/bundle/handoff.py apply --plan target/handoff/plan --config-target <settings file> \
+  --plist-target <service plist>
+```
+
+`plan` rewrites by the decided rules: a plugin secret written `env:NAME` names `HISTMERSION_PLUGIN_SECRET_*` (the
+security review's rule, owner decision 4), so other names are renamed and their variable moved in the environment
+(kept as well when one of the candidate's settings reads it); `--secrets list` instead lists them in
+`plugin-host.secret-variables`, refused while the candidate has no such setting. The former `oa-index` plugin's
+settings are carried to the four successors that declare each key (`enabled` to all four; a key none declares is left
+and named), `oa-index` in `plugins.order` and `HISTMERSION_PLUGIN_OA_INDEX_ENABLED` likewise (owner decision of
+2026-12-23: dropped, the candidate ignores them; this does the hand edit). Everything else stays byte for byte. It
+names every service variable no setting of the candidate reads, lists the backups and bundles (and any backup name the
+candidate cannot list), the installed plugin jars and the repository that rebuilds each, writes `histmersion.conf`,
+`environment.json` (mode 0600, values never printed) and `plan.json`, and with `--validate-with` has the candidate
+server read the planned settings (`--plugins`): exit 3 when it refuses them. `plugins` copies each repository's
+tracked files, points its `m2Local` at the candidate's `maven/` copied into the output, runs `scala-cli test` and
+`publish` in a scratch `HOME`, and works in a scratch data directory: with `--installed` it copies the installed jars
+there (read only), `plugin rm`s each one a rebuilt plugin replaces (master's `index.json` is not next's `index.tsv`, so
+`plugin add` would leave them), `plugin add`s the new jars and runs `plugin rebuild --check`, the relink's pre-flight.
+`apply` refuses a settings or service file changed since the plan, or a loaded service, and keeps a
+`.before-next-<UTC>` copy of each file it writes. Run its suite with
+`python3 -B -m unittest discover -s scripts/bundle/tests -p test_handoff.py -v`.

@@ -19,7 +19,7 @@ says which, and this page is corrected in the same commit.
 | live config | `~/.config/histmersion/histmersion.conf` and the LaunchAgent's `EnvironmentVariables` (ADR 0006) |
 | live ports | HTTP 8000, PostgreSQL 5433 (supervised by the server), converter 8100 |
 | test cluster | 127.0.0.1:55473, user `histmersion`, trust auth, data in `$CHECKOUT/.claude/test-db/55473` (shared by every lane; `scripts/dev/test-db.sh up 55473 …` **wipes it** — never run it while a copy is in use) |
-| candidate ports | HTTP **18800** (`http://localhost:18800`; the live tab stays `http://127.0.0.1:8000`, so the two never share cookies or local storage), converter off unless a check needs it (then 18810). Not 18000/15433/18100: `scripts/bundle/smoke.sh` uses those |
+| candidate ports | HTTP **18800** (`http://localhost:18800`; the live tab stays `http://127.0.0.1:8000`, so the two never share cookies or local storage), converter off unless a check needs it (then 18810). Not 18000/18100: `scripts/bundle/smoke.sh` uses those (`scripts/bundle/smoke.json`) |
 | copy names | `<purpose>_<yyyymmdd>[_<n>]_test`, e.g. `s1_20270105_test`, `sbs_20270108_test`, `cutover_verify_test` |
 | scratch | `$CHECKOUT/target/m12/<copy name>/` (`rehearsal.py` refuses inputs or scratch outside the checkout's `target/`) |
 | evidence | `$CHECKOUT/.claude/notes/m12/<copy name>/` (git-excluded): logs, step list, SHA-256s, reports. Counts and timings go into `acceptance.md`; nothing restored goes into git |
@@ -273,18 +273,45 @@ lsof -nP -iTCP:8000 -iTCP:5433 -iTCP:8100 -sTCP:LISTEN                  # nothin
 
 Abort from here to 5.6's first start: §5.9 (a).
 
-**5.5 Install the candidate**, keeping config, environment, backups, plugins and the old bundle:
+**5.5 Install the candidate**, keeping config, environment, backups, plugins and the old bundle. First the settings
+and the service's environment, by the decided rules (plugin `env:` secrets under `HISTMERSION_PLUGIN_SECRET_`, the
+former `oa-index` carried to its successors; `scripts/bundle/README.md`, "The cut-over handoff"); `plan` writes only
+into `$SESSION/handoff`, and has the candidate's server read the planned settings:
 
 ```bash
 cp -cR "$HOME/Applications/Histmersion" "$SESSION/old-bundle"            # for §5.9 (a) and §6; an APFS clone
 cp "$HOME/Library/LaunchAgents/com.histmersion.server.plist" "$SESSION/old-service.plist"
+cp "$HOME/.config/histmersion/histmersion.conf" "$SESSION/old-histmersion.conf"
+python3 -B "$CHECKOUT/scripts/bundle/handoff.py" plan --config "$SESSION/old-histmersion.conf" \
+  --environment "$SESSION/old-service.plist" --kit "$CAND/kit" --data "$LIVE" \
+  --plugin ~/Workspaces/GitHub/histmersion-plugin-oabooks-next --plugin ~/Workspaces/GitHub/histmersion-plugin-scadu-next \
+  --validate-with "$CAND" --out "$SESSION/handoff" | tee "$SESSION/handoff.txt"   # exit 3: the candidate refuses them
+python3 -B "$CHECKOUT/scripts/bundle/handoff.py" apply --plan "$SESSION/handoff" \
+  --config-target "$HOME/.config/histmersion/histmersion.conf" \
+  --plist-target "$HOME/Library/LaunchAgents/com.histmersion.server.plist"   # refuses a loaded service or a changed file
 bash "$CAND/installers/install-macos.sh" "$CAND" --no-start              # default: local relink of the owner's plugins,
                                                                          # prebuilt fallback; --jvm if S2 chose it
 ls -d "$HOME/Applications/Histmersion.old"                               # the old bundle, kept by the installer
 ```
 
 The owner's plugins must be in the next-built form S1 checked (plan §9, question 6). Check memory before a local
-relink (§2.1's `memory_pressure`).
+relink (§2.1's `memory_pressure`). Master's plugin jars are not in next's plugin index (`index.tsv`; master kept
+`index.json`), so `plugin add` does not replace them, and an SPI-4 jar left in the folder fails the relink's
+pre-flight. Remove them by file name (`$SESSION/handoff.txt` lists them), then add the jars `handoff.py plugins`
+built and tested (T13), and check the set before the first start:
+
+```bash
+histmersion plugin rm oabooks-0.2.2.jar && histmersion plugin rm scadu-0.2.1.jar
+histmersion plugin add "$SESSION/plugins/repo/com/histmersion/histmersion-plugin-oabooks_3/0.4.1/histmersion-plugin-oabooks_3-0.4.1.jar" --yes
+histmersion plugin add "$SESSION/plugins/repo/com/histmersion/histmersion-plugin-scadu_3/0.4.1/histmersion-plugin-scadu_3-0.4.1.jar" --yes
+histmersion plugin rebuild --check                                       # both register on the JVM with the candidate's kit
+histmersion plugin rebuild --no-restart                                  # or --jvm; the service is still unloaded
+```
+
+`$SESSION/plugins` is the output of `handoff.py plugins --bundle "$CAND" --config "$SESSION/handoff/histmersion.conf"
+--installed "$LIVE" --plugin <each repository> --out "$SESSION/plugins"`, run in S1 against copies: it tests and
+publishes each plugin with the candidate's `maven/`, then removes the copied master jars and adds the new ones in a
+scratch data directory and runs the same `plugin rebuild --check`.
 
 **5.6 Correct the spans, then start.**
 
@@ -448,7 +475,8 @@ group. A push to `next` runs `remote-cache`. A `workflow_dispatch` of `bundle` p
 | 5.0–5.1 | the old app is the live one, untouched: no drain; record §3.6 before |
 | 5.2–5.3 | §2 restore of the newest nightly backup into `s2_<yyyymmdd>_test`; time a `pg_restore` of it as the stand-in for 5.3 |
 | 5.4 | nothing to stop |
-| 5.5 | `python3 -B scripts/bundle/macos-rehearsal.py "$CAND" "$HOME/Histmersion-rehearsal-<n>" s2_<yyyymmdd>_test` installs into the scratch home under `com.histmersion.test.rehearsal`; **to extend (T6)**: install with `--no-start`, hand over to 5.6, keep the agent up for 5.7, then unload and uninstall |
+| 5.5 | `python3 -B scripts/bundle/macos-rehearsal.py "$CAND" "$HOME/Histmersion-rehearsal-<n>" s2_<yyyymmdd>_test` installs into the scratch home under `com.histmersion.test.rehearsal`; **to extend (T6)**: install with `--no-start`, hand over to 5.6, keep the agent up for 5.7, then unload and uninstall. `handoff.py plan` and `plugins` run on copies (`--out` under `target/`); `apply` targets copies of the settings file and plist, never the live ones |
+| 5.7 (smoke) | `bash scripts/bundle/smoke.sh "$CAND" --mode native` and `--mode jvm` beside the live install: its own ports (`smoke.json`), a `smoke_*_test` database on 55473, the live install, data, settings and service checked unchanged afterwards (`scripts/bundle/README.md`, "Smoke test beside the live install") |
 | 5.6 | T7 under the scratch service's environment; `launchctl bootstrap` of the test label |
 | 5.7 | the same checks against the scratch port; the continuation quick checks (T9); `--self-check` lists the owner's plugins in their next form |
 | 5.8 | `.mcp.json` generated into scratch and compared with the workspace's; no tag |
@@ -474,4 +502,4 @@ this runbook.
 | T10 | next's generator of the research workspace's skills and hooks (master: `histmersion agent generate`, `just plugin`), and the list of accepted CLI/MCP differences it must reflect | S3's 5.8 | **S3** (generator from M9) |
 | T11 | `scripts/dev/m12/daily.sh` (optional): §6.1 as one report | S4 | **S4** |
 | T12 | the promotion change set of §7.1 (CI rename, integrity `workflow_run`, bundle workflow wired, browser job's replay step, `ruleset-master.json` contexts, references to `next.yml`) | §7 | **S5** |
-| T13 | the owner's plugins `oabooks` and `scadu` rebuilt against next's `plugin-api`, tested with `plugin-testkit`, installed in the candidate's form | without them the candidate loses two of the owner's collections | **S1** (in the plugins' own repositories) |
+| T13 | the owner's plugins `oabooks` and `scadu` rebuilt against next's `plugin-api`, tested with `plugin-testkit`, installed in the candidate's form | without them the candidate loses two of the owner's collections | **S1** (in the plugins' own repositories). Checked by `scripts/bundle/handoff.py plugins` (M11 §2.6): 0.4.1 of both publishes against next's `maven/`, both register on SPI 24 and pass the relink pre-flight after master's jars are removed; their own tests need the security branch's grant-approval API (`Grants.Digest`, `plugin-host.approved-grants`), which is not on `next` yet |

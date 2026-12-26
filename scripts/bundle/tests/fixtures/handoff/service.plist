@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.histmersion.test.handoff</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/nonexistent/Histmersion/bin/histmersion-server</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>HISTMERSION_AGENTS_CLAUDE_COMMAND</key>
+		<string>/nonexistent/bin/claude</string>
+		<key>HISTMERSION_AGENTS_ENABLED</key>
+		<string>true</string>
+		<key>HISTMERSION_CORPUS_DIR</key>
+		<string>/nonexistent/research</string>
+		<key>HISTMERSION_CORE_KEY</key>
+		<string>fixture-core-key-not-a-secret</string>
+		<key>HISTMERSION_PLUGIN_OA_INDEX_ENABLED</key>
+		<string>false</string>
+		<key>HISTMERSION_RETIRED_SETTING</key>
+		<string>1</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+</dict>
+</plist>
