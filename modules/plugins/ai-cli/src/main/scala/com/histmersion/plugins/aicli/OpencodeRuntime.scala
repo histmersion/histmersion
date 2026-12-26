@@ -88,7 +88,7 @@ object OpencodeRuntime:
       )
     case AiFailure.Unset(_) | AiFailure.Unusable(_, _) | AiFailure.Unsupported(_) | AiFailure.Answered(_, _, _) |
         AiFailure.Unreadable(_, _) | AiFailure.Unreachable(_, _) | AiFailure.Ungranted(_) | AiFailure.Limited(_) |
-        AiFailure.LimitedUntil(_) | AiFailure.UngrantedCommand(_) | AiFailure.Overran(_, _) =>
+        AiFailure.LimitedUntil(_) | AiFailure.UngrantedCommand(_) | AiFailure.Overran(_, _) | AiFailure.Charged(_, _) =>
       failure
 
   def answered(request: AiRuntime.Step, stream: OpencodeStream, ran: AiRun.Ran): Either[AiFailure, AiRuntime.Ran] =

@@ -86,7 +86,7 @@ final class PluginModelClients(
             case AiFailure.Unset(_) | AiFailure.Unusable(_, _) | AiFailure.Unsupported(_) |
                 AiFailure.Answered(_, _, _) | AiFailure.Unreadable(_, _) | AiFailure.Unreachable(_, _) |
                 AiFailure.Ungranted(_) | AiFailure.UngrantedCommand(_) | AiFailure.Unlaunched(_, _) |
-                AiFailure.Overran(_, _) =>
+                AiFailure.Overran(_, _) | AiFailure.Charged(_, _) =>
               ModelClients.Problem.Unready(ref, PluginModelClients.failure(failure)))
         )
         granted <- access(generation, contribution)
@@ -248,8 +248,19 @@ object PluginModelClients:
       )
     case AiFailure.Limited(_) | AiFailure.LimitedUntil(_) =>
       ModelClients.Failure.Unsupported(ModelClients.Reason("a plan limit"))
+    case AiFailure.Charged(failed, _) => PluginModelClients.failure(failed)
+
+  private[models] def problems(ref: ModelRef, failure: AiFailure): Problems = failure match
+    case AiFailure.Charged(failed, spent) =>
+      problems(ref, failed).appended(ModelClient.Charged(PluginModelClient.usage(spent)))
+    case other @ (AiFailure.Unset(_) | AiFailure.Unusable(_, _) | AiFailure.Unsupported(_) |
+        AiFailure.Answered(_, _, _) | AiFailure.Unreadable(_, _) | AiFailure.Unreachable(_, _) |
+        AiFailure.Ungranted(_) | AiFailure.Limited(_) | AiFailure.LimitedUntil(_) | AiFailure.UngrantedCommand(_) |
+        AiFailure.Unlaunched(_, _) | AiFailure.Overran(_, _)) =>
+      NonEmptyVector.one(problem(ref, other))
 
   private[models] def problem(ref: ModelRef, failure: AiFailure): ModelClients.Problem = failure match
+    case AiFailure.Charged(failed, _)  => problem(ref, failed)
     case AiFailure.Limited(retryAfter) =>
       ModelClients.Problem.Limited(ref, retryAfter.map(ModelClients.Seconds.lift.carried(_)))
     case AiFailure.LimitedUntil(resetsAt) =>
