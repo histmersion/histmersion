@@ -22,7 +22,7 @@ not proof that an installed next bundle works.
 | S5 installers/signing/provenance | notYet | isolated macOS/Linux install/config/env/uninstall cases and start-time signature verification |
 | S5 installers/signing/provenance | mechanics met locally; verification recorded in §5 | coordinator runs Linux CI and the guarded local macOS LaunchAgent rehearsal; full bundle integration follows S3/S4/S6 |
 | S6 runtimes/complete assembly | notYet | complete validated bundle, PostgreSQL/PostGIS relocation, offline converter, generated notices |
-| S7 smoke beside the live install | notYet | isolated next bundle native/JVM smoke, preserved existing install/service/config, recorded cleanup |
+| S7 smoke beside the live install | JVM mode met locally beside the live install (§9); native mode **CI-proved** only, pending | the same `smoke.sh --mode native` (and `--native-relink`) over CI's complete bundle; the agent probe and Postgres first start wait for M9 and the supervision gap of §9 |
 | S8 generated references | notYet | registry coverage/determinism/stale-page tests and current generated pages |
 | S9 docs site | site/audit built; release closure pending | strict rendered-target checker and full master accounting in §7; S8 generated references, final M9 examples, S3–S7 release commands and M10 screenshots remain |
 | S8 generated references | met locally against landed catalogues; §7 | regenerate against M9's completed registry, as plan §2 requires |
@@ -62,7 +62,7 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 | macOS LaunchAgent/environment, Linux user unit, uninstallers, user config/template; fill absent `db.url`, keep existing URL | S5 | mechanics met locally (§5): first-install/reinstall/URL/environment/backup/uninstall tests and `--no-start`; Linux CI and real macOS rehearsal pending coordinator |
 | Bash 3.2 scripts and machine-isolated tests | every script slice | partial: S1 uses `/bin/bash` in disposable checkout fixtures; existing five shell suites must be adapted/run for S3/S5, with real service/keychain commands blocked |
 | optional macOS local signing identity, untrusted by default; GPG provenance checked every start | S5 | mechanics met locally (§5): fake-keychain identity test, temporary-keyring positive/changed/missing/wrong-key cases, installed verified start; real macOS agent/artifact evidence pending |
-| `smoke.sh` end to end beside live install | S7 | notYet; native and JVM smoke from complete CI artifacts, scratch state/ports only, original install/service/config unchanged, cleanup verified |
+| `smoke.sh` end to end beside live install | S7 | partial (§9): JVM mode passed beside the running live install with scratch state and ports only, the live install/data/settings/service compared unchanged and cleanup verified; native mode from complete CI artifacts pending |
 | `plugin-template-check.sh` for every `plugin new` kind | S4 | notYet; enumerate next's complete kind registry including M9, cold-cache test/publish without warnings/skips, jar/POM contents and no host paths/dependencies |
 | `.mcp.json` from configured public URL via `just mcp-json` | S10 | implemented; URL/path/trailing-slash, JSON round-trip, idempotence and symlink/refusal fixtures in `test_tooling.py`; scratch outputs only |
 | `plugin-template-check.sh` for every `plugin new` kind | S4 | partial: eight current SPI registries enumerated and checked against Context; isolated offline compilation, 16 testkit tests and jar/POM publication pass; separate cold-cache Scala CLI test/publish passes for secret-vault; M9 S5 registry remains pending |
@@ -103,9 +103,9 @@ of S1 alone. Slices can start as listed in plan §2; final M9-dependent evidence
 
 | requirement | owner | state and proof |
 |---|---|---|
-| preserve config/env, backups/bundles, user plugins and old bundle | S4–S7 | notYet; isolated reinstall and SPI rebuild tests; M8 cross-reading evidence linked |
-| allow pre-start span correction, only V117 at normal startup | S5/S7/M12 | notYet; isolated installer/start ordering and existing migration guard; no live operation here |
-| health/search/source/article/MCP/state/agent probe | S7 | notYet; scripted, isolated smoke over actual complete artifact |
+| preserve config/env, backups/bundles, user plugins and old bundle | S4–S7 | partial (§9): `handoff.py` plans the settings and environment by the decided rules, inventories backups and bundles, and its dry run on copies rebuilt, added and pre-flighted the owner's two plugins on SPI 24; their own tests wait for the security branch; M8 cross-reading evidence still to link |
+| allow pre-start span correction, only V117 at normal startup | S5/S7/M12 | partial (§9): the smoke runs `--correct-spans` with the server stopped on a migrated `*_test` database and starts again; first start applied V109–V117 to an empty database |
+| health/search/source/article/MCP/state/agent probe | S7 | partial (§9): all but the agent probe scripted and passed in JVM mode; the scripted agent probe waits for M9's runs |
 | two side-by-side rehearsals, old app reads next writes, rollback window and workspace update | M12 with S10 artifacts | notYet; M12 owns restored-copy rehearsals and live owner session; M11 supplies exact artifacts/commands |
 
 ## 3. S1 evidence
@@ -784,3 +784,45 @@ No frozen master answer was recorded or changed: **0/0**. No migration §6 diffe
 plan's native swap/rollback and complete M9 plugin closure remain pending. The signing/TCC/install sections of
 the retained shell suite belong to S5 and are not claimed proved by its scoped JVM run. No push, local native
 build or live-install change was performed.
+
+## 9. S7 smoke and §2.6 handoff evidence (2026-12-26)
+
+Base `next` at `e54dd8ca52` (M11 S3's portable kits and JVM mode, the plugin inventory, relink through it, CLI
+plugin management, SPI 24). The commands, the isolation and the order of the run are in
+[the bundle guide](../../scripts/bundle/README.md#smoke-test-beside-the-live-install-m11-s7); the handoff's rules
+and steps in [its section](../../scripts/bundle/README.md#the-cut-over-handoff-of-settings-environment-and-plugins-m11-26)
+and the runbook's §5.5. Frozen-answer count **0/0**; no migration §6 difference is proposed.
+
+| check | result |
+|---|---|
+| inputs, built on the pinned JDK with sbt at 4 GB | `server/relinkKit` (249 jars, Sloth `ed68a4abad`), `cli/nativeImageCommand` (the CLI's class path, nothing linked), `plugin-fixtures-hello/package`: 449 s; `server/pluginRepo`: 102 artifacts, 20 s |
+| `smoke.sh --mode jvm` over `stage-jvm.sh`'s bundle, beside the running live install | passed, 52 s: unknown flag exit 1, both self-checks, V109–V117 on a fresh `smoke_*_test`, no key and a wrong key 403, CLI without token exit 2, `health`/`about`, 161 MCP tools, note import, article, search, `/source` and `/article` pages 200, `state`, backup and `restore --force` (the later source answers 4), `--correct-spans` (0 corrected) with the server stopped, `plugin add` hello (SPI 24, registered), `rebuild --jvm`, restart with hello registered, `rm`, `rollback` to the bundle's server, stop with no process left |
+| `smoke.sh --mode native` over the same stage (the JVM launcher standing in for the image) | passed, 53 s: the native-mode path, including the rollback's byte comparison of `bin/histmersion-server` |
+| the live install | after every run: `bin/`, plugins, settings directory, LaunchAgent plist, launchd state and pid, `/api/health` 200 compared unchanged by the script; the settings file, plist, both plugin jars and the server binary also checked by SHA-256 outside it (5/5 OK); no scratch database or directory left |
+| refusals | the live bundle path and `HISTMERSION_SMOKE_HTTP_PORT=8000` exit 2 before anything starts |
+| `test_smoke.py` / `test_handoff.py` | 17 and 17 passed, 0 failed, on Python 3.15.3 and macOS's 3.9.6 |
+| `handoff.py plan` on the owner-shaped fixture | `env:` secrets renamed under `HISTMERSION_PLUGIN_SECRET_` and their variable moved; `oa-index` carried to the four successors (a key none declares left and named), its `plugins.order` entry and variable likewise; a commented-out line untouched; the candidate's server read the planned settings (`--plugins`, SPI 24); a settings file with an unknown key: exit 3 |
+| `handoff.py plan` on a copy of the live settings and plist | nothing to rewrite (no `env:` reference, no `oa-index`), all 5 service variables read by next's settings, 2 backups and 1 bundle kept, both installed jars matched to their rebuilds; the candidate read the settings; live files unchanged by SHA-256 |
+| `handoff.py plugins` (oabooks and scadu 0.4.1, `next-spi`) | publish against next's `maven/` passed; copies of master's `oabooks-0.2.2.jar` and `scadu-0.2.1.jar` removed, the new jars added: both `registered` on SPI 24, `plugin rebuild --check` passed with 2 dependency jars; **their own tests fail to compile** (5 errors each) on `Grants.Digest` and `plugin-host.approved-grants`, the security branch's grant approval, not on `next` |
+| ShellCheck, `bash -n`, actionlint, `git diff --check`, gitleaks | passed |
+| native images, native relink, converter OCR, Postgres first start | not run locally: **CI-proved** only, pending |
+
+**Native mode.** CI's bundle job (runbook T1), or the owner on a Mac, assembles the complete bundle from the exact
+head's `native` artifacts with `assemble.py`, unpacks it under `target/`, starts the test cluster on 55473 and runs
+`bash scripts/bundle/smoke.sh <bundle> --mode native --native-relink`. The converter step runs only when the bundle
+carries `converter/`. The format job's enforcement commit runs the two pure suites; wiring the full smoke into the
+bundle workflow is T1's.
+
+**Found, not fixed here (the owner's decision is needed).**
+
+- **No PostgreSQL supervision on `next`.** `runtime.*` relocates the bundled `pg/` but nothing starts it: there is no
+  `initdb`/`pg_ctl` in `next`'s modules, and the inventory's `histmersion-pg-*` loop is unticked
+  (`inventory/background.md`). The installer writes the bundled `db.url` on 5433, which master's server starts today;
+  after the cut-over nothing would. The smoke therefore uses only the test cluster. Either M1 supervision lands before
+  the cut-over, or the cluster gets its own LaunchAgent.
+- **The owner's plugins and the security branch.** 0.4.1 targets the grant approval and secret prefix of the
+  unlanded security branch. Against `next` they build and register, but their tests do not compile; when that branch
+  lands, each plugin will need the owner's grant approval (`plugin-host.approved-grants.<id>`), which `handoff.py`
+does not write yet.
+- The smoke's key-based access uses `next`'s `auth.api-key` with loopback authenticated; it already holds for the
+  security branch's `owner.key` flow, whose MCP assistant key it does not check yet.
