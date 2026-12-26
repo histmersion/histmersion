@@ -6,7 +6,8 @@ import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.{sql, Frag}
 import munit.FunSuite
-import org.flywaydb.core.api.FlywayException
+
+import java.sql.SQLException
 
 import scala.annotation.tailrec
 
@@ -87,10 +88,18 @@ final class ManagerVocabularyMigrationSuite extends FunSuite:
         sql"ALTER TABLE agent_managers DROP CONSTRAINT agent_managers_state_check",
         sql"ALTER TABLE manager_items DROP CONSTRAINT manager_items_status_check",
         sql"ALTER TABLE manager_items DROP CONSTRAINT manager_items_origin_check",
-        sql"ALTER TABLE manager_events DROP CONSTRAINT manager_events_kind_check",
-        sql"DELETE FROM flyway_schema_history WHERE version = '119'"
+        sql"ALTER TABLE manager_events DROP CONSTRAINT manager_events_kind_check"
       )
     )
+
+  private def guard: String = "manager_vocabulary_guard"
+
+  private def migration: String =
+    val stream = getClass.getResourceAsStream("/db/migration/V119__automation_manager_vocabularies.sql")
+    try String(stream.readAllBytes(), "UTF-8")
+    finally stream.close()
+
+  private def reapplied(): Unit = TestDatabase.scripted(suite = guard, script = migration)
 
   test("V119 accepts every word of the four manager vocabularies and refuses any other"):
     TestDatabase.scratch("manager_vocabulary_words") { settings =>
@@ -115,7 +124,7 @@ final class ManagerVocabularyMigrationSuite extends FunSuite:
     }
 
   test("V119 refuses to start over a stored word it does not know, names it, and changes nothing"):
-    TestDatabase.scratch("manager_vocabulary_guard") { settings =>
+    TestDatabase.scratch(guard) { settings =>
       TestDatabase.opened(settings, application) { database =>
         val _ = ok(database.migrate())
         unconstrained(database)
@@ -127,7 +136,7 @@ final class ManagerVocabularyMigrationSuite extends FunSuite:
             event("tick")
           )
         )
-        val thrown = intercept[FlywayException](database.migrate())
+        val thrown = intercept[SQLException](reapplied())
         assert(messages(thrown).contains("manager_events.kind 'tick'"), messages(thrown))
         assert(messages(thrown).contains("manager_items.status 'waiting'"), messages(thrown))
         assertEquals(constraints(database), Vector.empty[String], "the refused migration added no constraint")
@@ -138,10 +147,9 @@ final class ManagerVocabularyMigrationSuite extends FunSuite:
             sql"UPDATE manager_events SET kind = 'started' WHERE kind = 'tick'"
           )
         )
-        val _ = ok(database.migrate())
+        reapplied()
         assertEquals(constraints(database), all)
-        wrote(database, Vector(sql"DELETE FROM flyway_schema_history WHERE version = '119'"))
-        val _ = ok(database.migrate())
+        reapplied()
         assertEquals(constraints(database), all, "a second application leaves the same four constraints")
       }
     }
