@@ -1,3 +1,5 @@
+import { openSession } from '../oracle/key.mjs';
+
 export function probe() {
   const recorded = window.__budgets = {
     longTasks: [], inputs: [], frames: [], recording: false,
@@ -49,8 +51,9 @@ export function framesOf(inputs, frames, longTasks) {
   };
 }
 
-export async function newBudgetPage(browser, origin, viewport = { width: 1440, height: 900 }) {
+export async function newBudgetPage(browser, origin, key, viewport = { width: 1440, height: 900 }) {
   const context = await browser.newContext({ viewport });
+  await openSession(context, origin, key);
   const page = await context.newPage();
   await page.addInitScript(probe);
   const blocked = [];

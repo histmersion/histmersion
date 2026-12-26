@@ -5,6 +5,7 @@ import { compare, normalised, normalisedAnswer, parse, render } from './oracle/a
 import { itemised, needsOnly, redacted, redactions } from './oracle/capture.mjs';
 import { fixtureAnswers, fixtureItemsFile, plan, readAnswer, readIndex, readScenarios, readSlices, repository, verdictOf } from './oracle/frozen.mjs';
 import { databaseOf, jdbcUrlOf, refusedName, scratchConfig } from './oracle/server.mjs';
+import { keyed, ownerKeyOf } from './oracle/key.mjs';
 
 const index = readIndex(fixtureAnswers);
 const answers = index.map(entry => [entry, readAnswer(fixtureAnswers, entry)]);
@@ -129,4 +130,12 @@ test('the harness writes only to a *_test database, and the jdbc URL round-trips
 test('the server\'s settings put every path it writes under the scratch directory', () => {
   const config = scratchConfig('/tmp/scratch-y');
   for (const line of config.split('\n').filter(line => line.includes('"'))) assert.match(line, /"\/tmp\/scratch-y\//);
+});
+
+test('the owner key is the first non-blank line of its file, and it is sent as a bearer token', () => {
+  assert.equal(ownerKeyOf('\n  abc123  \nsecond\n'), 'abc123');
+  assert.equal(ownerKeyOf('only'), 'only');
+  assert.throws(() => ownerKeyOf(' \n\n'), /no key/);
+  assert.deepEqual(keyed('abc123'), { authorization: 'Bearer abc123' });
+  assert.deepEqual(keyed(undefined), {});
 });

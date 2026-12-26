@@ -6,9 +6,12 @@ import { cpuThrottle, measured, newBudgetPage } from './budgets/paths.mjs';
 import { readSlices } from './oracle/frozen.mjs';
 
 const serverUrl = process.env.HISTMERSION_BUDGETS_SERVER_URL;
+const key = process.env.HISTMERSION_TOKEN;
 const report = !!process.env.HISTMERSION_PERF_REPORT;
-const unavailable = serverUrl ? null
-  : 'HISTMERSION_BUDGETS_SERVER_URL is unset: the budgets are measured locally, at live density on a restored *_test copy, every layer on';
+const unavailable = !serverUrl
+  ? 'HISTMERSION_BUDGETS_SERVER_URL is unset: the budgets are measured locally, at live density on a restored *_test copy, every layer on'
+  : !key ? 'HISTMERSION_BUDGETS_SERVER_URL needs HISTMERSION_TOKEN, the owner key that server wrote to owner.key'
+  : null;
 const { built } = readSlices();
 
 let browser;
@@ -25,7 +28,7 @@ for (const suite of suites) {
   const skip = unavailable ?? (measurable.length === 0 ? `notYet: ${[...new Set(waiting.map(([, slice]) => slice))].join(', ')} not built on next` : false);
   test(suite.name, { skip, timeout: 15 * 60 * 1000 }, async () => {
     for (const [figure, slice] of waiting) console.log(`# notYet ${figure}: ${slice} is not built on next`);
-    const session = await newBudgetPage(browser, new URL(serverUrl).origin);
+    const session = await newBudgetPage(browser, new URL(serverUrl).origin, key);
     try {
       const problems = [];
       for (const [figure] of measurable) {

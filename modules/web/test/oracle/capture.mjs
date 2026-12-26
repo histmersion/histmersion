@@ -1,6 +1,7 @@
 import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { render } from './answer.mjs';
+import { openSession } from './key.mjs';
 
 export const viewports = [
   { name: 'phone', width: 390, height: 844 },
@@ -64,7 +65,7 @@ async function runStep(page, serverUrl, step) {
   else throw new Error(`unknown step ${JSON.stringify(step)}`);
 }
 
-async function captureViewport(browser, serverUrl, scenario, viewport) {
+async function captureViewport(browser, serverUrl, key, scenario, viewport) {
   const origin = new URL(serverUrl).origin;
   const context = await browser.newContext({
     viewport: { width: viewport.width, height: viewport.height },
@@ -77,6 +78,7 @@ async function captureViewport(browser, serverUrl, scenario, viewport) {
   const outside = new Set();
   const errors = [];
   try {
+    await openSession(context, serverUrl, key);
     if (!scenario.setup) await context.addInitScript(() => { try { sessionStorage.setItem('histmersion.setupLeft', '1'); } catch { } });
     await context.route('**/*', async route => {
       const url = new URL(route.request().url());
@@ -124,9 +126,9 @@ async function captureViewport(browser, serverUrl, scenario, viewport) {
   }
 }
 
-export async function capture(browser, serverUrl, scenario, pairs) {
+export async function capture(browser, serverUrl, key, scenario, pairs) {
   const captured = [];
-  for (const viewport of viewports) captured.push(await captureViewport(browser, serverUrl, scenario, viewport));
+  for (const viewport of viewports) captured.push(await captureViewport(browser, serverUrl, key, scenario, viewport));
   const text = render({ scenario: `${scenario.area}/${scenario.name}`, slice: scenario.slice, viewports: captured });
   return redacted(text, pairs);
 }

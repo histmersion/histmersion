@@ -327,8 +327,10 @@ building a `Place.Detail` in a test needs every field (open).
   refuses any name but `*_test`. It starts next's server on the JVM on port 0 (`oracle/server.mjs`: the class path
   `scripts/dev/m10/classpath.mjs` resolves from sbt's `show server/Runtime/fullClasspath`, every path it writes in a
   scratch directory, `HOME` included, runtime and agents off).
-- **Seed.** It seeds S0's fixture through next's operations by running S0's own `seed-fixture.mjs` unchanged. Next takes
-  all six of its writes and gives the same item ids.
+- **Seed.** It seeds S0's fixture through next's operations by running S0's own `seed-fixture.mjs`, which sends the owner
+  key the server wrote to `owner.key` beside its scratch config as `HISTMERSION_TOKEN` (ADR 0102: no network is the
+  owner). Next takes all six of its writes and gives the same item ids. Every captured browser context opens a session
+  with the same key (`POST /session`, `oracle/key.mjs`) before its first step, as the key gate would.
 - **Walk.** It walks the frozen index in its order, so the seen marks fall as they did on master. A scenario whose slice
   `modules/web/test/oracle/slices.json` doesn't list as built is `notYet`. So is a built slice's scenario listed there as
   pending, with its reason.
@@ -338,7 +340,8 @@ building a `Place.Detail` in a test needs every field (open).
   times, byte and file counts, a transient "measuring…" and the database name. Screenshots are not a gate. A difference
   fails the suite, naming the viewport, the step, the part, and the lines only on one side.
 - **Other modes.** `HISTMERSION_REPLAY_SERVER_URL` with `HISTMERSION_REPLAY_ANSWERS`/`HISTMERSION_REPLAY_ITEMS` replays
-  against a running server instead: the live set, locally (S12). `HISTMERSION_REPLAY_OUT` keeps next's answers.
+  against a running server instead, given its owner key as `HISTMERSION_TOKEN`: the live set, locally (S12).
+  `HISTMERSION_REPLAY_OUT` keeps next's answers.
   `HISTMERSION_REPLAY_ALL=1` captures the `notYet` scenarios too, so a slice can see where it stands.
 - **When it runs.** With no cluster or class path it skips and says why.
 
@@ -374,7 +377,8 @@ quiet, no page error, no request outside the origin) in 4 min 40 s.
 - **When a slice lands.** A built slice's figure without a measuring path fails the suite, so the slice that lands a
   surface adds its path.
 - **Where it runs.** Locally only, against `HISTMERSION_BUDGETS_SERVER_URL` (a server on a restored `*_test` copy at live
-  density). In CI it skips and says why.
+  density), with that server's owner key as `HISTMERSION_TOKEN`; each page opens a session with it. In CI it skips and
+  says why.
 - **Results.** Next's figures are in §4.
 
 ## 8. S4: points, legend, media and graph (branch `m10-s4`)

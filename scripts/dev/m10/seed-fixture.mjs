@@ -2,16 +2,17 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const serverUrl = process.env.HISTMERSION_SERVER_URL;
+const key = process.env.HISTMERSION_TOKEN;
 const itemsFile = process.argv[2];
 if (!serverUrl || !itemsFile) {
-  console.error('usage: HISTMERSION_SERVER_URL=<a master server on a fresh *_test database> node seed-fixture.mjs <items file to write>');
+  console.error('usage: HISTMERSION_SERVER_URL=<a server on a fresh *_test database> [HISTMERSION_TOKEN=<its owner key>] node seed-fixture.mjs <items file to write>');
   process.exit(2);
 }
 
 async function call(method, path, body) {
   const response = await fetch(new URL(path, serverUrl), {
     method,
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await response.text();

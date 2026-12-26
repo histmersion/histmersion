@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ownerKeyBeside } from './key.mjs';
 
 export const basemapFixture = fileURLToPath(new URL('../fixtures/basemap', import.meta.url));
 
@@ -114,5 +115,12 @@ export async function startNext({ classpath, database, startupMs = 300000, log =
     process.removeListener('exit', orphaned);
     rmSync(scratch, { recursive: true, force: true });
   };
-  return { url: `http://127.0.0.1:${port}`, scratch, output, stop };
+  let key;
+  try {
+    key = ownerKeyBeside(config);
+  } catch (error) {
+    await stop();
+    throw error;
+  }
+  return { url: `http://127.0.0.1:${port}`, scratch, output, stop, key };
 }
