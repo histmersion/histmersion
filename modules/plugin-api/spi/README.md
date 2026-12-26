@@ -106,3 +106,9 @@ a host one of the plugin's URL settings names, read at each call. A 401, 402 and
 (`cf-mitigated: challenge`) are `Refused` with the reason of a `Plugin.Failure.Denial`; `Denial.of` reads it back and
 `SourceFetcher.Refusal.of` maps credentials or payment asked for to `NoEntitlement`, the rest to `BotChallenge`.
 `SourceFetcher.Work.format` is the kind of copy asked for, when one is. Generation 23's record remains unchanged.
+
+Generation 25 adds `AiFailure.Charged(failure, spent)`: a provider whose call failed although the upstream billed it
+(a 2xx answer it cannot read as a turn but whose usage it can) reports the usage beside the failure. The host turns
+it into the failure's own problem followed by `ModelClient.Charged`, so the admission reservation settles the tokens
+actually spent instead of releasing them. The HTTP providers (`ai-anthropic`, `ai-openai`, `ai-local`) report it.
+It is a data value only and obtains no authority. Generation 24's record remains unchanged.
