@@ -23,6 +23,7 @@ import operations.registry.{Caller, RequestedCreator}
 import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 
 import scala.caps.SharedCapability
 
@@ -288,7 +289,7 @@ object WritingControllers:
       cleared(edit.flatMap(_.venue), Patch.Field.Venue),
       cleared(edit.flatMap(_.doi), Patch.Field.Doi),
       cleared(edit.flatMap(_.provenance), Patch.Field.Provenance),
-      cleared(edit.flatMap(_.calibreId), Patch.Field.Calibre)
+      cleared(edit.flatMap(_.calibreId), Patch.Field.CalibreId)
     ).flatten
     for
       title <- required(edit.flatMap(_.title), LibraryControllers.Problem.Required.Title)
@@ -316,7 +317,7 @@ object WritingControllers:
         status = kept.map(status),
         provenance = edit.flatMap(_.provenance).flatten.map(Source.Provenance.lift.carried(_)),
         calibre = edit.flatMap(_.calibreId).flatten.map(Source.CalibreId.lift.carried(_)),
-        clear = (edit.flatMap(_.clear).getOrElse(Vector.empty).map(field) ++ nulled).toSet
+        clear = (edit.flatMap(_.clear).getOrElse(Vector.empty).transformInto[Vector[Patch.Field]] ++ nulled).toSet
       ),
       summary = asked.summary.map(Source.Summary.lift.carried(_)),
       body = asked.body.map(Body.Text.lift.carried(_)),
@@ -406,13 +407,6 @@ object WritingControllers:
   private def cleared[W](asked: Option[Option[W]], field: Patch.Field): Option[Patch.Field] = asked match
     case Some(None) => Some(field)
     case _          => None
-
-  private def field(wire: WireSource.Patch.Field): Patch.Field = wire match
-    case WireSource.Patch.Field.Year       => Patch.Field.Year
-    case WireSource.Patch.Field.Venue      => Patch.Field.Venue
-    case WireSource.Patch.Field.Doi        => Patch.Field.Doi
-    case WireSource.Patch.Field.Provenance => Patch.Field.Provenance
-    case WireSource.Patch.Field.CalibreId  => Patch.Field.Calibre
 
   private def status(wire: WireSource.Status): Source.Status = wire match
     case WireSource.Status.Foundational => Source.Status.Foundational
