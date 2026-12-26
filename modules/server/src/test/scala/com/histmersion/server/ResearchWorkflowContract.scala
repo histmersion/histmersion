@@ -227,7 +227,8 @@ object ResearchWorkflowContract extends Assertions:
       ledgers: LedgerService,
       goals: GoalService,
       goalRecords: GoalRecordService,
-      managers: ManagerService
+      managers: ManagerService,
+      master: MasterWaitingRuns
   )
 
   private object Text extends Newtype[String, Pure]:

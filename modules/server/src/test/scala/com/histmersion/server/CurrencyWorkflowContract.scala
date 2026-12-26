@@ -370,6 +370,38 @@ abstract class CurrencyWorkflowContract extends FunSuite:
   test("a master goal plan paused after propose verifies, waits for approval and applies without a model call"):
     withWorld(world => GoalWorkflowReplay.verify(world, RunJobs.Dry.No, GoalWorkflowReplay.Start.MasterPaused))
 
+  test("L1: a goal plan waiting on master's open approval, approved on next, applies once without a model call"):
+    withWorld(world => GoalWorkflowReplay.resumeWaitingByMaster(world, MasterWaitingRuns.Stop.Open))
+
+  test("L1: a goal plan waiting on master's open approval, rejected on next, closes without creating anything"):
+    withWorld(world =>
+      GoalWorkflowReplay.resumeWaitingByMaster(world, MasterWaitingRuns.Stop.Open, ApprovalService.Decision.Reject)
+    )
+
+  test("L1: a goal plan master approved while its run still waited applies on next with master's note"):
+    withWorld(world =>
+      GoalWorkflowReplay.resumeWaitingByMaster(
+        world,
+        MasterWaitingRuns.Stop.Decided(ApprovalService.Decision.Approve, ApprovalService.Note("good plan"))
+      )
+    )
+
+  test("L1: a goal plan master approved and re-queued applies on next once"):
+    withWorld(world =>
+      GoalWorkflowReplay.resumeWaitingByMaster(
+        world,
+        MasterWaitingRuns.Stop.Woken(ApprovalService.Decision.Approve, ApprovalService.Note("go"))
+      )
+    )
+
+  test("L1: a goal plan master rejected and re-queued closes on next without creating anything"):
+    withWorld(world =>
+      GoalWorkflowReplay.resumeWaitingByMaster(
+        world,
+        MasterWaitingRuns.Stop.Woken(ApprovalService.Decision.Reject, ApprovalService.Note("not now"))
+      )
+    )
+
   test("auto enrichment serializes competing imports, preserves authority and reports a refused preflight"):
     withWorld(AutoEnrichmentReplay.verify)
 
@@ -596,7 +628,8 @@ object CurrencyWorkflowContract:
       approvals: ApprovalService,
       transaction: SharedTransactor & Savepoints,
       clock: LeaseServiceContract.Moving,
-      placements: FindingPlacements
+      placements: FindingPlacements,
+      master: MasterWaitingRuns
   )
 
   def citationSite(sources: SourceService): CitationService.Site =
