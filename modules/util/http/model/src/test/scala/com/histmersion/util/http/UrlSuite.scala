@@ -1,4 +1,5 @@
-package com.histmersion.util.http
+package com.histmersion
+package util.http
 
 import munit.FunSuite
 

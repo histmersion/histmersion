@@ -1,6 +1,8 @@
-package com.histmersion.cli
+package com.histmersion
+package cli
 
-import com.histmersion.util.storage.{Content, Files, Key, Location}
+import util.storage.{Content, Files, Key, Location}
+
 import munit.FunSuite
 
 final class UserSettingsSuite extends FunSuite:

@@ -1,9 +1,11 @@
-package com.histmersion.web.shell
+package com.histmersion
+package web.shell
 
-import com.histmersion.api.kernel.problem.{Error, Outcome, Problem}
-import com.histmersion.api.settings.instance.Session
-import com.histmersion.util.nonempty.NonEmptyVector
-import com.histmersion.web.kernel.request.{Fetcher, Loaded}
+import api.kernel.problem.{Error, Outcome, Problem}
+import api.settings.instance.Session
+import util.nonempty.NonEmptyVector
+import web.kernel.request.{Fetcher, Loaded}
+
 import munit.FunSuite
 
 final class KeyGateSuite extends FunSuite:
