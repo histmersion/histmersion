@@ -1,7 +1,9 @@
 package com.histmersion
 package web.windows
 
+import api.automation.agents.RunInfo
 import api.automation.goals.Goal
+import api.automation.managers.ManagerInfo
 import api.library.Citekey
 import api.library.sources.Source.Title
 import api.research.articles.Slug
@@ -29,8 +31,12 @@ enum WindowKey derives CanEqual:
   case GoalPage(slug: Goal.Slug)
   case Merge
   case Managers
+  case Run(id: RunInfo.Id)
+  case Manager(id: ManagerInfo.Id)
 
   def wire: String = this match
+    case Run(id)             => s"run:${WindowKey.written(id)}"
+    case Manager(id)         => s"manager:${WindowKey.written(id)}"
     case Source(citekey)     => s"source:${WindowKey.written(citekey)}"
     case Article(slug)       => s"article:${WindowKey.written(slug)}"
     case Graph(citekey)      => s"graph:${WindowKey.written(citekey)}"
@@ -69,6 +75,8 @@ enum WindowKey derives CanEqual:
     case GoalPage(_)   => "Goal"
     case Merge         => "Merge another collection"
     case Managers      => "Agent managers"
+    case Run(_)        => "Agent run"
+    case Manager(_)    => "Agent manager"
 
 object WindowKey:
   type Caption = Caption.T
@@ -103,4 +111,6 @@ object WindowKey:
       case Vector("goals")           => Some(Goals)
       case Vector("merge")           => Some(Merge)
       case Vector("managers")        => Some(Managers)
+      case Vector("run", id)         => subject[RunInfo.Id](id).map(Run(_))
+      case Vector("manager", id)     => subject[ManagerInfo.Id](id).map(Manager(_))
       case _                         => None

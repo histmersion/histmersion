@@ -2,6 +2,7 @@ package com.histmersion
 package web.windows
 
 import api.automation.goals.Goal
+import api.automation.managers.ManagerInfo
 import api.library.Citekey
 import api.research.articles.Slug
 import kernel.boundary.dom.DomValue
@@ -78,9 +79,10 @@ final class WindowKeySuite extends FunSuite:
     assertEquals(WindowKey.GoalPage(Goal.Slug("aegean")).wire, "goal:aegean")
 
   test("an unknown entry or a window without its subject opens nothing"):
-    Vector("", "source:", "goal", "nothing", "run:12", "manager:x", "jobs:1").foreach(raw =>
+    Vector("", "source:", "goal", "nothing", "run:12", "run:", "manager:", "jobs:1").foreach(raw =>
       assertEquals(WindowKey.parse(raw), None, raw)
     )
+    assertEquals(WindowKey.parse("manager:review"), Some(WindowKey.Manager(ManagerInfo.Id("review"))))
     assertEquals(WindowKey.parse("  about "), Some(WindowKey.About))
 
   test("every window has a sentence-case title"):

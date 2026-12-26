@@ -2,6 +2,7 @@ package com.histmersion
 package web.windows
 
 import web.activity.LogSelection
+import web.automation.RunSelection
 import web.explore.{Filter, MapPrefs, PointLayers}
 import web.explore.results.Sidebar
 import web.kernel.route.Hashed
@@ -20,8 +21,11 @@ final case class UiState(
     layers: PointLayers = PointLayers.defaults,
     lists: ListState = ListState.none,
     log: LogSelection = LogSelection.none,
-    sheet: Sheet = Sheet.Peek
+    sheet: Sheet = Sheet.Peek,
+    runs: RunSelection = RunSelection.none
 ) derives CanEqual:
+  def selectingRuns(selection: RunSelection): UiState = this.modify(_.runs).setTo(selection)
+
   def sheeted(change: Sheet => Sheet): UiState = this.modify(_.sheet).using(change)
 
   def showing(keys: Vector[WindowKey]): UiState = this.modify(_.open).setTo(keys.distinct)
@@ -49,6 +53,7 @@ object UiState:
         summon[Hashed[LibraryPage.State]].entries(state.library) ++
         summon[Hashed[ListState]].entries(state.lists) ++
         summon[Hashed[LogSelection]].entries(state.log) ++
+        summon[Hashed[RunSelection]].entries(state.runs) ++
         Option.when(state.tab != Sidebar.Tab.Sources)(Hashed.Entry(key = "tab", text = state.tab.key)).toVector ++
         Option.when(state.sheet != Sheet.Peek)(Hashed.Entry(key = "sheet", text = state.sheet.key)).toVector ++
         state.open.distinct.map(key => Hashed.Entry(key = "open", text = key.wire)) ++
@@ -69,5 +74,6 @@ object UiState:
         lists = summon[Hashed[ListState]].state(entries),
         log = summon[Hashed[LogSelection]].state(entries),
         sheet =
-          entries.filter(_.key == "sheet").flatMap(entry => Sheet.keyed(entry.text)).lastOption.getOrElse(Sheet.Peek)
+          entries.filter(_.key == "sheet").flatMap(entry => Sheet.keyed(entry.text)).lastOption.getOrElse(Sheet.Peek),
+        runs = summon[Hashed[RunSelection]].state(entries)
       )

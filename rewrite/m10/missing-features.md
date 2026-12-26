@@ -12,22 +12,22 @@ An item is one PR-sized piece: its view, its hash entries (if any), its laws or 
 
 | # | item | slice | needs | note |
 |---|---|---|---|---|
-| 1 | Research › Overview: pipelines and managers, the Research tab's entry page | S10 | M9 S7 (runs), S11 (managers) | today "not built yet" |
-| 2 | Research › State: who acts next, why | S10 | M9 S12 | |
-| 3 | Research › Decisions: approvals and the digest, decide in place | S10 | M9 S8 | |
-| 4 | Research › Models: chains, allowances, quotas | S10 | M9 S6 | |
-| 5 | Activity › Running now | S9 | M9 S2 (jobs list), S7 (runs) | |
-| 6 | Activity › Agent work | S9 | M9 S7 | |
-| 7 | Activity › Your actions | S9 | M9 S7 | filter of the runs and jobs by caller |
-| 8 | Activity › Every agent run | S9 | M9 S7 | with master's run hash filters (`runs`, `runPipeline`, …) |
-| 9 | Activity › Background jobs and Every background job; the `jobs` window's content | S9 | M9 S2 | with the job hash filters (`jobs`, `jobKind`, …) |
-| 10 | `/run/{id}` page | S9 | M9 S7 | a new `Route` case |
-| 11 | `/manager/{id}` page | S9 | M9 S11 | a new `Route` case |
-| 12 | Windows `runs`, `run:{id}`, `models`, `approvals`, `managers`, `manager:{id}` (`run:`/`manager:` are new `WindowKey` cases) | S10 | M9 S6, S7, S8, S11 | today "This window is not built yet." |
-| 13 | Goal schedules on the goal page | S8 | M9 S11 | |
-| 14 | Counters and seen marks per board | S9 | M9 S2 (counters), M2 (`POST /api/ui/seen/{board}`) | |
-| 15 | Agents pill (working/paused) in the top bar, opening Activity | S9 | M9 S7 | uses 14's counters |
-| 16 | Decisions pill with its count, opening Research › Decisions | S10 | M9 S8 | uses 14's counters |
+| 1 | Research › Overview: pipelines and managers, the Research tab's entry page | S10 | M9 S7 (runs), S11 (managers) | **done** (`m10-s10`, `web.automation.OverviewView`: the scheduler's line linking to State; the agents card with Working / Finish / Paused (`AutopilotOperations.SetMode`, `research.write`) and the plans' weekly limit left (`ModelOperations.Quota`, only with `settings.read`); the three oldest open decisions with their reason, run and evidence links before Accept/Reject; the root goals with a progress meter from their managers' done items; the managers in detail); the Activity card links to Running and Agent work, since next has no merged feed (Partial: Everything feed) |
+| 2 | Research › State: who acts next, why | S10 | M9 S12 | **done** (`SchedulerView` over `SchedulerOperations` ShowScheduler, ShowFocus, ShowStalls: places in use, strategy, started and waiting work with each one's reason, wait and manager link, work types, goals in focus, stalled goals with how to unblock them; polls on `countersPollSeconds`); master's per-item open-work list with history (`ResearchApi.state`) has no M9 operation, the scheduler's view replaces it (a migration §6 difference to record) |
+| 3 | Research › Decisions: approvals and the digest, decide in place | S10 | M9 S8 | **done** (`DecisionsView`: the digest's count and kinds, Accept all / Reject all per kind behind a confirmation (`DecideAll`); state buttons and a kind menu over `ListApprovals`, paged; Accept/Reject per row with the refusal shown; the `approvals` window shows the same view); a decision's note field not yet |
+| 4 | Research › Models: chains, allowances, quotas | S10 | M9 S6 | **done** (`ModelsView`: each role's chain with every model's standing, why and when it frees; save a chain typed `a > b`, go back to the configured one; allowances listed, set and removed; the plans' pools with a meter per window); `Doctor`, `Probe`, `Refresh`, `SetPool` and `SetFallthrough` controls not yet |
+| 5 | Activity › Running now | S9 | M9 S2 (jobs list), S7 (runs) | partly (`m10-s10`: the queued, running and waiting runs, with their controls); the background jobs half waits for the jobs list (`GET /api/jobs`, PR #740 on `followups-a`, not on the M9 stack) |
+| 6 | Activity › Agent work | S9 | M9 S7 | **done** over the runs, newest first; master's merged entries (worklog lines, decisions) wait for a merged feed |
+| 7 | Activity › Your actions | S9 | M9 S7 | partly (`m10-s10`: the runs whose origin is `person`); the person's decisions and jobs wait for a merged feed |
+| 8 | Activity › Every agent run | S9 | M9 S7 | **done** (`RunsView`: state buttons with the server's counts and a pipeline menu from its facets, kept in the hash as `runStatus` and `runPipeline`; paged with Show older; Pause/Resume/Cancel with `research.write`; polls on `jobPollMs`; the `runs` window shows it); master's manager, model, provider, time and text filters not yet |
+| 9 | Activity › Background jobs and Every background job; the `jobs` window's content | S9 | M9 S2 | notYet: no jobs list on this base (`JobsOperations` has Show/Pause/Resume/Cancel only; `Page` arrives with PR #740) |
+| 10 | `/run/{id}` page | S9 | M9 S7 | **done** (`RunPage`: facts, goal, manager and parent-run links, progress, error, warnings, result, controls, steps with their traces as text; polls while live; the server serves the shell at `/run/{id}`); job-to-run redirection not yet |
+| 11 | `/manager/{id}` page | S9 | M9 S11 | **done** (`ManagerPage`: facts and settings, Pause/Resume and Stop behind a confirmation, work in flight with run links, items by state with More, live hints with add and retire, events; polls while work is in flight; the server serves the shell at `/manager/{id}`); settings editing, item actions (hold, release, priority) and enqueue not yet |
+| 12 | Windows `runs`, `run:{id}`, `models`, `approvals`, `managers`, `manager:{id}` (`run:`/`manager:` are new `WindowKey` cases) | S10 | M9 S6, S7, S8, S11 | **done** (`m10-s10`: `WindowKey.Run`/`WindowKey.Manager`, wire `run:<uuid>` and `manager:<id>` with the id's colons kept) |
+| 13 | Goal schedules on the goal page | S8 | M9 S11 | **done** (`GoalSchedules` over `ManagerOperations` ListSchedules, SetSchedule, RemoveSchedule: sweep, cron in UTC, on/off, run cap, next and last run) |
+| 14 | Counters and seen marks per board | S9 | M9 S2 (counters), M2 (`POST /api/ui/seen/{board}`) | notYet: neither a UI counters operation nor the seen mark is on this base; the pills (15, 16) poll their own reads on `countersPollSeconds` meanwhile |
+| 15 | Agents pill (working/paused) in the top bar, opening Activity | S9 | M9 S7 | **done** (`TopPills`: the autopilot's mode and the moving runs' count, opening Activity › Running) |
+| 16 | Decisions pill with its count, opening Research › Decisions | S10 | M9 S8 | **done** (`TopPills`: the digest's total, marked when anything waits) |
 | 17 | Global top-bar search (`#f-q`), Enter jumps to Library | S12 | | **done** (`m10-app-wide`: `TopSearch` over `SearchDraft`; Enter searches at once and opens Library › Sources from a page without results; hidden at phone and tablet widths, where each page has its search; `shell.test.mjs`) |
 | 18 | `/` focuses the search | S12 | | **done** (`m10-app-wide`, with 17; not from inside a field) |
 | 19 | Theme toggle light/dark/system | S12 | | **done** (`m10-app-wide`: a personal setting on the server, `histmersion.ui.theme`, like the text width, since the page keeps nothing in the browser (G106); the button points the stylesheet's `prefers-color-scheme: dark` token blocks at the system, always or never, so a theme is still only the block that redefines the tokens; the reading pages apply it too) |

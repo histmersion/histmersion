@@ -175,7 +175,7 @@ export const servePoints = async (linked, { permissions = [], answers: extra = {
         response.end(Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64"));
         return;
       }
-      if (url.pathname === "/" || /^\/(explore|library|research|settings|place|event)(\/|$)/.test(url.pathname)) {
+      if (url.pathname === "/" || /^\/(explore|library|research|settings|place|event|run|manager)(\/|$)/.test(url.pathname)) {
         response.writeHead(200, { "content-type": "text/html" });
         response.end((await readFile(join(resources, "index.html"), "utf8")).replaceAll("{{session}}", "").replaceAll("{{build}}", "s4-fixture"));
         return;
