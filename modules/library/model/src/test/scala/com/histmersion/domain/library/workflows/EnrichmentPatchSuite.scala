@@ -4,7 +4,7 @@ package domain.library.workflows
 import domain.kernel.time.{Period, Year}
 import domain.library.Citekey
 import domain.library.findings.Finding
-import domain.library.sources.{Body, Source}
+import domain.library.sources.{Body, Patch, Source}
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
@@ -81,7 +81,7 @@ final class EnrichmentPatchSuite extends FunSuite:
     assertEquals(plan.patch.metadata.status, None)
     assertEquals(plan.patch.summary, None)
     assertEquals(plan.patch.notes, None)
-    assertEquals(plan.patch.period, None)
+    assertEquals(plan.patch.period, Patch.Edit.Kept)
     assertEquals(plan.patch.findings, None)
     assertEquals(
       plan.checkpoint.statusProposal,
