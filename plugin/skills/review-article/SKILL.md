@@ -10,8 +10,7 @@ allowed-tools: Bash(histmersion:*), mcp__histmersion__*, Agent, Read, Write
 `/review-article --all`
 
 The writer's self-check is what the writer believes. This skill is what a reader finds. An article
-compiled from Histmersion is **not done** until this review returns no MAJOR finding (the `article-gate`
-hook reminds you after every `article put/patch`). The three reviewers are chosen to disagree:
+compiled from Histmersion is **not done** until this review returns no MAJOR finding. The three reviewers are chosen to disagree:
 
 | agent | pulls toward | has access to |
 |---|---|---|
@@ -27,15 +26,16 @@ gets explained. An article passes only when both are satisfied.
 
 When the server runs embedded agents (`histmersion agent models` says **enabled** and the reviewer,
 cold-reader, skeptic and fixer roles are ready), one call does steps 1–5 there, checkpointed and
-budgeted, with the same four agent prompts: `histmersion agent run review-article <slug> --fix --follow`
-(or the MCP tool `start_run` with `pipeline: "review-article"`, `fix: true`). Report its verdict from
-`histmersion agent show <id>`; statuses and edges its skeptic proposes wait in `histmersion agent
-approvals`. Otherwise — agents off, a role not configured — run the panel yourself, below.
+budgeted, with the same four agent prompts: `histmersion agent run review-article --target <slug> --fix`
+(it follows the run until it ends; `--no-wait` returns at once), or the MCP tool
+`start_run {body:{pipeline:"review-article", target:"<slug>", fix:true}}`. Report its verdict from
+`histmersion agent show <id>` (`run_status {body:{id:"<id>"}}`); statuses and edges its skeptic proposes wait in
+`histmersion agent approvals`. Otherwise — agents off, a role not configured — run the panel yourself, below.
 
 ## 1. Export the article and run the mechanical checks
 
 ```bash
-histmersion article get <slug>                                     # confirm it exists (updated_at: query the articles table)
+histmersion article get <slug>                                     # confirm it exists (updatedAt: add --json)
 histmersion article export $SCRATCH/review                         # writes $SCRATCH/review/<kind>/<slug>.md
 histmersion lint --rule article-filler --rule article-uncited-paragraph | grep "\*\*<slug>\*\*"
 histmersion query "select slug from articles where slug='<slug>' and position('\\[\\[' in body)>0"   # escaped links → MAJOR
@@ -59,7 +59,7 @@ when its edge is recorded and the article states the criticised claim unqualifie
 status label on the criticised work in that clause); otherwise minor. Pairs on a work the article
 does not cite owe nothing. Before the fixer, run `histmersion lint --rule article-critique-pairing`:
 a paragraph that names the author of the work it answers but cites only the critic is fixed with
-`--fix` (the missing citekey appended), not by hand.
+`histmersion lint fix --rule article-critique-pairing` (the missing citekey appended), not by hand.
 
 ## 2. Run the panel — three agents, in parallel, in one message
 
@@ -88,7 +88,7 @@ scratchpad (it lives in `/private/tmp`, which macOS clears; a whole round of rev
 on 2026-10-02):
 
 ```bash
-histmersion agent-state set "review/<slug>/round<N>" "$(cat merged.json)"   # verdict + findings + db_issues
+histmersion agent-state set "review/<slug>/round<N>" --value "$(cat merged.json)"   # verdict + findings + db_issues
 histmersion agent-state get "review/<slug>/round<N>"                         # resume from here after a break
 ```
 
@@ -103,7 +103,7 @@ evidence), edits the exported file locally — the passages the findings name, n
 whole body — dry-runs the result with `histmersion article check <slug> --body-file …`, patches the
 article with `histmersion article patch <slug> --body-file … --if-updated-at …`, sets the reasons of
 the sources it leaves out with `--reason <citekey>=<why>`, fixes `db_issues` with
-`histmersion patch <citekey> …`, and returns its JSON.
+`histmersion patch <citekey> --body '…'`, and returns its JSON.
 
 Then **verify, do not re-review** (ADR 0080: a second full panel finds a
 fresh set of MAJORs every time, half of them in text the fixer wrote). Step 1 again, then spawn only
@@ -123,7 +123,7 @@ finding (a critique split from the work it answers, fixed text written back). Re
 a reviewer raises again are escalated to the user, not silently dropped.
 
 After the last round, majors that are **contained** (one sentence, and the reviewer quoted the
-record) may be applied by the orchestrator directly — verify each with your own `histmersion passages <ck> "<term>"`
+record) may be applied by the orchestrator directly — verify each with your own `histmersion passages <ck> --q "<term>"`
 (read every passage and the count of the rest; `head` on a grep hid two true matches once), patch with
 `--if-updated-at`, re-lint. Anything larger is logged, not patched. Watch the fixer's own additions:
 in practice most late-round majors were introduced by an earlier fix (a number from memory, an
@@ -132,12 +132,12 @@ attribution to the wrong paper of a pair, bookkeeping words in prose).
 ## 5. Record
 
 ```bash
-histmersion queue log add "review-article <slug>: round N → <verdict> (R:x C:y S:z), fixer applied a / rejected b"
-histmersion queue tasks add "review-article <slug>: 2 open MAJORs — R4 (…): …; S2 (…): …"   # ONE item per article, only while a MAJOR remains
+histmersion queue add log --text "review-article <slug>: round N → <verdict> (R:x C:y S:z), fixer applied a / rejected b"
+histmersion queue add tasks --text "review-article <slug>: 2 open MAJORs — R4 (…): …; S2 (…): …"   # ONE item per article, only while a MAJOR remains
 ```
 
-If the article already has an open item (`histmersion queue tasks` — one starting `review-article [[<slug>]]:` or
-`review-article <slug>:`), rewrite it (`histmersion queue edit <id> "<text>"`) instead of adding a
+If the article already has an open item (`histmersion queue list tasks` — one starting `review-article [[<slug>]]:` or
+`review-article <slug>:`), rewrite it (`histmersion queue done <id> --text "<text>"`) instead of adding a
 second; a server run finds and rewrites it the same way.
 
 Multiple slugs: run steps 1–5 per slug; the panels of different slugs may run concurrently (three

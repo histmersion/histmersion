@@ -8,19 +8,22 @@ allowed-tools: Bash(histmersion:*), mcp__histmersion__*
 
 For sources the automated pipeline cannot fetch but the user obtained by hand — bought, borrowed
 through a library or interlibrary loan, sent by the author, scanned — usually the gated monographs in
-`histmersion queue acquire`. This brings the file in.
+`histmersion acquire list`. This brings the file in.
 
 ## 1. Upload + OCR
 
-Find the file's item in the acquisition queue first (`histmersion queue acquire`) and pass its id:
+Find the file's item in the acquisition queue first (`histmersion acquire list`) and pass its id:
 the OCR job then ticks the item off when it succeeds, and leaves it open when it fails.
 
 ```bash
-histmersion ingest "/Users/me/Downloads/west2007_indoeuropean_poetry.pdf" \
+histmersion ingest file "/Users/me/Downloads/west2007_indoeuropean_poetry.pdf" \
   --citekey west2007_poetry \
   --title "Indo-European Poetry and Myth" --author "West, M. L." --year 2007 \
-  [--acquire-item <id>] [--doi 10.1093/acprof:oso/9780199280759.001.0001] [--quality] [--no-wait]
+  [--acquireItem <id>] [--doi 10.1093/acprof:oso/9780199280759.001.0001] [--quality]
 ```
+
+The command uploads the file and follows the OCR job until it ends. `histmersion reocr <citekey> [--quality]`
+runs the OCR again on the stored original.
 
 - `--citekey` is **required** for a file. Reuse an existing citekey to re-OCR: only the body and
   figures are replaced, enrichment survives.
@@ -31,25 +34,24 @@ histmersion ingest "/Users/me/Downloads/west2007_indoeuropean_poetry.pdf" \
 - KFX/MOBI cannot be read: have the user convert to EPUB/PDF in the Calibre GUI first, then use the
   **import-calibre** skill instead — it carries richer metadata.
 
-MCP equivalent: `mcp__histmersion__ingest` with `citekey` plus either `path` (a path the *server* can
-see) or `base64` + `filename` for smaller files, and `acquireItem` for the item it fulfils. It
-returns a job id immediately; poll `mcp__histmersion__job_status` (CLI: `histmersion jobs <id>`)
-until `done|failed`.
+MCP equivalent: `mcp__histmersion__ingest` (its arguments are in the tool's schema: the citekey, the file and its
+description, and `acquireItem` for the item it fulfils). It returns a job id immediately; poll
+`mcp__histmersion__job` (CLI: `histmersion jobs show <id>`) until `done|failed`.
 
 ## 2. Enrich
 
 **First check whether the server already queued it.** With embedded agents on and
 `agents.auto-enrich` on (the default once agents are on), the import job itself queues an
-`enrich-source` run for a new source: its progress line (`histmersion jobs <job id>`,
-`mcp__histmersion__job_status`) reads `enrichment queued: run <id>`. Since the process managers' phase 2 it usually reads `enrichment queued: item #<n> of the enrich manager` instead:
-the `enrich` manager runs it (`histmersion agent manager enrich items`, `mcp__histmersion__manager` `show` with id `enrich`); while that
+`enrich-source` run for a new source: its progress line (`histmersion jobs show <job id>`,
+`mcp__histmersion__job`) reads `enrichment queued: run <id>`. Since the process managers' phase 2 it usually reads `enrichment queued: item #<n> of the enrich manager` instead:
+the `enrich` manager runs it (`histmersion agent manager items enrich`, `mcp__histmersion__manager` with `id: "enrich"`); while that
 line also says `paused`, nothing runs until a person resumes the manager — enrich by hand meanwhile, or ask.
 Follow a run with
 `histmersion agent show <id>` (`mcp__histmersion__run_status`) and review what it wrote instead of enriching
 in parallel. With no such line (agents off), or `enrichment not queued: <why>` (no model can run, the
 source already had findings or notes), enrich by hand as below.
 
-Exactly as in the **ingest-paper** skill: `histmersion get <citekey> --full` to read the OCR'd text, then
+Exactly as in the **ingest-paper** skill: `histmersion get <citekey> --fullText true` to read the OCR'd text, then
 `mcp__histmersion__patch_source` for `summary / topics / regions / period / tags / findings / notes /
 metadata.status`. Books are long — capture the **thesis and load-bearing claims**, not an exhaustive
 pass. Signed years, BCE negative; findings carry lat/lon.
@@ -57,30 +59,30 @@ pass. Signed years, BCE negative; findings carry lat/lon.
 ## 3. Check the acquisition item is closed
 
 With `--acquire-item` (or `acquireItem`) the job already ticked it off as `ingested as [[citekey]]`
-— `histmersion jobs <job id>` says so on its progress line. Without it, the job ticked off any open
+— `histmersion jobs show <job id>` says so on its progress line. Without it, the job ticked off any open
 item that names the source's DOI (pass `--doi` when the source is new, so it can), and listed items
 with a similar title as `possible acquisition item #N …` — those stay open. Close the right one by
 hand:
 
 ```bash
-histmersion queue acquire            # find the item's id
-histmersion queue done <id>
+histmersion acquire list                    # find the item's id
+histmersion queue done <id> --status done
 ```
 
-(`mcp__histmersion__queue` with `action: "done"`, `id`.)
+(`mcp__histmersion__queue_patch` with `id` and `body: {status: "done"}`.)
 
 ## 4. Push the original into Calibre
 
 ```bash
-histmersion calibre push <citekey>   # Calibre GUI must be closed
+histmersion library push calibre --body '{"citekey":"<citekey>"}'   # Calibre GUI must be closed
 ```
 
-Or leave it for the **sync-calibre** skill / the `histmersion calibre gaps --quiet` hook.
+Or leave it for the **sync-calibre** skill.
 
 ## Done means
 
 `histmersion get <citekey>` shows the OCR'd body and real enrichment, the acquire item is closed, and
-`histmersion calibre gaps` no longer lists the citekey.
+`histmersion library gaps calibre` no longer lists the citekey.
 
 ## Note on provenance
 
