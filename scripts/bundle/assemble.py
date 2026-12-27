@@ -1,5 +1,6 @@
 import argparse
 import gzip
+import json
 import os
 from pathlib import Path
 import re
@@ -7,86 +8,150 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 
-from bundle_common import ROOT, checked_file, files, fresh_target, host_platform, read_json, relative, require, run, space, write_json
-from release_layout import INSTALLERS, kit_layout, maven_layout, native_platform, native_records, runtime_layout, validate
+from bundle_common import ROOT, checked_file, files, fresh_target, host_platform, read_json, require, run, sha, space, write_json
+import dependencies
+from release_layout import (INSTALLERS, ORIGINS, VARIANTS, cli_jvm_layout, kit_layout, maven_layout, native_platform,
+                            runtime_layout, server_records, tracked_seeds, validate)
 from runtimes import converter_notices
+
+
+EMPTY_SET = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+LAUNCHER_SCRIPTS = ("relink", "server-jvm", "signing", "toolchain")
+
+
+def head():
+    return run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
+
+
+def clean_tree():
+    status = run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True).stdout
+    require(not status.strip(), "the checkout has uncommitted or untracked files; a release is built from a commit")
 
 
 def input_inventory(inputs):
     return {name: info for name, info in files(inputs).items() if name != "release-inputs.json"}
 
 
-def record_inputs(inputs, source_run, artifacts):
-    require(os.environ.get("GITHUB_ACTIONS") == "true", "artifact handoff is recorded only in CI")
-    commit = run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    source = read_json(source_run)
-    require(source.get("head_sha") == commit and source.get("conclusion") == "success", "source CI run is not green on this head")
-    platform = host_platform()
-    expected = {f"m11-native-{platform}", f"m11-release-support-{platform}"}
-    selected = [item for item in read_json(artifacts)["artifacts"] if item["name"] in expected]
-    require(len(selected) == 2 and {item["name"] for item in selected} == expected, "missing or duplicate CI artifacts")
-    for item in selected:
-        require(not item.get("expired") and re.fullmatch(r"sha256:[0-9a-f]{64}", item.get("digest", "")),
-                "CI artifact is expired or has no digest")
-        require(item.get("workflow_run", {}).get("head_sha") == commit
-                and item["workflow_run"].get("id") == source.get("id"), "artifact belongs to a different source run")
-    write_json(inputs / "release-inputs.json", {"schema": 1, "commit": commit, "platform": platform,
-               "runUrl": source["html_url"], "artifacts": [
-                   {key: item[key] for key in ("id", "name", "digest")} for item in sorted(selected, key=lambda x: x["name"])],
-               "files": input_inventory(inputs)})
+def origin_allowed(origin, native):
+    require(origin in ORIGINS, f"unknown origin: {origin}")
+    if origin == "owner-mac":
+        require(os.environ.get("HISTMERSION_NATIVE_HOST") == "owner-mac",
+                "origin owner-mac needs HISTMERSION_NATIVE_HOST=owner-mac (ADR 0123)")
+        return
+    require(not native, f"origin {origin} builds no native image (ADR 0117); its releases are JVM releases")
+    if origin == "ci":
+        require(os.environ.get("GITHUB_ACTIONS") == "true", "origin ci is recorded only in CI")
 
 
-def unpack_inputs(downloads, destination):
-    out = fresh_target(destination)
+def native_images(native, commit, platform):
+    for name in ("histmersion", "histmersion-server"):
+        binary = checked_file(native, name, True)
+        require(native_platform(binary) == platform, f"native image source/target platform mismatch: {name}")
+        evidence = read_json(checked_file(native, name + ".evidence.json"))
+        require(evidence.get("head") == commit and evidence.get("sha256") == sha(binary),
+                f"{name} was not built and self-checked from this commit (native.py build writes its evidence)")
+
+
+def cli_jvm(command, destination):
+    arguments = command.read_text(encoding="utf-8").splitlines()
+    require(arguments.count("-cp") == 1, "the CLI command names no single class path")
+    main = arguments[-1]
+    require(re.fullmatch(r"com\.histmersion\.[\w$.]+", main), "the CLI command names no Histmersion main class")
+    destination.mkdir(parents=True)
+    names = []
+    for index, jar in enumerate(arguments[arguments.index("-cp") + 1].split(os.pathsep), 1):
+        source = Path(jar)
+        require(source.is_file() and source.suffix == ".jar", f"the CLI class path names a missing jar: {source.name}")
+        name = f"{index:03d}-{source.name}"
+        (destination / "lib").mkdir(exist_ok=True)
+        shutil.copyfile(source, destination / "lib" / name)
+        names.append(name)
+    (destination / "classpath").write_text("".join(n + "\n" for n in names))
+    (destination / "main-class").write_text(main + "\n")
+    cli_jvm_layout(destination)
+
+
+def spi_version(kit, java_home):
+    classpath = os.pathsep.join(str(kit / "lib" / n) for n in checked_file(kit, "classpath").read_text().split())
+    with tempfile.TemporaryDirectory() as scratch:
+        report = Path(scratch) / "plugins.tsv"
+        environment = {"PATH": "/usr/bin:/bin", "HOME": scratch, "TMPDIR": scratch,
+                       "HISTMERSION_CONFIG": str(Path(scratch) / "absent.conf"),
+                       "HISTMERSION_DATA_DIR": str(Path(scratch) / "data"), "HISTMERSION_RUNTIME": "false"}
+        run([java_home / "bin/java", "-cp", classpath, checked_file(kit, "main-class").read_text().strip(),
+             "--plugins", report], env=environment, capture_output=True, timeout=300)
+        rows = [line.split("\t") for line in report.read_text(encoding="utf-8").splitlines()]
+    versions = [row[1] for row in rows if row[0] == "spi" and len(row) > 1 and row[1].isdigit()]
+    require(len(versions) == 1, "the server's plugin inventory names no single SPI generation")
+    return int(versions[0])
+
+
+def write_records(directory, kit, variant, origin, spi):
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as none:
+        run(["/bin/bash", "-c", '. "$1"; hk_write_build_record "$2" "$3" "$4" "$5" "$6"', "records",
+             ROOT / "scripts/bundle/kit-common.sh", directory / "histmersion-server.build", variant, kit, none, origin])
+    write_json(directory / "histmersion-server.plugin-set.json",
+               {"digest": EMPTY_SET, "jars": [], "mode": variant, "spiVersion": spi})
+
+
+def collect(inputs, kit, maven, cli_command, licences, origin, java_home, native=None):
+    origin_allowed(origin, native is not None)
+    clean_tree()
+    commit, platform = head(), host_platform()
+    kit_layout(kit)
+    maven_layout(maven)
+    if native is not None:
+        native_images(native, commit, platform)
+    out = fresh_target(inputs)
     out.mkdir()
     try:
-        for name, roots in (("native.tar", {"native"}), ("release-support.tar", {"kit", "maven", "records", "dependencies.json"})):
-            with tarfile.open(checked_file(downloads, name), "r:") as archive:
-                names = set()
-                for member in archive.getmembers():
-                    path = relative(member.name.rstrip("/"))
-                    require(path.parts[0] in roots and member.name not in names, "unexpected or duplicate CI archive member")
-                    require(member.isfile() or member.isdir() or member.issym(), "special CI archive member")
-                    names.add(member.name)
-                archive.extractall(out, filter="data")
-        files(out)
+        shutil.copytree(kit, out / "kit")
+        shutil.copytree(maven, out / "maven")
+        cli_jvm(cli_command, out / "cli-jvm")
+        shutil.copyfile(licences, out / "licences.json")
+        spi = spi_version(out / "kit", java_home)
+        variants = ["jvm"]
+        if native is not None:
+            (out / "native").mkdir()
+            for name in ("histmersion", "histmersion-server"):
+                shutil.copy2(native / name, out / "native" / name)
+                shutil.copyfile(native / (name + ".evidence.json"), out / "native" / (name + ".evidence.json"))
+            write_records(out / "records/native", out / "kit", "native", origin, spi)
+            variants.insert(0, "native")
+        write_records(out / "records/jvm", out / "kit", "jvm", origin, spi)
+        write_json(out / "release-inputs.json", {"schema": 2, "commit": commit, "platform": platform, "origin": origin,
+                   "spiVersion": spi, "variants": variants, "files": input_inventory(out)})
     except BaseException:
         shutil.rmtree(out)
         raise
+    print(out)
 
 
-def input_record(inputs):
+def input_record(inputs, variant):
     record = read_json(checked_file(inputs, "release-inputs.json"))
-    require(record.get("schema") == 1 and record.get("platform") == host_platform(), "CI input source/target platform mismatch")
-    commit = run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
-    require(record.get("commit") == commit, "CI inputs were built from a different commit")
-    require(re.fullmatch(r"https://github\.com/[^/]+/[^/]+/actions/runs/[0-9]+", record.get("runUrl", "")), "missing CI run identity")
-    require(len(record.get("artifacts", [])) == 2, "missing CI artifact identity")
-    expected = {f"m11-native-{record['platform']}", f"m11-release-support-{record['platform']}"}
-    require(all(isinstance(item, dict) and isinstance(item.get("id"), int) and item["id"] > 0
-                and re.fullmatch(r"sha256:[0-9a-f]{64}", item.get("digest", "")) for item in record["artifacts"]),
-            "invalid CI artifact identity")
-    require({item.get("name") for item in record["artifacts"]} == expected, "wrong CI artifact names")
-    require(input_inventory(inputs) == record.get("files"), "CI input inventory/digest/mode mismatch")
-    require(set(p.name for p in inputs.iterdir()) == {"native", "kit", "maven", "records", "dependencies.json", "release-inputs.json"},
-            "incomplete CI inputs: need S2 native/, S3 kit/records/, S4 maven/, dependencies.json")
-    for name in ("histmersion", "histmersion-server"):
-        require(native_platform(checked_file(inputs, "native/" + name, True)) == record["platform"], "native input platform mismatch")
+    require(record.get("schema") == 2 and record.get("platform") == host_platform(), "input source/target platform mismatch")
+    require(record.get("commit") == head(), "the inputs were collected at a different commit")
+    require(record.get("origin") in ORIGINS, "the inputs name no origin")
+    require(variant in record.get("variants", []), f"the inputs hold no {variant} build")
+    require(input_inventory(inputs) == record.get("files"), "input inventory/digest/mode mismatch")
     kit_layout(inputs / "kit")
     maven_layout(inputs / "maven")
-    for name in ("histmersion-server.build", "histmersion-server.plugin-set.json"):
-        checked_file(inputs, "records/" + name)
-    native_records(inputs, inputs / "kit", "records")
+    cli_jvm_layout(inputs / "cli-jvm")
+    if variant == "native":
+        native_images(inputs / "native", record["commit"], record["platform"])
+    server_records(inputs, inputs / "kit", f"records/{variant}", variant, record["origin"], record.get("spiVersion"))
     return record
 
 
 def notice_rows(stage):
-    dependencies = read_json(checked_file(stage, "dependencies.json"))
-    require(isinstance(dependencies, list) and dependencies, "missing shipped application dependencies")
+    dependency_rows = read_json(checked_file(stage, "dependencies.json"))
+    require(isinstance(dependency_rows, list) and dependency_rows, "missing shipped application dependencies")
     covered = set()
     rows = []
-    for item in dependencies:
+    for item in dependency_rows:
         require(all(isinstance(item.get(key), str) and item[key].strip() for key in ("name", "version", "license", "scope")),
                 "dependency notice lacks name/version/licence/scope")
         require(item["scope"] in ("jvm", "native", "web"), "invalid dependency notice scope")
@@ -95,13 +160,16 @@ def notice_rows(stage):
             checked_file(stage, name)
             covered.add(name)
         rows.append((item["scope"], item["name"], item["version"], item["license"]))
-    expected = {n for n in files(stage / "kit") if n.endswith(".jar")}
-    require({"kit/" + n for n in expected} <= covered, "licence inventory does not cover every shipped kit jar")
-    require(any(row[0] == "native" for row in rows) and any(row[0] == "web" for row in rows), "missing native/web notices")
+    expected = {"kit/" + n for n in files(stage / "kit") if n.endswith(".jar")}
+    if (stage / "cli-jvm").is_dir():
+        expected |= {"cli-jvm/" + n for n in files(stage / "cli-jvm") if n.endswith(".jar")}
+    require(expected <= covered, "licence inventory does not cover every shipped jar")
+    require(any(row[0] == "web" for row in rows), "missing web notices")
+    require((stage / "cli-jvm").is_dir() or any(row[0] == "native" for row in rows), "missing native notices")
     rows.extend(converter_notices(stage / "converter"))
     poms = maven_layout(stage / "maven")
     versions = {f"{pom.findtext('groupId')}:{pom.findtext('artifactId')}": pom.findtext("version") for pom in poms}
-    versions.update({item["name"]: item["version"] for item in dependencies if item["scope"] == "jvm"})
+    versions.update({item["name"]: item["version"] for item in dependency_rows if item["scope"] == "jvm"})
     platform = next(pom for pom in poms if pom.findtext("artifactId") == "histmersion-plugin-platform_3")
     managed = platform.findall("./dependencyManagement/dependencies/dependency")
     require(managed, "platform POM has no managed dependencies")
@@ -142,43 +210,91 @@ def archive(stage):
                                 tar.addfile(info, source)
                         else:
                             tar.addfile(info)
+        output.with_name(output.name + ".sha256").write_text(f"{sha(output)}  {output.name}\n")
         space(output.parent)
     except BaseException:
         output.unlink(missing_ok=True)
+        output.with_name(output.name + ".sha256").unlink(missing_ok=True)
         raise
-    print(f"archive: {output.name}; commit: {record['commit']}; platform: {record['platform']}")
+    print(f"archive: {output.name}; commit: {record['commit']}; platform: {record['platform']}; variant: {record['variant']}")
 
 
-def assemble(name, inputs, pg, converter):
-    require(os.environ.get("GITHUB_ACTIONS") == "true", "complete release assembly runs only in CI")
+def install_file(source, target, mode):
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+    target.chmod(mode)
+
+
+def stage_payload(stage, inputs, variant):
+    scripts = ROOT / "scripts/bundle"
+    if variant == "native":
+        run(["/bin/bash", scripts / "stage-native.sh", stage.name, inputs / "native"])
+    else:
+        stage.mkdir()
+        install_file(scripts / "cli-jvm.sh", stage / "bin/histmersion", 0o755)
+        install_file(scripts / "server-jvm.sh", stage / "bin/histmersion-server", 0o755)
+        for script in LAUNCHER_SCRIPTS:
+            install_file(scripts / f"{script}.sh", stage / f"bin/histmersion-{script}", 0o755)
+        install_file(scripts / "server-verified.sh", stage / "libexec/histmersion-server-verified", 0o755)
+        install_file(scripts / "codesign-identity-macos.sh", stage / "libexec/codesign-identity-macos.sh", 0o755)
+        for name in ("kit-common.sh", "graalvm-pins.txt"):
+            install_file(scripts / name, stage / "libexec" / name, 0o644)
+        for name in ("LICENSE", "NOTICE"):
+            install_file(ROOT / name, stage / name, 0o644)
+        for name in tracked_seeds():
+            install_file(checked_file(ROOT, name), stage / name, 0o644)
+        shutil.copytree(inputs / "cli-jvm", stage / "cli-jvm")
+    for directory in ("kit", "maven"):
+        shutil.copytree(inputs / directory, stage / directory, symlinks=True)
+    for name in ("histmersion-server.build", "histmersion-server.plugin-set.json"):
+        shutil.copyfile(inputs / "records" / variant / name, stage / "bin" / name)
+
+
+def stage_only(name, inputs, variant):
+    require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name), "unsafe stage name")
+    stage = fresh_target(ROOT / "target/bundle" / name)
+    input_record(inputs, variant)
+    try:
+        stage_payload(stage, inputs, variant)
+    except BaseException:
+        if stage.exists():
+            shutil.rmtree(stage)
+        raise
+    print(stage)
+
+
+def assemble(name, inputs, pg, converter, variant):
+    require(variant in VARIANTS, f"unknown variant: {variant}")
     require(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name), "unsafe stage name")
     stage = fresh_target(ROOT / "target/bundle" / name)
     require(not stage.with_suffix(stage.suffix + ".tar.gz").exists(), "archive already exists")
-    record = input_record(inputs)
+    record = input_record(inputs, variant)
     runtime_layout(pg, "postgres", record["platform"])
     runtime_layout(converter, "converter", record["platform"])
     size = sum(p.stat().st_size for root in (inputs, pg, converter) for p in root.rglob("*") if p.is_file())
     space(stage.parent, size * 2)
     try:
-        run(["/bin/bash", ROOT / "scripts/bundle/stage-native.sh", name, inputs / "native"])
-        for directory in ("kit", "maven"):
-            shutil.copytree(inputs / directory, stage / directory, symlinks=True)
-        for name in ("histmersion-server.build", "histmersion-server.plugin-set.json"):
-            shutil.copyfile(inputs / "records" / name, stage / "bin" / name)
+        stage_payload(stage, inputs, variant)
         for source, directory in ((pg, "pg"), (converter, "converter")):
             files(source)
             shutil.copytree(source, stage / directory, symlinks=True)
-        for name in ("dependencies.json", "release-inputs.json"):
-            shutil.copyfile(inputs / name, stage / name)
+        cli_names = {}
+        if variant == "jvm":
+            cli_names = {n.split("-", 1)[1]: n for n in (stage / "cli-jvm/classpath").read_text().split()}
+        write_json(stage / "dependencies.json",
+                   dependencies.shipped(read_json(inputs / "licences.json"), stage / "kit", variant, cli_names))
+        inputs_record = {key: value for key, value in read_json(inputs / "release-inputs.json").items() if key != "variants"}
+        inputs_record["variants"] = [variant]
+        write_json(stage / "release-inputs.json", inputs_record)
         (stage / "installers").mkdir()
-        for name in INSTALLERS:
-            shutil.copyfile(ROOT / "scripts/bundle" / name, stage / "installers" / name)
-            (stage / "installers" / name).chmod(0o755 if name.endswith(".sh") else 0o644)
+        for installer in INSTALLERS:
+            install_file(ROOT / "scripts/bundle" / installer, stage / "installers" / installer,
+                         0o755 if installer.endswith(".sh") else 0o644)
         (stage / "THIRD-PARTY.md").write_text(notices(stage), encoding="utf-8")
         inventory = files(stage)
-        release = {"schema": 1, "commit": record["commit"], "platform": record["platform"],
-                   "seeds": {n: v for n, v in inventory.items() if n.startswith("db/")}, "files": inventory}
-        write_json(stage / "release.json", release)
+        write_json(stage / "release.json", {"schema": 2, "commit": record["commit"], "platform": record["platform"],
+                   "origin": record["origin"], "variant": variant,
+                   "seeds": {n: v for n, v in inventory.items() if n.startswith("db/")}, "files": inventory})
         validate(stage)
         archive(stage)
     except BaseException:
@@ -190,26 +306,31 @@ def assemble(name, inputs, pg, converter):
 def main():
     parser = argparse.ArgumentParser()
     commands = parser.add_subparsers(dest="action", required=True)
+    gather = commands.add_parser("collect", help="gather one commit's built inputs for its releases")
+    gather.add_argument("inputs", type=Path)
+    for option in ("kit", "maven", "cli-command", "licences", "java-home"):
+        gather.add_argument("--" + option, type=Path, required=True)
+    gather.add_argument("--native", type=Path)
+    gather.add_argument("--origin", choices=ORIGINS, required=True)
+    stage = commands.add_parser("stage", help="the payload alone, without runtimes: for a smoke run")
+    stage.add_argument("name")
+    stage.add_argument("--inputs", type=Path, required=True)
+    stage.add_argument("--variant", choices=VARIANTS, required=True)
     build = commands.add_parser("assemble")
     build.add_argument("name")
+    build.add_argument("--variant", choices=VARIANTS, required=True)
     for name in ("inputs", "pg", "converter"):
         build.add_argument("--" + name, type=Path, required=True)
     check = commands.add_parser("validate")
     check.add_argument("stage", type=Path)
-    stamp = commands.add_parser("record-inputs")
-    stamp.add_argument("inputs", type=Path)
-    stamp.add_argument("--source-run", type=Path, required=True)
-    stamp.add_argument("--artifacts", type=Path, required=True)
-    unpack = commands.add_parser("unpack-inputs")
-    unpack.add_argument("downloads", type=Path)
-    unpack.add_argument("destination", type=Path)
     args = parser.parse_args()
-    if args.action == "assemble":
-        assemble(args.name, args.inputs.resolve(), args.pg.resolve(), args.converter.resolve())
-    elif args.action == "record-inputs":
-        record_inputs(args.inputs, args.source_run, args.artifacts)
-    elif args.action == "unpack-inputs":
-        unpack_inputs(args.downloads, args.destination)
+    if args.action == "collect":
+        collect(args.inputs, args.kit.resolve(), args.maven.resolve(), args.cli_command.resolve(), args.licences.resolve(),
+                args.origin, args.java_home.resolve(), args.native.resolve() if args.native else None)
+    elif args.action == "stage":
+        stage_only(args.name, args.inputs.resolve(), args.variant)
+    elif args.action == "assemble":
+        assemble(args.name, args.inputs.resolve(), args.pg.resolve(), args.converter.resolve(), args.variant)
     else:
         validate(args.stage)
         require(checked_file(args.stage, "THIRD-PARTY.md").read_text() == notices(args.stage), "stale third-party notices")
@@ -219,5 +340,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, OSError, subprocess.SubprocessError, KeyError, tarfile.TarError) as error:
+    except (ValueError, OSError, subprocess.SubprocessError, KeyError, tarfile.TarError, json.JSONDecodeError) as error:
         sys.exit(f"assemble: {error}")
