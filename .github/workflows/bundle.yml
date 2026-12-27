@@ -1,0 +1,114 @@
+name: bundle
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  jvm:
+    name: jvm release (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-24.04 }
+          - { platform: linux-arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    permissions:
+      contents: write
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: room for the runtimes and the assembly (the builders keep a 15 GiB reserve, ADR 0123)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
+      - uses: kubuszok/github-actions/setup-scala@main
+        with:
+          apps: sbt
+      - name: the pinned GraalVM CE, its SHA-256 checked (scripts/bundle/graalvm-pins.txt)
+        run: |
+          bash scripts/bundle/toolchain.sh install
+          echo "JAVA_HOME=$(bash scripts/bundle/toolchain.sh path)" >> "$GITHUB_ENV"
+      - uses: prefix-dev/setup-pixi@9936258fee697aff89b3fed6ca1f80a382ef694e # v0.11.3
+        with:
+          manifest-path: runtime/postgres/pixi.toml
+          cache: true
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          enable-cache: true
+          cache-dependency-glob: converter/uv.lock
+      - name: system libraries the converter's OpenCV needs
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libgl1 libglib2.0-0t64
+      - uses: actions/checkout@v4
+        with:
+          repository: VirtusLab/sloth
+          ref: ed68a4abad1f5c098a7ff48a30c273b8791e5a69
+          path: target/sloth-tool
+          persist-credentials: false
+      - name: the pinned Sloth assembly
+        working-directory: target/sloth-tool
+        run: |
+          sbt --server -batch -J-Xmx2g cli/assembly
+          echo "SLOTH_JAR=$(find "$PWD/cli/target" -name sloth.jar -type f)" >> "$GITHUB_ENV"
+      - name: the kit, the Maven repository and both image commands (nothing is linked), and the class paths the licences are read from
+        run: |
+          test -f "$SLOTH_JAR"
+          mkdir -p target/release
+          sbt --server -batch "server/relinkKit; server/pluginRepo; cli/nativeImageCommand; server/nativeImageCommand"
+          sbt --server -batch "show plugin-resolver/Runtime/fullClasspathAsJars" > target/release/resolver-classpath.txt
+          sbt --server -batch "export web/Compile/fullClasspath" > target/release/web-classpath.txt
+      - name: the PostgreSQL/PostGIS and converter runtimes from their locks, and their own proofs
+        run: |
+          bash scripts/bundle/postgres.sh target/bundle-runtimes/pg
+          bash scripts/bundle/converter.sh target/bundle-runtimes/converter
+          python3 scripts/bundle/runtimes.py prove-postgres target/bundle-runtimes/pg
+          python3 scripts/bundle/runtimes.py prove-converter target/bundle-runtimes/converter
+      - name: the licence inventory, the collected inputs (origin ci, no native image) and the jvm release
+        run: |
+          name="histmersion-${GITHUB_REF_NAME//\//-}-${{ matrix.platform }}-jvm"
+          echo "RELEASE=$name" >> "$GITHUB_ENV"
+          python3 scripts/bundle/dependencies.py --server-command target/native/histmersion-server.command \
+            --cli-command target/native/histmersion.command --resolver-export target/release/resolver-classpath.txt \
+            --web-export target/release/web-classpath.txt --sloth-version ed68a4abad1f5c098a7ff48a30c273b8791e5a69 \
+            --out target/release/licences.json
+          python3 scripts/bundle/assemble.py collect target/release/inputs --kit target/kit \
+            --maven target/bundle/plugin-repository/maven --cli-command target/native/histmersion.command \
+            --licences target/release/licences.json --java-home "$JAVA_HOME" --origin ci
+          python3 scripts/bundle/assemble.py assemble "$name" --variant jvm --inputs target/release/inputs \
+            --pg target/bundle-runtimes/pg --converter target/bundle-runtimes/converter
+          python3 scripts/bundle/assemble.py validate "target/bundle/$name"
+      - name: a throwaway test cluster on 55473 for the smoke run, its data on the runner's RAM disk
+        run: bash scripts/dev/test-db.sh up 55473 /dev/shm/test-db | tee -a "$GITHUB_ENV"
+      - name: smoke the jvm release beside an empty home (first start, CLI, MCP, pages, backup, plugins, stop)
+        run: bash scripts/bundle/smoke.sh "target/bundle/$RELEASE" --mode jvm --pg-bin "$HISTMERSION_PG_BIN_DIR"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.RELEASE }}
+          path: |
+            target/bundle/${{ env.RELEASE }}.tar.gz
+            target/bundle/${{ env.RELEASE }}.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 7
+      - name: attach the archive and its SHA-256 to the tag's release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --verify-tag --draft --title "$GITHUB_REF_NAME" \
+                 --notes "macOS archives: release-local.sh on the owner's Mac (ADR 0123)" \
+            || gh release view "$GITHUB_REF_NAME" >/dev/null
+          gh release upload "$GITHUB_REF_NAME" "target/bundle/$RELEASE.tar.gz" "target/bundle/$RELEASE.tar.gz.sha256" --clobber
