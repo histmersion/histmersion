@@ -91,7 +91,7 @@ object SchedulerService:
     def outcome: Outcome = Outcome.NotFound
 
   trait Snapshots extends Explaining:
-    def read: Either[Problems, Snapshot.Read]
+    def read(window: Ranking.Slots): Either[Problems, Snapshot.Read]
     def item(id: Manager.Item.Id): Either[Problems, Manager.Item]
 
   trait Repository:
@@ -200,12 +200,14 @@ object SchedulerService:
     protected def recorded(strategy: Option[Ranking.Strategy], by: By, at: Manager.Time): Either[Problems, Unit]
 
     private def snapshot(excluded: Set[Manager.Item.Id]): Either[Problems, Snapshot] =
-      snapshots.read.map(read =>
-        Snapshot
-          .of(read, settings.limits, Manager.Time.at(clock))
-          .modify(_.candidates)
-          .using(_.filterNot(candidate => excluded.contains(candidate.item.id)))
-      )
+      snapshots
+        .read(settings.limits.shareWindow)
+        .map(read =>
+          Snapshot
+            .of(read, settings.limits, Manager.Time.at(clock))
+            .modify(_.candidates)
+            .using(_.filterNot(candidate => excluded.contains(candidate.item.id)))
+        )
 
     private def decision(mode: Mode, excluded: Set[Manager.Item.Id]): Either[Problems, Decision] =
       for
@@ -234,13 +236,15 @@ object SchedulerService:
         item <- asked match
           case Asked.Item(id)       => snapshots.item(id)
           case Asked.Target(target) =>
-            snapshots.read.flatMap(read =>
-              read.items
-                .filter(item => item.target == target && !Manager.Item.Status.settled(item.status))
-                .sorted(using Manager.Item.listed)
-                .headOption
-                .toRight(NonEmptyVector.one(Refused.NoOpenItem(target)))
-            )
+            snapshots
+              .read(settings.limits.shareWindow)
+              .flatMap(read =>
+                read.items
+                  .filter(item => item.target == target && !Manager.Item.Status.settled(item.status))
+                  .sorted(using Manager.Item.listed)
+                  .headOption
+                  .toRight(NonEmptyVector.one(Refused.NoOpenItem(target)))
+              )
         found <- current
         code <- explained(item, found, snapshots)
       yield Explanation(item, code)

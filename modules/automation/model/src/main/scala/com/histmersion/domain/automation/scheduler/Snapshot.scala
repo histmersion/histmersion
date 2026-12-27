@@ -3,15 +3,13 @@ package domain.automation.scheduler
 
 import domain.automation.agents.{RunService, RunState}
 import domain.automation.focus.{FocusService, GoalFocus}
-import domain.automation.managers.Manager
+import domain.automation.managers.{Manager, SettledItems}
 import domain.automation.models.{Admissions, Price}
 import domain.automation.subjects.Goal
 import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
 import kernel.Newtype
 
 import io.github.iltotore.iron.constraint.any.Pure
-
-import java.time.Instant
 
 final case class Snapshot(
     at: Manager.Time,
@@ -70,6 +68,8 @@ object Snapshot:
   object Count extends Newtype[Int, Pure]:
     def none: Count = Count(0)
     def size(of: Iterable[?]): Count = carry(of.size)
+    def plus(own: Count, settled: Option[SettledItems.Count]): Count =
+      carry(unwrap(own) + settled.fold(0)(SettledItems.Count.counted))
     private[scheduler] def counted(count: Count): Int = unwrap(count)
 
   final case class GoalRecord(goal: Goal.Slug, created: Manager.Time) derives CanEqual
@@ -86,7 +86,8 @@ object Snapshot:
       goals: Vector[GoalRecord],
       facts: Map[Goal.Slug, ObjectiveProgress.Facts],
       drain: Pass.Drain,
-      standing: Standing = Standing.open
+      standing: Standing = Standing.open,
+      settled: SettledItems = SettledItems.none
   )
 
   final case class Work(manager: Manager.Id, item: ManagerKindDefinition.Item) derives CanEqual
@@ -182,10 +183,9 @@ object Snapshot:
       )
       .sortBy(candidate => Ids.of(candidate.item.id))
     val active = read.items.filter(_.status == Manager.Item.Status.Active)
-    val recent = read.items
+    val recent = (read.items ++ read.settled.recent)
       .filter(item => item.run.isDefined && jobs.contains(item.kind))
-      .sortBy(item => (Times.millis(item.updated), Ids.of(item.id)))
-      .reverse
+      .sorted(using SettledItems.recentFirst)
       .take(Ranking.Slots.counted(limits.shareWindow))
       .flatMap(item => jobs.get(item.kind).map(_.wire))
     Snapshot(
@@ -216,21 +216,22 @@ object Snapshot:
       .sortBy(goal => Slugs.of(goal.goal))
       .map { goal =>
         val own = items.getOrElse(Some(goal.goal), Vector.empty)
+        val settled = read.settled.goals.get(goal.goal)
         GoalState(
           goal = goal.goal,
           created = goal.created,
-          lastProgress = own
+          lastProgress = (own
             .filter(item => item.status == Manager.Item.Status.Done || item.status == Manager.Item.Status.Active)
-            .map(_.updated)
-            .maxOption,
+            .map(_.updated) ++ settled.flatMap(_.lastDone)).maxOption,
           paused = read.managers
             .filter(manager => manager.goal.contains(goal.goal) && manager.state != Manager.State.Active)
             .map(_.id)
             .sortBy(Managers.of),
-          waitingPerson = Count.size(own.filter(_.hold.exists(_.untilApproval.isDefined))),
-          failed = Count.size(
-            own.filter(item => item.status == Manager.Item.Status.Failed || item.status == Manager.Item.Status.Stopped)
+          waitingPerson = Count.plus(
+            Count.size(own.filter(SettledItems.waitingPerson)),
+            settled.map(_.waiting)
           ),
+          failed = Count.plus(Count.size(own.filter(item => SettledItems.failing(item.status))), settled.map(_.failed)),
           open = Count.size(
             own.filter(item =>
               item.status == Manager.Item.Status.Pending || item.status == Manager.Item.Status.Held ||
@@ -246,9 +247,6 @@ object Snapshot:
 
   private object Ids extends Newtype[Long, Pure]:
     private[Snapshot] def of(item: Manager.Item.Id): Long = unwrap(lift.carried(item))
-
-  private object Times extends Newtype[Instant, Pure]:
-    private[Snapshot] def millis(time: Manager.Time): Long = unwrap(lift.carried(time)).toEpochMilli
 
   private object Slugs extends Newtype[String, Pure]:
     private[Snapshot] def of(goal: Goal.Slug): String = unwrap(lift.carried(goal))

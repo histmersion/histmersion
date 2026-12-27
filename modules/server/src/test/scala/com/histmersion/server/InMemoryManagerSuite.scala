@@ -7,6 +7,7 @@ import domain.kernel.entity.Id
 import util.database.SharedMemory
 import util.jobs.RunJobs
 
+import java.time.Clock
 import java.util.concurrent.atomic.AtomicLong
 
 final class InMemoryManagerSuite extends ManagerServiceContract:
@@ -18,12 +19,12 @@ final class InMemoryManagerSuite extends ManagerServiceContract:
       () => Id.v7[RunJobs.Row](TestComposition.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
     )
 
-  protected def withGoal[A](goal: Goal.Slug)(use: ManagerService => A): A =
+  protected def withGoals[A](goals: Vector[Goal.Slug], clock: Clock)(
+      use: (ManagerService, () => Id[RunJobs.Row]) => A
+  ): A =
+    val runs = AtomicLong(0)
     val memory = SharedMemory()
     use(
-      ManagerService.InMemory(
-        memory.cell(ManagerState.empty),
-        KnownGoals.of(memory, Vector(goal)),
-        TestComposition.clock
-      )
+      ManagerService.InMemory(memory.cell(ManagerState.empty), KnownGoals.of(memory, goals), clock),
+      () => Id.v7[RunJobs.Row](TestComposition.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
     )
