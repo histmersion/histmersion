@@ -93,7 +93,8 @@ import config.library.{
   CurrencyConfig,
   EnrichmentConfig,
   OpenWorkConfig,
-  RecheckConfig
+  RecheckConfig,
+  SeedingConfig
 }
 import config.media.{
   CardConfig,
@@ -220,7 +221,7 @@ import domain.automation.models.{
   Spending
 }
 import domain.automation.scheduler.{Pass, SchedulerControllers, SchedulerHandlers, SchedulerService}
-import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
+import domain.automation.subjects.{Approval, Goal, OpenWorkService, SubjectService}
 import domain.automation.workflows.{ApprovalEffect, Housework, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
 import domain.catalogue.checks.CatalogueChecks
@@ -313,8 +314,10 @@ import domain.library.managers.{
   BacklogControllers,
   BacklogRepair,
   BacklogRoutes,
+  GoalSeeding,
   IngestBacklog,
   LibraryKinds,
+  Seeding,
   WatchBacklog,
   WatchKind
 }
@@ -697,6 +700,7 @@ final class Composition(
     val managersSettings: Option[ManagersConfig.Settings] = None,
     val watchSettings: Option[WatchKind.Settings] = None,
     val backlogSettings: Option[IngestBacklog.Settings] = None,
+    val seedSettings: Option[Live[Seeding.Settings]] = None,
     val researchManagers: Option[ResearchManagersConfig] = None,
     val focusStore: Option[FocusService] = None,
     val schedulerStore: Option[SchedulerService.Store] = None,
@@ -796,6 +800,9 @@ final class Composition(
       val _ = Scope.fork(housekeeping.run(housekeepingJobs))
       watchBacklog.foreach { backlog =>
         val _ = Scope.fork(backlogDrains.serve(backlogWork(backlog)))
+      }
+      seedingParts.foreach { (backlog, store, focus, settings) =>
+        val _ = Scope.fork(seedingPasses.serve(seedingWork(backlog, store, focus, settings)))
       }
       val _ = Scope.fork(vacuumJobs.run())
       val _ = Scope.fork(mergeApplyJobs.run())
@@ -1595,6 +1602,26 @@ final class Composition(
         def failed(problems: Problems): Unit =
           Logger.root.error(s"ingest backlog: the drain failed: ${problems.toString}")
     )
+  private lazy val seedingParts: Option[(WatchBacklog, ManagerService, FocusService, Live[Seeding.Settings])] =
+    (watchBacklog, managerStore, focusStore, seedSettings) match
+      case (Some(backlog), Some(store), Some(focus), Some(settings)) => Some((backlog, store, focus, settings))
+      case _                                                         => None
+  lazy val seedingPasses: SeedingPasses = SeedingPasses()
+  private def seedingWork(
+      backlog: WatchBacklog,
+      store: ManagerService,
+      focus: FocusService,
+      settings: Live[Seeding.Settings]
+  ): SeedingPasses.Seeds^ =
+    SeedingPasses.Seeds(
+      GoalSeeding(goals, focus, store, candidates, sweeping, backlog, queues, settings, clock),
+      authorizer,
+      new SeedingPasses.Failures:
+        def failed(problems: Problems): Unit =
+          Logger.root.error(s"seed before the plan: the pass failed: ${problems.toString}")
+        def unswept(goal: Goal.Slug, problems: Problems): Unit =
+          Logger.root.info(s"seed before the plan: goal ${goal.shown} not swept: ${problems.toString}")
+    )
   lazy val researchManagerKinds: Vector[ManagerKindDefinition] = (runStorage, researchManagers) match
     case (Some(storage), Some(settings)) =>
       ResearchWorkflowsWiring.managerKinds(
@@ -1704,7 +1731,7 @@ final class Composition(
             Housekeeper(
               autopilot,
               agentRegistry.contributions.housework ++ housekeeping.entries ++ autopilotWork ++
-                watchBacklog.map(_ => backlogDrains).toVector,
+                seedingParts.map(_ => seedingPasses).toVector ++ watchBacklog.map(_ => backlogDrains).toVector,
               busy,
               clock
             )
@@ -3394,6 +3421,24 @@ object Composition:
         )
       )(building =>
         CurrencyConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.scheduler"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def seedSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Seeding.Settings]] =
+    graph
+      .node[Seeding.Settings](
+        Plan.Name("agents.seeding"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.scheduler.seed-goals-per-tick"),
+          Plan.Key("histmersion.agents.scheduler.seed-every-hours"),
+          Plan.Key("histmersion.agents.scheduler.seed-ingest-per-goal")
+        )
+      )(building =>
+        SeedingConfig
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.scheduler"))))
