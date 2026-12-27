@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import os
 from pathlib import Path
 import plistlib
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 SOURCE = Path(__file__).resolve().parents[1]
@@ -173,6 +175,100 @@ class RehearsalRefusalTests(Fixture):
             self.validate()
 
 
+class RehearsalPhaseTests(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.home = self.root / "real-home"
+        self.scratch = self.home / "Histmersion-rehearsal-t6"
+        self.scratch.mkdir(parents=True, mode=0o700)
+        self.env = rehearsal.environment(self.scratch, "com.histmersion.test.t6", "s2_20261227_test", 18999)
+        self.state = {"bundle": str(self.root / "bundle"), "database": "s2_20261227_test",
+                      "label": "com.histmersion.test.t6", "env": self.env}
+        rehearsal.write_state(self.scratch, self.state)
+        self.commands = []
+        self.loaded = False
+        for name, value in (("real_home", lambda: self.home), ("loaded", lambda label: self.loaded)):
+            patcher = mock.patch.object(rehearsal, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        runner = mock.patch.object(rehearsal.subprocess, "run", side_effect=self.record)
+        runner.start()
+        self.addCleanup(runner.stop)
+
+    def record(self, command, **kwargs):
+        self.commands.append((command, kwargs))
+        return subprocess.CompletedProcess(command, 0)
+
+    def test_state_is_private_written_once_and_names_the_scratch_service(self):
+        self.assertEqual((self.scratch / "rehearsal.json").stat().st_mode & 0o777, 0o600)
+        with self.assertRaises(FileExistsError):
+            rehearsal.write_state(self.scratch, self.state)
+        self.assertEqual(rehearsal.read_state(self.scratch, self.home), self.state)
+        self.assertEqual(rehearsal.plist_of(self.state),
+                         self.scratch / "Library/LaunchAgents/com.histmersion.test.t6.plist")
+        self.assertNotIn("HISTMERSION_JAVA_HOME", self.env)
+        java = rehearsal.environment(self.scratch, "com.histmersion.test.t6", "x_test", 1, Path("/jdk"))
+        self.assertEqual(java["HISTMERSION_JAVA_HOME"], "/jdk")
+
+    def test_state_elsewhere_shared_or_naming_another_service_is_refused(self):
+        path = self.scratch / "rehearsal.json"
+        for change in ("mode", "label", "home", "service", "place"):
+            with self.subTest(change=change):
+                broken = json.loads(json.dumps(self.state))
+                scratch = self.scratch
+                if change == "label":
+                    broken["label"] = "com.histmersion.server"
+                elif change == "home":
+                    broken["env"]["HOME"] = str(self.home)
+                elif change == "service":
+                    broken["env"]["HISTMERSION_SERVICE_LABEL"] = "com.histmersion.server"
+                elif change == "place":
+                    scratch = self.root / "Histmersion-rehearsal-t6"
+                path.write_text(json.dumps(broken))
+                path.chmod(0o644 if change == "mode" else 0o600)
+                with self.assertRaises(ValueError):
+                    rehearsal.read_state(scratch, self.home)
+        path.unlink()
+        with self.assertRaisesRegex(ValueError, "no staged rehearsal"):
+            rehearsal.read_state(self.scratch, self.home)
+
+    def test_span_correction_runs_under_the_scratch_service_before_it_is_loaded(self):
+        self.assertEqual(rehearsal.correct_spans(self.scratch), 0)
+        command, kwargs = self.commands[-1]
+        self.assertEqual(command[-6:], ["--service-file", str(rehearsal.plist_of(self.state)),
+                                        "--label", "com.histmersion.test.t6", "--", "--correct-spans"])
+        self.assertTrue(command[2].endswith("service_run.py"))
+        self.assertEqual(kwargs["env"], self.env)
+        self.loaded = True
+        with self.assertRaisesRegex(ValueError, "before it starts"):
+            rehearsal.correct_spans(self.scratch)
+
+    def test_start_loads_the_test_plist_and_keeps_it_up_when_unhealthy(self):
+        with mock.patch.object(rehearsal, "healthy", return_value=False):
+            with self.assertRaisesRegex(ValueError, "stays loaded"):
+                rehearsal.start(self.scratch, 1)
+        self.assertEqual(self.commands[-1][0][:2], ["/bin/launchctl", "bootstrap"])
+        self.assertEqual(self.commands[-1][0][-1], str(rehearsal.plist_of(self.state)))
+        self.loaded = True
+        with self.assertRaisesRegex(ValueError, "already loaded"):
+            rehearsal.start(self.scratch, 1)
+
+    def test_finish_unloads_the_test_label_then_uninstalls(self):
+        self.loaded = True
+        with mock.patch.object(rehearsal, "remove") as remove:
+            rehearsal.finish(self.scratch)
+        self.assertEqual(self.commands[-1][0], ["/bin/launchctl", "bootout",
+                                                f"gui/{os.getuid()}/com.histmersion.test.t6"])
+        remove.assert_called_once_with(self.scratch, self.env, "com.histmersion.test.t6")
+
+    def test_phases_parse_and_stage_requires_its_targets(self):
+        with self.assertRaises(SystemExit):
+            rehearsal.main(["stage", str(self.root / "bundle")])
+        with mock.patch.object(rehearsal, "status", return_value=1) as status:
+            self.assertEqual(rehearsal.main(["status", str(self.scratch)]), 1)
+        status.assert_called_once_with(self.scratch)
+
+
 class InstallerTests(Fixture):
     def setUp(self):
         super().setUp()
@@ -246,6 +342,27 @@ class InstallerTests(Fixture):
             with self.subTest(modes=modes):
                 self.install(*modes, "--no-start")
                 self.assertIn(call, self.calls.read_text())
+
+    def test_a_jvm_bundle_installs_in_jvm_mode_whatever_mode_is_asked(self):
+        (self.bundle / "bin/histmersion-server.build").write_text("mode=jvm\norigin=ci\n")
+        for modes in ((), ("--prebuilt",), ("--jvm",)):
+            with self.subTest(modes=modes):
+                self.calls.write_text("")
+                result = self.install(*modes, "--no-start")
+                self.assertIn("relink --jvm --no-restart", self.calls.read_text())
+                self.assertNotIn("relink --no-restart", self.calls.read_text())
+                if modes != ("--jvm",):
+                    self.assertIn("carries no native server image", result.stdout)
+
+    def test_jvm_mode_takes_a_jdk_of_the_kits_major_without_provisioning_graalvm(self):
+        (self.bundle / "kit").mkdir()
+        (self.bundle / "kit/graalvm-version").write_text("25.0.5.1\n")
+        self.executable(self.root / "jdk/bin/java")
+        (self.root / "jdk/release").write_text('JAVA_VERSION="25.0.2"\n')
+        self.env["HISTMERSION_JAVA_HOME"] = str(self.root / "jdk")
+        self.install("--jvm", "--no-start")
+        self.assertIn("relink --jvm --no-restart", self.calls.read_text())
+        self.assertNotIn("toolchain", self.calls.read_text())
 
     def test_local_build_flag_is_an_unknown_argument(self):
         result = self.install("--local-build", "--no-start", success=False)
