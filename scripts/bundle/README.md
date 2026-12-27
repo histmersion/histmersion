@@ -74,9 +74,9 @@ Run the isolated tests on the stock Bash and Python:
 python3 -m unittest discover -s scripts/bundle/tests -p 'test_stage_native.py' -v
 ```
 
-`server.sh` refuses the retired build-during-assembly entry point. Native images are built only by CI's
-`native` job; record their evidence as **CI-proved** with the
-job and artifact identity. No staging, installer test or smoke run may touch the live install or its data.
+`server.sh` refuses the retired build-during-assembly entry point. Native images are built only on the owner's Mac
+(the pre-push queue, the nightly build of next and `release-local.sh`; ADR 0117, ADR 0123); record their evidence with
+the head and log of that build. No staging, installer test or smoke run may touch the live install or its data.
 
 ## Runtime and release assembly (M11 S6)
 
@@ -120,28 +120,51 @@ text through docling; a missing docling import or its fallback cannot pass. Linu
 proof in a network namespace with only loopback, so native-library downloads cannot bypass the socket check.
 Models and dependencies are downloaded during construction, before the offline proof.
 
-### Producer handoff
+### Releases: native on the owner's Mac, JVM anywhere (ADR 0123)
 
-S2–S4 are not producers on this lane's base. The following is the explicit handoff contract for their queued
-implementation, not a claim that those artifacts already exist. The workflow consumes two artifacts from one
-successful `next` CI run at the exact assembly head:
+A release has a **variant**, `native` (both images) or `jvm` (no image: `bin/histmersion-server` is the JVM launcher
+over `kit/`, `bin/histmersion` is `cli-jvm.sh` over the CLI's jars in `cli-jvm/`), and an **origin**: `owner-mac`
+(needs `HISTMERSION_NATIVE_HOST=owner-mac`; the only origin of a native release), `ci` (only under `GITHUB_ACTIONS`)
+or `local` (a developer's JVM candidate, never published). Every native release also carries the JVM fallback,
+`bin/histmersion-server-jvm` over the same kit. The installer installs a jvm release in JVM mode whatever mode is asked.
 
-| artifact | payload |
-|---|---|
-| `m11-native-linux-64` | `native.tar`, holding `native/histmersion` and `native/histmersion-server`, preserving executable modes |
-| `m11-release-support-linux-64` | `release-support.tar`, holding `kit/`, `maven/`, `records/` and `dependencies.json` |
+On the owner's Mac, `release-local.sh` makes both macOS arm64 releases of a clean commit:
 
-`next.yml` no longer builds or uploads the native tar (ADR 0117: the server's image does not fit a CI runner), so
-the release must build the images itself, at full optimisation, before it consumes them. S3/S4 must produce the
-support artifact in the same run as the native tar; a missing support artifact fails before runtimes are built. S6 adds no sbt producer or architecture edge.
-Linux x64 is the only assembly runner declared here. The validator also understands `osx-arm64` and
-`linux-aarch64`; their same-platform native/runtime producers and artifact validation remain release gates. No
-local assembly or native linking is substituted for a missing platform job.
+```bash
+export HISTMERSION_NATIVE_HOST=owner-mac JAVA_HOME=~/.sdkman/candidates/java/25.6.5.1-graalce SLOTH_JAR=<sloth.jar>
+bash scripts/bundle/release-local.sh v0.1.0 --smoke            # --jvm-only, --pg/--converter <built runtime>, --lock <dir>
+```
 
-The support kit has `lib/*.jar`, ordered `classpath`, `native-image.args`, `main-class`, `graalvm-version`,
+It runs the producers (`server/relinkKit`, `server/pluginRepo`, both `nativeImageCommand`s), the native path the
+pre-push queue proves (`native.py` check, prepare, trace, prepare with metadata, build and self-check), builds the
+runtimes unless given, writes the licence inventory (`dependencies.py`), collects the inputs, assembles and validates
+`histmersion-<ref>-macos-arm64` and `histmersion-<ref>-macos-arm64-jvm`, smokes each with `--smoke`, and leaves both
+archives, their `.sha256` and `SHA256SUMS` in `target/release/<ref>/`, with one log per step under `logs/`. CI's
+`bundle.yml` builds and smokes the jvm release for linux-x64 and linux-arm64 the same way, with `--origin ci` and no
+native image. The steps, by hand:
+
+```bash
+python3 scripts/bundle/dependencies.py --server-command target/native/histmersion-server.command \
+  --cli-command target/native/histmersion.command --resolver-export <sbt export plugin-resolver/Runtime/fullClasspathAsJars> \
+  --web-export <sbt export web/Compile/fullClasspath> --sloth-version <id> --out target/licences.json
+python3 scripts/bundle/assemble.py collect target/inputs --kit target/kit --maven target/bundle/plugin-repository/maven \
+  --cli-command target/native/histmersion.command --licences target/licences.json --java-home "$JAVA_HOME" \
+  --origin local                                                  # owner-mac adds --native target/native
+python3 scripts/bundle/assemble.py stage candidate-jvm --inputs target/inputs --variant jvm      # payload only, to smoke
+python3 scripts/bundle/assemble.py assemble release-jvm --variant jvm --inputs target/inputs \
+  --pg target/bundle-runtimes/pg --converter target/bundle-runtimes/converter
+python3 scripts/bundle/assemble.py validate target/bundle/release-jvm
+```
+
+`collect` refuses an unclean checkout, native images whose evidence (`native.py build`'s `.evidence.json`) names
+another commit or other bytes, and a server whose `--plugins` inventory names no single SPI generation. It writes the
+build records with `kit-common.sh`'s `hk_write_build_record` (mode, origin, kit, empty plugin set) and
+`release-inputs.json` (commit, platform, origin, SPI generation, variants, every input's digest and mode).
+
+The kit has `lib/*.jar`, ordered `classpath`, `native-image.args`, `main-class`, `graalvm-version`,
 `kit.json`, `tools/sloth.jar`, resolver jars in `tools/resolver/`, and `SHA256SUMS` covering every other kit file.
-`kit.json` carries `mainClass`, the exact ordered `classpath` array, `graalvmVersion` equal to the pin and positive
-`spiVersion`. Metadata/arguments use portable paths. The validator refuses omitted/duplicate classpath jars,
+`kit.json` carries `mainClass`, the exact ordered `classpath` array and `graalvmVersion` equal to the pin (the SPI
+generation comes from the server, above). Metadata/arguments use portable paths. The validator refuses omitted/duplicate classpath jars,
 checksum gaps, stale GraalVM versions and checkout paths. Sloth verification and actual native relink are S2/S3
 proofs, not established by this layout check.
 
@@ -150,62 +173,54 @@ the platform POM are required under their standard coordinates, at one release v
 versions must match the repository or the shipped JVM dependency inventory. S4 owns external consumer/template
 compilation and the complete kind matrix.
 
-`records/histmersion-server.build` is the CI builder's record in the existing launcher's key/value format. It must
-declare `mode=native`, `origin=ci`, the SHA-256 of `kit/SHA256SUMS` and the empty plugin-set digest. The accompanying
-`histmersion-server.plugin-set.json` has the empty digest/jars, native mode and kit SPI version. Assembly copies
-these records unchanged; it does not fabricate a local build record or run either application image.
+`bin/histmersion-server.build` is the build record in the launcher's key/value format: the variant as `mode`, the
+origin, the SHA-256 of `kit/SHA256SUMS` and the empty plugin-set digest. `histmersion-server.plugin-set.json` has the
+empty digest/jars, the variant as mode and the SPI generation. An installer on the Mac that built a native release
+keeps its image (the record names this machine); elsewhere it links locally by default or takes the image with
+`--prebuilt`.
 
-`dependencies.json` is generated by the producers from the dependencies actually compiled into the native images
-and web UI, and all kit/resolver/Sloth jars. Each row has `scope` (`jvm`, `native` or `web`), `name`, `version`,
-`license` and a nonempty `files` array of **release-relative** paths. JVM names use Maven `group:artifact` coordinates
-when they participate in platform version management. Every kit jar must have a row; native runtime and web notices
-must be present. The list includes first-party jars under their own AGPL licence to make coverage total. It must
-cover the CLI's dependency closure too, even where it differs from the server kit. The native producer is responsible
-for that closure; assembly cannot recover a linked binary's dependency inventory. Test/dev dependencies are absent.
-The downloaded artifact's identity/digest and the extracted input inventory travel in `release-inputs.json`.
+`licences.json` (`dependencies.py`) lists every jar of the server's and the CLI's image commands, the resolver and the
+web page's Scala.js class path once, with the parts that use it and its licence from its POM (parents followed); a jar
+built in this checkout is first-party (AGPL-3.0-or-later; the repackaged Stainless library Apache-2.0). An unattributed
+jar or one classified incompatible with the AGPL refuses the release; one whose POM states none says so. Assembly maps
+it to the variant's `dependencies.json`: each row has `scope` (`jvm`, `native` or `web`), `name`, `version`, `license`
+and the **release-relative** `files` it ships in. Every kit and JVM CLI jar must be covered; a native release needs
+native rows, every release web rows. Test/dev dependencies are absent.
 
-### CI assembly and validation
-
-Dispatch `bundle.yml` with the green source run ID and its full commit. It downloads artifacts using GitHub's API,
-checks the run's head/conclusion and each artifact's source run/head/digest, refuses unexpected archive members,
-and records the extracted bytes/modes. Only CI may record a handoff or assemble a complete release:
-
-```bash
-python3 scripts/bundle/assemble.py unpack-inputs target/ci-download target/ci-inputs
-python3 scripts/bundle/assemble.py record-inputs target/ci-inputs --source-run target/ci-source/run.json --artifacts target/ci-source/artifacts.json
-python3 scripts/bundle/assemble.py assemble release --inputs target/ci-inputs --pg target/bundle-runtimes/pg --converter target/bundle-runtimes/converter
-python3 scripts/bundle/assemble.py validate target/bundle/release
-```
+### Assembly and validation
 
 The assembler invokes S1, copies the kit/repository/build records and runtimes, adds portable installers and their
 helpers, and generates `THIRD-PARTY.md` from producer and installed-runtime metadata. Model versions are their
 content-inventory digests; CPython's licence and model/package licence files remain in their runtime trees. Root
 `LICENSE`/`NOTICE` come from this checkout. Only S1's tracked seeds, readmes/licences and extract pins enter `db/`;
-builders, testdata, downloaded extracts and caches do not. `release.json` records the source commit/platform,
-tracked seed inventory and every shipped file's digest/mode or internal symlink target.
+builders, testdata, downloaded extracts and caches do not. `release.json` records the source commit, platform,
+origin and variant, the tracked seed inventory and every shipped file's digest/mode or internal symlink target.
 
-The validator checks these components, provenance, image/PG/Python platform, lock/app freshness and exact seed/file
-inventory. It rejects missing, additional, changed and wrongly permissioned assets. A successful validation precedes
-`release.tar.gz`; the tar normalizes ownership/timestamps and gzip timestamps, while preserving file modes and
-internal links. CI validates again before uploading the archive, digest, manifest and third-party report. It installs
-no service and runs no application self-check; S2/S7 supply those exact-image proofs. An archive alone does not close
-S6/S7 or M9 final composition.
+The validator checks these components, provenance (a native release only from `owner-mac`), image/PG/Python platform,
+for a jvm release that both launchers are the JVM ones and the CLI's jars are complete, lock/app freshness and exact
+seed/file inventory. It rejects missing, additional, changed and wrongly permissioned assets. A successful validation
+precedes `<name>.tar.gz` and its `<name>.tar.gz.sha256`; the tar normalizes ownership/timestamps and gzip timestamps,
+while preserving file modes and internal links. Assembly installs no service and runs no application; smoke
+(`--smoke`, S7) does.
 
 Run the S6 isolated suites with:
 
 ```bash
 python3 -B -m unittest discover -s scripts/bundle/tests -p test_runtimes.py -v
 python3 -B -m unittest discover -s scripts/bundle/tests -p test_release.py -v
+python3 -B -m unittest discover -s scripts/bundle/tests -p test_release_local.py -v
 ```
 
 ## Installers and the macOS rehearsal (M11 S5)
 
 The installers require Bash 3.2 or newer and Python 3.9 or newer (standard library only). They consume an already
 assembled bundle; they do not assemble one. S1's payload alone is not installable. S3/S4/S6 supply the kit, Maven
-repository and runtimes. Native execution and real relinking remain **CI-proved** evidence, not local fixture proof.
+repository and runtimes. Native execution and real relinking are proved on the owner's Mac, not by local fixtures.
 
 Run `bash scripts/bundle/install-linux.sh <bundle> --prebuilt`, or the corresponding `install-macos.sh` on macOS.
-`--jvm` selects the JVM kit; the default selects local linking with prebuilt fallback. The tests
+`--jvm` selects the JVM kit; the default selects local linking with prebuilt fallback. A jvm release is always
+installed in JVM mode, on any JDK of the kit's major (`HISTMERSION_JAVA_HOME`, sdkman, a provisioned GraalVM) before
+`histmersion-toolchain install` is asked for one. The tests
 replace all toolchain/relink commands. Never use local linking on this shared development machine.
 `--move` transfers the source bundle. `--no-start` installs config and service files without enabling/loading them,
 so the one-time span correction can run before normal startup. Enable the Linux user unit with
@@ -244,9 +259,25 @@ an empty-set manifest can run `histmersion-signing use-gpg <key>` again after ch
 The coordinator runs this **before each cut-over rehearsal**, using a complete macOS bundle and a prepared test DB:
 
 ```bash
-python3 -B scripts/bundle/macos-rehearsal.py target/bundle/release \
+python3 -B scripts/bundle/macos-rehearsal.py run target/bundle/release \
   "$HOME/Histmersion-rehearsal-s5" histmersion_rehearsal_test
 ```
+
+The cut-over rehearsal (runbook §8, 5.5–5.7) goes in phases instead, the scratch home holding the state between them
+(`rehearsal.json`, mode 0600):
+
+```bash
+R="python3 -B scripts/bundle/macos-rehearsal.py"; S="$HOME/Histmersion-rehearsal-2"
+$R stage "$CAND" "$S" s2_20261227_test [--java-home <JDK 25>]   # install --no-start; the agent is not loaded
+$R correct-spans "$S"            # service_run.py -- --correct-spans under the scratch plist's environment
+$R start "$S" [--wait 900]       # launchctl bootstrap of the test label, then /api/health
+$R status "$S"                   # loaded, healthy, URL, install and plist, for the checks
+$R finish "$S"                   # bootout, uninstall, verify removal, remove the scratch home
+```
+
+`correct-spans` refuses while the test agent is loaded; `start` leaves it loaded when health never answers, for a
+look; every phase re-validates that the state names a `com.histmersion.test.*` label in a rehearsal child of the real
+home. `--java-home` is for a jvm candidate: the scratch `HOME` hides sdkman.
 
 The script obtains the real home from the account database, requires a fresh `Histmersion-rehearsal-*` child,
 rejects symlinks/traversal, live bundle paths, escaping bundle links, occupied labels and any label outside
@@ -254,7 +285,7 @@ rejects symlinks/traversal, live bundle paths, escaping bundle links, occupied l
 installer overrides, allocates a free loopback HTTP port and fixes PostgreSQL to 55473 with a `*_test` name.
 It loads the test agent, checks `/api/health`, unloads/uninstalls in cleanup, verifies removal, then removes the scratch
 home. A cleanup failure retains the scratch home for inspection. It never uses the live label or live LaunchAgents
-directory. This lane does not execute the script; only its pure refusal logic runs in unit tests.
+directory. Its unit tests run the refusals and the phases with `launchctl` and the installer replaced.
 
 Run `python3 -B -m unittest discover -s scripts/bundle/tests -p test_installers.py -v` for portable installer,
 config, quoting, fallback, uninstall and rehearsal-refusal tests. Linux CI runs that suite and the real temporary-keyring
@@ -300,14 +331,13 @@ bash scripts/bundle/stage-jvm.sh jvm-smoke
 bash scripts/bundle/smoke.sh target/bundle/jvm-smoke --mode jvm --pg-bin <pixi env>/bin
 ```
 
-`stage-jvm.sh` lays out `bin/histmersion` as `cli-jvm.sh` over the CLI's jars in `cli-jvm/` (a local stand-in for
-the native CLI, never shipped) and `bin/histmersion-server` as the JVM launcher, beside `kit/`, `maven/`, the relink
-and signing scripts. `--mode native` on such a stage runs the native-mode path with the JVM launcher standing in for
-the image.
+`stage-jvm.sh` lays out `bin/histmersion` as `cli-jvm.sh` over the CLI's jars in `cli-jvm/` and
+`bin/histmersion-server` as the JVM launcher, beside `kit/`, `maven/`, the relink and signing scripts: the layout a jvm
+release ships (`assemble.py stage --variant jvm` stages the same from collected inputs, with the seeds and build
+records). `--mode native` on such a stage runs the native-mode path with the JVM launcher standing in for the image.
 
-**Native mode** needs the two images from CI's `native` job (a 12 GB builder heap; never built locally). CI's bundle
-job, or the owner on a Mac, assembles the complete bundle from the job's artifacts (`assemble.py`, §S6), unpacks it
-under `target/`, and runs `bash scripts/bundle/smoke.sh <bundle> --mode native` with the test cluster on 55473;
+**Native mode** needs the two images, built only on the owner's Mac. `release-local.sh --smoke` smokes the native and
+the jvm release it assembles; by hand, run `bash scripts/bundle/smoke.sh <bundle> --mode native` with the test cluster on 55473;
 `--native-relink` also relinks the server with the hello plugin and checks that the new binary registers it (the
 pinned GraalVM, a C toolchain and about 12 GB). Run the suite of the pure guards with
 `python3 -B -m unittest discover -s scripts/bundle/tests -p test_smoke.py -v`.
