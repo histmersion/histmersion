@@ -9,6 +9,8 @@ from bundle_common import ROOT, checked_file, checksums, files, read_json, relat
 from runtimes import model_files
 
 
+VARIANTS = ("native", "jvm")
+ORIGINS = ("owner-mac", "ci", "local")
 LAUNCHERS = ("histmersion", "histmersion-server", "histmersion-relink", "histmersion-server-jvm",
              "histmersion-signing", "histmersion-toolchain")
 INSTALLERS = ("install-linux.sh", "install-macos.sh", "uninstall-linux.sh", "uninstall-macos.sh",
@@ -49,7 +51,6 @@ def kit_layout(kit):
     require(isinstance(manifest, dict) and manifest.get("mainClass") == main, "kit manifest main class mismatch")
     require(manifest.get("classpath") == names and manifest.get("graalvmVersion") == pinned,
             "kit manifest classpath order or GraalVM version mismatch")
-    require(isinstance(manifest.get("spiVersion"), int) and manifest["spiVersion"] > 0, "kit SPI version missing")
     require(any(n.startswith("tools/resolver/") and n.endswith(".jar") for n in inventory), "missing kit resolver")
     checked_file(kit, "tools/sloth.jar")
     for name in ("classpath", "main-class", "kit.json", "native-image.args"):
@@ -98,17 +99,45 @@ def maven_layout(repo):
     return poms
 
 
-def native_records(root, kit, record_directory):
+def server_records(root, kit, record_directory, variant, origin, spi):
     build = checked_file(root, record_directory + "/histmersion-server.build").read_text().splitlines()
-    require(all("=" in line for line in build), "malformed native build record")
+    require(all("=" in line for line in build), "malformed server build record")
     values = dict(line.split("=", 1) for line in build)
     empty = hashlib.sha256(b"").hexdigest()
-    require(values.get("mode") == "native" and values.get("origin") == "ci", "native record must describe the CI build")
+    require(values.get("mode") == variant and values.get("origin") == origin,
+            f"server build record must describe the {origin} {variant} build")
     require(values.get("kit") == sha(kit / "SHA256SUMS") and values.get("plugins") == empty,
-            "native build record does not match kit or empty plugin set")
+            "server build record does not match kit or empty plugin set")
     manifest = read_json(checked_file(root, record_directory + "/histmersion-server.plugin-set.json"))
-    require(manifest.get("digest") == empty and manifest.get("jars") == [] and manifest.get("mode") == "native"
-            and manifest.get("spiVersion") == read_json(kit / "kit.json")["spiVersion"], "native plugin record mismatch")
+    require(manifest.get("digest") == empty and manifest.get("jars") == [] and manifest.get("mode") == variant
+            and isinstance(spi, int) and spi > 0 and manifest.get("spiVersion") == spi, "server plugin record mismatch")
+
+
+def cli_jvm_layout(directory):
+    names = checked_file(directory, "classpath").read_text().splitlines()
+    require(names and len(names) == len(set(names)), "JVM CLI classpath is empty or duplicated")
+    require(set(names) == {Path(n).name for n in files(directory) if n.startswith("lib/")},
+            "JVM CLI classpath does not cover its jars")
+    for name in names:
+        require(re.fullmatch(r"[0-9]{3}-[A-Za-z0-9_+.-]+\.jar", name), f"nonportable JVM CLI jar name: {name}")
+        with zipfile.ZipFile(checked_file(directory, "lib/" + name)) as jar:
+            require(jar.namelist(), f"empty JVM CLI jar: {name}")
+    main = checked_file(directory, "main-class").read_text().strip()
+    require(re.fullmatch(r"com\.histmersion\.[\w$.]+", main), "invalid JVM CLI main class")
+
+
+def tracked_seeds():
+    tracked = run(["git", "ls-files", "-z", "--", "db/places", "db/periods", "db/gazetteer"],
+                  cwd=ROOT, capture_output=True).stdout.decode().split("\0")
+    seeds = []
+    for name in filter(None, tracked):
+        parts = Path(name).parts
+        if name.endswith((".py", ".sh")) or "__pycache__" in parts or "testdata" in parts:
+            continue
+        require(not name.startswith("db/gazetteer/") or name in ("db/gazetteer/README.md", "db/gazetteer/extracts.json"),
+                "gazetteer release contains more than readme and extract pins")
+        seeds.append(name)
+    return seeds
 
 
 def runtime_layout(root, kind, platform):
@@ -147,19 +176,30 @@ def runtime_layout(root, kind, platform):
 def validate(stage, verify_manifest=True):
     inventory = files(stage)
     record = read_json(checked_file(stage, "release.json"))
-    require(record.get("schema") == 1, "unknown release schema")
+    require(record.get("schema") == 2, "unknown release schema")
     platform = record.get("platform")
+    variant = record.get("variant")
+    require(variant in VARIANTS, "unknown release variant")
     require(re.fullmatch(r"[0-9a-f]{40}", record.get("commit", "")), "invalid release commit")
     inputs = read_json(checked_file(stage, "release-inputs.json"))
-    require(inputs.get("commit") == record["commit"] and inputs.get("platform") == platform,
-            "release provenance differs from CI inputs")
-    require(set(p.name for p in stage.iterdir()) == {
-        "bin", "libexec", "kit", "maven", "pg", "converter", "db", "installers", "LICENSE", "NOTICE",
-        "THIRD-PARTY.md", "dependencies.json", "release-inputs.json", "release.json"}, "unexpected release root layout")
+    require(all(inputs.get(key) == record.get(key) for key in ("commit", "platform", "origin")),
+            "release provenance differs from its inputs")
+    require(record.get("origin") in ORIGINS and (variant == "jvm" or record["origin"] == "owner-mac"),
+            "a native release is built only on the owner's Mac")
+    expected_root = {"bin", "libexec", "kit", "maven", "pg", "converter", "db", "installers", "LICENSE", "NOTICE",
+                     "THIRD-PARTY.md", "dependencies.json", "release-inputs.json", "release.json"}
+    require(set(p.name for p in stage.iterdir()) == expected_root | ({"cli-jvm"} if variant == "jvm" else set()),
+            "unexpected release root layout")
     for name in LAUNCHERS:
         path = checked_file(stage, "bin/" + name, True)
-        if name in ("histmersion", "histmersion-server"):
+        if variant == "native" and name in ("histmersion", "histmersion-server"):
             require(native_platform(path) == platform, f"native image source/target platform mismatch: {name}")
+    if variant == "jvm":
+        require(sha(stage / "bin/histmersion-server") == sha(stage / "bin/histmersion-server-jvm"),
+                "a JVM release starts the server through the JVM launcher")
+        require(sha(stage / "bin/histmersion") == sha(ROOT / "scripts/bundle/cli-jvm.sh"),
+                "a JVM release's CLI is the JVM CLI launcher")
+        cli_jvm_layout(stage / "cli-jvm")
     for name in INSTALLERS:
         checked_file(stage, "installers/" + name, name.endswith(".sh"))
     for name in ("kit-common.sh", "graalvm-pins.txt", "codesign-identity-macos.sh", "histmersion-server-verified"):
@@ -168,22 +208,13 @@ def validate(stage, verify_manifest=True):
                  "THIRD-PARTY.md", "dependencies.json", "release-inputs.json"):
         checked_file(stage, name)
     kit_layout(stage / "kit")
-    native_records(stage, stage / "kit", "bin")
+    server_records(stage, stage / "kit", "bin", variant, record["origin"], inputs.get("spiVersion"))
     maven_layout(stage / "maven")
     runtime_layout(stage / "pg", "postgres", platform)
     runtime_layout(stage / "converter", "converter", platform)
     seeds = {name: info for name, info in inventory.items() if name.startswith("db/")}
     require(seeds and seeds == record.get("seeds"), "seed inventory differs from tracked inputs")
-    tracked = run(["git", "ls-files", "-z", "--", "db/places", "db/periods", "db/gazetteer"],
-                  cwd=ROOT, capture_output=True).stdout.decode().split("\0")
-    expected_seeds = {}
-    for name in filter(None, tracked):
-        parts = Path(name).parts
-        if name.endswith((".py", ".sh")) or "__pycache__" in parts or "testdata" in parts:
-            continue
-        require(not name.startswith("db/gazetteer/") or name in ("db/gazetteer/README.md", "db/gazetteer/extracts.json"),
-                "gazetteer release contains more than readme and extract pins")
-        expected_seeds[name] = {"sha256": sha(checked_file(ROOT, name)), "mode": 0o644}
+    expected_seeds = {name: {"sha256": sha(checked_file(ROOT, name)), "mode": 0o644} for name in tracked_seeds()}
     require(seeds == expected_seeds, "release seeds differ from this head's tracked seed assets")
     for name in seeds:
         require(not any(part in ("testdata", "__pycache__") for part in Path(name).parts)

@@ -1,5 +1,6 @@
-import json
 import hashlib
+import importlib.util
+import json
 import os
 from pathlib import Path
 import shutil
@@ -7,7 +8,6 @@ import struct
 import subprocess
 import sys
 import tempfile
-import tarfile
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -15,33 +15,40 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import assemble
 import bundle_common as common
+import dependencies
 import release_layout as layout
 import runtimes
 
+CHECKOUT = common.ROOT
+SPEC = importlib.util.spec_from_file_location("third_party_licences", CHECKOUT / "scripts/dev/third_party_licences.py")
+LICENCES = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(LICENCES)
 
-class ReleaseTest(unittest.TestCase):
+
+class Fixture(unittest.TestCase):
     def setUp(self):
-        self.checkout = common.ROOT
-        (self.checkout / "target").mkdir(exist_ok=True)
-        self.temporary = tempfile.TemporaryDirectory(dir=self.checkout / "target")
+        (CHECKOUT / "target").mkdir(exist_ok=True)
+        self.temporary = tempfile.TemporaryDirectory(dir=CHECKOUT / "target")
         self.root = Path(self.temporary.name) / "checkout with spaces"
         self.root.mkdir()
-        for module in (common, layout, runtimes, assemble):
+        for module in (common, layout, runtimes, assemble, dependencies):
             self.enterContext(patch.object(module, "ROOT", self.root))
-        self.enterContext(patch.dict(os.environ, GITHUB_ACTIONS="true"))
+        self.enterContext(patch.dict(os.environ, HISTMERSION_NATIVE_HOST="owner-mac", GITHUB_ACTIONS="false"))
         self.enterContext(patch.object(assemble, "run", side_effect=self.run_command))
         self.commit = "a" * 40
+        self.status = ""
         self.platform = common.host_platform()
         self.inputs = self.root / "target/inputs"
         self.pg = self.root / "target/pg"
         self.converter = self.root / "target/converter"
         self.write("scripts/bundle/graalvm-pins.txt", "25.0.5.1 fixture\n")
-        shutil.copyfile(self.checkout / "scripts/bundle/stage-native.sh", self.root / "scripts/bundle/stage-native.sh")
-        for name in ("relink", "server-jvm", "signing", "toolchain", "server-verified", "codesign-identity-macos"):
+        for name in ("stage-native.sh", "kit-common.sh", "cli-jvm.sh", "server-jvm.sh"):
+            shutil.copyfile(CHECKOUT / "scripts/bundle" / name, self.root / "scripts/bundle" / name)
+        for name in ("relink", "signing", "toolchain", "server-verified", "codesign-identity-macos"):
             self.write(f"scripts/bundle/{name}.sh", "#!/bin/sh\nexit 99\n")
-        self.write("scripts/bundle/kit-common.sh", "fixture\n")
         for name in layout.INSTALLERS:
-            self.write("scripts/bundle/" + name, "fixture\n")
+            if not (self.root / "scripts/bundle" / name).exists():
+                self.write("scripts/bundle/" + name, "fixture\n")
         for name in ("LICENSE", "NOTICE", "converter/app.py", "converter/uv.lock", "runtime/postgres/pixi.lock"):
             self.write(name, "fixture\n")
         for name in ("db/places/01-natural-earth.json", "db/periods/periodo-seed.json", "db/gazetteer/extracts.json"):
@@ -53,26 +60,33 @@ class ReleaseTest(unittest.TestCase):
         self.write("db/gazetteer/external.ndjson.gz", "untracked extract")
         for name in ("histmersion", "histmersion-server"):
             self.binary("target/inputs/native/" + name)
-        for name in ("histmersion-server.build", "histmersion-server.plugin-set.json"):
-            self.write("target/inputs/records/" + name, "{}\n")
+        self.evidence()
         self.kit()
         self.maven()
+        self.jar("target/inputs/cli-jvm/lib/001-cli.jar")
+        self.write("target/inputs/cli-jvm/classpath", "001-cli.jar\n")
+        self.write("target/inputs/cli-jvm/main-class", "com.histmersion.cli.histmersionCli\n")
         self.runtime("pg", "postgres")
         self.runtime("converter", "converter")
-        dependencies = []
-        for scope, names in (("jvm", ["kit/lib/app.jar", "kit/tools/resolver/resolver.jar", "kit/tools/sloth.jar"]),
-                             ("native", ["bin/histmersion", "bin/histmersion-server"]),
-                             ("web", ["kit/lib/app.jar"])):
-            dependencies.append({"scope": scope, "name": scope, "version": "1.0", "license": "MIT", "files": names})
-        common.write_json(self.inputs / "dependencies.json", dependencies)
+        common.write_json(self.inputs / "licences.json", [
+            self.licence("app.jar", "com.histmersion:server", ["server"]),
+            self.licence("cli.jar", "com.histmersion:cli", ["cli"]),
+            self.licence("resolver.jar", "com.histmersion:plugin-resolver", ["resolver"]),
+            self.licence("scalajs-library_2.13-1.0.jar", "org.scala-js:scalajs-library_2.13", ["web"]),
+            dependencies.sloth_row("fixture")])
         self.stamp()
 
     def tearDown(self):
         self.temporary.cleanup()
 
+    def licence(self, jar, name, parts):
+        return {"jar": jar, "name": name, "version": "1.0", "license": "MIT", "classification": "compatible", "parts": parts}
+
     def run_command(self, command, **kwargs):
         if command[:3] == ["git", "rev-parse", "HEAD"]:
             return subprocess.CompletedProcess(command, 0, stdout=self.commit + "\n")
+        if command[:2] == ["git", "status"]:
+            return subprocess.CompletedProcess(command, 0, stdout=self.status)
         return common.run(command, **kwargs)
 
     def write(self, name, content, mode=0o644):
@@ -92,6 +106,11 @@ class ReleaseTest(unittest.TestCase):
             header = b"\x7fELF\x02\x01" + bytes(12) + struct.pack("<H", 62 if self.platform == "linux-64" else 183) + bytes(44)
         return self.write(name, header, 0o755)
 
+    def evidence(self, directory="target/inputs/native"):
+        for name in ("histmersion", "histmersion-server"):
+            common.write_json(self.root / directory / (name + ".evidence.json"),
+                              {"head": self.commit, "sha256": common.sha(self.root / directory / name)})
+
     def jar(self, name, entry="fixture.txt"):
         path = self.write(name, b"")
         with zipfile.ZipFile(path, "w") as archive:
@@ -99,18 +118,24 @@ class ReleaseTest(unittest.TestCase):
             archive.writestr(info, "fixture")
 
     def kit(self):
-        for name in ("lib/app.jar", "tools/resolver/resolver.jar", "tools/sloth.jar"):
+        self.jar("target/inputs/kit/lib/app.jar", "web/build-id.txt")
+        for name in ("tools/resolver/resolver.jar", "tools/sloth.jar"):
             self.jar("target/inputs/kit/" + name)
         for name, value in (("classpath", "app.jar\n"), ("graalvm-version", "25.0.5.1\n"),
                             ("main-class", "com.histmersion.server.Main\n"), ("native-image.args", "--no-fallback\n"),
-                            ("kit.json", '{"mainClass":"com.histmersion.server.Main","classpath":["app.jar"],"graalvmVersion":"25.0.5.1","spiVersion":1}\n')):
+                            ("tools/resolver/classpath", "resolver.jar\n"),
+                            ("kit.json", '{"mainClass":"com.histmersion.server.Main","classpath":["app.jar"],"graalvmVersion":"25.0.5.1"}\n')):
             self.write("target/inputs/kit/" + name, value)
         self.kit_sums()
+        self.records()
+
+    def records(self, origin="owner-mac"):
         empty = hashlib.sha256(b"").hexdigest()
-        self.write("target/inputs/records/histmersion-server.build",
-                   f"mode=native\nkit={common.sha(self.inputs / 'kit/SHA256SUMS')}\nplugins={empty}\norigin=ci\n")
-        common.write_json(self.inputs / "records/histmersion-server.plugin-set.json",
-                          {"digest": empty, "jars": [], "mode": "native", "spiVersion": 1})
+        for variant in ("native", "jvm"):
+            self.write(f"target/inputs/records/{variant}/histmersion-server.build",
+                       f"mode={variant}\nkit={common.sha(self.inputs / 'kit/SHA256SUMS')}\nplugins={empty}\norigin={origin}\n")
+            common.write_json(self.inputs / f"records/{variant}/histmersion-server.plugin-set.json",
+                              {"digest": empty, "jars": [], "mode": variant, "spiVersion": 24})
 
     def kit_sums(self):
         kit = self.inputs / "kit"
@@ -160,33 +185,79 @@ class ReleaseTest(unittest.TestCase):
                           "lockSha256": common.sha(source), "packages": [
                               {"name": name, "version": "1.0", "license": "MIT"} for name in names]})
 
-    def stamp(self):
-        common.write_json(self.inputs / "release-inputs.json", {"schema": 1, "commit": self.commit, "platform": self.platform,
-                          "runUrl": "https://github.com/example/project/actions/runs/123", "artifacts": [
-                              {"id": i, "name": f"m11-{kind}-{self.platform}", "digest": "sha256:" + "a" * 64}
-                              for i, kind in enumerate(("native", "release-support"), 1)],
+    def stamp(self, origin="owner-mac", variants=("native", "jvm")):
+        common.write_json(self.inputs / "release-inputs.json", {"schema": 2, "commit": self.commit, "platform": self.platform,
+                          "origin": origin, "spiVersion": 24, "variants": list(variants),
                           "files": assemble.input_inventory(self.inputs)})
 
-    def build(self, name="release"):
-        assemble.assemble(name, self.inputs, self.pg, self.converter)
+    def build(self, name="release", variant="native"):
+        assemble.assemble(name, self.inputs, self.pg, self.converter, variant)
         return self.root / "target/bundle" / name
 
-    def test_complete_archive_preserves_inputs_and_is_deterministic(self):
+
+class ReleaseTest(Fixture):
+    def test_native_archive_preserves_inputs_and_is_deterministic(self):
         before = common.files(self.inputs)
         stage = self.build()
         record = layout.validate(stage)
-        self.assertEqual(record["commit"], self.commit)
+        self.assertEqual((record["commit"], record["variant"], record["origin"]), (self.commit, "native", "owner-mac"))
         self.assertEqual(before, common.files(self.inputs))
         self.assertFalse((stage / "db/gazetteer/external.ndjson.gz").exists())
         self.assertFalse((stage / "db/gazetteer/testdata").exists())
         self.assertFalse((stage / "db/places/build.py").exists())
+        self.assertFalse((stage / "cli-jvm").exists())
         archive = stage.parent / "release.tar.gz"
         digest = common.sha(archive)
+        self.assertEqual((stage.parent / "release.tar.gz.sha256").read_text(), f"{digest}  release.tar.gz\n")
         archive.unlink()
+        (stage.parent / "release.tar.gz.sha256").unlink()
         assemble.archive(stage)
         self.assertEqual(digest, common.sha(archive))
         self.assertEqual((stage / "THIRD-PARTY.md").read_text(), assemble.notices(stage))
         self.assertIn("postgresql", assemble.notices(stage))
+        shipped = common.read_json(stage / "dependencies.json")
+        self.assertIn({"scope": "native", "files": ["bin/histmersion"], "name": "com.histmersion:cli",
+                       "version": "1.0", "license": "MIT"}, shipped)
+
+    def test_jvm_release_runs_the_kit_through_the_jvm_launchers(self):
+        stage = self.build("release-jvm", "jvm")
+        record = layout.validate(stage)
+        self.assertEqual(record["variant"], "jvm")
+        self.assertEqual(common.sha(stage / "bin/histmersion-server"), common.sha(stage / "bin/histmersion-server-jvm"))
+        self.assertEqual(common.sha(stage / "bin/histmersion"), common.sha(self.root / "scripts/bundle/cli-jvm.sh"))
+        self.assertIn("mode=jvm", (stage / "bin/histmersion-server.build").read_text())
+        shipped = common.read_json(stage / "dependencies.json")
+        self.assertFalse(any(row["scope"] == "native" for row in shipped))
+        self.assertIn({"scope": "jvm", "files": ["cli-jvm/lib/001-cli.jar"], "name": "com.histmersion:cli",
+                       "version": "1.0", "license": "MIT"}, shipped)
+        self.assertEqual(common.read_json(stage / "release-inputs.json")["variants"], ["jvm"])
+
+    def test_jvm_release_refuses_a_native_server_or_cli(self):
+        stage = self.build("release-jvm", "jvm")
+        for name in ("bin/histmersion-server", "bin/histmersion"):
+            with self.subTest(name=name):
+                original = (stage / name).read_bytes()
+                (stage / name).write_bytes(b"#!/bin/sh\nexit 0\n")
+                with self.assertRaisesRegex(ValueError, "JVM"):
+                    layout.validate(stage, verify_manifest=False)
+                (stage / name).write_bytes(original)
+
+    def test_ci_inputs_build_only_the_jvm_release(self):
+        self.records("ci")
+        shutil.rmtree(self.inputs / "native")
+        self.stamp("ci", ["jvm"])
+        layout.validate(self.build("release-jvm", "jvm"))
+        with self.assertRaisesRegex(ValueError, "no native build"):
+            self.build("release-native", "native")
+
+    def test_native_release_from_ci_is_refused_by_the_validator(self):
+        stage = self.build()
+        for name in ("release.json", "release-inputs.json"):
+            record = common.read_json(stage / name)
+            record["origin"] = "ci"
+            common.write_json(stage / name, record)
+        with self.assertRaisesRegex(ValueError, "owner's Mac"):
+            layout.validate(stage, verify_manifest=False)
 
     def test_refuse_mutated_or_different_head_inputs_before_staging(self):
         self.write("target/inputs/native/histmersion", "changed", 0o755)
@@ -198,8 +269,16 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "different commit"):
             self.build()
 
+    def test_refuse_images_without_this_commits_evidence(self):
+        self.binary("target/inputs/native/histmersion")
+        (self.inputs / "native/histmersion").write_bytes((self.inputs / "native/histmersion").read_bytes() + b"x")
+        self.stamp()
+        with self.assertRaisesRegex(ValueError, "not built and self-checked from this commit"):
+            self.build()
+
     def test_refuse_cross_platform_and_shell_images(self):
         self.write("target/inputs/native/histmersion", "#!/bin/sh\nexit 99\n", 0o755)
+        self.evidence()
         self.stamp()
         with self.assertRaisesRegex(ValueError, "platform mismatch"):
             self.build()
@@ -227,22 +306,24 @@ class ReleaseTest(unittest.TestCase):
     def test_refuse_checkout_paths_and_unordered_or_uncovered_kit(self):
         self.write("target/inputs/kit/native-image.args", "-H:Path=/home/runner/checkout/target/native\n")
         self.kit_sums()
+        self.records()
         self.stamp()
         with self.assertRaisesRegex(ValueError, "checkout path"):
             self.build()
         self.write("target/inputs/kit/native-image.args", "--no-fallback\n")
         self.write("target/inputs/kit/classpath", "app.jar\napp.jar\n")
         self.kit_sums()
+        self.records()
         self.stamp()
         with self.assertRaisesRegex(ValueError, "duplicated"):
             self.build()
 
-    def test_refuse_stale_native_records_and_platform_dependency_versions(self):
-        build = self.inputs / "records/histmersion-server.build"
+    def test_refuse_stale_records_and_platform_dependency_versions(self):
+        build = self.inputs / "records/native/histmersion-server.build"
         original = build.read_text()
-        build.write_text(original.replace("origin=ci", "origin=local"))
+        build.write_text(original.replace("origin=owner-mac", "origin=ci"))
         self.stamp()
-        with self.assertRaisesRegex(ValueError, "CI build"):
+        with self.assertRaisesRegex(ValueError, "owner-mac native build"):
             self.build()
         build.write_text(original)
         pom = next((self.inputs / "maven").rglob("histmersion-plugin-platform_3-1.0.pom"))
@@ -252,6 +333,13 @@ class ReleaseTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "platform version differs"):
             self.build()
         self.assertFalse((self.root / "target/bundle/release").exists())
+
+    def test_refuse_an_uncovered_jar(self):
+        rows = [row for row in common.read_json(self.inputs / "licences.json") if row["jar"] != "resolver.jar"]
+        common.write_json(self.inputs / "licences.json", rows)
+        self.stamp()
+        with self.assertRaisesRegex(ValueError, "does not cover every shipped jar"):
+            self.build()
 
     def test_refuse_empty_or_unlicensed_models(self):
         path = self.converter / "models/layout/weight.onnx"
@@ -304,44 +392,157 @@ class ReleaseTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "unsafe stage"):
                 self.build(name)
 
-    def test_assembly_requires_ci(self):
-        with patch.dict(os.environ, GITHUB_ACTIONS="false"):
-            with self.assertRaisesRegex(ValueError, "only in CI"):
-                self.build()
+    def test_stage_without_runtimes_is_a_smokeable_payload(self):
+        assemble.stage_only("smoke-jvm", self.inputs, "jvm")
+        stage = self.root / "target/bundle/smoke-jvm"
+        for name in ("bin/histmersion", "bin/histmersion-server-jvm", "kit/kit.json", "libexec/kit-common.sh",
+                     "cli-jvm/classpath", "db/periods/periodo-seed.json"):
+            self.assertTrue((stage / name).is_file(), name)
+        self.assertFalse((stage / "pg").exists())
 
     def test_symlink_escape_is_refused(self):
         (self.inputs / "kit/escape").symlink_to(self.root / "LICENSE")
         with self.assertRaisesRegex(ValueError, "escaping"):
             self.stamp()
 
-    def test_record_ci_artifact_identity_and_refuse_wrong_head(self):
-        run = self.write("target/run.json", json.dumps({"head_sha": self.commit, "conclusion": "success",
-                          "id": 123, "html_url": "https://github.com/example/project/actions/runs/123"}))
-        artifacts = self.write("target/artifacts.json", json.dumps({"artifacts": [
-            {"id": i, "name": f"m11-{kind}-{self.platform}", "digest": "sha256:" + "a" * 64, "expired": False,
-             "workflow_run": {"id": 123, "head_sha": self.commit}}
-            for i, kind in enumerate(("native", "release-support"), 1)]}))
-        assemble.record_inputs(self.inputs, run, artifacts)
-        record = assemble.input_record(self.inputs)
-        self.assertEqual(len(record["artifacts"]), 2)
-        self.commit = "b" * 40
-        with self.assertRaisesRegex(ValueError, "not green on this head"):
-            assemble.record_inputs(self.inputs, run, artifacts)
 
-    def test_artifact_unpack_rejects_traversal_and_preserves_existing_outputs(self):
-        download = self.root / "target/download"
-        download.mkdir()
-        with tarfile.open(download / "native.tar", "w") as archive:
-            info = tarfile.TarInfo("../escape")
-            archive.addfile(info)
-        with self.assertRaisesRegex(ValueError, "unsafe asset"):
-            assemble.unpack_inputs(download, self.root / "target/unpack")
-        self.assertFalse((self.root / "target/escape").exists())
-        self.assertFalse((self.root / "target/unpack").exists())
-        sentinel = self.write("target/unpack/keep", b"preserve")
-        with self.assertRaisesRegex(ValueError, "already exists"):
-            assemble.unpack_inputs(download, self.root / "target/unpack")
-        self.assertEqual(sentinel.read_bytes(), b"preserve")
+class CollectTest(Fixture):
+    def setUp(self):
+        super().setUp()
+        self.built = self.root / "target/built"
+        self.built.mkdir(parents=True)
+        for name in ("kit", "maven", "native", "licences.json"):
+            shutil.move(self.inputs / name, self.built / name)
+        rows = common.read_json(self.built / "licences.json")
+        common.write_json(self.built / "licences.json",
+                          [dict(row, jar="cli_3-1.0.jar") if row["jar"] == "cli.jar" else row for row in rows])
+        self.jar("target/out/cli_3-1.0.jar")
+        self.write("target/native/histmersion.command",
+                   f"java\n-cp\n{self.root / 'target/out/cli_3-1.0.jar'}\n-o\nhistmersion\ncom.histmersion.cli.histmersionCli\n")
+        self.write("jdk/bin/java", '#!/bin/sh\nfor a; do last="$a"; done\nprintf "bundled\\t3\\nspi\\t24\\n" > "$last"\n', 0o755)
+        shutil.rmtree(self.inputs)
+
+    def collect(self, origin="owner-mac", native=True):
+        assemble.collect(self.inputs, self.built / "kit", self.built / "maven", self.root / "target/native/histmersion.command",
+                         self.built / "licences.json", origin, self.root / "jdk", self.built / "native" if native else None)
+
+    def test_collected_inputs_assemble_both_variants(self):
+        self.collect()
+        record = common.read_json(self.inputs / "release-inputs.json")
+        self.assertEqual((record["spiVersion"], record["variants"], record["origin"]), (24, ["native", "jvm"], "owner-mac"))
+        self.assertEqual((self.inputs / "cli-jvm/classpath").read_text(), "001-cli_3-1.0.jar\n")
+        build = (self.inputs / "records/native/histmersion-server.build").read_text()
+        self.assertIn("mode=native\n", build)
+        self.assertIn("origin=owner-mac\n", build)
+        layout.validate(self.build("release", "native"))
+        layout.validate(self.build("release-jvm", "jvm"))
+
+    def test_collect_refuses_a_dirty_tree_another_host_or_native_from_ci(self):
+        self.status = "?? modules/new.scala\n"
+        with self.assertRaisesRegex(ValueError, "uncommitted or untracked"):
+            self.collect()
+        self.status = ""
+        with patch.dict(os.environ, HISTMERSION_NATIVE_HOST=""):
+            with self.assertRaisesRegex(ValueError, "HISTMERSION_NATIVE_HOST"):
+                self.collect()
+        with self.assertRaisesRegex(ValueError, "only in CI"):
+            self.collect("ci", native=False)
+        with patch.dict(os.environ, GITHUB_ACTIONS="true"):
+            with self.assertRaisesRegex(ValueError, "no native image"):
+                self.collect("ci")
+            self.collect("ci", native=False)
+        self.assertEqual(common.read_json(self.inputs / "release-inputs.json")["variants"], ["jvm"])
+
+    def test_a_local_collection_is_jvm_only_and_needs_no_host(self):
+        with patch.dict(os.environ, HISTMERSION_NATIVE_HOST=""):
+            with self.assertRaisesRegex(ValueError, "no native image"):
+                self.collect("local")
+            self.collect("local", native=False)
+        stage = self.build("release-jvm", "jvm")
+        self.assertEqual(layout.validate(stage)["origin"], "local")
+        self.assertIn("origin=local", (stage / "bin/histmersion-server.build").read_text())
+
+    def test_collect_refuses_images_of_another_commit(self):
+        self.commit = "c" * 40
+        with self.assertRaisesRegex(ValueError, "not built and self-checked from this commit"):
+            self.collect()
+        self.assertFalse(self.inputs.exists())
+
+    def test_collect_refuses_an_inventory_without_one_spi(self):
+        self.write("jdk/bin/java", '#!/bin/sh\nfor a; do last="$a"; done\nprintf "bundled\\t3\\n" > "$last"\n', 0o755)
+        with self.assertRaisesRegex(ValueError, "single SPI generation"):
+            self.collect()
+        self.assertFalse(self.inputs.exists())
+
+
+class DependenciesTest(unittest.TestCase):
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory(dir=CHECKOUT / "target")
+        self.root = Path(self.temporary.name)
+        self.enterContext(patch.object(dependencies, "ROOT", self.root))
+        self.poms = {}
+        self.licences = type("Licences", (), {
+            "maven_artifact": staticmethod(LICENCES.maven_artifact), "pom_licences": staticmethod(LICENCES.pom_licences),
+            "pom_parent": staticmethod(LICENCES.pom_parent), "classify": staticmethod(LICENCES.classify),
+            "read_pom": staticmethod(lambda cache, coords, repository, filename=None: self.poms[coords]),
+        })
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def maven(self, group, artifact, version):
+        return f"/cache/https/repo1.maven.org/maven2/{group.replace('.', '/')}/{artifact}/{version}/{artifact}-{version}.jar"
+
+    def pom(self, coords, licence=None, parent=None):
+        body = f"<licenses><license><name>{licence}</name></license></licenses>" if licence else ""
+        if parent:
+            body += f"<parent><groupId>{parent[0]}</groupId><artifactId>{parent[1]}</artifactId><version>{parent[2]}</version></parent>"
+        self.poms[coords] = f"<project>{body}</project>"
+
+    def test_rows_follow_parent_poms_merge_parts_and_name_first_party_builds(self):
+        self.pom(("org.a", "lib_3", "1.0"), parent=("org.a", "parent", "1"))
+        self.pom(("org.a", "parent", "1"), "Apache License 2.0")
+        server = str(self.root / "target/out/server_3-0.1.jar")
+        verified = str(self.root / "target/out/stainless-library_3-0.1.jar")
+        rows = dependencies.inventory({"server": [server, verified, self.maven("org.a", "lib_3", "1.0")],
+                                       "cli": [self.maven("org.a", "lib_3", "1.0")], "web": ["/classes/web"]},
+                                      self.licences, "/cache")
+        by_jar = {row["jar"]: row for row in rows}
+        self.assertEqual(by_jar["lib_3-1.0.jar"]["parts"], ["server", "cli"])
+        self.assertEqual(by_jar["lib_3-1.0.jar"]["license"], "Apache License 2.0")
+        self.assertEqual(by_jar["server_3-0.1.jar"]["license"], dependencies.FIRST_PARTY)
+        self.assertTrue(by_jar["stainless-library_3-0.1.jar"]["license"].startswith("Apache-2.0"))
+        self.assertEqual([row["jar"] for row in rows], sorted(by_jar))
+
+    def test_unstated_licence_is_said_and_incompatible_or_unknown_jars_are_refused(self):
+        self.pom(("org.b", "quiet", "1"))
+        rows = dependencies.inventory({"server": [self.maven("org.b", "quiet", "1")]}, self.licences, "/cache")
+        self.assertEqual(rows[0]["license"], dependencies.UNSTATED)
+        self.pom(("org.c", "closed", "1"), "Proprietary")
+        with self.assertRaisesRegex(ValueError, "incompatible"):
+            dependencies.inventory({"server": [self.maven("org.c", "closed", "1")]}, self.licences, "/cache")
+        with self.assertRaisesRegex(ValueError, "neither first-party nor a Maven artifact"):
+            dependencies.inventory({"server": ["/elsewhere/unknown.jar"]}, self.licences, "/cache")
+
+    def test_shipped_maps_parts_to_files_per_variant(self):
+        kit = self.root / "kit"
+        (kit / "lib").mkdir(parents=True)
+        (kit / "tools/resolver").mkdir(parents=True)
+        with zipfile.ZipFile(kit / "lib/server.jar", "w") as jar:
+            jar.writestr("web/build-id.txt", "id")
+        (kit / "classpath").write_text("server.jar\n")
+        (kit / "tools/resolver/classpath").write_text("resolver.jar\n")
+        rows = [{"jar": "server.jar", "name": "s", "version": "1", "license": "MIT", "parts": ["server", "cli"]},
+                {"jar": "resolver.jar", "name": "r", "version": "1", "license": "MIT", "parts": ["resolver"]},
+                {"jar": "js.jar", "name": "js", "version": "1", "license": "MIT", "parts": ["web"]}]
+        native = dependencies.shipped(rows, kit, "native", {})
+        self.assertEqual({(row["scope"], tuple(row["files"])) for row in native}, {
+            ("jvm", ("kit/lib/server.jar",)), ("native", ("bin/histmersion-server",)), ("native", ("bin/histmersion",)),
+            ("jvm", ("kit/tools/resolver/resolver.jar",)), ("web", ("kit/lib/server.jar",))})
+        jvm = dependencies.shipped(rows, kit, "jvm", {"server.jar": "001-server.jar"})
+        self.assertIn(("jvm", ("cli-jvm/lib/001-server.jar",)), {(row["scope"], tuple(row["files"])) for row in jvm})
+        self.assertFalse(any(row["scope"] == "native" for row in jvm))
+        self.assertEqual(jvm, dependencies.shipped(list(reversed(rows)), kit, "jvm", {"server.jar": "001-server.jar"}))
 
 
 if __name__ == "__main__":
