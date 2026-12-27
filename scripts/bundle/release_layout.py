@@ -66,6 +66,12 @@ def maven_layout(repo):
     poms = []
     for name in inventory:
         path = repo / name
+        sidecar = next((algorithm for algorithm in ("sha1", "md5") if name.endswith("." + algorithm)), None)
+        if sidecar is not None:
+            require(path.with_suffix("").is_file(), f"orphan Maven checksum: {name}")
+            require(path.read_text().split()[0] == hashlib.new(sidecar, path.with_suffix("").read_bytes()).hexdigest(),
+                    f"Maven checksum mismatch: {name}")
+            continue
         if name.endswith(".sha256"):
             require(path.with_suffix("").is_file(), f"orphan Maven checksum: {name}")
             continue
