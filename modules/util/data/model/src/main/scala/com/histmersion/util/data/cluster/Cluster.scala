@@ -46,8 +46,27 @@ object Cluster:
       def period: Duration = Duration.ofSeconds(unwrap(seconds).toLong)
       def number: Number = Number.of(unwrap(seconds).toString)
 
-  final case class Settings(port: Port, start: Seconds, stop: Seconds, tuning: Tuning, tools: Run.Limits)
-      derives CanEqual
+  type Bytes = Bytes.T
+  object Bytes extends Newtype[Long, Pure]:
+    def last(size: Bytes, window: Bytes): (Bytes, Bytes) =
+      val length = unwrap(window).min(unwrap(size)).max(0L)
+      (carry(unwrap(size) - length), carry(length))
+
+  type Lines = Lines.T
+  object Lines extends Newtype[Int, Positive]:
+    def last(text: Text, lines: Lines): Text =
+      Text.of(Text.said(text).linesIterator.toVector.takeRight(unwrap(lines)).mkString("\n"))
+
+  final case class Tail(window: Bytes, lines: Lines) derives CanEqual
+
+  final case class Settings(
+      port: Port,
+      start: Seconds,
+      stop: Seconds,
+      tuning: Tuning,
+      tools: Run.Limits,
+      logTail: Tail
+  ) derives CanEqual
 
   enum Platform derives CanEqual:
     case MacOs, Linux
@@ -93,7 +112,7 @@ object Cluster:
     case PortTakenByAnotherServer(port: Port)
     case RunningOnAnotherPort(running: Option[Port], configured: Port)
     case InitialisationFailed(exit: ExitCode)
-    case StartFailed(exit: ExitCode)
+    case StartFailed(exit: ExitCode, log: Text)
 
     def outcome: Outcome = this match
       case NoBundledPostgres           => Outcome.Unavailable
@@ -103,7 +122,7 @@ object Cluster:
       case PortTakenByAnotherServer(_) => Outcome.Conflict
       case RunningOnAnotherPort(_, _)  => Outcome.Conflict
       case InitialisationFailed(_)     => Outcome.Fault
-      case StartFailed(_)              => Outcome.Unavailable
+      case StartFailed(_, _)           => Outcome.Unavailable
 
   def plan(facts: Facts, bundled: Major, port: Port): Either[Refused, Vector[Step]] =
     (facts.contents, facts.server, facts.listener) match

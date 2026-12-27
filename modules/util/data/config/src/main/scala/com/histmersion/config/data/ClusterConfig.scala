@@ -32,7 +32,8 @@ final case class ClusterConfig(pgPort: Cluster.Port, postgres: ClusterConfig.Pos
         maintenanceWorkMem = maintenanceWorkMem,
         maxConnections = postgres.maxConnections
       ),
-      tools = Run.Limits(time, ClusterConfig.output, ClusterConfig.grace)
+      tools = Run.Limits(time, ClusterConfig.output, ClusterConfig.grace),
+      logTail = ClusterConfig.logTail
     )
 
 object ClusterConfig:
@@ -48,6 +49,7 @@ object ClusterConfig:
 
   def output: Run.Output = Run.Output(65536)
   def grace: Run.Grace = Run.Grace(10000L)
+  def logTail: Cluster.Tail = Cluster.Tail(window = Cluster.Bytes(16384L), lines = Cluster.Lines(40))
 
   enum Refusal derives CanEqual:
     case Unreadable(refused: ConfigDecodingError)

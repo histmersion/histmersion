@@ -104,6 +104,7 @@ object Supervisor:
       Processes.launching(Map(pgCtl -> settings.tools, initdb -> settings.tools, pgIsReady -> settings.tools))
     private val environment = Map(Service.Name("PROJ_DATA") -> Service.Value.lift.carried(layout.proj))
     private val cluster = Argument.lift.carried(layout.cluster)
+    private val log = Key("postgres.log")
 
     def supervised[A](work: => A): Either[Problems, A] =
       val starting = AtomicBoolean(false)
@@ -246,7 +247,7 @@ object Supervisor:
             Argument("-D"),
             cluster,
             Argument("-l"),
-            Argument.lift.carried(logs.path(Key("postgres.log"))),
+            Argument.lift.carried(logs.path(log)),
             Argument("-w"),
             Argument("-t"),
             Argument.lift.carried(settings.start.number),
@@ -258,9 +259,22 @@ object Supervisor:
         _ <- Either.cond(
           ran.exit == ExitCode.Success,
           report.record(Event.Started(settings.port, options)),
-          NonEmptyVector.one(Cluster.Refused.StartFailed(ran.exit))
+          NonEmptyVector.one(Cluster.Refused.StartFailed(ran.exit, logged(logs)))
         )
       yield ()
+
+    private def logged(logs: Files^): Cluster.Text =
+      logs
+        .stat(log)
+        .flatMap {
+          case None       => Right(Cluster.Text.of(""))
+          case Some(stat) =>
+            val (start, length) = Cluster.Bytes.last(Cluster.Bytes.lift.carried(stat.size), settings.logTail.window)
+            logs
+              .readRange(log, Files.Offset.lift.carried(start), Files.Count.lift.carried(length))
+              .map(content => Cluster.Lines.last(Cluster.Text.of(content.text), settings.logTail.lines))
+        }
+        .fold(problems => Cluster.Text.of(problems.toString), identity)
 
     private def stopped(stop: Cluster.Stop): Unit =
       val mode = stop match

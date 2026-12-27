@@ -19,6 +19,7 @@ import scala.util.Random
 final class SupervisorSuite extends FunSuite:
   private val limits = Run.Limits(Run.Time(120000L), Run.Output(65536), Run.Grace(5000L))
   private val bundled = Cluster.Major(18)
+  private val belowEveryEphemeralRange = 30000 until 32768
 
   override def munitTimeout: FiniteDuration = FiniteDuration(10, TimeUnit.MINUTES)
 
@@ -46,8 +47,7 @@ final class SupervisorSuite extends FunSuite:
 
   private def freePort(): Cluster.Port =
     Iterator
-      .continually(Random.between(56000, 56999))
-      .filter(_ != 56473)
+      .continually(Random.between(belowEveryEphemeralRange.start, belowEveryEphemeralRange.end))
       .map(number => Cluster.Port.read(text(number.toString)).getOrElse(fail(s"no port $number")))
       .find(silent)
       .getOrElse(fail("no silent port"))
@@ -64,7 +64,8 @@ final class SupervisorSuite extends FunSuite:
         maintenanceWorkMem = Tuning.Size.Unset,
         maxConnections = Tuning.Connections(20)
       ),
-      tools = limits
+      tools = limits,
+      logTail = Cluster.Tail(window = Cluster.Bytes(4096L), lines = Cluster.Lines(5))
     )
 
   private def database(port: Cluster.Port): DatabaseSettings =
@@ -149,6 +150,27 @@ final class SupervisorSuite extends FunSuite:
         },
         Vector("started", "Present", "Fast")
       )
+      assertEquals(status(base), ExitCode(3))
+    }
+
+  test("a cluster that does not start is refused with the tail of its server log"):
+    scratch { (files, base) =>
+      val port = freePort()
+      assertEquals(
+        Supervisor(layout(base), settings(port), database(port), platform, Recorded()).supervised(()),
+        Right(())
+      )
+      assert(files.append(Key("pg/postgresql.conf"), Content.utf8("\nnot a setting\n")).isRight)
+      Supervisor(layout(base), settings(port), database(port), platform, Recorded())
+        .supervised(())
+        .left
+        .map(_.toVector) match
+        case Left(Vector(Cluster.Refused.StartFailed(exit, log))) =>
+          assertNotEquals(exit, ExitCode.Success)
+          val said = Cluster.Text.said(log)
+          assert(said.contains("postgresql.conf") && said.contains("contains errors"), said)
+          assert(said.linesIterator.size <= 5, said)
+        case other => fail(other.toString)
       assertEquals(status(base), ExitCode(3))
     }
 

@@ -32,6 +32,14 @@ rewrote `db.url` to the bundled port whenever the runtime was on.
 - Supervision is a bracket around opening the database: when the server's work ends, or the process is asked to end
   (a shutdown hook, `util.runtime.Shutdown`), the cluster it started or adopted is stopped with `-m fast`, then
   `-m immediate` if the fast stop failed or took longer than `stop-seconds`.
+- A start that fails is refused with the tail of the cluster's server log (`<data>/logs/postgres.log`: at most its last
+  16 KiB, of which the last 40 lines), so the refusal says why: a port already bound, a configuration error, no
+  shared memory.
+- The port is checked with `pg_isready`, which sees only a listener. On Linux a port held by an outgoing connection
+  (or one in TIME_WAIT) cannot be bound by a listener even with `SO_REUSEADDR`, which macOS allows; a port inside the
+  kernel's ephemeral range (Linux 32768–60999, macOS 49152–65535) can therefore look free and still fail the start.
+  The default `pg-port` (5433) is outside both, and the supervisor's tests pick their scratch clusters' ports below
+  them (30000–32767), where a concurrent suite's connections to the test cluster never take one.
 
 ## Consequences
 
