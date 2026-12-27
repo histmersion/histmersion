@@ -106,7 +106,7 @@ object Ingest:
         Vector(
           s"Queued the OCR of `${accepted.citekey.shown}` as job `${accepted.jobId.shown}`" +
             accepted.sha256.fold("")(digest => s" (sha256 ${digest.shown.take(12)}…)") +
-            ". Follow it with `job_status` until it is done or failed."
+            ". Follow it with `job` until it is done or failed."
         )
       )
 
