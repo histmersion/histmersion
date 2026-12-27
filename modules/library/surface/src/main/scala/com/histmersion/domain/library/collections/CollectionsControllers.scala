@@ -332,7 +332,7 @@ object CollectionsControllers:
     val stored =
       (if created then "created source from metadata" else "source already exists; metadata updated") + found.job.fold(
         ""
-      )(job => s"; queued OCR job ${job.id.shown} — poll `job_status`")
+      )(job => s"; queued OCR job ${job.id.shown} — poll `job`")
     Ingested(
       assessment = None,
       citekey = Discovered.Citekey.lift.carried(source.citekey),

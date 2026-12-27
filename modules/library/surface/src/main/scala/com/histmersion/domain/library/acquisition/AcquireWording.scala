@@ -86,7 +86,7 @@ object AcquireWording:
         case Acquiring.Created.Existing => "updated"
       Line.of(
         job.fold(s"$verb source from metadata — no file was acquired, so there is nothing to convert")(id =>
-          s"$verb source from metadata; queued OCR job ${id.shown} — poll `job_status`"
+          s"$verb source from metadata; queued OCR job ${id.shown} — poll `job`"
         )
       )
     case Acquiring.Step.Licensed(licence)                           => Line.of(s"recorded ${text(licence)}")

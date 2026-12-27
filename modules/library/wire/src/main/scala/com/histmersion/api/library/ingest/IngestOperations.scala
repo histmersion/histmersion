@@ -102,7 +102,7 @@ object IngestOperations extends Catalogue[IngestOperations], Rendered[IngestOper
           "OCR a PDF/EPUB into a source and keep its figures. Give EITHER `path` (a file inside the server's " +
             "corpus.dir; refused when that setting is empty or the path leaves the folder) OR `base64` (the document " +
             "itself, for smaller files), plus a `citekey`. This answers at once with a job id, because converting a " +
-            "long scan takes minutes: follow it with `job_status`. `quality` runs the slow, accurate OCR (use it for " +
+            "long scan takes minutes: follow it with `job`. `quality` runs the slow, accurate OCR (use it for " +
             "image-only scans). `force` accepts a file already stored under another " +
             "citekey; when the citekey exists only its body and figures are replaced. `acquireItem` names the " +
             "acquisition item the document fulfils. `filename` names the document when the path or bytes do not. " +

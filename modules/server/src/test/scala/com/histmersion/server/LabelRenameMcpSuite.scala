@@ -106,7 +106,7 @@ final class LabelRenameMcpSuite extends FunSuite:
           """{"body":{"citekey":"zz_inline2026","base64":"JVBERi0xLjQgZml4dHVyZQ==","filename":"inline.pdf"}}"""
         )
       )
-      assert(inline._2.contains("zz_inline2026") && inline._2.contains("job_status"), inline._2)
+      assert(inline._2.contains("zz_inline2026") && inline._2.contains("Follow it with `job` until"), inline._2)
       assert(!inline._2.contains("\"isError\":true"), inline._2)
       val noCorpus = send(
         Method.POST,
