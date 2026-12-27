@@ -14,6 +14,7 @@ import util.jobs.RunJobs
 
 import com.augustnagro.magnum.sql
 
+import java.time.Clock
 import java.util.concurrent.atomic.AtomicLong
 
 import scala.concurrent.duration.Duration
@@ -52,21 +53,21 @@ final class PostgresManagerSuite extends ManagerServiceContract:
       )
     )
 
-  protected def withGoal[A](goal: Goal.Slug)(use: ManagerService => A): A =
+  protected def withGoals[A](goals: Vector[Goal.Slug], clock: Clock)(
+      use: (ManagerService, () => Id[RunJobs.Row]) => A
+  ): A =
     opened { database =>
       val _ = database.transactor
         .write {
-          Right(sql"""INSERT INTO goals (slug, title, creator)
-            VALUES ($goal, 'Known goal', ${StoredCreator.written(Creator.unrecorded)}::jsonb)""".update.written)
+          Right(goals.map { goal =>
+            sql"""INSERT INTO goals (slug, title, creator)
+              VALUES ($goal, 'Known goal', ${StoredCreator.written(Creator.unrecorded)}::jsonb)""".update.written
+          })
         }
-        .getOrElse(fail("the goal row"))
+        .getOrElse(fail("the goal rows"))
       use(
-        ManagerService(
-          database.transactor,
-          PostgresManagerRepository(),
-          KnownGoals.stored(database.transactor),
-          TestComposition.clock
-        )
+        ManagerService(database.transactor, PostgresManagerRepository(), KnownGoals.stored(database.transactor), clock),
+        started(database, AtomicLong(0))
       )
     }
 

@@ -3,7 +3,7 @@ package server
 
 import domain.automation.agents.RunService
 import domain.automation.focus.FocusService
-import domain.automation.managers.{Manager, ManagerService}
+import domain.automation.managers.{Manager, ManagerService, SettledItems}
 import domain.automation.scheduler.{Pass, Ranking, SchedulerService, Snapshot}
 import domain.automation.subjects.Goal
 import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
@@ -58,14 +58,13 @@ object SchedulerFixture:
       goals: Vector[Snapshot.GoalRecord],
       drain: Pass.Drain
   ) extends SchedulerService.Snapshots:
-    def read: Either[Problems, Snapshot.Read] =
+    def read(window: Ranking.Slots): Either[Problems, Snapshot.Read] =
       for
         listed <- managers.listed
-        items <- listed.foldLeft[Either[Problems, Vector[Manager.Item]]](Right(Vector.empty))((done, manager) =>
-          for
-            kept <- done
-            found <- managers.items(manager.id, Set.empty)
-          yield kept ++ found
+        items <- managers.unsettled
+        settled <- managers.settled(
+          kinds.flatMap(_.items).map(_.name).toSet,
+          SettledItems.Window.lift.rewrapped(window)
         )
         records <- runs.listed
       yield Snapshot.Read(
@@ -76,7 +75,8 @@ object SchedulerFixture:
         focus = FocusService.State.empty,
         goals = goals,
         facts = Map.empty[Goal.Slug, ObjectiveProgress.Facts],
-        drain = drain
+        drain = drain,
+        settled = settled
       )
 
     def item(id: Manager.Item.Id): Either[Problems, Manager.Item] = managers.item(id)

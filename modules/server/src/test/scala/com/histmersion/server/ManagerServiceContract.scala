@@ -1,9 +1,11 @@
 package com.histmersion
 package server
 
-import domain.automation.managers.{Cron, Manager, ManagerService}
-import domain.automation.subjects.Goal
-import domain.automation.workflows.ManagerKindDefinition
+import domain.automation.focus.FocusService
+import domain.automation.managers.{Cron, Manager, ManagerService, SettledItems}
+import domain.automation.scheduler.{Pass, Ranking, Snapshot}
+import domain.automation.subjects.{Approval, Goal}
+import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.problem.{Outcome, Problems}
@@ -13,16 +15,20 @@ import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
-import munit.FunSuite
+import munit.{Assertions, FunSuite}
 
-import java.time.Instant
+import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
+import java.util.Random
+import java.util.concurrent.atomic.AtomicLong
 
 abstract class ManagerServiceContract extends FunSuite:
   import ManagerServiceContract.*
 
   protected def withService[A](use: (ManagerService, () => Id[RunJobs.Row]) => A): A
 
-  protected def withGoal[A](goal: Goal.Slug)(use: ManagerService => A): A
+  protected def withGoals[A](goals: Vector[Goal.Slug], clock: Clock)(
+      use: (ManagerService, () => Id[RunJobs.Row]) => A
+  ): A
 
   private given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
 
@@ -74,7 +80,7 @@ abstract class ManagerServiceContract extends FunSuite:
       created(id, ManagerKindDefinition.Kind("watch"), Manager.State.Paused)
         .modify(_.goal)
         .setTo(Some(goal))
-    withGoal(walls) { managers =>
+    withGoals(Vector(walls), TestComposition.clock) { (managers, _) =>
       assertEquals(managers.create(watching(unwatched, absent)), refused(ManagerService.Refused.MissingGoal(absent)))
       assertEquals(managers.ensure(watching(unwatched, absent)), refused(ManagerService.Refused.MissingGoal(absent)))
       assertEquals(ok(managers.listed), Vector.empty)
@@ -83,6 +89,55 @@ abstract class ManagerServiceContract extends FunSuite:
       assertEquals(ok(managers.ensure(watching(watcher, absent))).goal, Some(walls))
       assertEquals(ok(managers.listed).map(manager => (manager.id, manager.goal)), Vector((watcher, Some(walls))))
       assertEquals(ManagerService.Refused.MissingGoal(absent).outcome, Outcome.NotFound)
+    }
+
+  test("the scheduler's narrowed read (unsettled items, the settled summary) gives the snapshot every item gives"):
+    val walls = Goal.Slug("zq-walls")
+    val roads = Goal.Slug("zq-roads")
+    val kind = SupervisorContract.Scripted()
+    val runful = kind.items.map(_.name).toSet
+    val owners = Vector(
+      created(Manager.Id("walls-a"), kind.kind, Manager.State.Active).modify(_.goal).setTo(Some(walls)),
+      created(Manager.Id("walls-b"), kind.kind, Manager.State.Paused).modify(_.goal).setTo(Some(walls)),
+      created(Manager.Id("roads"), kind.kind, Manager.State.Active).modify(_.goal).setTo(Some(roads)),
+      created(Manager.Id("library"), kind.kind, Manager.State.Active)
+    )
+    val sizes = Vector(
+      (Ranking.Slots(0), SettledItems.Window(0)),
+      (Ranking.Slots(1), SettledItems.Window(1)),
+      (Ranking.Slots(4), SettledItems.Window(4)),
+      (Ranking.Slots(100), SettledItems.Window(100))
+    )
+    Vector(11L, 29L, 47L).foreach { seed =>
+      withGoals(Vector(walls, roads), Stepping(Instant.parse("2026-12-27T10:00:00Z"), Duration.ofNanos(700_000L))) {
+        (managers, started) =>
+          owners.foreach(owner => ok(managers.create(owner)))
+          Generated.items(managers, started, owners.map(_.id), kind.items.map(_.name) :+ Generated.other, Random(seed))
+          val listed = ok(managers.listed)
+          val every = listed.flatMap(manager => ok(managers.items(manager.id, Set.empty)))
+          val unsettled = ok(managers.unsettled)
+          assertEquals(unsettled, every.filterNot(item => Generated.settled.contains(item.status)))
+          sizes.foreach { (slots, window) =>
+            val summary = ok(managers.settled(runful, window))
+            assertEquals(summary, SettledItems.summarized(listed, every, runful, window))
+            val limits = Snapshot.Limits(Pass.Places(2), ObjectiveProgress.Count(1), slots)
+            def read(items: Vector[Manager.Item], settled: SettledItems): Snapshot.Read = Snapshot.Read(
+              managers = listed,
+              items = items,
+              runs = Vector.empty,
+              kinds = Vector(kind),
+              focus = FocusService.State.empty,
+              goals = Vector(Snapshot.GoalRecord(walls, Generated.at), Snapshot.GoalRecord(roads, Generated.at)),
+              facts = Map.empty,
+              drain = Pass.Drain.Working,
+              settled = settled
+            )
+            assertEquals(
+              Snapshot.of(read(unsettled, summary), limits, Generated.at),
+              Snapshot.of(read(every, SettledItems.none), limits, Generated.at)
+            )
+          }
+      }
     }
 
   test("a state change is a compare-and-set, and a lost one is a conflict"):
@@ -311,6 +366,91 @@ abstract class ManagerServiceContract extends FunSuite:
     }
 
 object ManagerServiceContract:
+  final class Stepping(start: Instant, step: Duration) extends Clock:
+    private val ticks = AtomicLong(0L)
+    def getZone: ZoneId = ZoneOffset.UTC
+    override def withZone(zone: ZoneId): Clock = this
+    def instant(): Instant = start.plus(step.multipliedBy(ticks.getAndIncrement()))
+
+  object Generated:
+    def at: Manager.Time = Manager.Time.at(TestComposition.clock)
+    def other: ManagerKindDefinition.Item = ManagerKindDefinition.Item("other-item")
+    def settled: Set[Manager.Item.Status] =
+      Set(
+        Manager.Item.Status.Done,
+        Manager.Item.Status.Stopped,
+        Manager.Item.Status.Failed,
+        Manager.Item.Status.Cancelled
+      )
+
+    private def waiting: Manager.Item.Hold = Manager.Item.Hold(
+      until = None,
+      untilSource = None,
+      reason = Manager.Item.Hold.Reason("waiting"),
+      hint = None,
+      untilApproval = Some(Approval.Id(7L)),
+      focus = None
+    )
+
+    private def ok[A](found: Either[Problems, A]): A =
+      found.fold(problems => Assertions.fail(problems.toString), identity)
+
+    private def moved(managers: ManagerService, item: Manager.Item, change: Manager.Item.Change): Manager.Item =
+      ok(managers.transition(item.id, item.status, change, Manager.Item.Status.Move.Proceed))
+
+    private def to(managers: ManagerService, item: Manager.Item, status: Manager.Item.Status): Manager.Item =
+      moved(managers, item, Manager.Item.Change.of(item).modify(_.status).setTo(status))
+
+    private def held(managers: ManagerService, item: Manager.Item): Manager.Item =
+      moved(
+        managers,
+        item,
+        Manager.Item.Change
+          .of(item)
+          .modify(_.status)
+          .setTo(Manager.Item.Status.Held)
+          .modify(_.hold)
+          .setTo(Some(waiting))
+      )
+
+    private def active(managers: ManagerService, item: Manager.Item, run: Id[RunJobs.Row]): Manager.Item =
+      moved(
+        managers,
+        item,
+        Manager.Item.Change.of(item).modify(_.status).setTo(Manager.Item.Status.Active).modify(_.run).setTo(Some(run))
+      )
+
+    def items(
+        managers: ManagerService,
+        started: () => Id[RunJobs.Row],
+        owners: Vector[Manager.Id],
+        kinds: Vector[ManagerKindDefinition.Item],
+        random: Random
+    ): Unit =
+      (0 until 40).foreach { index =>
+        val added = ok(
+          managers.add(
+            Manager.Item.Added(
+              Manager.Item
+                .Key(owners(random.nextInt(owners.size)), kinds(random.nextInt(kinds.size)), Named.target(s"t$index")),
+              Counted.priority(random.nextInt(3)),
+              None,
+              Manager.Item.State.empty,
+              Manager.Item.Origin.Selection
+            )
+          )
+        )
+        val _ = random.nextInt(8) match
+          case 0 => added
+          case 1 => held(managers, added)
+          case 2 => active(managers, added, started())
+          case 3 => to(managers, active(managers, added, started()), Manager.Item.Status.Done)
+          case 4 => to(managers, active(managers, added, started()), Manager.Item.Status.Failed)
+          case 5 => to(managers, held(managers, added), Manager.Item.Status.Stopped)
+          case 6 => to(managers, added, Manager.Item.Status.Cancelled)
+          case _ => to(managers, active(managers, added, started()), Manager.Item.Status.Cancelled)
+      }
+
   def created(id: Manager.Id, kind: ManagerKindDefinition.Kind, state: Manager.State): ManagerService.Created =
     ManagerService.Created(
       id,

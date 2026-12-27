@@ -38,6 +38,8 @@ trait ManagerService:
   def deleted(id: Manager.Id): Either[Problems, Manager.Id]
 
   def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]]
+  def unsettled: Either[Problems, Vector[Manager.Item]]
+  def settled(kinds: Set[ManagerKindDefinition.Item], window: SettledItems.Window): Either[Problems, SettledItems]
   def item(id: Manager.Item.Id): Either[Problems, Manager.Item]
   def itemFor(key: Manager.Item.Key): Either[Problems, Option[Manager.Item]]
   def pace(since: Manager.Time): Either[Problems, Vector[Manager.Pace]]
@@ -105,6 +107,10 @@ object ManagerService:
     def items(manager: Manager.Id, statuses: Set[Manager.Item.Status])(using
         ReadTx
     ): Either[Problems, Vector[Manager.Item]]
+    def unsettled(using ReadTx): Either[Problems, Vector[Manager.Item]]
+    def settled(kinds: Set[ManagerKindDefinition.Item], window: SettledItems.Window)(using
+        ReadTx
+    ): Either[Problems, SettledItems]
     def item(id: Manager.Item.Id)(using ReadTx): Either[Problems, Option[Manager.Item]]
     def itemFor(key: Manager.Item.Key)(using ReadTx): Either[Problems, Option[Manager.Item]]
     def pace(since: Manager.Time)(using ReadTx): Either[Problems, Vector[Manager.Pace]]
@@ -275,6 +281,11 @@ object ManagerService:
 
     def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]] =
       transactor.read(repository.items(manager, statuses))
+
+    def unsettled: Either[Problems, Vector[Manager.Item]] = transactor.read(repository.unsettled)
+
+    def settled(kinds: Set[ManagerKindDefinition.Item], window: SettledItems.Window): Either[Problems, SettledItems] =
+      transactor.read(repository.settled(kinds, window))
 
     def item(id: Manager.Item.Id): Either[Problems, Manager.Item] =
       transactor.read(repository.item(id).flatMap(_.fold(refused(Refused.MissingItem(id)))(Right(_))))
@@ -477,6 +488,23 @@ object ManagerService:
           .toVector
           .sorted(using Manager.Item.listed)
       )
+
+    def unsettled: Either[Problems, Vector[Manager.Item]] =
+      Right(
+        state
+          .get()
+          .items
+          .values
+          .filterNot(item => Manager.Item.Status.settled(item.status))
+          .toVector
+          .sorted(using
+            Ordering.by[Manager.Item, Manager.Id](_.manager)(using Manager.Id.collated).orElse(Manager.Item.listed)
+          )
+      )
+
+    def settled(kinds: Set[ManagerKindDefinition.Item], window: SettledItems.Window): Either[Problems, SettledItems] =
+      val current = state.get()
+      Right(SettledItems.summarized(current.managers.values.toVector, current.items.values.toVector, kinds, window))
 
     def item(id: Manager.Item.Id): Either[Problems, Manager.Item] =
       state.get().items.get(id).fold(refused(Refused.MissingItem(id)))(Right(_))

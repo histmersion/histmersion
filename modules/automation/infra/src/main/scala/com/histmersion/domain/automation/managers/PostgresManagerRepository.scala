@@ -11,11 +11,14 @@ import domain.automation.stored.{
   ItemStateDocument,
   ManagerRow
 }
+import domain.automation.subjects.Goal
+import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.Problems
 import kernel.boundary.db.NewtypeDb.given
+import kernel.boundary.db.TextArrayDb.given
 import util.database.{DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
@@ -85,6 +88,41 @@ final class PostgresManagerRepository extends ManagerService.Repository:
       .query[(Manager.Id, Manager.Pace.Count, Manager.Pace.Count, Option[Manager.Time])]
       .rows
       .map(_.map((manager, open, done, last) => Manager.Pace(manager, open = open, done = done, last = last)))
+
+  def unsettled(using ReadTx): Either[Problems, Vector[Manager.Item]] =
+    decoded(
+      sql"""${ItemRow.selected} WHERE NOT (status = ANY(${PostgresManagerRepository.settled}::text[]))
+        ORDER BY manager_id COLLATE "C", priority DESC, not_before ASC NULLS FIRST, id""".query[ItemRow.Columns].rows
+    )(ItemRow.model)
+
+  def settled(kinds: Set[ManagerKindDefinition.Item], window: SettledItems.Window)(using
+      ReadTx
+  ): Either[Problems, SettledItems] =
+    val settled = PostgresManagerRepository.settled
+    val known = kinds.toVector
+    for
+      goals <- sql"""SELECT m.goal_slug,
+          max(i.updated_at) FILTER (WHERE i.status = ${Manager.Item.Status.Done.wire}),
+          (count(*) FILTER (WHERE i.status = ANY(${PostgresManagerRepository.failing}::text[])))::int,
+          (count(*) FILTER (WHERE coalesce(jsonb_typeof(i.hold -> 'untilApproval'), 'null') <> 'null'))::int
+        FROM manager_items i JOIN agent_managers m ON m.id = i.manager_id
+        WHERE m.goal_slug IS NOT NULL AND i.status = ANY($settled::text[])
+        GROUP BY m.goal_slug ORDER BY m.goal_slug COLLATE "C""""
+        .query[(Goal.Slug, Option[Manager.Time], SettledItems.Count, SettledItems.Count)]
+        .rows
+      recent <- decoded(
+        sql"""${ItemRow.selected} WHERE status = ANY($settled::text[]) AND run_id IS NOT NULL
+          AND kind = ANY($known::text[])
+          ORDER BY date_trunc('milliseconds', updated_at) DESC, id DESC LIMIT $window"""
+          .query[ItemRow.Columns]
+          .rows
+      )(ItemRow.model)
+    yield SettledItems(
+      goals.map { (goal, lastDone, failed, waiting) =>
+        goal -> SettledItems.Summary(lastDone, failed = failed, waiting = waiting)
+      }.toMap,
+      recent
+    )
 
   def item(id: Manager.Item.Id)(using ReadTx): Either[Problems, Option[Manager.Item]] =
     decoded(sql"${ItemRow.selected} WHERE id = $id ORDER BY id".query[ItemRow.Columns].rows)(ItemRow.model)
@@ -196,3 +234,10 @@ final class PostgresManagerRepository extends ManagerService.Repository:
       sql"""INSERT INTO manager_hint_uses (hint_id, run_id) VALUES ($hint, $run)
         ON CONFLICT DO NOTHING RETURNING hint_id""".query[Manager.Hint.Id].rows
     ).map(_.flatten)
+
+object PostgresManagerRepository:
+  private def settled: Vector[Manager.Item.Status.Wire] =
+    Manager.Item.Status.values.toVector.filter(Manager.Item.Status.settled).map(_.wire)
+
+  private def failing: Vector[Manager.Item.Status.Wire] =
+    Manager.Item.Status.values.toVector.filter(SettledItems.failing).map(_.wire)

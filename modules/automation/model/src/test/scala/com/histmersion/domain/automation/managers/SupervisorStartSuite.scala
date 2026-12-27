@@ -353,11 +353,13 @@ object SupervisorStartSuite:
 
   final private class Snapshots(managers: ManagerService, runs: RunService, kinds: Vector[ManagerKindDefinition])
       extends SchedulerService.Snapshots:
-    def read: Either[Problems, Snapshot.Read] =
+    def read(window: Ranking.Slots): Either[Problems, Snapshot.Read] =
       for
         listed <- managers.listed
-        items <- listed.foldLeft[Either[Problems, Vector[Manager.Item]]](Right(Vector.empty))((done, manager) =>
-          done.flatMap(kept => managers.items(manager.id, Set.empty).map(kept ++ _))
+        items <- managers.unsettled
+        settled <- managers.settled(
+          kinds.flatMap(_.items).map(_.name).toSet,
+          SettledItems.Window.lift.rewrapped(window)
         )
         records <- runs.listed
       yield Snapshot.Read(
@@ -368,7 +370,8 @@ object SupervisorStartSuite:
         focus = FocusService.State.empty,
         goals = Vector.empty,
         facts = Map.empty[Goal.Slug, ObjectiveProgress.Facts],
-        drain = Pass.Drain.Working
+        drain = Pass.Drain.Working,
+        settled = settled
       )
     def item(id: Manager.Item.Id): Either[Problems, Manager.Item] = managers.item(id)
     def manager(id: Manager.Id): Either[Problems, Manager] = managers.found(id)

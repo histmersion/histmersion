@@ -4,8 +4,8 @@ package server
 import domain.automation.agents.{RunService, RunState}
 import domain.automation.focus.FocusService
 import domain.automation.goals.GoalService
-import domain.automation.managers.{Manager, ManagerService}
-import domain.automation.scheduler.{ModelStanding, Pass, SchedulerService, Snapshot}
+import domain.automation.managers.{Manager, ManagerService, SettledItems}
+import domain.automation.scheduler.{ModelStanding, Pass, Ranking, SchedulerService, Snapshot}
 import domain.automation.subjects.{Autopilot, Goal, SubjectService}
 import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
 import domain.kernel.problem.Problems
@@ -26,14 +26,13 @@ final class SchedulerSnapshots(
     standing: Option[SchedulerStanding] = None,
     models: Live[ModelStanding] = Live.fixed(ModelStanding.none)
 ) extends SchedulerService.Snapshots:
-  def read: Either[Problems, Snapshot.Read] =
+  def read(window: Ranking.Slots): Either[Problems, Snapshot.Read] =
     for
       listed <- managers.listed
-      items <- listed.foldLeft[Either[Problems, Vector[Manager.Item]]](Right(Vector.empty))((done, manager) =>
-        for
-          kept <- done
-          found <- managers.items(manager.id, Set.empty)
-        yield kept ++ found
+      items <- managers.unsettled
+      settled <- managers.settled(
+        kinds.flatMap(_.items).filter(_.work != ManagerKindDefinition.Work.Runless).map(_.name).toSet,
+        SettledItems.Window.lift.rewrapped(window)
       )
       records <- runs.fold[Either[Problems, Vector[RunService.Record]]](Right(Vector.empty))(
         _.recent(SchedulerSnapshots.occupying, RunJobs.Stamp.dayStart(clock))
@@ -58,7 +57,8 @@ final class SchedulerSnapshots(
       drain =
         if automation.switch.draining == Autopilot.Draining(literal = true) then Pass.Drain.Draining
         else Pass.Drain.Working,
-      standing = ModelStanding.applied(stood, listed, items, kinds, models.current)
+      standing = ModelStanding.applied(stood, listed, items, kinds, models.current),
+      settled = settled
     )
 
   def item(id: Manager.Item.Id): Either[Problems, Manager.Item] = managers.item(id)
