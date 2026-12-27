@@ -5,7 +5,6 @@ import util.database.Sql.rows
 
 import com.augustnagro.magnum.sql
 import munit.FunSuite
-import org.flywaydb.core.Flyway
 
 final class MigratorSuite extends FunSuite:
   private val application = Instance.Holder("migrator-suite")
@@ -73,13 +72,8 @@ final class MigratorSuite extends FunSuite:
 
   test("a database whose history stops below V116 is refused, not migrated"):
     TestDatabase.scratch("behind", start = TestDatabase.Start.Empty) { settings =>
+      TestDatabase.migratedTo(settings, Schema.Version("113"))
       TestDatabase.opened(settings, application) { database =>
-        val _ = Flyway
-          .configure()
-          .configuration(Migrator.configured(database.dataSource).getConfiguration)
-          .target("113")
-          .load()
-          .migrate()
         val refusals = database.migrate().left.toOption.map(_.toVector).getOrElse(Vector.empty).collect {
           case problem: DatabaseProblem => problem
         }
