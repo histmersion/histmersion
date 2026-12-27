@@ -41,7 +41,7 @@ document is the whole plan.
 (`RuntimeTrees.repository` and `TreeWriter.write` in `modules/automation/infra/.../agents/generation/`) and the
 check (`AgentTreesSuite`'s plugin-tree case), ported by M9 S3 (`../m9/acceptance.md` line 825, `m9-s3d`), but no
 entry point writes the repository tree. The writer and the recipe belong to M9 S3 as a follow-up (§4.2), and they
-are step 2 of §4.3.
+are step 2 of §4.3. (Since done: `generatePlugin` in the server's tests is the writer; T10 regenerated `plugin/`, §6.1.)
 
 ## 1. Inventory
 
@@ -543,6 +543,24 @@ changes. Left as master wrote them, because next has no equivalent yet:
 
 `plugin/` is **not** regenerated on this branch (no writer on next, §4.2), so `AgentTreesSuite`'s plugin-tree case
 fails here by design until step 2 of §4.3.
+
+### 6.1 T10 (2026-12-27): every row above is rewritten
+
+G-N1–G-N5 closed on next (`../milestone-status.md` items 21–25) and M9 S10–S13 landed, so the T10 branch
+(`m12-t10-skills`) rewrote every row of the table except `histmersion-dev` (the developer's skill, not a research
+one; its plugin commands are client commands next has): `ingest file`, `reocr`, the positional `query "<sql>"`,
+`library import calibre --acquire-item`, `library push calibre --file`, `calibre gaps --quiet`, `queue import`,
+`place_merge`/`place_remove`, `rename_article`/`event_rename`/`goal_rename`/`place_rename`, `lint repair --file`
+and `lint_text`, `agent run <pipeline> --target`, `start_run {body:{…}}`, `agent decide <id> approve`, `job`,
+`agent manager items|resume|events <id>`, `agent manager new --kind watch`, `manager_create`, `manager_events`.
+§4.2 step 2 is done: `just plugin` runs next's writer (`server/Test/runMain com.histmersion.server.generatePlugin`)
+and `plugin/` is regenerated. §4.4's check is `SkillSurfaceSuite` (server tests): placeholders, MCP call examples
+(a skill's top-level arguments against the public tool's schema; an agent definition, a fragment and the writing
+guide speak to the agent toolbox, whose arguments are master's, so only their tool names are checked) and every
+`histmersion …` line against the server's command listing and the CLI's client commands. It also refuses a tool
+description or a canonical text naming `job_status`, `job_control` or `rename_label`; four answers of next's own
+still told the reader to poll `job_status` and now name `job`. The accepted renames are listed once, in
+`surface-renames.md`.
 
 ## Open questions for the owner
 
