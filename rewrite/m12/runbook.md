@@ -434,6 +434,24 @@ and 28794170 "next: enforcement" (`next`: no deletion, no force push, linear, si
 The owner-local automation (`.claude/notes/merge-auto.sh`, the pre-push queue) is checked for the workflow name
 `next` and adjusted outside git.
 
+**As prepared (T12, ADR 0124 on the branch).** Two branches from `next`, held with `merge-train.skip` until the
+cut-over day:
+
+- `m12-t12-promotion`: the rename with integrity's `workflow_run` (one commit); `bundle.yml`'s `release-tag` job,
+  which refuses a `v*` tag whose commit `master` does not contain, while `workflow_dispatch` still builds any ref; the
+  docs (ADR 0124, ADRs 0075 and 0117, `rewrite/m0/integrity.md`). `scripts/bundle/README.md` no longer names
+  `next.yml`, and no contributing skill does.
+- `m12-t12-browser`, stacked on it: the browser job without the database. Its first step refuses any suite under
+  `modules/web/test` that reads `HISTMERSION_TEST_DB_URL`, so it stays red until S5 has removed `replay.test.mjs` and
+  `oracle.test.mjs`. Enqueue it after that.
+- `ruleset-master.json` already mirrors the live `next` ruleset 28794170 (job-name contexts, strict, no merge queue)
+  and adds `integrity-signatures`, so it needs no change.
+
+When `m12-t12-promotion` lands, the same moment, outside git: `merge-auto.sh` step 0's two
+`gh run list --workflow next.yml` calls read `--workflow ci.yml`. Otherwise they read only the runs from before the
+rename and hold every landing. Its branch names (`--base next`, `origin/next`, `next-batch`) stay, because `next` stays
+the integration branch. `prepush.sh` and `merge-stacks.sh` name no workflow.
+
 **7.2 The promotion commit** (owner, security key; rewrite/m0/integrity.md, "The owner's flow for a batch into
 `master`"):
 
@@ -508,5 +526,5 @@ this runbook.
 | T9 | **built** (`m12-tools`): `python3 scripts/dev/m12/continuation.py snapshot --server <url> --out <file>` before the stop and after the start, then `compare <before> <after> [--strict]`. GET only. Goals and work lists compare today; approvals (M9 S8), runs (S7), managers (S11), schedules (S12) and the autopilot (S13) are **pending** on next and reported so, written against master's REST shapes and `rewrite/m9/s11-s13-plan.md`; `--strict` exits 3 while one is pending | S1, S3's 5.1/5.7 | the [continuation plan](continuation-plan.md)'s (S1) |
 | T10 | **built** (branch `m12-t10-skills`): `just plugin` runs next's writer (`generatePlugin`, server tests) and `histmersion agent generate` the runtime trees; the canonical skills, the review panel's CLI lines and the writing guide name next's tools and commands, and `plugin/` is regenerated from them; `SkillSurfaceSuite` fails on a placeholder, call example or `histmersion …` line next lacks; the accepted renames are `surface-renames.md`. The hooks the skills mentioned were never wired and their sentences are gone (owner decision 5); no hook is generated | S3's 5.8 | **S3** (generator from M9) |
 | T11 | `scripts/dev/m12/daily.sh` (optional): §6.1 as one report | S4 | **S4** |
-| T12 | the promotion change set of §7.1 (CI rename, integrity `workflow_run`, bundle workflow wired, browser job's replay step, `ruleset-master.json` contexts, references to `next.yml`) | §7 | **S5** |
+| T12 | **prepared, held** (branches `m12-t12-promotion` and `m12-t12-browser`, §7.1 "As prepared"): the promotion change set of §7.1 (CI rename, integrity `workflow_run`, bundle workflow wired, browser job's replay step, `ruleset-master.json` contexts, references to `next.yml`) | §7 | **S5** |
 | T13 | the owner's plugins `oabooks` and `scadu` rebuilt against next's `plugin-api`, tested with `plugin-testkit`, installed in the candidate's form | without them the candidate loses two of the owner's collections | **S1** (in the plugins' own repositories). Checked by `scripts/bundle/handoff.py plugins` (M11 §2.6): 0.4.1 of both publishes against next's `maven/`, both register on SPI 24 and pass the relink pre-flight after master's jars are removed; their own tests need the security branch's grant-approval API (`Grants.Digest`, `plugin-host.approved-grants`), which is not on `next` yet |
