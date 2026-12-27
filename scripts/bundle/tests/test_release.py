@@ -155,7 +155,12 @@ class Fixture(unittest.TestCase):
                 self.jar(base + "-sources.jar", stem + ".scala")
         repo = self.inputs / "maven"
         for name in common.files(repo):
-            self.write("target/inputs/maven/" + name + ".sha256", common.sha(repo / name) + "\n")
+            self.sidecars(repo / name)
+
+    def sidecars(self, path):
+        Path(str(path) + ".sha256").write_text(common.sha(path) + "\n")
+        for algorithm in ("sha1", "md5"):
+            Path(f"{path}.{algorithm}").write_text(hashlib.new(algorithm, path.read_bytes()).hexdigest())
 
     def runtime(self, directory, kind):
         root = self.root / "target" / directory
@@ -295,10 +300,17 @@ class ReleaseTest(Fixture):
                 self.stamp()
         self.assertFalse((self.root / "target/bundle/release").exists())
 
+    def test_refuse_a_stale_maven_sidecar(self):
+        sidecar = next((self.inputs / "maven").rglob("*.pom.md5"))
+        sidecar.write_text("0" * 32)
+        self.stamp()
+        with self.assertRaisesRegex(ValueError, "Maven checksum mismatch"):
+            self.build()
+
     def test_refuse_nonempty_maven_jars_without_api_content(self):
         path = next((self.inputs / "maven").rglob("histmersion-plugin-api_3-1.0.jar"))
         self.jar(path.relative_to(self.root))
-        Path(str(path) + ".sha256").write_text(common.sha(path) + "\n")
+        self.sidecars(path)
         self.stamp()
         with self.assertRaisesRegex(ValueError, "lacks its API/testkit entry"):
             self.build()
@@ -328,7 +340,7 @@ class ReleaseTest(Fixture):
         build.write_text(original)
         pom = next((self.inputs / "maven").rglob("histmersion-plugin-platform_3-1.0.pom"))
         pom.write_text(pom.read_text().replace("<version>1.0</version></dependency>", "<version>2.0</version></dependency>"))
-        Path(str(pom) + ".sha256").write_text(common.sha(pom) + "\n")
+        self.sidecars(pom)
         self.stamp()
         with self.assertRaisesRegex(ValueError, "platform version differs"):
             self.build()
