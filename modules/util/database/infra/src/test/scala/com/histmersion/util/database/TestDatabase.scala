@@ -5,6 +5,7 @@ import domain.kernel.problem.Problems
 import kernel.Secret
 
 import munit.Assertions.fail
+import org.flywaydb.core.Flyway
 
 import java.net.URI
 import java.nio.charset.StandardCharsets.UTF_8
@@ -78,6 +79,16 @@ object TestDatabase:
     Database
       .open(settings, application)(use)
       .fold(problems => fail(s"the test database did not open: ${problems.toString}"), a => a)
+
+  def migratedTo(settings: DatabaseSettings, target: Schema.Version): Unit =
+    opened(settings, Instance.Holder("migrated-to")) { database =>
+      val _ = Flyway
+        .configure()
+        .configuration(Migrator.configured(database.dataSource).getConfiguration)
+        .target(Schema.Version.text(target))
+        .load()
+        .migrate()
+    }
 
   private[database] def scopedName(suite: String, location: String, base: String): String =
     val normalized = suite.toLowerCase(Locale.ROOT)

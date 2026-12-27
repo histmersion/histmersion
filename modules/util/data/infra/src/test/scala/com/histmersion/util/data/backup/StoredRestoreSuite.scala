@@ -1,7 +1,16 @@
 package com.histmersion
 package util.data.backup
 
-import util.database.{DatabaseProblem, DatabaseSettings, Instance, Replacement, Replacing, Schema, TestDatabase}
+import util.database.{
+  DatabaseProblem,
+  DatabaseSettings,
+  Instance,
+  Migrator,
+  Replacement,
+  Replacing,
+  Schema,
+  TestDatabase
+}
 import util.process.{Argument, ExitCode, Processes, Ran, Run, Tool}
 import util.storage.{Content, Files, Key, Location}
 
@@ -10,6 +19,7 @@ import munit.FunSuite
 import java.time.{Clock, Instant, ZoneOffset}
 
 import scala.collection.mutable.ArrayBuffer
+import scala.io.Source
 
 final class StoredRestoreSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-13T10:11:12Z"), ZoneOffset.UTC)
@@ -18,6 +28,11 @@ final class StoredRestoreSuite extends FunSuite:
   private def jobs: Restore.Jobs = Restore.Jobs(2)
   private def excluded: Vector[Schema.Table] =
     Vector(Schema.Table("log_events"), Schema.Table("log_writes"), Schema.Table("log_counts"))
+
+  private def masterRows: String =
+    val rows = Source.fromResource("backup/master-v116-rows.sql")
+    try rows.mkString
+    finally rows.close()
 
   private def names(settings: DatabaseSettings): Replacement.Names =
     Replacing.of(settings).fold(problems => fail(problems.toString), _.names)
@@ -160,6 +175,111 @@ final class StoredRestoreSuite extends FunSuite:
             }
             .fold(problems => fail(problems.toString), identity)
         finally cleared(copy)
+      }
+    }
+
+  test("an archive master's schema (V116) wrote restores, migrates to the head and keeps every row and sequence"):
+    TestDatabase.scratch("m8_restore_v116", start = TestDatabase.Start.Empty) { source =>
+      TestDatabase.migratedTo(source, Schema.Version("116"))
+      TestDatabase.scripted(suite = "m8_restore_v116", script = masterRows)
+      val logs = Set("log_events", "log_writes", "log_counts")
+      val history = "SELECT to_jsonb(h)::text FROM flyway_schema_history h ORDER BY installed_rank"
+      val approvalsBesideProposal = "SELECT (to_jsonb(a) - 'proposal')::text FROM approvals a ORDER BY id"
+      val otherProposals = "SELECT proposal::text FROM approvals WHERE kind <> 'article-plan' ORDER BY id"
+      val expected = TestDatabase.contents(source, logs)
+      val masterHistory = TestDatabase.answer(source, history)
+      assertEquals(
+        TestDatabase.answer(source, "SELECT max(version::int)::text FROM flyway_schema_history"),
+        Vector("116")
+      )
+      Vector(
+        "sources",
+        "findings",
+        "places",
+        "events",
+        "periods",
+        "assets",
+        "articles",
+        "goals",
+        "jobs",
+        "agent_managers",
+        "manager_items",
+        "approvals",
+        "queue_items",
+        "acquire_attempts",
+        "bookmarks",
+        "notes",
+        "tombstones",
+        "merges"
+      ).foreach(table => assert(expected(table).nonEmpty, table))
+      TestDatabase.scratch("m8_restore_v116_live") { live =>
+        val _ = TestDatabase.answer(live, "CREATE TABLE m8_marker (v text); INSERT INTO m8_marker VALUES ('head')")
+        try
+          Files
+            .temporary(Location.Backups) {
+              val files = summon[Files]
+              val processes = Processes.launching(Map(Tool("pg_dump") -> limits, Tool("pg_restore") -> limits))
+              val dump = StoredArchives
+                .postgres(processes, Tool("pg_dump"), source, excluded)
+                .fold(problems => fail(problems.toString), identity)
+              val archive = StoredArchives(files, dump, clock, Files.Count(65536L))
+                .create(Backup.Time.now(clock), Backup.Keep(2))
+                .fold(problems => fail(problems.toString), identity)
+              val completed =
+                StoredRestore(files, processes, Tool("pg_restore"), live, jobs, clock, Files.Count(65536L))
+                  .prepare(archive.file)
+                  .flatMap(_.restore())
+                  .fold(problems => fail(problems.toString), identity)
+              assertEquals(completed.replaced, Some(names(live).replaced))
+              assertEquals(TestDatabase.contents(live, logs), expected)
+              TestDatabase.opened(live, Instance.Holder("m8-restored-v116"))(database =>
+                assertEquals(database.migrate(), Right(Migrator.known))
+              )
+              val migrated = TestDatabase.contents(live, logs)
+              val rewritten = Set("flyway_schema_history", "approvals")
+              assertEquals(migrated.keySet -- expected.keySet, Set("source_places", "source_place_labels"))
+              assertEquals(migrated -- rewritten -- Set("source_places", "source_place_labels"), expected -- rewritten)
+              assertEquals(TestDatabase.answer(live, history).take(masterHistory.size), masterHistory)
+              assertEquals(
+                TestDatabase.answer(live, "SELECT bool_and(success)::text FROM flyway_schema_history"),
+                Vector("true")
+              )
+              assertEquals(
+                TestDatabase.answer(live, approvalsBesideProposal),
+                TestDatabase.answer(source, approvalsBesideProposal)
+              )
+              assertEquals(TestDatabase.answer(live, otherProposals), TestDatabase.answer(source, otherProposals))
+              assertEquals(
+                TestDatabase
+                  .answer(live, "SELECT proposal -> 'dropped' ->> 0 FROM approvals WHERE kind = 'article-plan'"),
+                Vector("""{"case": "Text", "data": null, "text": "a dropped topic", "group": "Content"}""")
+              )
+              assertEquals(
+                TestDatabase.answer(live, "SELECT citekey || ' ' || place_id || ' ' || label FROM source_places"),
+                Vector("zqmaster zq-place Zq Harbour")
+              )
+              assertEquals(
+                TestDatabase.answer(
+                  live,
+                  """INSERT INTO queue_items (list, text, actor, creator)
+                     VALUES ('tasks', 'Written after the migration', 'person', '{"kind":"unattributed","surface":"rest"}')
+                     RETURNING id::text"""
+                ),
+                Vector("3")
+              )
+              val _ = TestDatabase.answer(
+                live,
+                """INSERT INTO findings (id, citekey, claim, creator)
+                   VALUES ('zq-finding-2', 'zqcited', 'Written after the migration.', '{"kind":"unattributed","surface":"rest"}');
+                   INSERT INTO finding_places (finding_id, place_id) VALUES ('zq-finding-2', 'zq-place')"""
+              )
+              assertEquals(
+                TestDatabase.answer(live, "SELECT citekey FROM source_places ORDER BY citekey"),
+                Vector("zqcited", "zqmaster")
+              )
+            }
+            .fold(problems => fail(problems.toString), identity)
+        finally cleared(live)
       }
     }
 
