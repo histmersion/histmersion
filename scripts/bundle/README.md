@@ -145,7 +145,7 @@ native image. The steps, by hand:
 
 ```bash
 python3 scripts/bundle/dependencies.py --server-command target/native/histmersion-server.command \
-  --cli-command target/native/histmersion.command --resolver-export <sbt export plugin-resolver/Runtime/fullClasspathAsJars> \
+  --cli-command target/native/histmersion.command --resolver-export <sbt show plugin-resolver/Runtime/fullClasspathAsJars> \
   --web-export <sbt export web/Compile/fullClasspath> --sloth-version <id> --out target/licences.json
 python3 scripts/bundle/assemble.py collect target/inputs --kit target/kit --maven target/bundle/plugin-repository/maven \
   --cli-command target/native/histmersion.command --licences target/licences.json --java-home "$JAVA_HOME" \

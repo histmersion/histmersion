@@ -39,7 +39,8 @@ REPACKAGED = {"stainless-library": "Apache-2.0 (ch.epfl.lara:stainless-library, 
 
 
 def first_party(entry):
-    return Path(clean(entry)).is_relative_to(ROOT / "target")
+    path = clean(entry)
+    return path.startswith("${OUT}/") or Path(path).is_relative_to(ROOT / "target")
 
 
 def built_part(name):

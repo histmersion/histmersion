@@ -80,7 +80,7 @@ export HISTMERSION_NATIVE_HEAD="$head"
 unset HISTMERSION_NATIVE_PROOF GITHUB_ACTIONS
 nat="$root/target/native"
 step producers sbt --server -batch "server/relinkKit; server/pluginRepo; cli/nativeImageCommand; server/nativeImageCommand"
-step resolver-classpath sbt --server -batch "export plugin-resolver/Runtime/fullClasspathAsJars"
+step resolver-classpath sbt --server -batch "show plugin-resolver/Runtime/fullClasspathAsJars"
 step web-classpath sbt --server -batch "export web/Compile/fullClasspath"
 
 if [ -n "$native" ]; then
