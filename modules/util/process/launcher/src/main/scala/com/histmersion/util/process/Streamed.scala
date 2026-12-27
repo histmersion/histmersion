@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong, AtomicReference}
 import scala.annotation.tailrec
 import scala.caps.SharedCapability
 import scala.jdk.CollectionConverters.*
+import scala.util.control.NonFatal
 
 final case class Streamed[S](
     lines: Vector[Streamed.Line],
@@ -148,57 +149,57 @@ object Streamed:
     val outputDone = CountDownLatch(1)
     val diagnosticsDone = CountDownLatch(1)
     Scope.supervisedWith(watch) {
-      val _ = Scope.fork {
-        try
-          val reader = BufferedReader(process.inputReader(StandardCharsets.UTF_8))
-          var line = reader.readLine()
-          while line != null do
-            watch.progress()
-            val text: String = line
-            if !overflowed.get() then
-              if read.addAndGet(text.length + 1L) > limits.output.bytes.toLong then
-                overflowed.set(true)
-                tree.kill()
-              else
-                val _ = lines.add(Line.of(text))
-                if stopped.get().isEmpty then
-                  watch.seen(Line.of(text)).foreach { why =>
-                    stopped.set(Some(why))
-                    tree.kill()
-                  }
-            line = reader.readLine()
-        catch
-          case _: IOException          => ()
-          case _: UncheckedIOException => ()
-        finally outputDone.countDown()
-      }
-      val _ = Scope.fork {
-        try
-          val reader = process.errorReader(StandardCharsets.UTF_8)
-          val buffer = CharBuffer.allocate(limits.diagnostics.bytes.max(1))
-          var count = reader.read(buffer)
-          while count >= 0 do
-            if count > 0 then
-              val _ = buffer.flip()
-              val chunk = buffer.toString
-              val _ = buffer.clear()
-              val _ = diagnostics.updateAndGet(before => (before + chunk).takeRight(limits.diagnostics.bytes))
-            count = reader.read(buffer)
-        catch case _: IOException => ()
-        finally diagnosticsDone.countDown()
-      }
-      val _ = Scope.fork {
-        val writer = process.outputWriter(StandardCharsets.UTF_8)
-        try
-          writer.write(launch.input.text)
-          writer.flush()
-          if launch.closing == Closing.AtEnd then heldOpen(process, outputDone)
-        catch case _: IOException => ()
-        finally
-          try writer.close()
-          catch case _: IOException => ()
-      }
       try
+        val _ = Scope.fork {
+          try
+            val reader = BufferedReader(process.inputReader(StandardCharsets.UTF_8))
+            var line = reader.readLine()
+            while line != null do
+              watch.progress()
+              val text: String = line
+              if !overflowed.get() then
+                if read.addAndGet(text.length + 1L) > limits.output.bytes.toLong then
+                  overflowed.set(true)
+                  tree.kill()
+                else
+                  val _ = lines.add(Line.of(text))
+                  if stopped.get().isEmpty then
+                    watch.seen(Line.of(text)).foreach { why =>
+                      stopped.set(Some(why))
+                      tree.kill()
+                    }
+              line = reader.readLine()
+          catch
+            case _: IOException          => ()
+            case _: UncheckedIOException => ()
+          finally outputDone.countDown()
+        }
+        val _ = Scope.fork {
+          try
+            val reader = process.errorReader(StandardCharsets.UTF_8)
+            val buffer = CharBuffer.allocate(limits.diagnostics.bytes.max(1))
+            var count = reader.read(buffer)
+            while count >= 0 do
+              if count > 0 then
+                val _ = buffer.flip()
+                val chunk = buffer.toString
+                val _ = buffer.clear()
+                val _ = diagnostics.updateAndGet(before => (before + chunk).takeRight(limits.diagnostics.bytes))
+              count = reader.read(buffer)
+          catch case _: IOException => ()
+          finally diagnosticsDone.countDown()
+        }
+        val _ = Scope.fork {
+          val writer = process.outputWriter(StandardCharsets.UTF_8)
+          try
+            writer.write(launch.input.text)
+            writer.flush()
+            if launch.closing == Closing.AtEnd then heldOpen(process, outputDone)
+          catch case _: IOException => ()
+          finally
+            try writer.close()
+            catch case _: IOException => ()
+        }
         if !awaited(process, tree, limits.time) then
           tree.kill()
           Left(NonEmptyVector.one(ProcessProblem.TimedOut(launch.tool, limits.time)))
@@ -220,6 +221,9 @@ object Streamed:
         case interrupted: InterruptedException =>
           tree.kill()
           throw interrupted
+        case NonFatal(failure) =>
+          tree.kill()
+          throw failure
     }
 
   @tailrec private def heldOpen(process: Process, outputDone: CountDownLatch): Unit =

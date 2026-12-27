@@ -343,6 +343,22 @@ final class StreamedSuite extends FunSuite:
     assert(millis < 20000L, s"the call took $millis ms to return")
     assert(dead(pidIn(Key("pid-cancelled"))), "the child is still alive")
 
+  test("a caller interrupted at the program's first sign of life kills the tree and returns at once, every time"):
+    (1 to 50).foreach { attempt =>
+      val key = Key.lift.parsed(Script(s"pid-raced-$attempt")).getOrElse(fail("no key"))
+      val running =
+        StreamedSuite.Running(launch(s"echo started; sleep 30 & echo $$! > ../pid-raced-$attempt; sleep 30", roomy))
+      val (active, millis) = timed(Scope.supervisedWith(running) {
+        val _ = Scope.fork(running.run())
+        running.activity(10L)
+      })
+      assert(active, s"attempt $attempt gave no sign of life")
+      assert(millis < 10000L, s"attempt $attempt took $millis ms")
+      scratch.read(key).toOption.map(_.text.trim).filter(_.nonEmpty).foreach { pid =>
+        assert(dead(pid.toLong), s"attempt $attempt left its child alive")
+      }
+    }
+
 object StreamedSuite:
   final class Running(launched: Streamed.Launch) extends Streamed.Watch[String]:
     private val started = CountDownLatch(1)
