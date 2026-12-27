@@ -1937,14 +1937,24 @@ object Serving:
                                 RunStorage.postgres(opened.transactor, clock, Ids(clock, SecureRandom()), runDocuments)
                               ),
                               managerStore = Some(
-                                ManagerService(opened.transactor, PostgresManagerRepository(), clock)
+                                ManagerService(
+                                  opened.transactor,
+                                  PostgresManagerRepository(),
+                                  ManagerService.Goals.over(GoalService(opened.transactor, PostgresGoalRepository())),
+                                  clock
+                                )
                               ),
                               scheduleStore = Some(
                                 ScheduleService(
                                   opened.transactor,
                                   opened.transactor,
                                   PostgresScheduleRepository(),
-                                  ManagerService(opened.transactor, PostgresManagerRepository(), clock),
+                                  ManagerService(
+                                    opened.transactor,
+                                    PostgresManagerRepository(),
+                                    ManagerService.Goals.over(GoalService(opened.transactor, PostgresGoalRepository())),
+                                    clock
+                                  ),
                                   clock
                                 )
                               ),

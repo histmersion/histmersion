@@ -17,6 +17,8 @@ object ManagerAnswers:
       entry(problemCase = "MissingItem", text = s"no manager item ${id.shown}")
     case ManagerService.Refused.MissingHint(id) =>
       entry(problemCase = "MissingHint", text = s"no manager hint ${id.shown}")
+    case ManagerService.Refused.MissingGoal(slug) =>
+      entry(problemCase = "MissingGoal", text = s"no goal ${slug.shown}")
     case ManagerService.Refused.Raced(id, expected, found) =>
       entry(
         problemCase = "Raced",

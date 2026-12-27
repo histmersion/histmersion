@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import domain.automation.managers.{Manager, ManagerService, PostgresManagerRepository}
+import domain.automation.subjects.Goal
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
@@ -41,14 +42,42 @@ final class PostgresManagerSuite extends ManagerServiceContract:
   protected def withService[A](use: (ManagerService, () => Id[RunJobs.Row]) => A): A =
     opened(database =>
       use(
-        ManagerService(database.transactor, PostgresManagerRepository(), TestComposition.clock),
+        ManagerService(
+          database.transactor,
+          PostgresManagerRepository(),
+          KnownGoals.stored(database.transactor),
+          TestComposition.clock
+        ),
         started(database, AtomicLong(0))
       )
     )
 
+  protected def withGoal[A](goal: Goal.Slug)(use: ManagerService => A): A =
+    opened { database =>
+      val _ = database.transactor
+        .write {
+          Right(sql"""INSERT INTO goals (slug, title, creator)
+            VALUES ($goal, 'Known goal', ${StoredCreator.written(Creator.unrecorded)}::jsonb)""".update.written)
+        }
+        .getOrElse(fail("the goal row"))
+      use(
+        ManagerService(
+          database.transactor,
+          PostgresManagerRepository(),
+          KnownGoals.stored(database.transactor),
+          TestComposition.clock
+        )
+      )
+    }
+
   test("master's stored managers, items, hints and events read as they are"):
     opened { database =>
-      val managers = ManagerService(database.transactor, PostgresManagerRepository(), TestComposition.clock)
+      val managers = ManagerService(
+        database.transactor,
+        PostgresManagerRepository(),
+        KnownGoals.stored(database.transactor),
+        TestComposition.clock
+      )
       val _ = database.transactor.write {
         val _ = sql"SET LOCAL session_replication_role = replica".update.written
         val _ = sql"""INSERT INTO jobs (id, kind, status, creator) VALUES
@@ -99,7 +128,12 @@ final class PostgresManagerSuite extends ManagerServiceContract:
 
   test("a manager's cursor is kept as stored through every write"):
     opened { database =>
-      val managers = ManagerService(database.transactor, PostgresManagerRepository(), TestComposition.clock)
+      val managers = ManagerService(
+        database.transactor,
+        PostgresManagerRepository(),
+        KnownGoals.stored(database.transactor),
+        TestComposition.clock
+      )
       given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
       val _ = managers
         .create(

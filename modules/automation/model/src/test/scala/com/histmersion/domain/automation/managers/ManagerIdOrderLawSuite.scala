@@ -41,7 +41,7 @@ final class ManagerIdOrderLawSuite extends FunSuite:
 
   test("L3: the in-memory manager list uses that order, not UTF-16's"):
     val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
-    val managers = ManagerService.InMemory(SharedMemory().cell(ManagerState.empty), clock)
+    val managers = ManagerService.InMemory(SharedMemory().cell(ManagerState.empty), _ => Right(false), clock)
     val names = Vector("😀", "�", "a")
     names.foreach { name =>
       val _ = managers.create(

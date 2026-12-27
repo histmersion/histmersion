@@ -344,7 +344,11 @@ object WatchBacklogSuite:
       new RunService.Documents:
         def canonical(document: RunJobs.Document): Either[Problems, RunJobs.Document] = Right(document)
     )
-    val managers: ManagerService = ManagerService.InMemory(memory.cell(ManagerState.empty), clock)
+    val managers: ManagerService = ManagerService.InMemory(
+      memory.cell(ManagerState.empty),
+      ManagerService.Goals.over(GoalService.InMemory(goalState, identities, carried)),
+      clock
+    )
     val worklist: WorklistService = WorklistService.InMemory(memory.cell(WorklistService.State.empty), clock)
     val attempts: AttemptService = AttemptService.InMemory(memory.cell(Map.empty), worklist)
     private val candidates = CandidateService.InMemory(memory.cell(CandidateService.State.empty), clock)

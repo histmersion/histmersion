@@ -63,7 +63,11 @@ final class InMemoryResearchWorkflowSuite
         ledgers = LedgerService.InMemory(research),
         goals = GoalService.InMemory(goalState, identity, site),
         goalRecords = GoalRecordService.InMemory(goalState, identity, site),
-        managers = ManagerService.InMemory(memory.cell(ManagerState.empty), clock),
+        managers = ManagerService.InMemory(
+          memory.cell(ManagerState.empty),
+          ManagerService.Goals.over(GoalService.InMemory(goalState, identity, site)),
+          clock
+        ),
         master = MasterWaitingRuns.Services(clock)
       )
     )

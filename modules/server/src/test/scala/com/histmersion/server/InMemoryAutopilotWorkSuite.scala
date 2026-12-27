@@ -25,7 +25,11 @@ final class InMemoryAutopilotWorkSuite extends AutopilotWorkContract:
         ApprovalService.InMemory(memory, memory.cell(Vector.empty), AutopilotWorkContract.clock),
         memory,
         RunStorage.inMemory(memory, clock, RunServiceContract.ids(clock), RunServiceContract.documents),
-        ManagerService.InMemory(memory.cell(ManagerState.empty), AutopilotWorkContract.clock),
+        ManagerService.InMemory(
+          memory.cell(ManagerState.empty),
+          KnownGoals.none(memory),
+          AutopilotWorkContract.clock
+        ),
         QueueService.InMemory(memory.cell(Vector.empty), site)
       )
     )

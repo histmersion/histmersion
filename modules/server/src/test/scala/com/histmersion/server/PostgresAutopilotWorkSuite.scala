@@ -37,7 +37,12 @@ final class PostgresAutopilotWorkSuite extends AutopilotWorkContract:
             database.transactor,
             RunStorage
               .postgres(database.transactor, clock, RunServiceContract.ids(clock), RunServiceContract.documents),
-            ManagerService(database.transactor, PostgresManagerRepository(), AutopilotWorkContract.clock),
+            ManagerService(
+              database.transactor,
+              PostgresManagerRepository(),
+              KnownGoals.stored(database.transactor),
+              AutopilotWorkContract.clock
+            ),
             QueueService(database.transactor, PostgresQueueRepository(), site)
           )
         )

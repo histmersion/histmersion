@@ -4,6 +4,7 @@ package server
 import domain.automation.agents.{Lease, LeaseService, RunService}
 import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
 import domain.automation.scheduler.SchedulerService
+import domain.automation.subjects.Goal
 import domain.automation.worklists.QueueService
 import domain.kernel.entity.IdSource
 import util.data.exchange.Carried
@@ -28,7 +29,11 @@ final class InMemorySupervisorSuite extends LibraryKindsContract:
       IdSource.counting(clock.instant()),
       RunServiceContract.documents
     )
-    val managers = ManagerService.InMemory(memory.cell(ManagerState.empty), clock)
+    val managers = ManagerService.InMemory(
+      memory.cell(ManagerState.empty),
+      KnownGoals.of(memory, Vector(Goal.Slug("zq-goal"), Goal.Slug("zq-gone"))),
+      clock
+    )
     use(
       SupervisorContract.Engine(
         managers,

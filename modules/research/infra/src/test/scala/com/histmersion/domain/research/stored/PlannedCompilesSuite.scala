@@ -81,7 +81,8 @@ final class PlannedCompilesSuite extends FunSuite:
     assertEquals(CompileSpecs.read(stored("null")), Some(filtered(None)))
 
   test("the articles a seeding manager planned count toward its area: open or done compiles, once each"):
-    val managers = ManagerService.InMemory(SharedMemory().cell(ManagerState.empty), clock)
+    val managers =
+      ManagerService.InMemory(SharedMemory().cell(ManagerState.empty), goal => Right(goal == Goal.Slug("rome")), clock)
     val _ = ok(
       managers.create(
         ManagerService.Created(

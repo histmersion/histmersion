@@ -37,7 +37,12 @@ final class PostgresScheduleServiceSuite extends ScheduleServiceContract:
           Right(())
         }
         val clock = TestComposition.clock
-        val managers = ManagerService(database.transactor, PostgresManagerRepository(), clock)
+        val managers = ManagerService(
+          database.transactor,
+          PostgresManagerRepository(),
+          KnownGoals.stored(database.transactor),
+          clock
+        )
         use(
           ScheduleServiceContract.World(
             managers,

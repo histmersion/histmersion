@@ -147,6 +147,25 @@ abstract class GoalServiceContract extends FunSuite:
       assertEquals(missing, Vector(GoalRecordService.Refused.Missing(Goal.Slug("zq-none")).toString))
     }
 
+  test("a goal is known by its own slug only: not by an old slug, not after its delete, and agrees with the snapshot"):
+    withWorld { world =>
+      assertEquals(written(world.goals.known(capture)), false)
+      val _ = written(world.records.put(capture, asked)(using rest))
+      val _ = written(world.records.put(child, putting(parent = Some(capture)))(using rest))
+      assertEquals(written(world.goals.known(capture)), true)
+      val _ = written(world.records.rename(slug = capture, to = moved)(using rest))
+      val state = written(world.goals.snapshot)
+      Vector(capture, moved, child).foreach(slug =>
+        assertEquals(written(world.goals.known(slug)), state.goals.exists(_.goal.slug == slug), slug)
+      )
+      assertEquals(
+        Vector(capture, moved, child).map(slug => written(world.goals.known(slug))),
+        Vector(false, true, true)
+      )
+      val _ = written(world.records.delete(moved)(using rest))
+      assertEquals(written(world.goals.known(moved)), false)
+    }
+
   test("a delete removes the goal with its links and old slugs and frees its sub-goals"):
     withWorld { world =>
       val _ = written(world.records.put(capture, asked)(using rest))

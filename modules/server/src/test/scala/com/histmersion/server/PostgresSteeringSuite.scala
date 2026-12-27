@@ -44,7 +44,12 @@ final class PostgresSteeringSuite extends SteeringContract:
           run
         use(
           SteeringContract.World(
-            ManagerService(database.transactor, PostgresManagerRepository(), TestComposition.clock),
+            ManagerService(
+              database.transactor,
+              PostgresManagerRepository(),
+              KnownGoals.stored(database.transactor),
+              TestComposition.clock
+            ),
             database.transactor,
             () => started()
           )

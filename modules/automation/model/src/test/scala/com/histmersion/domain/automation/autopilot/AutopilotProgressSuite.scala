@@ -30,8 +30,9 @@ final class AutopilotProgressSuite extends FunSuite:
   final private class World:
     private val memory = SharedMemory()
     private val cell = memory.cell(ManagerState.empty)
-    val managers: ManagerService = ManagerService.InMemory(cell, clock)
-    val before: ManagerService = ManagerService.InMemory(cell, earlier)
+    private val goals: ManagerService.Goals = slug => Right(Set(walls, idle).contains(slug))
+    val managers: ManagerService = ManagerService.InMemory(cell, goals, clock)
+    val before: ManagerService = ManagerService.InMemory(cell, goals, earlier)
 
     def manager(id: Manager.Id, goal: Goal.Slug): Manager =
       ok(
