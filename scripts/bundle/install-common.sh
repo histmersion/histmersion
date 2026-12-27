@@ -44,6 +44,10 @@ install_bundle() (
       *) echo "unknown argument '$arg'" >&2; return 2 ;;
     esac
   done
+  if [ "$(hk_record_value "$src/bin/histmersion-server.build" mode)" = jvm ] && [ "$mode" != jvm ]; then
+    echo "→ this bundle carries no native server image: it is installed in JVM mode"
+    mode=jvm
+  fi
   command -v python3 >/dev/null
   case "$platform" in
     macos)
@@ -104,7 +108,7 @@ install_bundle() (
   fi
   if [ "$platform" = macos ]; then
     xattr -dr com.apple.quarantine "$dest" 2>/dev/null || true
-    if [ -x "$dest/bin/histmersion-signing" ]; then
+    if [ -x "$dest/bin/histmersion-signing" ] && [ ! -d "$dest/cli-jvm" ]; then
       HISTMERSION_HOME="$dest" "$dest/bin/histmersion-signing" codesign "$dest/bin/histmersion" com.histmersion.cli
       case "$ib_result" in
         prebuilt|kept) HISTMERSION_HOME="$dest" "$dest/bin/histmersion-signing" codesign "$dest/bin/histmersion-server" com.histmersion.server ;;
