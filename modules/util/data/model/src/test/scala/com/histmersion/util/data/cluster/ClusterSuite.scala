@@ -1,6 +1,7 @@
 package com.histmersion
 package util.data.cluster
 
+import domain.kernel.problem.Outcome
 import util.database.DatabaseSettings
 import util.process.ExitCode
 
@@ -153,3 +154,30 @@ final class ClusterSuite extends FunSuite:
       Cluster.Text.said(Cluster.options(port, settings)),
       "-p 5433 -c listen_addresses=127.0.0.1 -c unix_socket_directories='' -c shared_buffers=1GB -c max_connections=100"
     )
+
+  test("a log's last window starts where it ends inside the file and never reaches before its first byte"):
+    assertEquals(
+      Cluster.Bytes.last(Cluster.Bytes(10000L), Cluster.Bytes(4096L)),
+      (Cluster.Bytes(5904L), Cluster.Bytes(4096L))
+    )
+    assertEquals(
+      Cluster.Bytes.last(Cluster.Bytes(4096L), Cluster.Bytes(4096L)),
+      (Cluster.Bytes(0L), Cluster.Bytes(4096L))
+    )
+    assertEquals(
+      Cluster.Bytes.last(Cluster.Bytes(100L), Cluster.Bytes(4096L)),
+      (Cluster.Bytes(0L), Cluster.Bytes(100L))
+    )
+    assertEquals(Cluster.Bytes.last(Cluster.Bytes(0L), Cluster.Bytes(4096L)), (Cluster.Bytes(0L), Cluster.Bytes(0L)))
+
+  test("a log's tail keeps its last lines in order, and all of a shorter one"):
+    val log = Cluster.Text.of("one\ntwo\nthree\nfour\n")
+    assertEquals(Cluster.Text.said(Cluster.Lines.last(log, Cluster.Lines(2))), "three\nfour")
+    assertEquals(Cluster.Text.said(Cluster.Lines.last(log, Cluster.Lines(9))), "one\ntwo\nthree\nfour")
+    assertEquals(Cluster.Text.said(Cluster.Lines.last(Cluster.Text.of(""), Cluster.Lines(3))), "")
+
+  test("a refused start says the log's tail"):
+    val refused =
+      Cluster.Refused.StartFailed(ExitCode(1), Cluster.Text.of("FATAL:  could not create any TCP/IP sockets"))
+    assert(refused.toString.contains("could not create any TCP/IP sockets"), refused.toString)
+    assertEquals(refused.outcome, Outcome.Unavailable)
