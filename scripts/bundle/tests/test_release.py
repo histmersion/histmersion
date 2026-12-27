@@ -123,7 +123,7 @@ class Fixture(unittest.TestCase):
             self.jar("target/inputs/kit/" + name)
         for name, value in (("classpath", "app.jar\n"), ("graalvm-version", "25.0.5.1\n"),
                             ("main-class", "com.histmersion.server.Main\n"), ("native-image.args", "--no-fallback\n"),
-                            ("tools/resolver/classpath", "resolver.jar\n"),
+                            ("tools/resolver/classpath", "resolver.jar\n"), ("excludes", ""),
                             ("kit.json", '{"mainClass":"com.histmersion.server.Main","classpath":["app.jar"],"graalvmVersion":"25.0.5.1"}\n')):
             self.write("target/inputs/kit/" + name, value)
         self.kit_sums()

@@ -83,9 +83,9 @@ def files(root):
     return result
 
 
-def checked_file(root, name, executable=False):
+def checked_file(root, name, executable=False, empty=False):
     path = root / relative(name)
-    require(path.is_file() and path.stat().st_size and not path.is_symlink(), f"missing regular asset: {name}")
+    require(path.is_file() and (empty or path.stat().st_size) and not path.is_symlink(), f"missing regular asset: {name}")
     if executable:
         require(os.access(path, os.X_OK), f"asset is not executable: {name}")
     return path
@@ -100,7 +100,7 @@ def checksums(root, name="SHA256SUMS"):
         digest, asset = match.groups()
         require(asset not in names, f"duplicate checksum: {asset}")
         names.add(asset)
-        require(sha(checked_file(root, asset)) == digest, f"checksum mismatch: {asset}")
+        require(sha(checked_file(root, asset, empty=True)) == digest, f"checksum mismatch: {asset}")
     require(names, f"empty {name}")
     return names
 
