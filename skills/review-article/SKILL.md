@@ -26,10 +26,11 @@ gets explained. An article passes only when both are satisfied.
 
 When the server runs embedded agents (`histmersion agent models` says **enabled** and the reviewer,
 cold-reader, skeptic and fixer roles are ready), one call does steps 1–5 there, checkpointed and
-budgeted, with the same four agent prompts: `histmersion agent run review-article <slug> --fix --follow`
-(or the MCP tool `start_run` with `pipeline: "review-article"`, `fix: true`). Report its verdict from
-`histmersion agent show <id>`; statuses and edges its skeptic proposes wait in `histmersion agent
-approvals`. Otherwise — agents off, a role not configured — run the panel yourself, below.
+budgeted, with the same four agent prompts: `histmersion agent run review-article --target <slug> --fix`
+(it follows the run until it ends; `--no-wait` returns at once), or the MCP tool
+`start_run {body:{pipeline:"review-article", target:"<slug>", fix:true}}`. Report its verdict from
+`histmersion agent show <id>` (`run_status {body:{id:"<id>"}}`); statuses and edges its skeptic proposes wait in
+`histmersion agent approvals`. Otherwise — agents off, a role not configured — run the panel yourself, below.
 
 ## 1. Export the article and run the mechanical checks
 
@@ -37,7 +38,7 @@ approvals`. Otherwise — agents off, a role not configured — run the panel yo
 histmersion article get <slug>                                     # confirm it exists (updatedAt: add --json)
 histmersion article export $SCRATCH/review                         # writes $SCRATCH/review/<kind>/<slug>.md
 histmersion lint --rule article-filler --rule article-uncited-paragraph | grep "\*\*<slug>\*\*"
-histmersion query --body "{\"sql\":\"select slug from articles where slug='<slug>' and position('\\\\[\\\\[' in body)>0\"}"   # escaped links → MAJOR
+histmersion query "select slug from articles where slug='<slug>' and position('\\[\\[' in body)>0"   # escaped links → MAJOR
 histmersion article coverage <slug>                                # the recorded filter against the corpus
 ```
 

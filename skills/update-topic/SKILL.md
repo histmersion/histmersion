@@ -11,7 +11,7 @@ allowed-tools: Bash(histmersion:*), {{tool:*}}, Agent
 How current is the topic already?
 
 ```bash
-histmersion query --body "{\"sql\":\"select max(year) as newest, count(*) as n from sources where '<topic_slug>' = any(topics)\"}"
+histmersion query "select max(year) as newest, count(*) as n from sources where '<topic_slug>' = any(topics)"
 histmersion search --topic <topic_slug> --sort year --limit 10
 ```
 
@@ -94,11 +94,11 @@ surfaces non-empty deltas. After a pass, add a dated line to the goal's notes (`
 any new article or queue item to it (`goal_links`).
 
 The server can also watch a goal by itself: its **watcher** manager `watch:<goal>` (`histmersion agent
-manager new watch --goal <slug>`, `{{tool:manager}}` `create`, or the goal schedules) runs an acquisition
+manager new --kind watch --goal <slug>`, `{{tool:manager_create}}`, or the goal schedules) runs an acquisition
 sweep and a currency check on its cron (weekly by default). It is created paused — only a person resumes
 it — and it ingests legal open-access finds only when a person turned that on; otherwise its finds land on
-the `acquire` list like this skill's. Read what it found with `histmersion agent manager watch:<slug>
-events` before repeating the same searches here.
+the `acquire` list like this skill's. Read what it found with `histmersion agent manager events
+watch:<slug>` (`{{tool:manager_events}}`) before repeating the same searches here.
 
 ## Done means
 

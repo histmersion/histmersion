@@ -86,7 +86,7 @@ You are given the article's `slug`, the exported markdown path and the guide pat
     `histmersion article patch <slug> --body-file <path> --if-updated-at <updatedAt>`.
     A 412 means someone else wrote meanwhile: re-export, re-apply, retry.
 11. **Lint.** `histmersion lint --rule article-filler --rule article-uncited-paragraph` must be clean for
-    the slug; also `histmersion query --body "{\"sql\":\"select 1 from articles where slug='<slug>' and position('\\\\[\\\\[' in body)>0\"}"` must return nothing.
+    the slug; also `histmersion query "select 1 from articles where slug='<slug>' and position('\\[\\[' in body)>0"` must return nothing.
 <!-- /only:interactive -->
 
 12. **The review ledger.** The findings carry ids that never change, and the article's review ledger

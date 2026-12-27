@@ -44,7 +44,7 @@ histmersion geo when --place "Anatolia" --from -1300 --to -1100
 `{{tool:geo_when}}`.) Counts in a tree are **non-additive** — a source is counted in every
 bucket its period overlaps — so read the double-counting line the tree prints.
 
-`histmersion query --body '{"sql":"<one read-only SELECT>"}'` (`{{tool:query}}`) covers cross-tabulations the filters
+`histmersion query "<one read-only SELECT>"` (`{{tool:query}}`) covers cross-tabulations the filters
 cannot express; `histmersion schema` lists what it can read. Deep time is an `int8range` of signed years:
 the inclusive upper bound is `upper(period) - 1`.
 

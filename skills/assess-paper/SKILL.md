@@ -47,7 +47,7 @@ mirror **in the background** — call `{{tool:retractions}}` (or run
 After a refresh, re-check everything that has a DOI and is not already flagged:
 
 ```bash
-histmersion query --body "{\"sql\":\"select citekey, doi from sources where doi is not null and status not in ('retracted','debunked') order by citekey\"}"
+histmersion query "select citekey, doi from sources where doi is not null and status not in ('retracted','debunked') order by citekey"
 ```
 
 (`{{tool:query}}` with `body: {sql}` — one read-only SELECT; writes are refused by Postgres itself.)

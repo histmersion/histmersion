@@ -15,12 +15,12 @@ Querying comes first: the **`histmersion-query`** skill.
 When the server runs embedded agents (`histmersion agent models` says **enabled** and the extractor
 and writer roles are ready), one call runs phases 1–4 there, checkpointed and budgeted, with code
 doing the deterministic half (the filter, quote checks on every claim, statuses and edges from the
-database, the self-check below as validation): `histmersion agent run compile-article <slug>
---title "<title>" --topic <topic> [--query "<text>"] [--tag <tag>] --follow` (an existing slug is
+database, the self-check below as validation): `histmersion agent run compile-article --target <slug>
+--title "<title>" --topics <topic> [--query "<text>"] [--tags <tag>]` (it follows the run; an existing slug is
 EXTENDED with a section, appended under the heading the writer names, with `ifUpdatedAt`; or the MCP
-tool `start_run` with `pipeline: "compile-article"`). The run then **waits**: nothing is written until
-the draft is approved (`histmersion agent approvals`, then `histmersion agent approve <id>`, or the web
-UI's approvals window). Once written, a `review-article --fix` run follows on its own (phase 5).
+tool `start_run {body:{pipeline:"compile-article", target:"<slug>", title:"<title>", topics:["<topic>"]}}`).
+The run then **waits**: nothing is written until the draft is approved (`histmersion agent approvals`, then
+`histmersion agent decide <id> approve`, or the web UI's approvals window). Once written, a `review-article --fix` run follows on its own (phase 5).
 Otherwise — agents off, a role not configured — compile it yourself, below.
 
 ## Five-phase workflow
@@ -95,7 +95,9 @@ what in the Markdown will not display as written (a table with no blank line abo
 link written `[text] (url)`, `\[\[escaped\]\]` links, pasted frontmatter…), each with line and
 column. Fix every `error` before review: `lint {article:"<slug>", fix:true}` (CLI: `histmersion article
 lint fix <slug>`) applies the repairs that change no wording; the rest you rewrite. Before a `put`,
-`histmersion lint --file <file.md>` checks the file; `strict:true` refuses a write that has an error.
+`histmersion lint repair --file <file.md>` checks the file and writes back the repairs that change no wording
+(`lint_text {body:{text:"…", field:"body"}}` over MCP checks unsaved text); `strict:true` refuses a write that has
+an error.
 
 ## Model guidance
 

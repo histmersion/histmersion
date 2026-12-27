@@ -16,11 +16,14 @@ Find the file's item in the acquisition queue first (`histmersion acquire list`)
 the OCR job then ticks the item off when it succeeds, and leaves it open when it fails.
 
 ```bash
-histmersion ingest "/Users/me/Downloads/west2007_indoeuropean_poetry.pdf" \
+histmersion ingest file "/Users/me/Downloads/west2007_indoeuropean_poetry.pdf" \
   --citekey west2007_poetry \
   --title "Indo-European Poetry and Myth" --author "West, M. L." --year 2007 \
-  [--acquire-item <id>] [--doi 10.1093/acprof:oso/9780199280759.001.0001] [--quality] [--no-wait]
+  [--acquireItem <id>] [--doi 10.1093/acprof:oso/9780199280759.001.0001] [--quality]
 ```
+
+The command uploads the file and follows the OCR job until it ends. `histmersion reocr <citekey> [--quality]`
+runs the OCR again on the stored original.
 
 - `--citekey` is **required** for a file. Reuse an existing citekey to re-OCR: only the body and
   figures are replaced, enrichment survives.
@@ -31,18 +34,17 @@ histmersion ingest "/Users/me/Downloads/west2007_indoeuropean_poetry.pdf" \
 - KFX/MOBI cannot be read: have the user convert to EPUB/PDF in the Calibre GUI first, then use the
   **import-calibre** skill instead — it carries richer metadata.
 
-MCP equivalent: `{{tool:ingest}}` with `citekey` plus either `path` (a path the *server* can
-see) or `base64` + `filename` for smaller files, and `acquireItem` for the item it fulfils. It
-returns a job id immediately; poll `{{tool:job_status}}` (CLI: `histmersion jobs <id>`)
-until `done|failed`.
+MCP equivalent: `{{tool:ingest}}` (its arguments are in the tool's schema: the citekey, the file and its
+description, and `acquireItem` for the item it fulfils). It returns a job id immediately; poll
+`{{tool:job}}` (CLI: `histmersion jobs show <id>`) until `done|failed`.
 
 ## 2. Enrich
 
 **First check whether the server already queued it.** With embedded agents on and
 `agents.auto-enrich` on (the default once agents are on), the import job itself queues an
-`enrich-source` run for a new source: its progress line (`histmersion jobs <job id>`,
-`{{tool:job_status}}`) reads `enrichment queued: run <id>`. Since the process managers' phase 2 it usually reads `enrichment queued: item #<n> of the enrich manager` instead:
-the `enrich` manager runs it (`histmersion agent manager enrich items`, `{{tool:manager}}` `show` with id `enrich`); while that
+`enrich-source` run for a new source: its progress line (`histmersion jobs show <job id>`,
+`{{tool:job}}`) reads `enrichment queued: run <id>`. Since the process managers' phase 2 it usually reads `enrichment queued: item #<n> of the enrich manager` instead:
+the `enrich` manager runs it (`histmersion agent manager items enrich`, `{{tool:manager}}` with `id: "enrich"`); while that
 line also says `paused`, nothing runs until a person resumes the manager — enrich by hand meanwhile, or ask.
 Follow a run with
 `histmersion agent show <id>` (`{{tool:run_status}}`) and review what it wrote instead of enriching

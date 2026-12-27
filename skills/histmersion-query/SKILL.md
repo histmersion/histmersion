@@ -39,7 +39,7 @@ No dates, no eras, no strings.
 | `followups` | `histmersion followups --body '{"id":"<ck>","since":Y}'` | citing papers with intents and a proposed edge kind | "has this been challenged?" — a **live network call** |
 | `assess` | `histmersion assess --body '{"id":"<ck>"}'` | retraction / correction / impact verdict | before citing anything unchecked |
 | `discover` / `work_meta` / `wikirefs` | `histmersion discover search\|meta\|wikirefs` | literature we do **not** have | filling a gap the corpus cannot answer |
-| `query` | `histmersion query --body '{"sql":"<SQL>"}'` | one read-only SQL statement | questions the other tools cannot express |
+| `query` | `histmersion query "<SQL>"` | one read-only SQL statement | questions the other tools cannot express |
 | `lint` | `histmersion lint` | the corpus-integrity rules | after ingestion, or to explain odd edges |
 | `queue_list` / `acquire_list` | `histmersion queue list <list>` / `acquire list` | the acquire / tasks / log bookkeeping | recording a gap instead of writing a file |
 | `merges` | `histmersion merge list\|show\|ledger` | merges from other collections; one merge's report; a record's ledger (which record over there it came from) | "where did this source come from?" after a merge |
