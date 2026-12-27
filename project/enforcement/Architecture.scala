@@ -335,6 +335,8 @@ object Architecture {
 
   val nonEmptyDerivation: String = "nonempty-derivation"
 
+  val wireSamples: String = "wire-samples"
+
   private def derivesCodecsOrSchemas(part: Part): Boolean =
     part.libraries.contains(L.jsonDerivation) || part.libraries.contains(L.schemaDerivation)
 
@@ -353,8 +355,17 @@ object Architecture {
         .map(_.id)
     else if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe")
     else if part.id == "server" then
-      Seq("cli", "console", "plugin-fixtures-media-trace", "plugin-fixtures-hello-ai", "util-http-fixtures")
+      Seq(
+        "cli",
+        "console",
+        "plugin-fixtures-media-trace",
+        "plugin-fixtures-hello-ai",
+        "util-http-fixtures",
+        wireSamples
+      )
     else if part.id == "util-http-infra" then Seq("util-http-fixtures")
+    else if part.id == "web" then Seq(jsId(wireSamples))
+    else if part.kind == PartKind.Surface && domainAreas.exists(_.name == part.area) then Seq(wireSamples)
     else if part.kind == PartKind.Plugin then Seq("plugin-testkit")
     else Seq.empty
 
@@ -851,6 +862,15 @@ object Architecture {
       modelAllowed,
       directory = Some("modules/util/http/fixtures")
     ).copy(area = "util.http")
+  ) ++ crossBuilt(
+    single(
+      wireSamples,
+      Wire,
+      Seq("com.histmersion.api.samples"),
+      "wire-kernel" +: partsOf(Wire, Target.JVM),
+      Seq(L.iron, L.jsoniter, L.optics),
+      wireAllowed
+    )
   )
 
   val parts: Seq[Part] = kernel ++ areaPartList ++ testFixtures ++ clients ++ plugins ++ tools

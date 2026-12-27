@@ -48,6 +48,9 @@ generation bracket at its stable path. The generated `util-plugins-infra` wrappe
 `modules/util/plugins/persistence`; policy follows the part identity rather than its directory name.
 The CLI compiles against `util-plugins-host` and `util-plugins-config`; `plugins-calibre` is a runtime edge only.
 `PluginEdgesSuite` pins those edges and refuses database or plugin implementation reachability at CLI compile time.
+The cross-built test fixture `wire-samples` / `wire-samples-js` (sample wire records built from every wire part,
+owner decision 2026-12-27) is a test edge of `server`, of every domain surface and, on Scala.js, of `web`, never a
+main or runtime one; `FixtureEdgesSuite` pins exactly those edges.
 
 Strict integrity requires the declarations to land before the implementation split. `enf-cli-parts` declares
 the three parts empty and adds dependencies from the existing infra parts, leaving every source in place.
