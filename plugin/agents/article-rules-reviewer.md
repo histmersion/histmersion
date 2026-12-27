@@ -19,7 +19,7 @@ mirror on disk. Ignore JDK `sun.misc.Unsafe` warnings on stderr.
    source it returns, which are cited, and the reason stored for each of the others — code generates
    the *Not used* list, its counts and the `_Method_` note from it, and already reports sources with
    no reason. Your job is the REASONS: for the not-used sources (at least five, the ones most likely
-   to matter), check the record (`histmersion passages <ck> '<topic term>'`) — a source listed as
+   to matter), check the record (`histmersion passages <ck> --q '<topic term>'`) — a source listed as
    "nothing on X" that discusses X is a **coverage** finding (major when it bears on a claim the
    article makes). When the article records no filter (404), reconstruct it from the `_Method_` note
    or the article's topics, run `histmersion search … --limit 50` (page through), and check that every

@@ -9,15 +9,15 @@ allowed-tools: Bash(histmersion:*), Read, Write
 Calibre is the canonical store for originals. Its metadata should be complete, consistent, and
 machine-searchable. This skill audits the library, proposes fixes, and applies them after approval.
 
-Every read and write goes through `histmersion calibre …` — never `calibredb` directly. **The Calibre
+Every read and write goes through `histmersion library … calibre` — never `calibredb` directly. **The Calibre
 GUI must be closed** before any write; the commands refuse otherwise.
 
 ## 1. Audit against the corpus, then export the current state
 
 ```bash
-histmersion calibre audit            # every linked entry vs its corpus record: title, authors, year
-histmersion calibre audit --json     # the same, machine-readable, with the fixable citekey
-histmersion calibre search "" --limit 2000 --json > "$SCRATCH/calibre_audit.json"   # the whole library
+histmersion library audit calibre            # every linked entry vs its corpus record: title, authors, year
+histmersion library audit calibre --json     # the same, machine-readable, with the fixable citekey
+histmersion library search calibre --limit 2000 --json > "$SCRATCH/calibre_audit.json"   # the whole library
 ```
 
 The audit separates **to fix** (junk, a different title, no author in common, a missing entry) from
@@ -31,13 +31,13 @@ For each entry, flag what's missing:
 
 | field | how to fill | notes |
 |---|---|---|
-| **ISBN** | `histmersion discover meta <doi>` → ISBN; or search by title on OpenLibrary/Crossref | Books should have ISBN; papers usually don't |
+| **ISBN** | `histmersion discover meta --id <doi>` → ISBN; or search by title on OpenLibrary/Crossref | Books should have ISBN; papers usually don't |
 | **DOI** | Already in Histmersion for most papers (`histmersion get <ck>` → DOI field) | Push from Histmersion if present but not in Calibre |
 | **Publisher** | From Crossref metadata or the book's imprint page | Normalize (see §3) |
 | **Year** | Already fixed in Histmersion; push if Calibre disagrees | Calibre year = first-publication year, not reprint |
 | **Authors** | From Crossref/histmersion | Normalize (see §3) |
 | **Tags** | From Histmersion topics + tags | Normalize (see §3) |
-| **Language** | Detect from title/content; most entries are English | `histmersion calibre set <id> --field languages:eng` |
+| **Language** | Detect from title/content; most entries are English | `histmersion library set calibre --body '{"id":"<id>","fields":[…]}'` (§5) |
 | **Other identifiers** | OCLC, LCCN, OpenLibrary ID — from Crossref/OpenLibrary | Nice to have, not critical |
 
 ## 3. Consistency normalization
@@ -74,7 +74,7 @@ Normalize to **lowercase, underscore-separated** (matching Histmersion's tag voc
 - "Non-Fiction", "History", "General", "Religion" → remove overly generic tags
 - "20th Century", "Retail", "Amazon.com" → remove (noise)
 - Keep topical tags that match Histmersion: `ancient_dna`, `bronze_age_collapse`, `demic_diffusion`, etc.
-- Use `histmersion facets tags` and `histmersion facets topics` as the canonical vocabulary
+- Use `histmersion facets --field tags` and `histmersion facets --field topics` as the canonical vocabulary
 
 ### Title capitalization
 
@@ -130,23 +130,24 @@ Write a report to `/tmp/calibre_fixes.md` organized as:
 ```bash
 # the corpus record is right: title, "First Last" authors, its year, its DOI merged into the
 # identifiers, its topics as tags (publisher and description only where Calibre has none — Calibre's
-# describe the edition on the shelf); `--all` lists that for every linked entry, `--all --apply` writes it
-histmersion calibre update <citekey>
+# describe the edition on the shelf); `library update-all calibre` lists that for every linked entry,
+# with "apply":true it writes it
+histmersion library update calibre --body '{"citekey":"<citekey>"}'
 
 # an approved, explicit change (Calibre GUI must be closed)
-histmersion calibre set <id> --field publisher:"Oxford University Press"
-histmersion calibre set <id> --field authors:"Walter Burkert"
-histmersion calibre set <id> --field tags:"greek_religion,sacrifice,ritual"
-histmersion calibre set <id> --field languages:eng
-histmersion calibre set <id> --field identifiers:"isbn:9780199216116,doi:10.1093/..."
-histmersion calibre set <id> --field title:"Polytheism and Society at Athens" --field pubdate:1983-01-01
+histmersion library set calibre --body '{"id":"<id>","fields":[{"name":"publisher","value":"Oxford University Press"}]}'
+histmersion library set calibre --body '{"id":"<id>","fields":[{"name":"authors","value":"Walter Burkert"}]}'
+histmersion library set calibre --body '{"id":"<id>","fields":[{"name":"tags","value":"greek_religion,sacrifice,ritual"}]}'
+histmersion library set calibre --body '{"id":"<id>","fields":[{"name":"languages","value":"eng"}]}'
+histmersion library set calibre --body '{"id":"<id>","fields":[{"name":"identifiers","value":"isbn:9780199216116,doi:10.1093/..."}]}'
+histmersion library set calibre --body '{"id":"<id>","fields":[{"name":"title","value":"Polytheism and Society at Athens"},{"name":"pubdate","value":"1983-01-01"}]}'
 ```
 
 When the audit says the CORPUS is the one that is wrong (HTML in a title, a catalogue form of a
-name, a misleading citekey), fix the record instead — `histmersion patch`, `histmersion rename` — and
-re-run the audit.
+name, a misleading citekey), fix the record instead — `histmersion patch <ck> --body '…'`,
+`histmersion rename <ck> --body '{"newCitekey":"…"}'` — and re-run the audit.
 
-Apply in batches. After each batch, verify with `histmersion calibre search <query> --json`.
+Apply in batches. After each batch, verify with `histmersion library search calibre --q <query> --json`.
 
 ## Done means
 

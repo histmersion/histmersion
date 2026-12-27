@@ -15,12 +15,12 @@ Querying comes first: the **`histmersion-query`** skill.
 When the server runs embedded agents (`histmersion agent models` says **enabled** and the extractor
 and writer roles are ready), one call runs phases 1–4 there, checkpointed and budgeted, with code
 doing the deterministic half (the filter, quote checks on every claim, statuses and edges from the
-database, the self-check below as validation): `histmersion agent run compile-article <slug>
---title "<title>" --topic <topic> [--query "<text>"] [--tag <tag>] --follow` (an existing slug is
+database, the self-check below as validation): `histmersion agent run compile-article --target <slug>
+--title "<title>" --topics <topic> [--query "<text>"] [--tags <tag>]` (it follows the run; an existing slug is
 EXTENDED with a section, appended under the heading the writer names, with `ifUpdatedAt`; or the MCP
-tool `start_run` with `pipeline: "compile-article"`). The run then **waits**: nothing is written until
-the draft is approved (`histmersion agent approvals`, then `histmersion agent approve <id>`, or the web
-UI's approvals window). Once written, a `review-article --fix` run follows on its own (phase 5).
+tool `start_run {body:{pipeline:"compile-article", target:"<slug>", title:"<title>", topics:["<topic>"]}}`).
+The run then **waits**: nothing is written until the draft is approved (`histmersion agent approvals`, then
+`histmersion agent decide <id> approve`, or the web UI's approvals window). Once written, a `review-article --fix` run follows on its own (phase 5).
 Otherwise — agents off, a role not configured — compile it yourself, below.
 
 ## Five-phase workflow
@@ -28,7 +28,7 @@ Otherwise — agents off, a role not configured — compile it yourself, below.
 ### Phase 1 — Extraction
 
 1. **Check whether the article already exists.**
-   `list_articles {query:"<topic>"}`. If the topic has one, you are **patching**, not creating:
+   `list_articles {q:"<topic>"}`. If the topic has one, you are **patching**, not creating:
    `get_article {slug:…}` and read it end to end first.
 2. **Run the filter and exhaust it.** `facets` → `search` → note the total as `search {…} → N`.
    `get_source` on every hit. Do not start phase 2 until every citekey has a destination.
@@ -78,14 +78,14 @@ Otherwise — agents off, a role not configured — compile it yourself, below.
 
 | you are… | call | note |
 |---|---|---|
-| creating | `put_article {slug, article:{title, kind, body, summary, tags, regions, periodStart, periodEnd, filter, reasons}}` | `kind`: `concept\|myth\|culture\|region\|timeline\|report\|index` |
-| recording coverage | `patch_article {slug, patch:{filter:{…}, reasons:[{citekey, reason}]}}` | an empty reason removes one; `filter: {}` clears |
+| creating | `put_article {slug, body:{title, kind, body, summary, tags, regions, periodStart, periodEnd, filter, reasons}}` | `kind`: `concept\|myth\|culture\|region\|timeline\|report\|index` |
+| recording coverage | `patch_article {slug, body:{filter:{…}, reasons:[{citekey, reason}]}}` | an empty reason removes one; `filter: {}` clears |
 | rewriting | `put_article` again, same slug | **destructive** — replaces the whole body |
-| extending | `patch_article {slug, patch:{append:"…"}}` | appends at the very end of the body |
-| correcting | `patch_article {slug, patch:{body:"…", ifUpdatedAt:"<updatedAt>"}}` | `ifUpdatedAt` returns 412 on a concurrent edit |
+| extending | `patch_article {slug, body:{append:"…"}}` | appends at the very end of the body |
+| correcting | `patch_article {slug, body:{body:"…", ifUpdatedAt:"<updatedAt>"}}` | `ifUpdatedAt` returns 412 on a concurrent edit |
 
 > **`append` lands at the end of the body — nowhere else.** To extend a *middle* section: export,
-> splice, and send the result as `patch_article {patch:{body:…, ifUpdatedAt:…}}`.
+> splice, and send the result as `patch_article {body:{body:…, ifUpdatedAt:…}}`.
 
 **Never write a `## Sources cited` section into an article body.** The page generates it from the
 `[[citekey]]` links. Write it **only** in a terminal answer.
@@ -94,8 +94,10 @@ Otherwise — agents off, a role not configured — compile it yourself, below.
 what in the Markdown will not display as written (a table with no blank line above it, `** bold**`, a
 link written `[text] (url)`, `\[\[escaped\]\]` links, pasted frontmatter…), each with line and
 column. Fix every `error` before review: `lint {article:"<slug>", fix:true}` (CLI: `histmersion article
-lint <slug> --fix`) applies the repairs that change no wording; the rest you rewrite. Before a `put`,
-`histmersion lint --file <file.md>` checks the file; `strict:true` refuses a write that has an error.
+lint fix <slug>`) applies the repairs that change no wording; the rest you rewrite. Before a `put`,
+`histmersion lint repair --file <file.md>` checks the file and writes back the repairs that change no wording
+(`lint_text {body:{text:"…", field:"body"}}` over MCP checks unsaved text); `strict:true` refuses a write that has
+an error.
 
 ## Model guidance
 
