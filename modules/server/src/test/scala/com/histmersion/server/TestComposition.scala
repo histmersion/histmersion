@@ -252,11 +252,15 @@ final case class TestComposition(
   val library: SharedState[LibraryState] = transactions.cell(LibraryState.empty)
   val catalogue: SharedState[CatalogueState] = transactions.cell(CatalogueState.empty)
   val goalState: SharedState[GoalService.State] = transactions.cell(GoalService.State.empty)
-  val managers: ManagerService = ManagerService.InMemory(transactions.cell(ManagerState.empty), TestComposition.clock)
   private val goalIdentity: IdentityExchange =
     IdentityExchange.InMemory(transactions.cell(IdentityExchange.State.empty))
   private val goalSite: Carried.Site =
     Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(97)), TestComposition.origin)
+  val managers: ManagerService = ManagerService.InMemory(
+    transactions.cell(ManagerState.empty),
+    ManagerService.Goals.over(GoalService.InMemory(goalState, goalIdentity, goalSite)),
+    TestComposition.clock
+  )
 
   def composition: Composition^ = memory(TestComposition.noConverter)
   def composition(basemap: BasemapService, basemapSite: BasemapService.Site): Composition^ =

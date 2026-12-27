@@ -15,7 +15,12 @@ final class PostgresHintBookSuite extends HintBookContract:
       TestDatabase.opened(settings, Instance.Holder("m9-hints")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val clock = TestComposition.clock
-        val managers = ManagerService(database.transactor, PostgresManagerRepository(), clock)
+        val managers = ManagerService(
+          database.transactor,
+          PostgresManagerRepository(),
+          KnownGoals.stored(database.transactor),
+          clock
+        )
         val approvals = ApprovalService(database.transactor, database.transactor, PostgresApprovalRepository(), clock)
         use(
           HintBookContract.World(

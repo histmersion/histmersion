@@ -17,6 +17,7 @@ import hearth.kindlings.optics.syntax.*
 trait GoalService:
   def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], Goal.Slug]]
   def snapshot: Either[Problems, GoalService.State]
+  def known(slug: Goal.Slug): Either[Problems, Boolean]
   def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug]
   def queueLinks(slug: Goal.Slug): Either[Problems, Vector[QueueItem.Text]]
   def worklist(items: Vector[QueueItem]): Either[Problems, GoalService.Worklist]
@@ -92,6 +93,7 @@ object GoalService:
     def queueLinks(slug: Goal.Slug)(using ReadTx): Either[Problems, Vector[QueueItem.Text]]
     def worklist(refs: Vector[QueueItem.Text], slugs: Vector[Goal.Slug])(using ReadTx): Either[Problems, Worklist]
     def snapshot(using ReadTx): Either[Problems, State]
+    def known(slug: Goal.Slug)(using ReadTx): Either[Problems, Boolean]
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
     def carried(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
     def rename(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)(using WriteTx): Either[Problems, Unit]
@@ -212,6 +214,7 @@ object GoalService:
     def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], Goal.Slug]] =
       transactor.read(repository.labels(uids))
     def snapshot: Either[Problems, State] = transactor.read(repository.snapshot)
+    def known(slug: Goal.Slug): Either[Problems, Boolean] = transactor.read(repository.known(slug))
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = snapshot.map(State.canonical(_, slug))
     def queueLinks(slug: Goal.Slug): Either[Problems, Vector[QueueItem.Text]] =
       transactor.read(repository.queueLinks(slug))
@@ -234,6 +237,7 @@ object GoalService:
         state.get().goals.filter(value => uids(value.mark.uid)).map(value => value.mark.uid -> value.goal.slug).toMap
       )
     def snapshot: Either[Problems, State] = Right(State.ordered(state.get()))
+    def known(slug: Goal.Slug): Either[Problems, Boolean] = Right(state.get().goals.exists(_.goal.slug == slug))
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = Right(State.canonical(state.get(), slug))
     def queueLinks(slug: Goal.Slug): Either[Problems, Vector[QueueItem.Text]] = Right(
       State

@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.automation.managers
 
+import domain.automation.goals.GoalService
 import domain.automation.subjects.Goal
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
@@ -83,10 +84,17 @@ object ManagerService:
     case MissingHint(hint: Manager.Hint.Id)
     case Raced(item: Manager.Item.Id, expected: Manager.Item.Status, found: Manager.Item.Status)
     case Moved(manager: Manager.Id, expected: Manager.State, found: Manager.State)
+    case MissingGoal(goal: Goal.Slug)
 
     def outcome: Outcome = this match
-      case Missing(_) | MissingItem(_) | MissingHint(_) => Outcome.NotFound
-      case Exists(_) | Raced(_, _, _) | Moved(_, _, _)  => Outcome.Conflict
+      case Missing(_) | MissingItem(_) | MissingHint(_) | MissingGoal(_) => Outcome.NotFound
+      case Exists(_) | Raced(_, _, _) | Moved(_, _, _)                   => Outcome.Conflict
+
+  trait Goals:
+    def known(slug: Goal.Slug): Either[Problems, Boolean]
+
+  object Goals:
+    def over(goals: GoalService): Goals = slug => goals.known(slug)
 
   trait Repository:
     def listed(using ReadTx): Either[Problems, Vector[Manager]]
@@ -124,10 +132,15 @@ object ManagerService:
         WriteTx
     ): Either[Problems, Vector[Manager.Hint.Id]]
 
-  def apply(transactor: Transactor, repository: Repository, clock: Clock): ManagerService =
-    Implementation(transactor, repository, clock)
+  def apply(transactor: Transactor, repository: Repository, goals: Goals, clock: Clock): ManagerService =
+    Implementation(transactor, repository, goals, clock)
 
   private def refused[A](problem: Refused): Either[Problems, A] = Left(NonEmptyVector.one(problem))
+
+  private def goalKnown(goals: Goals, goal: Option[Goal.Slug]): Either[Problems, Unit] =
+    goal.fold(Right(()))(slug =>
+      goals.known(slug).flatMap(known => if known then Right(()) else refused(Refused.MissingGoal(slug)))
+    )
 
   private def stored(created: Created, at: Manager.Time, creator: Creator): Manager = Manager(
     id = created.id,
@@ -181,7 +194,7 @@ object ManagerService:
     hint.retired.isEmpty && (hint.item.isEmpty || hint.item == item) &&
       (hint.standing == Manager.Hint.Standing.Standing || !used)
 
-  final private class Implementation(transactor: Transactor, repository: Repository, clock: Clock)
+  final private class Implementation(transactor: Transactor, repository: Repository, goals: Goals, clock: Clock)
       extends ManagerService:
     private def now: Manager.Time = Manager.Time.at(clock)
 
@@ -193,13 +206,19 @@ object ManagerService:
 
     def create(created: Created)(using creator: Creator): Either[Problems, Manager] = transactor.write {
       val manager = stored(created, now, creator)
-      repository
-        .inserted(manager)
+      goalKnown(goals, created.goal)
+        .flatMap(_ => repository.inserted(manager))
         .flatMap(inserted => if inserted then Right(manager) else refused(Refused.Exists(created.id)))
     }
 
     def ensure(created: Created)(using creator: Creator): Either[Problems, Manager] = transactor.write {
-      repository.inserted(stored(created, now, creator)).flatMap(_ => present(created.id))
+      repository.found(created.id).flatMap {
+        case Some(manager) => Right(manager)
+        case None          =>
+          goalKnown(goals, created.goal)
+            .flatMap(_ => repository.inserted(stored(created, now, creator)))
+            .flatMap(_ => present(created.id))
+      }
     }
 
     def moved(
@@ -328,7 +347,7 @@ object ManagerService:
     ): Either[Problems, Vector[Manager.Hint.Id]] =
       transactor.write(repository.used(hints, run))
 
-  final class InMemory(state: SharedState[ManagerState], clock: Clock) extends ManagerService:
+  final class InMemory(state: SharedState[ManagerState], goals: Goals, clock: Clock) extends ManagerService:
     private def now: Manager.Time = Manager.Time.at(clock)
 
     private def present(id: Manager.Id): Either[Problems, Manager] =
@@ -373,12 +392,18 @@ object ManagerService:
     def found(id: Manager.Id): Either[Problems, Manager] = present(id)
 
     def create(created: Created)(using creator: Creator): Either[Problems, Manager] = state.atomically {
-      if state.get().managers.contains(created.id) then refused(Refused.Exists(created.id))
-      else put(stored(created, now, creator))
+      goalKnown(goals, created.goal).flatMap(_ =>
+        if state.get().managers.contains(created.id) then refused(Refused.Exists(created.id))
+        else put(stored(created, now, creator))
+      )
     }
 
     def ensure(created: Created)(using creator: Creator): Either[Problems, Manager] = state.atomically {
-      state.get().managers.get(created.id).fold(put(stored(created, now, creator)))(Right(_))
+      state
+        .get()
+        .managers
+        .get(created.id)
+        .fold(goalKnown(goals, created.goal).flatMap(_ => put(stored(created, now, creator))))(Right(_))
     }
 
     def moved(

@@ -6,7 +6,7 @@ import domain.automation.subjects.Goal
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
-import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problems}
 import kernel.Newtype
 import util.jobs.RunJobs
 import util.nonempty.NonEmptyVector
@@ -21,6 +21,8 @@ abstract class ManagerServiceContract extends FunSuite:
   import ManagerServiceContract.*
 
   protected def withService[A](use: (ManagerService, () => Id[RunJobs.Row]) => A): A
+
+  protected def withGoal[A](goal: Goal.Slug)(use: ManagerService => A): A
 
   private given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
 
@@ -61,6 +63,26 @@ abstract class ManagerServiceContract extends FunSuite:
       )
       assertEquals(ok(managers.listed).map(_.id), Vector(Manager.Id("enrich"), Manager.Id("review")))
       assertEquals(ok(managers.found(Manager.Id("review"))).creator, summon[Creator])
+    }
+
+  test("a manager for a goal that does not exist is refused as the stored foreign key refuses it, and nothing is kept"):
+    val walls = Goal.Slug("zq-walls")
+    val absent = Goal.Slug("zq-absent")
+    val unwatched = Manager.Id("watch:zq-absent")
+    val watcher = Manager.Id("watch:zq-walls")
+    def watching(id: Manager.Id, goal: Goal.Slug): ManagerService.Created =
+      created(id, ManagerKindDefinition.Kind("watch"), Manager.State.Paused)
+        .modify(_.goal)
+        .setTo(Some(goal))
+    withGoal(walls) { managers =>
+      assertEquals(managers.create(watching(unwatched, absent)), refused(ManagerService.Refused.MissingGoal(absent)))
+      assertEquals(managers.ensure(watching(unwatched, absent)), refused(ManagerService.Refused.MissingGoal(absent)))
+      assertEquals(ok(managers.listed), Vector.empty)
+      assertEquals(ok(managers.create(watching(watcher, walls))).goal, Some(walls))
+      assertEquals(managers.create(watching(watcher, absent)), refused(ManagerService.Refused.MissingGoal(absent)))
+      assertEquals(ok(managers.ensure(watching(watcher, absent))).goal, Some(walls))
+      assertEquals(ok(managers.listed).map(manager => (manager.id, manager.goal)), Vector((watcher, Some(walls))))
+      assertEquals(ManagerService.Refused.MissingGoal(absent).outcome, Outcome.NotFound)
     }
 
   test("a state change is a compare-and-set, and a lost one is a conflict"):

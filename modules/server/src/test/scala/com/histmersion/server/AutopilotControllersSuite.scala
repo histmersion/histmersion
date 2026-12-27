@@ -37,7 +37,7 @@ final class AutopilotControllersSuite extends FunSuite:
   private def world: World =
     val memory = SharedMemory()
     val clock = TestComposition.clock
-    val managers = ManagerService.InMemory(memory.cell(ManagerState.empty), clock)
+    val managers = ManagerService.InMemory(memory.cell(ManagerState.empty), KnownGoals.none(memory), clock)
     val autopilot = AutopilotService.InMemory(memory.cell(AutopilotService.Record.off), clock)
     val approvals = ApprovalService.InMemory(memory, memory.cell(Vector.empty), clock)
     val settings = AutopilotControllers.Settings(

@@ -180,7 +180,7 @@ object SupervisorStartSuite:
       IdSource.counting(clock.instant()),
       documents
     )
-    val managers: ManagerService = ManagerService.InMemory(memory.cell(ManagerState.empty), clock)
+    val managers: ManagerService = ManagerService.InMemory(memory.cell(ManagerState.empty), _ => Right(false), clock)
     val admitted: SharedState[Vector[Id[RunJobs.Row]]] = memory.cell(Vector.empty)
     val released: SharedState[Vector[Id[RunJobs.Row]]] = memory.cell(Vector.empty)
     private val journal =

@@ -116,7 +116,12 @@ final class ManagerContinuationSuite extends FunSuite:
           IdSource.counting(clock.instant()),
           RunServiceContract.documents
         )
-        val managers = ManagerService(database.transactor, PostgresManagerRepository(), clock)
+        val managers = ManagerService(
+          database.transactor,
+          PostgresManagerRepository(),
+          KnownGoals.stored(database.transactor),
+          clock
+        )
         val schedules =
           ScheduleService(database.transactor, database.transactor, PostgresScheduleRepository(), managers, clock)
         val queues = QueueService(

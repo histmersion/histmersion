@@ -53,7 +53,12 @@ final class PostgresSupervisorSuite extends LibraryKindsContract:
           IdSource.counting(clock.instant()),
           RunServiceContract.documents
         )
-        val managers = ManagerService(database.transactor, PostgresManagerRepository(), clock)
+        val managers = ManagerService(
+          database.transactor,
+          PostgresManagerRepository(),
+          KnownGoals.stored(database.transactor),
+          clock
+        )
         use(
           SupervisorContract.Engine(
             managers,

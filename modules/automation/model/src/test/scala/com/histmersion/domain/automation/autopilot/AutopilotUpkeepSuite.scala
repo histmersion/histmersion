@@ -48,7 +48,8 @@ final class AutopilotUpkeepSuite extends FunSuite:
     )
     val goals: GoalService = GoalService.InMemory(goalState, identity, site)
     val records: GoalRecordService = GoalRecordService.InMemory(goalState, identity, site)
-    val managers: ManagerService = ManagerService.InMemory(memory.cell(ManagerState.empty), clock)
+    val managers: ManagerService =
+      ManagerService.InMemory(memory.cell(ManagerState.empty), ManagerService.Goals.over(goals), clock)
     val autopilot: AutopilotService =
       AutopilotService.InMemory(
         memory.cell(

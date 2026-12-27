@@ -23,6 +23,9 @@ import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import io.scalaland.chimney.dsl.*
 
 final class PostgresGoalRepository extends GoalService.Repository:
+  def known(slug: Goal.Slug)(using ReadTx): Either[Problems, Boolean] =
+    sql"SELECT EXISTS (SELECT 1 FROM goals WHERE slug = $slug)".query[Boolean].rows.map(_.contains(true))
+
   def queueLinks(slug: Goal.Slug)(using ReadTx): Either[Problems, Vector[QueueItem.Text]] =
     sql"""SELECT x.ref FROM goal_links x
       WHERE x.kind = ${Goal.Link.Kind.QueueItem.wire} AND x.goal_slug = coalesce(
