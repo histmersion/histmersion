@@ -329,8 +329,12 @@ new_dest "$dest"; build "$dest" prebuilt
 check "prebuilt with plugins installed: says they are not in it" '[ "$ib_result" = prebuilt ] && grep -q "does NOT hold the 1 plugin jar" "$tmp/ib.out"'
 rm -rf "$HISTMERSION_DATA_DIR/plugins"
 new_dest "$dest"; build "$dest" jvm
-check "jvm: the JDK found, the relink switches to JVM mode" \
-  '[ "$ib_result" = jvm ] && [ "$(steps)" = "histmersion-toolchain path;histmersion-relink --jvm --no-restart;" ]'
+check "jvm: a JDK of the kit's major already here (the provisioned GraalVM), the relink switches to JVM mode, nothing provisioned" \
+  '[ "$ib_result" = jvm ] && [ "$(steps)" = "histmersion-relink --jvm --no-restart;" ] || { sed "s/^/    /" "$tmp/ib.out"; steps; false; }'
+rm -rf "$HISTMERSION_DATA_DIR/toolchain"
+new_dest "$dest"; build "$dest" jvm
+check "jvm, no JDK here: the toolchain is asked for one, then the relink switches to JVM mode" \
+  '[ "$ib_result" = jvm ] && [ "$(steps)" = "histmersion-toolchain path;histmersion-relink --jvm --no-restart;" ] || { sed "s/^/    /" "$tmp/ib.out"; steps; false; }'
 new_dest "$dest"; echo 2 > "$tmp/rc.histmersion-toolchain.path"; echo 2 > "$tmp/rc.histmersion-toolchain.install"; build "$dest" jvm
 check "jvm, no JDK can be provisioned: the prebuilt binary instead, the install goes on" \
   '[ "$ib_rc" = 0 ] && [ "$ib_result" = prebuilt ] && is_prebuilt "$dest" && [ "$(steps)" = "histmersion-toolchain path;histmersion-toolchain install;" ]'
@@ -356,7 +360,7 @@ check "the installer, no plugins directory, set -o pipefail: completes (exit 0)"
 check "  …linking the server on this machine by default (preflight, relink), the service started" \
   'grep -q "histmersion-toolchain preflight" "$tmp/steps" && grep -q "histmersion-relink --no-restart" "$tmp/steps" && grep -q "# linked native" "$ihome/opt/histmersion/bin/histmersion-server" && grep -qE "launchctl bootstrap|systemctl --user enable" "$tmp/svc"'
 check "  …and the installer explains its options (--help)" \
-  'bash "$installer" --help | grep -q -- "--prebuilt takes the bundle.s binary"'
+  'bash "$installer" --help > "$tmp/help.out" && grep -q -- "--prebuilt takes the bundle.s binary" "$tmp/help.out"'
 unset HISTMERSION_MACHINE_ID
 
 if [ "${HISTMERSION_TEST_KEYCHAIN:-}" = 1 ] && [ "$(uname -s)" = Darwin ]; then

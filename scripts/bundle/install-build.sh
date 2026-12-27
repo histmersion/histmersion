@@ -57,7 +57,8 @@ ib_build() {
       ;;
     jvm)
       echo "→ server: JVM mode (the kit on a JDK, plugins found at each start)"
-      if { "$b/histmersion-toolchain" path >/dev/null 2>&1 || "$b/histmersion-toolchain" install; } \
+      if { hk_find_java "$(cat "$dest/kit/graalvm-version" 2>/dev/null)" >/dev/null \
+            || "$b/histmersion-toolchain" path >/dev/null 2>&1 || "$b/histmersion-toolchain" install; } \
           && HISTMERSION_SERVICE=none "$b/histmersion-relink" --jvm --no-restart; then
         ib_result=jvm; return 0
       fi
