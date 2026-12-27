@@ -1024,6 +1024,7 @@ object Serving:
                     runWatchdog <- Composition.runWatchdog(graph)
                     runReading <- Composition.runReading(graph)
                     currencySettings <- Composition.currencySettings(graph)
+                    seedSettings <- Composition.seedSettings(graph)
                     promptDirectories <- Composition.promptDirectories(graph)
                     goalPlanning <- Composition.goalPlanningInputs(graph)
                     autoEnrichSettings <- Composition.autoEnrichSettings(graph)
@@ -1096,6 +1097,7 @@ object Serving:
                         runWatchdog,
                         runReading,
                         currencySettings,
+                        seedSettings,
                         goalPlanning,
                         autoEnrichSettings,
                         enrichment,
@@ -1154,6 +1156,7 @@ object Serving:
                               runWatchdog,
                               runReading,
                               currencySettings,
+                              seedSettings,
                               goalPlanning,
                               autoEnrichSettings,
                               enrichment,
@@ -1998,6 +2001,7 @@ object Serving:
                               runWatchdog = Some(runWatchdog),
                               runReading = Some(runReading),
                               currencySettings = Some(currencySettings),
+                              seedSettings = Some(seedSettings),
                               goalPlanning = Some(goalPlanning),
                               autoEnrichSettings = Some(autoEnrichSettings),
                               enrichment = Some(enrichment),
