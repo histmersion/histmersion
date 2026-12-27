@@ -5,7 +5,8 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { chromium } from "playwright";
-import { servePoints } from "./points-fixture.mjs";
+import { servePoints, settingsPage } from "./points-fixture.mjs";
+import { sample } from "./wire-samples.mjs";
 
 const repository = fileURLToPath(new URL("../../..", import.meta.url));
 const stylesheet = join(repository, "modules/web-kernel/src/main/css/style.css");
@@ -23,14 +24,14 @@ const page = (kind) => [
   "</body></html>",
 ].join("\n");
 
-const settings = (stored) => ({
-  exists: true, version: "v1", restartable: false, setupDue: false, problems: [],
-  sections: [{ id: "ui", doc: "Page", fields: [{
-    key: "histmersion.ui.page-width", section: "ui", kind: "text", doc: "the pages' text width",
-    default: "\"reading\"", effective: stored ? `"${stored}"` : "\"reading\"", source: stored ? "file" : "default",
-    ...(stored ? { value: `"${stored}"` } : {}),
-  }] }],
-});
+const widthKey = "histmersion.ui.page-width";
+const widthPage = (() => {
+  const page = sample("settings/page");
+  const field = { ...page.sections[0].fields[0], key: widthKey, doc: "the pages' text width", default: "\"reading\"",
+    effective: "\"reading\"" };
+  return { ...page, sections: [{ ...page.sections[0], fields: [field] }] };
+})();
+const settings = (stored) => settingsPage(stored ? { [widthKey]: stored } : {}, widthPage);
 
 const serveReading = async (linked, permissions) => {
   const state = { stored: null, writes: [] };
@@ -50,7 +51,7 @@ const serveReading = async (linked, permissions) => {
       response.writeHead(200, { "content-type": "text/css" });
       response.end(await readFile(stylesheet));
     } else if (url.pathname === "/api/session") {
-      json(200, { principal: "local", permissions, operations: [] });
+      json(200, { ...sample("settings/session"), permissions });
     } else if (url.pathname === "/api/settings" && request.method === "GET") {
       json(200, settings(state.stored));
     } else if (url.pathname === "/api/settings" && request.method === "POST") {
@@ -62,8 +63,7 @@ const serveReading = async (linked, permissions) => {
       const write = JSON.parse(body);
       state.writes.push({ csrf: request.headers["x-histmersion-csrf"], write });
       state.stored = write.changes[0].value ?? null;
-      json(200, { file: "scratch.conf", changed: ["histmersion.ui.page-width"], unchanged: [], version: "v2",
-        created: false, restart: [], warnings: [], restartable: false });
+      json(200, { ...sample("settings/written"), changed: [widthKey] });
     } else {
       response.writeHead(404);
       response.end();

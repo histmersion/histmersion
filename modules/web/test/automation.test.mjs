@@ -2,39 +2,25 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { servePoints } from "./points-fixture.mjs";
+import { sample } from "./wire-samples.mjs";
 
-const at = "2026-12-20T12:00:00Z";
-const creator = { kind: "manual" };
-const runId = "6f1c2b0a-1d2e-4f3a-9b8c-7d6e5f4a3b2c";
-const run = (status) => ({
-  id: runId, pipeline: "enrich-source", target: "smith2020", status, params: "{}", dryRun: false,
-  context: { model: "model-a", manager: "enrich", goal: "bronze-age" },
-  observed: { progress: "reading the source", warnings: [] },
-  usage: { input: 10, output: 5, cacheRead: 0, cacheWrite: 0 }, costUsd: 0.25, creator, createdAt: at, updatedAt: at,
-});
+const runs = sample("automation/runs");
+const detail = sample("automation/run-detail");
+const runId = detail.run.id;
 const listed = (url) => {
   const statuses = url.searchParams.getAll("status");
-  const runs = statuses.length === 0 || statuses.includes("running") ? [run("running")] : [];
-  return { runs, page: { total: runs.length, states: [{ status: "running", count: 1 }],
-    facets: [{ dimension: "pipeline", values: [{ value: "enrich-source", count: 1 }] }] } };
+  const shown = statuses.length === 0 || statuses.includes("running") ? runs.runs : [];
+  return { ...runs, runs: shown, page: { ...runs.page, total: shown.length } };
 };
-const approval = (id, kind) => ({
-  id, runId, kind, subject: "smith2020", state: "open", citekey: "smith2020", status: "superseded",
-  evidence: "A newer survey replaces it.", proposal: {}, createdAt: at, creator, actor: "person",
-});
 const answers = {
   "/api/agents/runs": listed,
-  [`/api/agents/runs/${runId}`]: { run: run("done"), steps: [] },
-  "/api/agents/autopilot": { mode: "working", paused: [], cadences: [], decisions: [], goalPlans: "manual", digestHour: 8, goals: [] },
-  "/api/agents/approvals": { approvals: [approval(1, "status-change"), approval(2, "edge")], states: [], kinds: [], decidedBy: [] },
-  "/api/agents/approvals/digest": { at, total: 2, kinds: [] },
-  "/api/agents/managers": { managers: [{ id: "seed:bronze-age", kind: "seed", goal: "bronze-age", state: "active",
-    pauseRuns: false, settings: [], effective: [], createdAt: at, updatedAt: at, creator,
-    counts: { byStatus: [{ status: "done", count: 1 }], byKind: [], total: 4, inFlight: 0 } }] },
-  "/api/agents/scheduler": { strategy: "fair", from: "config", mode: "live", maxRuns: 2, occupied: 1, types: [],
-    started: [], waiting: [], waitingTotal: 3, draining: false, settings: [], changes: [] },
-  "/api/goals": { total: 1, offset: 0, goals: [{ slug: "bronze-age", title: "The Bronze Age", status: "seeding", tags: [],
-    regions: [], creator, createdAt: at, updatedAt: at }] },
+  [`/api/agents/runs/${runId}`]: { ...detail, steps: [] },
+  "/api/agents/autopilot": sample("automation/autopilot"),
+  "/api/agents/approvals": sample("automation/approvals"),
+  "/api/agents/approvals/digest": sample("automation/approvals-digest"),
+  "/api/agents/managers": sample("automation/managers"),
+  "/api/agents/scheduler": sample("automation/scheduler"),
+  "/api/goals": sample("automation/goals"),
 };
 
 const withPage = async (path, run) => {

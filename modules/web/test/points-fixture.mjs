@@ -2,42 +2,14 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join, resolve, sep } from "node:path";
+import { sample } from "./wire-samples.mjs";
 
 const repository = fileURLToPath(new URL("../../..", import.meta.url));
 const resources = join(repository, "modules/server/src/main/resources/web");
 
-const config = {
-  tiles: "/blank/{z}/{x}/{y}", tilesMaxZoom: 14, markerRadius: 8, viewportDebounceMs: 100,
-  pageSize: 50, facetSuggestions: 20, placeSearchLetters: 3, treeDepth: 2, treeSamples: 3, maxBuckets: 100,
-  debounce: { suggestMs: 100, searchMs: 100, reloadMs: 100, previewMs: 100 },
-  time: { min: -10000, max: 2026, defaultFrom: -100, defaultTo: 100 },
-  narrowMaxWidthPx: 600, narrowMaxHeightPx: 500, tabletMaxWidthPx: 900,
-  events: { localFadeSeconds: 1, regionalFadeSeconds: 2, mapLimit: 100, outlineToleranceDeg: 0.1 },
-  mapTiles: { maxZoom: 14, playbackBucketSeconds: 1 }, countersPollSeconds: 30, jobPollMs: 1000,
-  keyRequired: false, tilesTone: "light", tilesMuted: "/blank/{z}/{x}/{y}", docsUrl: "https://example.org/docs",
-  doiResolver: "https://doi.org/",
-  mapStart: { mode: "fixed", lat: 40, lon: 20, zoom: 5, label: "Fixture" }, setupDue: false, buildId: "s4-fixture",
-};
-
-const basemap = {
-  available: true, dir: "fixture", bbox: "-180,-85,180,85", layers: [], fetchCommand: "basemap fetch",
-  running: null, mapMaxZoom: 14, freeBytes: 1000000000, hints: [], styles: [], regions: [],
-};
-
-const spot = {
-  citekey: "fixture-source", title: "A dated source", claim: "Evidence already in the feature",
-  regionName: "Fixture", lon: 20, lat: 40, periodStart: -30, periodEnd: 30,
-  confidence: null, significance: null, doi: null, sourceKind: "paper",
-};
-
-const graph = {
-  root: "fixture-source", depth: 2,
-  nodes: [
-    { id: "fixture-source", title: "A dated source", year: 2000, status: "foundational", depth: 0 },
-    { id: "fixture-target", title: "A cited source", year: 1990, status: "current", depth: 1 },
-  ],
-  links: [{ source: "fixture-source", target: "fixture-target", kind: "references" }],
-};
+export const config = sample("settings/config");
+const basemap = sample("basemap/status");
+const session = sample("settings/session");
 
 const varint = (value) => {
   const bytes = [];
@@ -82,13 +54,14 @@ const tile = (kind, z, column, row) => {
     ...values.map((value) => block(4, typeof value === "number" ? number(value) : text(1, value))), whole(5, 4096), whole(15, 2)]));
 };
 
-const settingsPage = (stored) => ({
-  exists: true, version: "v1", restartable: false, setupDue: false, problems: [],
-  sections: [{ id: "ui", doc: "Page", fields: Object.entries({ "histmersion.ui.theme": "system" }).map(([key, fallback]) => ({
-    key, section: "ui", kind: "text", doc: key, default: `"${fallback}"`,
-    effective: `"${stored[key] ?? fallback}"`, source: key in stored ? "file" : "default",
-    ...(key in stored ? { value: `"${stored[key]}"` } : {}),
-  })) }],
+export const settingsPage = (stored, page = sample("settings/page")) => ({
+  ...page,
+  sections: page.sections.map((section) => ({
+    ...section,
+    fields: section.fields.map((field) => field.key in stored
+      ? { ...field, effective: `"${stored[field.key]}"`, source: "file", value: `"${stored[field.key]}"` }
+      : field),
+  })),
 });
 
 const body = (request) => new Promise((resolve) => {
@@ -118,14 +91,14 @@ export const servePoints = async (linked, { permissions = [], answers: extra = {
         response.end(JSON.stringify(value));
       };
       const answers = {
-        "/api/session": { principal: "local", permissions: ["instance.read", "catalogue.read", "library.read", "media.read", ...permissions], operations: [] },
-        "/api/version": { name: "Histmersion", version: "fixture" },
+        "/api/session": { ...session, permissions: [...session.permissions, ...permissions] },
+        "/api/version": sample("settings/version"),
         "/api/config": config, "/api/basemap": basemap,
-        "/api/findings/page": { total: 1, hits: [spot], offset: 0, next: null },
+        "/api/findings/page": sample("library/findings-page"),
         "/api/places/geo": { type: "FeatureCollection", features: [] },
-        "/api/events/geo": { events: [], unplaced: 0, imprecise: 0 },
-        "/api/media/facets": { providers: [{ key: "fixture", n: 1, allowed: true }], licences: [{ key: "CC BY", n: 1, allowed: true }] },
-        "/api/media-geo": [], "/api/graph/fixture-source": graph,
+        "/api/events/geo": sample("catalogue/events-geo"),
+        "/api/media/facets": sample("media/facets"),
+        "/api/media-geo": [], "/api/graph/fixture-source": sample("library/graph"),
         ...extra,
       };
       if (url.pathname === "/api/settings" && request.method === "POST") {
@@ -135,8 +108,7 @@ export const servePoints = async (linked, { permissions = [], answers: extra = {
           if (change.value === undefined || change.value === null) delete stored[change.key];
           else stored[change.key] = change.value;
         }
-        return json({ file: "scratch.conf", changed: write.changes.map((change) => change.key), unchanged: [], version: "v2",
-          created: false, restart: [], warnings: [], restartable: false });
+        return json({ ...sample("settings/written"), changed: write.changes.map((change) => change.key) });
       }
       if (url.pathname === "/api/settings") return json(settingsPage(stored));
       if ((url.pathname === "/api/notes" || url.pathname === "/api/bookmarks") && request.method === "POST") {

@@ -1,0 +1,32 @@
+{
+  "total": 1,
+  "goals": [
+    {
+      "slug": "bronze-age",
+      "title": "The Bronze Age",
+      "status": "seeding",
+      "notes": null,
+      "tags": [
+        
+      ],
+      "regions": [
+        
+      ],
+      "periodStart": null,
+      "periodEnd": null,
+      "parentSlug": null,
+      "updatedAt": "2026-12-20T12:00:00Z",
+      "creator": {
+        "kind": "manual",
+        "surface": null,
+        "plugin": null,
+        "workflow": null,
+        "agent": null,
+        "job": null
+      },
+      "createdAt": "2026-12-20T12:00:00Z"
+    }
+  ],
+  "offset": 0,
+  "next": null
+}

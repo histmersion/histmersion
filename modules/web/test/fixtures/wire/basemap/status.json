@@ -1,0 +1,21 @@
+{
+  "available": true,
+  "dir": "fixture",
+  "bbox": "-180,-85,180,85",
+  "layers": [
+    
+  ],
+  "fetchCommand": "basemap fetch",
+  "running": null,
+  "mapMaxZoom": 14,
+  "freeBytes": 1000,
+  "hints": [
+    
+  ],
+  "styles": [
+    
+  ],
+  "regions": [
+    
+  ]
+}

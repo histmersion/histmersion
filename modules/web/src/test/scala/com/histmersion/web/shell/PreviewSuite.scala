@@ -5,15 +5,16 @@ import api.catalogue.events.Event
 import api.catalogue.places.Place
 import api.kernel.ApiKey
 import api.kernel.operation.Permission
-import api.kernel.time.Year
 import api.library.Citekey
 import api.research.articles.Slug
+import api.samples.catalogue.CatalogueSamples
 import web.activity.ActivitySuite
 import web.kernel.entitlement.Entitlements
 import web.kernel.request.{Call, Fetcher}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import com.raquo.laminar.api.L.*
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 import org.scalajs.dom.{document, KeyboardEvent, KeyboardEventInit, MouseEvent, MouseEventInit}
@@ -55,47 +56,13 @@ final class PreviewSuite extends FunSuite:
     assertEquals(Preview.Card.joined("", ""), Vector.empty)
 
   test("hovering an event link shows its card after the pause, from the cache the second time; Escape hides it"):
-    val event = Event.Summary(
-      id = Event.Id("event one"),
-      label = Event.Label("The eruption"),
-      kind = Event.Kind("eruption"),
-      timeSpan =
-        Event.TimeSpan(notBefore = Some(Year(79L)), beginBy = None, endFrom = None, notAfter = Some(Year(79L))),
-      historicity = Event.Historicity("historical"),
-      placeId = None,
-      parentId = None,
-      description = Some(Event.Description("A recorded eruption")),
-      citekey = None,
-      scale = Event.Scale("local"),
-      scaleStated = Event.ScaleStated(literal = true),
-      tier = Event.Tier("attested"),
-      precision = Event.Precision("exact"),
-      central = None,
-      plusMinus = None,
-      datingMethod = None
-    )
-    val entry = Event.Entry(
-      event = event,
-      geometry = None,
-      parent = None,
-      children = Vector.empty,
-      datings = Vector.empty,
-      edges = Vector.empty,
-      participants = Vector.empty,
-      wikidata = None,
-      media = Vector.empty,
-      tier = Event.Tier("attested"),
-      names = Vector.empty,
-      catalogue = Vector.empty,
-      sources = Vector.empty,
-      findings = Vector.empty,
-      articles = Vector.empty,
-      candidates = Vector.empty,
-      leads = Vector.empty,
-      corrections = Vector.empty,
-      creator = None,
-      createdAt = None
-    )
+    val entry = CatalogueSamples.event
+      .modify(_.event.id)
+      .setTo(Event.Id("event one"))
+      .modify(_.event.label)
+      .setTo(Event.Label("The eruption"))
+      .modify(_.event.description)
+      .setTo(Some(Event.Description("A recorded eruption")))
     val calls = Var(Vector.empty[Call])
     val transport = new Fetcher:
       def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty

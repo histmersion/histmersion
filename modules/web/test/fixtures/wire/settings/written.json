@@ -1,0 +1,20 @@
+{
+  "file": "scratch.conf",
+  "changed": [
+    "histmersion.ui.theme"
+  ],
+  "unchanged": [
+    
+  ],
+  "backup": null,
+  "version": "v2",
+  "created": false,
+  "restart": [
+    
+  ],
+  "warnings": [
+    
+  ],
+  "reload": null,
+  "restartable": false
+}

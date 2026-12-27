@@ -2,18 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { servePoints } from "./points-fixture.mjs";
+import { sample } from "./wire-samples.mjs";
 
-const listed = (citekey, title) => ({
-  source: { citekey, title, status: "current", topics: [], regions: [], authors: [] }, matched: [], why: [],
-});
-
-const knossos = {
-  id: "pleiades:589796", label: "Knossos", kind: "settlement", periodStart: -2000, periodEnd: 400,
-  names: "Knossos", findings: 3, contested: false, dating: "stated",
-};
+const knossos = sample("catalogue/place-hit");
 
 const answers = {
-  "/api/sources": { total: 3, offset: 0, hits: [listed("zz_a", "First source"), listed("zz_b", "Second source"), listed("zz_c", "Third source")] },
+  "/api/sources": sample("library/sources"),
   "/api/places": (url) => (url.searchParams.get("q") ?? "").length >= 3 ? [knossos] : [],
 };
 

@@ -1,0 +1,80 @@
+{
+  "approvals": [
+    {
+      "id": 1,
+      "runId": "6f1c2b0a-1d2e-4f3a-9b8c-7d6e5f4a3b2c",
+      "seq": null,
+      "kind": "status-change",
+      "subject": "smith2020",
+      "state": "open",
+      "citekey": "smith2020",
+      "status": "superseded",
+      "current": "current",
+      "edgeKind": null,
+      "target": "jones2021",
+      "evidence": "A newer survey replaces it.",
+      "quote": null,
+      "proposal": {
+        
+      },
+      "note": null,
+      "result": null,
+      "createdAt": "2026-12-01T00:00:00Z",
+      "decidedAt": null,
+      "creator": {
+        "kind": "manual",
+        "surface": null,
+        "plugin": null,
+        "workflow": null,
+        "agent": null,
+        "job": null
+      },
+      "decidedBy": null,
+      "actor": "person",
+      "decideBy": null
+    },
+    {
+      "id": 2,
+      "runId": "6f1c2b0a-1d2e-4f3a-9b8c-7d6e5f4a3b2c",
+      "seq": null,
+      "kind": "edge",
+      "subject": "smith2020",
+      "state": "open",
+      "citekey": "smith2020",
+      "status": "superseded",
+      "current": "current",
+      "edgeKind": null,
+      "target": "jones2021",
+      "evidence": "A newer survey replaces it.",
+      "quote": null,
+      "proposal": {
+        
+      },
+      "note": null,
+      "result": null,
+      "createdAt": "2026-12-01T00:00:00Z",
+      "decidedAt": null,
+      "creator": {
+        "kind": "manual",
+        "surface": null,
+        "plugin": null,
+        "workflow": null,
+        "agent": null,
+        "job": null
+      },
+      "decidedBy": null,
+      "actor": "person",
+      "decideBy": null
+    }
+  ],
+  "next": null,
+  "states": [
+    
+  ],
+  "kinds": [
+    
+  ],
+  "decidedBy": [
+    
+  ]
+}

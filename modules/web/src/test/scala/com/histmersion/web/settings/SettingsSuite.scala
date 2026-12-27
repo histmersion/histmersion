@@ -2,6 +2,7 @@ package com.histmersion
 package web.settings
 
 import api.kernel.operation.{Command, Permission}
+import api.samples.settings.SettingsSamples
 import api.settings.{Field, Page, Write, Written}
 import web.kernel.entitlement.Entitlements
 import web.kernel.request.{Call, Fetcher}
@@ -9,6 +10,7 @@ import web.shell.SettingsSection
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.{render, HtmlElement}
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalajs.dom.{document, Element, Event, HTMLButtonElement, HTMLInputElement}
 
@@ -120,18 +122,13 @@ final class SettingsSuite extends FunSuite:
     }
 
   test("a successful save rereads the catalogue and keeps its restart notice"):
-    val written = Written(
-      Written.File("scratch.conf"),
-      changed = Vector(title),
-      unchanged = Vector.empty,
-      None,
-      Page.Version("second"),
-      Written.Created(literal = false),
-      Vector(Written.RestartNote(title, Field.Restart("restart reason"))),
-      Vector.empty,
-      None,
-      Page.Restartable(literal = false)
-    )
+    val written = SettingsSamples.written
+      .modify(_.changed)
+      .setTo(Vector(title))
+      .modify(_.version)
+      .setTo(Page.Version("second"))
+      .modify(_.restart)
+      .setTo(Vector(Written.RestartNote(title, Field.Restart("restart reason"))))
     val transport = Fetcher.scripted(call =>
       Fetcher.Answer
         .Answered(200, if call.method == Command.Method.Get then writeToString(fixture) else writeToString(written))

@@ -1,0 +1,44 @@
+{
+  "managers": [
+    {
+      "id": "seed:bronze-age",
+      "kind": "seed",
+      "goal": "bronze-age",
+      "state": "active",
+      "pauseRuns": false,
+      "settings": [
+        
+      ],
+      "effective": [
+        "max-runs=2"
+      ],
+      "status": null,
+      "cron": null,
+      "nextTick": null,
+      "createdAt": "2026-12-20T12:00:00Z",
+      "updatedAt": "2026-12-20T12:00:00Z",
+      "creator": {
+        "kind": "manual",
+        "surface": null,
+        "plugin": null,
+        "workflow": null,
+        "agent": null,
+        "job": null
+      },
+      "counts": {
+        "byStatus": [
+          {
+            "status": "done",
+            "count": 1
+          }
+        ],
+        "byKind": [
+          
+        ],
+        "total": 4,
+        "inFlight": 0
+      },
+      "lastEvent": null
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "root": "fixture-source",
+  "depth": 2,
+  "nodes": [
+    {
+      "id": "fixture-source",
+      "title": "A dated source",
+      "year": 900,
+      "status": "foundational",
+      "depth": 0
+    },
+    {
+      "id": "fixture-target",
+      "title": "A cited source",
+      "year": 890,
+      "status": "current",
+      "depth": 1
+    }
+  ],
+  "links": [
+    {
+      "source": "fixture-source",
+      "target": "fixture-target",
+      "kind": "references"
+    }
+  ]
+}
