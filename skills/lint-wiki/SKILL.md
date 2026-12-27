@@ -53,7 +53,7 @@ Read across the flagged material and look for what a rule cannot see:
   from the evidence it prints and record it with `histmersion places set <id> --body '{"kind":"…",
   "periodStart":…,"periodEnd":…,"reason":"…"}'`, `histmersion places merge <id> --body
   '{"into":"<into>","reason":"…"}'` or `histmersion places rm <id> --body '{"reason":"…"}'`
-  (`{{tool:place_override}}`) — every re-seed keeps the decision, and the lint stops listing the place.
+  (`{{tool:place_override}}`, `{{tool:place_merge}}`, `{{tool:place_remove}}`) — every re-seed keeps the decision, and the lint stops listing the place.
 - **Orphan articles and missing MOCs.** `histmersion article list` and `histmersion article get <slug>` show
   backlinks and cited sources; a cluster of sources sharing tags but with no article
   (`histmersion facets --field tags` against `histmersion article list --tag <tag>`) is a new-article candidate.

@@ -50,9 +50,9 @@ as `histmersion library … calibre`.
 
 **First check whether the server already queued it.** With embedded agents on and
 `agents.auto-enrich` on (the default once agents are on), the import job itself queues an
-`enrich-source` run for a new source: its progress line (`histmersion jobs <job id>`,
-`{{tool:job_status}}`) reads `enrichment queued: run <id>`. Since the process managers' phase 2 it usually reads `enrichment queued: item #<n> of the enrich manager` instead:
-the `enrich` manager runs it (`histmersion agent manager enrich items`, `{{tool:manager}}` `show` with id `enrich`); while that
+`enrich-source` run for a new source: its progress line (`histmersion jobs show <job id>`,
+`{{tool:job}}`) reads `enrichment queued: run <id>`. Since the process managers' phase 2 it usually reads `enrichment queued: item #<n> of the enrich manager` instead:
+the `enrich` manager runs it (`histmersion agent manager items enrich`, `{{tool:manager}}` with `id: "enrich"`); while that
 line also says `paused`, nothing runs until a person resumes the manager — enrich by hand meanwhile, or ask.
 Follow a run with
 `histmersion agent show <id>` (`{{tool:run_status}}`) and review what it wrote instead of enriching
@@ -69,8 +69,8 @@ claims — an exhaustive pass is not the goal.
 Importing from Calibre satisfies an acquire-queue entry, and the conversion job closes it on success
 (`ingested as [[citekey]]`):
 
-- `--acquire-item <id>` names it — the job ticks exactly that one off (not with `--no-convert`,
-  which runs no job);
+- `histmersion library import calibre --id <calibre-id> --citekey <key> --acquire-item <id>` (or `"acquireItem"` in
+  the body) names it — the job ticks exactly that one off (not with `"convert":false`, which runs no job);
 - without it, the job ticks off every open item whose text names the book's **DOI**, and lists items
   with a similar title as `possible acquisition item #N (similarity 0.83): …` in its output. Those
   are never closed for you — a preprint and its published version, or an article and the author's

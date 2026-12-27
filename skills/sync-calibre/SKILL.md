@@ -38,7 +38,7 @@ Each push adds the file to Calibre with title/authors/DOI/tags from the database
 `calibreId` back on the source. The file is the original the server stored, downloaded for the push
 (the `original` column of `gaps`), or the host file under `cli.calibre.originals-dir`. A record with
 no file anywhere is not pushed and not reported as skipped; once you have its file it goes in with
-`histmersion calibre push <citekey> --file <path>`. If the GUI is open the command refuses — ask the user to close it,
+`histmersion library push calibre --citekey <citekey> --file <path>`. If the GUI is open the command refuses — ask the user to close it,
 then re-run. Do not work around it.
 
 When a record that is already in Calibre changes its title or authors (a chapter split out of a

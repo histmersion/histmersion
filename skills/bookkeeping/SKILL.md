@@ -40,8 +40,8 @@ histmersion queue rm <id>                       # delete one added by mistake
 ```
 
 **Imports close their acquisition items.** An ingest/import job that names its item
-(`--acquire-item <id>` on `histmersion ingest <file>` and `histmersion calibre import`, `acquireItem`
-on `{{tool:ingest}}`) ticks it off as `ingested as [[citekey]]` when it succeeds. One that names none
+(`--acquireItem <id>` on `histmersion ingest file <file>`, `--acquire-item <id>` on `histmersion library import
+calibre`, `acquireItem` in the body of `{{tool:ingest}}` and `{{tool:collection_import}}`) ticks it off as `ingested as [[citekey]]` when it succeeds. One that names none
 ticks off every open acquisition item whose text contains the source's DOI, and only *proposes* the
 items with a similar title (`possible acquisition item #N …` in the job's progress, `histmersion jobs
 show <id>`) — close those with `histmersion queue done <id> --status done` once you have checked they are

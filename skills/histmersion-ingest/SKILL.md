@@ -14,15 +14,14 @@ grepped.
 | you have | MCP | CLI |
 |---|---|---|
 | a DOI or arXiv id | `ingest_doi {body:{id:"10.1038/nature14317", citekey:"<citekey>", arxiv:"…"}}` | `histmersion ingest --body '{"id":"10.1038/nature14317","citekey":"<citekey>","legalOnly":true}'` |
-| a PDF/EPUB the **server** can read | `ingest {citekey, path, quality, force, title, authors, year, doi}` | `histmersion ingest /path/file.pdf --citekey k --title … --author … --year …` |
-| a PDF/EPUB only **you** can read | `ingest {citekey, base64, filename, …}` (≤ `limits.inline-bytes`) | `histmersion ingest ./file.pdf --citekey k` (the CLI uploads it) |
+| a PDF/EPUB the **server** can read | `ingest {body:{citekey, path, quality, force, title, authors, year, doi}}` | `histmersion ingest file /path/file.pdf --citekey k --title … --author … --year …` |
+| a PDF/EPUB only **you** can read | `ingest {body:{citekey, base64, filename, …}}` (≤ `limits.inline-bytes`) | `histmersion ingest file ./file.pdf --citekey k` (the CLI uploads it) |
 | a directory of note files | — | `histmersion seed [<dir>] [--force]` |
 | a purchased book in Calibre | `collection_search {name:"calibre", q}` → `collection_import {name:"calibre", body:{id, citekey}}` | `histmersion library search calibre --q "<q>"` (or `--unlinked true`: entries not in the corpus yet) → `histmersion library import calibre --body '{"id":"<id>","citekey":"k"}'` |
 | a public archive.org text | `archive_search {q}` · `archive_info {id}` · `archive_import {body:{id, citekey}}` | `histmersion archive search --q "<q>"` · `archive info --id <id>` · `archive import --body '{"id":"<id>","citekey":"k"}'` |
 
-> The CLI folds identifier-ingest and file-ingest into one `histmersion ingest`; **MCP splits them into
-> two tools** — `ingest_doi` for an identifier, `ingest` for a file. The code stream is aligning
-> them.
+> Both surfaces split identifier-ingest from file-ingest: `ingest_doi` and `histmersion ingest --body …` take an
+> identifier, `ingest` and `histmersion ingest file <path>` a file.
 
 `ingest_doi` runs metadata → legal OA PDF (Unpaywall → CORE → OpenAlex OA → Europe PMC/PMC → arXiv → a
 repository's landing page resolved one step — Zenodo, or an institutional repository's `citation_pdf_url` —
@@ -105,7 +104,7 @@ pending or done. The job's progress line says which: `enrichment queued: run <id
 so follow it with `histmersion agent show <id>` (`{{tool:run_status}}`) rather than enriching the
 same source by hand at the same time. Since the process managers' phase 2 the line usually reads
 `enrichment queued: item #<n> of the enrich manager` (the `enrich` manager runs it; while the line says `paused`,
-nothing runs until a person resumes it — `histmersion agent manager enrich resume`).
+nothing runs until a person resumes it — `histmersion agent manager resume enrich`).
 
 `ingest` writes a **skeleton**: metadata from the APIs, `summary` from the abstract, usually empty
 `topics` / `regions` / `period` / `findings`. Enrichment is the compile step, and it is
@@ -153,8 +152,8 @@ keeps its previous text as a version), and the old citekey stays an alias: every
 naming it (put, patch, delete, rename) goes to the source under its new citekey, and the answer names it. Correct the `year` itself with `patch_source` — the rename changes only the identifier. Do
 not `put_source` under the new name and delete the old one: that loses the edges, links and history.
 
-An article slug, an event id or a goal slug is fixed the same way: `rename_label {kind:"article",
-from:"old_slug", to:"new_slug"}` (CLI: `histmersion article rename old_slug --body '{"to":"new_slug"}'`,
+An article slug, an event id, a goal slug or a place id is fixed the same way:
+`rename_article {slug:"old_slug", body:{to:"new_slug"}}` (and `event_rename`, `goal_rename`, `place_rename`; CLI: `histmersion article rename old_slug --body '{"to":"new_slug"}'`,
 `histmersion events rename <id> --body '{"to":"<new>"}'`, `histmersion goals rename <slug> --to <new>`). What points at it follows — every `[[old_slug]]` in other articles
 is rewritten as a recorded version — and the old label stays an alias: reads and writes naming it go to
 the record under its new label (#1799), and the answer says where it went.
