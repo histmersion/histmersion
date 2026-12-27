@@ -25,7 +25,7 @@ const approval = (id, kind) => ({
 const answers = {
   "/api/agents/runs": listed,
   [`/api/agents/runs/${runId}`]: { run: run("done"), steps: [] },
-  "/api/agents/autopilot": { mode: "working", paused: [], cadences: [], decisions: [], goalPlans: "manual", digestHour: 8 },
+  "/api/agents/autopilot": { mode: "working", paused: [], cadences: [], decisions: [], goalPlans: "manual", digestHour: 8, goals: [] },
   "/api/agents/approvals": { approvals: [approval(1, "status-change"), approval(2, "edge")], states: [], kinds: [], decidedBy: [] },
   "/api/agents/approvals/digest": { at, total: 2, kinds: [] },
   "/api/agents/managers": { managers: [{ id: "seed:bronze-age", kind: "seed", goal: "bronze-age", state: "active",
