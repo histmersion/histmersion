@@ -4,6 +4,7 @@ package web.settings
 import api.jobs.JobInfo
 import api.kernel.ApiKey
 import api.kernel.operation.{Command, Permission}
+import api.samples.settings.SettingsSamples
 import api.settings.{Field, Page, Write, Written}
 import api.settings.instance.UiConfig
 import web.kernel.entitlement.Entitlements
@@ -12,6 +13,7 @@ import web.setup.Wizard
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.{render, EventBus, EventStream}
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalajs.dom.{document, Element, HTMLButtonElement, HTMLInputElement}
 
@@ -51,18 +53,13 @@ final class WizardSuite extends FunSuite:
     Page.Restartable(literal = false),
     Page.SetupDue(literal = true)
   )
-  private val saved = Written(
-    Written.File("scratch.conf"),
-    changed = Vector(completed.key),
-    unchanged = Vector.empty,
-    None,
-    Page.Version("saved-version"),
-    Written.Created(literal = true),
-    Vector.empty,
-    Vector.empty,
-    None,
-    Page.Restartable(literal = false)
-  )
+  private val saved = SettingsSamples.written
+    .modify(_.changed)
+    .setTo(Vector(completed.key))
+    .modify(_.version)
+    .setTo(Page.Version("saved-version"))
+    .modify(_.created)
+    .setTo(Written.Created(literal = true))
   private val job = JobInfo(
     JobInfo.Id("test-download"),
     JobInfo.Kind.Init,

@@ -1,0 +1,33 @@
+{
+  "file": null,
+  "exists": true,
+  "version": "v1",
+  "sections": [
+    {
+      "id": "ui",
+      "doc": "Page",
+      "fields": [
+        {
+          "key": "histmersion.ui.theme",
+          "section": "ui",
+          "kind": "text",
+          "doc": "histmersion.ui.theme",
+          "default": "\"system\"",
+          "value": null,
+          "effective": "\"system\"",
+          "source": "default",
+          "envVar": null,
+          "restart": null,
+          "credential": null,
+          "locked": null,
+          "resolved": null
+        }
+      ]
+    }
+  ],
+  "problems": [
+    
+  ],
+  "restartable": false,
+  "setupDue": false
+}

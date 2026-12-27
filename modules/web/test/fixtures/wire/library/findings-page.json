@@ -1,0 +1,21 @@
+{
+  "total": 1,
+  "hits": [
+    {
+      "citekey": "fixture-source",
+      "title": "A dated source",
+      "claim": "Evidence already in the feature",
+      "regionName": "Fixture",
+      "lon": 20.0,
+      "lat": 40.0,
+      "periodStart": -30,
+      "periodEnd": 30,
+      "confidence": null,
+      "significance": null,
+      "doi": null,
+      "sourceKind": "paper"
+    }
+  ],
+  "offset": 0,
+  "next": null
+}

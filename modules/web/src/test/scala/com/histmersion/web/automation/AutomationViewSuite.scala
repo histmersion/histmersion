@@ -7,6 +7,7 @@ import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.kernel.operation.Permission
+import api.samples.automation.AutomationSamples
 import web.activity.ActivitySuite
 import web.automation.AutomationFixtures.{button, buttons, mounted, Recording}
 import web.kernel.entitlement.Entitlements
@@ -17,6 +18,7 @@ import web.windows.{UiState, WindowKey}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import com.raquo.laminar.api.L.*
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalajs.dom.window
 
@@ -53,9 +55,7 @@ final class AutomationViewSuite extends FunSuite:
     )
 
   test("the runs list shows each run once with its state, asks the chosen state, and readers get no controls"):
-    val transport = Recording(call =>
-      config(call).getOrElse((200, writeToString(AutomationFixtures.listed(Vector(AutomationFixtures.run("running"))))))
-    )
+    val transport = Recording(call => config(call).getOrElse((200, writeToString(AutomationSamples.listed))))
     val hash = fresh()
     val view = Automation(
       hash,
@@ -82,8 +82,9 @@ final class AutomationViewSuite extends FunSuite:
   test("a writer pauses a running run and the list asks again"):
     val transport = Recording(call =>
       config(call).getOrElse {
-        if call.segments.lastOption.contains("pause") then (200, writeToString(AutomationFixtures.run("paused")))
-        else (200, writeToString(AutomationFixtures.listed(Vector(AutomationFixtures.run("running")))))
+        if call.segments.lastOption.contains("pause") then
+          (200, writeToString(AutomationSamples.runIn(RunInfo.Status("paused"))))
+        else (200, writeToString(AutomationSamples.listed))
       }
     )
     mounted(automation(transport).runs(RunsView.Scope.Running, writer)) { container =>
@@ -106,12 +107,15 @@ final class AutomationViewSuite extends FunSuite:
         (
           200,
           writeToString(
-            RunInfo.Detail(run = AutomationFixtures.run(status.now()), steps = Vector(AutomationFixtures.step("done")))
+            RunInfo.Detail(
+              run = AutomationSamples.runIn(AutomationFixtures.read[RunInfo.Status](status.now())),
+              steps = Vector(AutomationSamples.step)
+            )
           )
         )
       )
     )
-    mounted(automation(transport, ticks.events).run(AutomationFixtures.runId, reader)) { container =>
+    mounted(automation(transport, ticks.events).run(AutomationSamples.runId, reader)) { container =>
       assert(container.textContent.contains("read"), container.textContent)
       assert(container.textContent.contains("<b>not markup</b>"), container.textContent)
       assertEquals(container.querySelectorAll("pre b").length, 0)
@@ -128,30 +132,35 @@ final class AutomationViewSuite extends FunSuite:
     }
 
   test("decisions: the digest counts them, a writer accepts one and the list reloads, a reader sees no Accept"):
-    val page = Approval.Page(
-      approvals = Vector(
-        AutomationFixtures.approval(2L, kind = "status-change", created = "2026-12-02T00:00:00Z"),
-        AutomationFixtures.approval(1L, kind = "edge", created = "2026-12-01T00:00:00Z")
-      ),
-      next = None,
-      states = Vector.empty,
-      kinds = Vector(Approval.Facet(value = Approval.Word("edge"), count = Approval.Count(1))),
-      decidedBy = Vector.empty
+    val edge = AutomationSamples.approvalOf(
+      id = Approval.Id(1L),
+      kind = Approval.Word("edge"),
+      createdAt = AutomationFixtures.read[Approval.At]("2026-12-01T00:00:00Z"),
+      state = Approval.Word("open")
     )
-    val digest = Approval.Digest(
-      at = AutomationFixtures.read[Approval.At]("2026-12-03T00:00:00Z"),
-      total = Approval.Count(2),
-      kinds = Vector.empty
-    )
+    val page = AutomationSamples.approvals
+      .modify(_.approvals)
+      .setTo(
+        Vector(
+          AutomationSamples.approvalOf(
+            id = Approval.Id(2L),
+            kind = Approval.Word("status-change"),
+            createdAt = AutomationFixtures.read[Approval.At]("2026-12-02T00:00:00Z"),
+            state = Approval.Word("open")
+          ),
+          edge
+        )
+      )
+      .modify(_.kinds)
+      .setTo(Vector(Approval.Facet(value = Approval.Word("edge"), count = Approval.Count(1))))
+    val digest = AutomationSamples.digest
     val transport = Recording(call =>
       config(call).getOrElse {
         if call.segments.lastOption.contains("digest") then (200, writeToString(digest))
         else if call.segments.contains("approve") || call.segments.contains("reject") then
           (
             200,
-            writeToString(
-              AutomationFixtures.approval(1L, kind = "edge", created = "2026-12-01T00:00:00Z", state = "approved")
-            )
+            writeToString(edge.modify(_.state).setTo(Approval.Word("approved")))
           )
         else (200, writeToString(page))
       }
@@ -174,60 +183,10 @@ final class AutomationViewSuite extends FunSuite:
       config(call).getOrElse {
         if call.segments.contains("autopilot") then
           if call.body.isDefined then mode.set("pause")
-          (
-            200,
-            writeToString(
-              AutopilotInfo(
-                mode = AutomationFixtures.read[AutopilotInfo.Mode](mode.now()),
-                changedBy = None,
-                changedAt = None,
-                drainSince = None,
-                drainedAt = None,
-                paused = Vector.empty,
-                cadences = Vector.empty,
-                decisions = Vector.empty,
-                goalPlans = AutopilotInfo.Text("manual"),
-                digestHour = AutopilotInfo.Count(8),
-                goals = Vector.empty
-              )
-            )
-          )
+          (200, writeToString(AutomationSamples.autopilotIn(AutomationFixtures.read[AutopilotInfo.Mode](mode.now()))))
         else if call.segments == Vector("api", "agents", "managers") then
-          (
-            200,
-            writeToString(
-              ManagerInfo.List(
-                Vector(AutomationFixtures.manager(id = "seed:bronze-age", state = "active", goal = Some("bronze-age")))
-              )
-            )
-          )
-        else if call.segments == Vector("api", "goals") then
-          (
-            200,
-            writeToString(
-              Goal.List(
-                total = Goal.Count(1),
-                goals = Vector(
-                  Goal(
-                    slug = Goal.Slug("bronze-age"),
-                    title = Goal.Title("The Bronze Age"),
-                    status = Goal.Status("seeding"),
-                    notes = None,
-                    tags = Vector.empty,
-                    regions = Vector.empty,
-                    periodStart = None,
-                    periodEnd = None,
-                    parentSlug = None,
-                    updatedAt = AutomationFixtures.read[Goal.At]("2026-12-20T12:00:00Z"),
-                    creator = AutomationFixtures.creation,
-                    createdAt = AutomationFixtures.read[Goal.At]("2026-12-20T12:00:00Z")
-                  )
-                ),
-                offset = Goal.Count(0),
-                next = None
-              )
-            )
-          )
+          (200, writeToString(AutomationSamples.managers))
+        else if call.segments == Vector("api", "goals") then (200, writeToString(AutomationSamples.goals))
         else (404, """{"outcome":"NotFound","problems":[{"group":"test","case":"Missing","text":"not here"}]}""")
       }
     )
@@ -239,12 +198,7 @@ final class AutomationViewSuite extends FunSuite:
     }
 
   test("a manager page needs a confirmation to stop and lists its items, hints and events"):
-    val detail = ManagerInfo.Detail(
-      manager = AutomationFixtures.manager(id = "seed:bronze-age", state = "active", goal = Some("bronze-age")),
-      current = Vector.empty,
-      hints = Vector.empty,
-      events = Vector.empty
-    )
+    val detail = AutomationSamples.managerDetail
     val transport = Recording(call =>
       config(call).getOrElse {
         if call.segments.lastOption.contains("items") then
@@ -281,18 +235,8 @@ final class AutomationViewSuite extends FunSuite:
     val transport = Recording(call =>
       config(call).getOrElse {
         if call.segments.lastOption.contains("digest") then
-          (
-            200,
-            writeToString(
-              Approval.Digest(
-                at = AutomationFixtures.read[Approval.At]("2026-12-03T00:00:00Z"),
-                total = Approval.Count(3),
-                kinds = Vector.empty
-              )
-            )
-          )
-        else if call.segments.contains("runs") then
-          (200, writeToString(AutomationFixtures.listed(Vector(AutomationFixtures.run("running")))))
+          (200, writeToString(AutomationSamples.digest.modify(_.total).setTo(Approval.Count(3))))
+        else if call.segments.contains("runs") then (200, writeToString(AutomationSamples.listed))
         else (500, "garbled")
       }
     )
@@ -345,7 +289,14 @@ final class AutomationViewSuite extends FunSuite:
 
   test("windows open run and manager windows from the lists"):
     val transport = Recording(call =>
-      config(call).getOrElse((200, writeToString(AutomationFixtures.listed(Vector(AutomationFixtures.run("done"))))))
+      config(call).getOrElse(
+        (
+          200,
+          writeToString(
+            AutomationSamples.listedOf(Vector(AutomationSamples.runIn(RunInfo.Status("done"))), RunInfo.Count(1))
+          )
+        )
+      )
     )
     val hash = fresh()
     val view = Automation(
@@ -358,5 +309,5 @@ final class AutomationViewSuite extends FunSuite:
     )
     mounted(view.window(WindowKey.Runs, reader)) { container =>
       button(container, "Open window").foreach(_.click())
-      assertEquals(hash.now().open, Vector(WindowKey.Run(AutomationFixtures.runId)))
+      assertEquals(hash.now().open, Vector(WindowKey.Run(AutomationSamples.runId)))
     }

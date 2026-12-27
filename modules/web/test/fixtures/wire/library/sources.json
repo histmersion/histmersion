@@ -1,0 +1,94 @@
+{
+  "total": 3,
+  "hits": [
+    {
+      "source": {
+        "citekey": "zz_a",
+        "title": "First source",
+        "year": null,
+        "status": "current",
+        "topics": [
+          
+        ],
+        "regions": [
+          
+        ],
+        "periodStart": null,
+        "periodEnd": null,
+        "summary": null,
+        "snippet": null,
+        "matchedHeading": null,
+        "doi": null,
+        "authors": [
+          
+        ]
+      },
+      "matched": [
+        
+      ],
+      "why": [
+        
+      ]
+    },
+    {
+      "source": {
+        "citekey": "zz_b",
+        "title": "Second source",
+        "year": null,
+        "status": "current",
+        "topics": [
+          
+        ],
+        "regions": [
+          
+        ],
+        "periodStart": null,
+        "periodEnd": null,
+        "summary": null,
+        "snippet": null,
+        "matchedHeading": null,
+        "doi": null,
+        "authors": [
+          
+        ]
+      },
+      "matched": [
+        
+      ],
+      "why": [
+        
+      ]
+    },
+    {
+      "source": {
+        "citekey": "zz_c",
+        "title": "Third source",
+        "year": null,
+        "status": "current",
+        "topics": [
+          
+        ],
+        "regions": [
+          
+        ],
+        "periodStart": null,
+        "periodEnd": null,
+        "summary": null,
+        "snippet": null,
+        "matchedHeading": null,
+        "doi": null,
+        "authors": [
+          
+        ]
+      },
+      "matched": [
+        
+      ],
+      "why": [
+        
+      ]
+    }
+  ],
+  "offset": 0,
+  "next": null
+}

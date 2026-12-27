@@ -1,0 +1,70 @@
+{
+  "event": {
+    "id": "vesuvius-79",
+    "label": "The eruption of Vesuvius",
+    "kind": "eruption",
+    "timeSpan": {
+      "notBefore": 79,
+      "beginBy": null,
+      "endFrom": null,
+      "notAfter": 79
+    },
+    "historicity": "historical",
+    "placeId": null,
+    "parentId": null,
+    "description": "Pompeii and Herculaneum are buried.",
+    "citekey": null,
+    "scale": "local",
+    "scaleStated": true,
+    "tier": "attested",
+    "precision": "exact",
+    "central": null,
+    "plusMinus": null,
+    "datingMethod": null
+  },
+  "geometry": null,
+  "parent": null,
+  "children": [
+    
+  ],
+  "datings": [
+    
+  ],
+  "edges": [
+    
+  ],
+  "participants": [
+    
+  ],
+  "wikidata": null,
+  "media": [
+    
+  ],
+  "tier": "attested",
+  "names": [
+    
+  ],
+  "catalogue": [
+    
+  ],
+  "sources": [
+    
+  ],
+  "findings": [
+    
+  ],
+  "articles": [
+    
+  ],
+  "candidates": [
+    
+  ],
+  "leads": [
+    
+  ],
+  "corrections": [
+    
+  ],
+  "creator": null,
+  "createdAt": null
+}

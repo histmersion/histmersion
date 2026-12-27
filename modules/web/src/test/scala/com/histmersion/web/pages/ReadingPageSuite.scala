@@ -3,11 +3,13 @@ package web.pages
 
 import api.kernel.operation.Command
 import api.kernel.style.Class
-import api.settings.{Field, Page, Write, Written}
+import api.samples.settings.SettingsSamples
+import api.settings.{Field, Page, Write}
 import web.kernel.request.{Call, Fetcher}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.render
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalajs.dom.{
   document,
@@ -55,18 +57,11 @@ final class ReadingPageSuite extends FunSuite:
     setupDue = Page.SetupDue(literal = false)
   )
 
-  private val written = Written(
-    Written.File("scratch.conf"),
-    changed = Vector(TextWidth.key),
-    unchanged = Vector.empty,
-    None,
-    Page.Version("second"),
-    Written.Created(literal = false),
-    Vector.empty,
-    Vector.empty,
-    None,
-    Page.Restartable(literal = false)
-  )
+  private val written = SettingsSamples.written
+    .modify(_.changed)
+    .setTo(Vector(TextWidth.key))
+    .modify(_.version)
+    .setTo(Page.Version("second"))
 
   private def session(permissions: Vector[String]): String =
     permissions

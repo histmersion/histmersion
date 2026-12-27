@@ -1,0 +1,25 @@
+{
+  "strategy": "fair",
+  "from": "config",
+  "changedBy": null,
+  "mode": "live",
+  "maxRuns": 2,
+  "occupied": 1,
+  "types": [
+    
+  ],
+  "started": [
+    
+  ],
+  "waiting": [
+    
+  ],
+  "waitingTotal": 3,
+  "draining": false,
+  "settings": [
+    
+  ],
+  "changes": [
+    
+  ]
+}

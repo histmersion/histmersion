@@ -1,0 +1,53 @@
+{
+  "tiles": "/blank/{z}/{x}/{y}",
+  "tilesMaxZoom": 14,
+  "markerRadius": 8,
+  "viewportDebounceMs": 100,
+  "pageSize": 50,
+  "facetSuggestions": 20,
+  "placeSearchLetters": 3,
+  "treeDepth": 2,
+  "treeSamples": 3,
+  "maxBuckets": 100,
+  "debounce": {
+    "suggestMs": 100,
+    "searchMs": 100,
+    "reloadMs": 100,
+    "previewMs": 100
+  },
+  "time": {
+    "min": -1000,
+    "max": 1000,
+    "defaultFrom": -100,
+    "defaultTo": 100
+  },
+  "narrowMaxWidthPx": 600,
+  "narrowMaxHeightPx": 500,
+  "tabletMaxWidthPx": 900,
+  "events": {
+    "localFadeSeconds": 1.0,
+    "regionalFadeSeconds": 2.0,
+    "mapLimit": 100,
+    "outlineToleranceDeg": 0.1
+  },
+  "mapTiles": {
+    "maxZoom": 14,
+    "playbackBucketSeconds": 1.0
+  },
+  "countersPollSeconds": 30,
+  "jobPollMs": 1000,
+  "keyRequired": false,
+  "tilesTone": "light",
+  "tilesMuted": "/blank/{z}/{x}/{y}",
+  "docsUrl": "/docs/",
+  "doiResolver": "/doi/",
+  "mapStart": {
+    "mode": "fixed",
+    "lat": 40.0,
+    "lon": 20.0,
+    "zoom": 5.0,
+    "label": "Fixture"
+  },
+  "setupDue": false,
+  "buildId": "s4-fixture"
+}

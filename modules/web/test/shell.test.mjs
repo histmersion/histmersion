@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { servePoints } from "./points-fixture.mjs";
+import { config, servePoints } from "./points-fixture.mjs";
+import { sample } from "./wire-samples.mjs";
 
 const withShell = async (run) => {
   const linked = process.env.HISTMERSION_WEB_LINKED;
@@ -36,7 +37,7 @@ const hashEntry = (page, key) => page.evaluate((k) => new URLSearchParams(locati
 test("the top bar searches everything, takes / as its shortcut and jumps to the Library from a page without results", { timeout: 60000 }, async () => {
   await withShell(async (page) => {
     const help = page.getByRole("link", { name: "Help", exact: true });
-    assert.equal(await help.getAttribute("href"), "https://example.org/docs");
+    assert.equal(await help.getAttribute("href"), config.docsUrl);
     assert.equal(await help.getAttribute("target"), "_blank");
 
     const search = page.locator("#f-q");
@@ -93,15 +94,7 @@ test("the theme button cycles light, dark and the system's, keeps the choice on 
   });
 });
 
-const eruption = {
-  event: {
-    id: "vesuvius-79", label: "The eruption of Vesuvius", kind: "eruption", timeSpan: { notBefore: 79, notAfter: 79 },
-    historicity: "historical", description: "Pompeii and Herculaneum are buried.", scale: "local", scaleStated: true,
-    tier: "attested", precision: "exact",
-  },
-  children: [], datings: [], edges: [], participants: [], media: [], tier: "attested", names: [], catalogue: [],
-  sources: [], findings: [], articles: [], candidates: [], leads: [], corrections: [],
-};
+const eruption = sample("catalogue/event");
 
 test("a link to an event previews it on hover and focus, pins on a click and closes with Escape", { timeout: 60000 }, async () => {
   const linked = process.env.HISTMERSION_WEB_LINKED;

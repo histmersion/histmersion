@@ -1,0 +1,12 @@
+{
+  "principal": "local",
+  "permissions": [
+    "instance.read",
+    "catalogue.read",
+    "library.read",
+    "media.read"
+  ],
+  "operations": [
+    
+  ]
+}

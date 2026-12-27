@@ -7,13 +7,14 @@ import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.models.ModelsInfo
-import api.kernel.contribution.PluginStanding
+import api.samples.automation.AutomationSamples
 import web.activity.{Activity, ActivitySuite}
 import web.automation.AutomationFixtures.read
 import web.kernel.route.{Addressed, Hashed}
 import web.shell.Route
 import web.windows.{UiState, WindowKey}
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
@@ -110,26 +111,28 @@ final class AutomationLawSuite extends FunSuite:
       RunsView.pipelineChoices(offered, Some(RunInfo.Pipeline("c"))),
       Vector(None, Some(RunInfo.Pipeline("a")), Some(RunInfo.Pipeline("b")), Some(RunInfo.Pipeline("c")))
     )
-    assertEquals(RunsView.pipelines(AutomationFixtures.listed(Vector.empty)), Vector(RunInfo.Pipeline("enrich-source")))
+    assertEquals(
+      RunsView.pipelines(AutomationSamples.listedOf(Vector.empty, RunInfo.Count(0))),
+      Vector(RunInfo.Pipeline("enrich-source"))
+    )
 
   test("a goal's progress is its managers' done items of all, bounded to 0..100"):
     holds(Prop.forAll(Gen.choose(0, 50), Gen.choose(0, 50), Gen.choose(0, 50)) { (done, more, other) =>
       val goal = Goal.Slug("bronze-age")
       val managers = Vector(
-        AutomationFixtures
-          .manager(
-            id = "seed:bronze-age",
-            state = "active",
-            goal = Some("bronze-age"),
-            done = done,
-            total = done + more
-          ),
-        AutomationFixtures.manager(
-          id = "watch:other",
-          state = "active",
-          goal = Some("other"),
-          done = other,
-          total = other
+        AutomationSamples.managerOf(
+          id = ManagerInfo.Id("seed:bronze-age"),
+          state = ManagerInfo.State("active"),
+          goal = Some(goal),
+          done = read[ManagerInfo.Count](done.toString),
+          total = read[ManagerInfo.Count]((done + more).toString)
+        ),
+        AutomationSamples.managerOf(
+          id = ManagerInfo.Id("watch:other"),
+          state = ManagerInfo.State("active"),
+          goal = Some(Goal.Slug("other")),
+          done = read[ManagerInfo.Count](other.toString),
+          total = read[ManagerInfo.Count](other.toString)
         )
       )
       val progress = ManagersView.goalProgress(goal, managers)
@@ -156,7 +159,12 @@ final class AutomationLawSuite extends FunSuite:
       id <- Gen.choose(1L, 1000L)
       at <- created
       state <- Gen.oneOf("open", "approved")
-    yield AutomationFixtures.approval(id, kind = "status-change", created = at, state = state)
+    yield AutomationSamples.approvalOf(
+      id = read[Approval.Id](id.toString),
+      kind = Approval.Word("status-change"),
+      createdAt = read[Approval.At](at),
+      state = read[Approval.Word](state)
+    )
     holds(Prop.forAll(Gen.listOf(one)) { approvals =>
       val ordered = DecisionsView.oldestFirst(approvals.toVector.distinctBy(_.id))
       ordered.forall(_.state == Approval.Word.open) &&
@@ -167,15 +175,15 @@ final class AutomationLawSuite extends FunSuite:
     })
 
   test("a decision asks its question and points at what to read first"):
-    val status = AutomationFixtures.approval(1L, kind = "status-change", created = "2026-12-01T00:00:00Z")
+    val status = AutomationSamples.approval
     assertEquals(DecisionsView.question(status), "Mark smith2020 as superseded (now current)?")
     assertEquals(
       DecisionsView.evidence(status),
       Vector(DecisionsView.Evidence.Page(label = "See the evidence", address = "/source/smith2020"))
     )
-    val edge = AutomationFixtures.approval(2L, kind = "edge", created = "2026-12-01T00:00:00Z")
+    val edge = status.modify(_.id).setTo(Approval.Id(2L)).modify(_.kind).setTo(Approval.Word("edge"))
     assertEquals(DecisionsView.evidence(edge).size, 2)
-    val plan = AutomationFixtures.approval(3L, kind = "goal-plan", created = "2026-12-01T00:00:00Z")
+    val plan = status.modify(_.id).setTo(Approval.Id(3L)).modify(_.kind).setTo(Approval.Word("goal-plan"))
     assertEquals(
       DecisionsView.evidence(plan),
       Vector(DecisionsView.Evidence.Inside("Read the plan first", Route.GoalPage(Goal.Slug("smith2020"))))
@@ -187,25 +195,7 @@ final class AutomationLawSuite extends FunSuite:
     val model = Gen.oneOf("claude-x", "gpt-y", "local/llama:8b", "a.b-c")
     holds(Prop.forAll(Gen.listOf(model)) { names =>
       val models = names.toVector.map(read[ModelsInfo.Model])
-      val chain = ModelsInfo.RoleChain(
-        role = ModelsInfo.Role("writer"),
-        source = ModelsInfo.Source.Saved,
-        models = models.map(found =>
-          ModelsInfo
-            .ChainEntry(
-              model = found,
-              standing = ModelsInfo.Standing.Usable,
-              why = Vector.empty,
-              freesAt = None,
-              plugin = PluginStanding.Installed(PluginStanding.Plugin("ai-anthropic"))
-            )
-        ),
-        active = None,
-        fallthrough = ModelsInfo.Fallthrough.Refused,
-        fallthroughSource = ModelsInfo.Source.Config,
-        problems = Vector.empty
-      )
-      ModelsView.chainInput(ModelsView.chainText(chain)) == models
+      ModelsView.chainInput(ModelsView.chainText(AutomationSamples.roleChainOf(models))) == models
     })
     assertEquals(ModelsView.chainInput(" a , b>c ,, "), Vector("a", "b", "c").map(read[ModelsInfo.Model]))
 

@@ -1,0 +1,16 @@
+{
+  "providers": [
+    {
+      "key": "fixture",
+      "n": 1,
+      "allowed": true
+    }
+  ],
+  "licences": [
+    {
+      "key": "CC BY",
+      "n": 1,
+      "allowed": true
+    }
+  ]
+}

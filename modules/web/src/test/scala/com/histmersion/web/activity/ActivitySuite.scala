@@ -7,6 +7,7 @@ import api.kernel.creator.Creation
 import api.kernel.operation.Permission
 import api.kernel.time.Year
 import api.log.{LogEvent, LogPage}
+import api.samples.settings.SettingsSamples
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import web.activity.Activity.Tab as ActivityTab
@@ -257,40 +258,48 @@ object ActivitySuite:
     LogEvent.What.ToolCalled(summon[DomValue[LogEvent.Tool]].read(id).toOption.get)
   )
 
-  def config: UiConfig = UiConfig(
-    tiles = UiConfig.Tiles("/tiles"),
-    tilesMaxZoom = UiConfig.Zoom(10),
-    markerRadius = UiConfig.Pixels(4),
-    viewportDebounceMs = UiConfig.Millis(100),
-    pageSize = UiConfig.Rows(7),
-    facetSuggestions = UiConfig.Rows(5),
-    placeSearchLetters = UiConfig.Letters(3),
-    treeDepth = UiConfig.Depth(4),
-    treeSamples = UiConfig.Rows(5),
-    maxBuckets = UiConfig.Limit(500),
-    debounce =
-      UiConfig.Debounce(UiConfig.Millis(100), UiConfig.Millis(100), UiConfig.Millis(100), UiConfig.Millis(100)),
-    time = UiConfig.Time(Year(-10000L), Year(2026L), Year(-1200L), Year(1L)),
-    narrowMaxWidthPx = UiConfig.Pixels(600),
-    narrowMaxHeightPx = UiConfig.Pixels(500),
-    tabletMaxWidthPx = UiConfig.Pixels(900),
-    events =
-      UiConfig.Events(UiConfig.Interval(1.0), UiConfig.Interval(1.0), UiConfig.Limit(500), UiConfig.Degrees(0.1)),
-    mapTiles = UiConfig.MapTiles(UiConfig.Zoom(10), UiConfig.Interval(1.0)),
-    countersPollSeconds = UiConfig.Seconds(15),
-    jobPollMs = UiConfig.Millis(3000),
-    keyRequired = UiConfig.KeyRequired(literal = false),
-    tilesTone = UiConfig.Tone("light"),
-    tilesMuted = UiConfig.Tiles("/tiles-muted"),
-    docsUrl = UiConfig.Docs("https://example.test/docs"),
-    doiResolver = UiConfig.DoiResolver("https://doi.org/"),
-    mapStart = UiConfig.MapStart(
-      UiConfig.MapStart.Mode("default"),
-      UiConfig.Degrees(0.0),
-      UiConfig.Degrees(0.0),
-      UiConfig.MapStart.Level(3.0),
-      UiConfig.MapStart.Label("World")
-    ),
-    setupDue = UiConfig.SetupDue(literal = false),
-    buildId = BuildId.read("0123456789abcdef0123456789abcdef").get
-  )
+  def config: UiConfig = SettingsSamples.uiConfig
+    .modify(_.tiles)
+    .setTo(UiConfig.Tiles("/tiles"))
+    .modify(_.tilesMaxZoom)
+    .setTo(UiConfig.Zoom(10))
+    .modify(_.markerRadius)
+    .setTo(UiConfig.Pixels(4))
+    .modify(_.pageSize)
+    .setTo(UiConfig.Rows(7))
+    .modify(_.facetSuggestions)
+    .setTo(UiConfig.Rows(5))
+    .modify(_.treeDepth)
+    .setTo(UiConfig.Depth(4))
+    .modify(_.treeSamples)
+    .setTo(UiConfig.Rows(5))
+    .modify(_.maxBuckets)
+    .setTo(UiConfig.Limit(500))
+    .modify(_.time)
+    .setTo(UiConfig.Time(Year(-10000L), Year(2026L), Year(-1200L), Year(1L)))
+    .modify(_.events)
+    .setTo(UiConfig.Events(UiConfig.Interval(1.0), UiConfig.Interval(1.0), UiConfig.Limit(500), UiConfig.Degrees(0.1)))
+    .modify(_.mapTiles)
+    .setTo(UiConfig.MapTiles(UiConfig.Zoom(10), UiConfig.Interval(1.0)))
+    .modify(_.countersPollSeconds)
+    .setTo(UiConfig.Seconds(15))
+    .modify(_.jobPollMs)
+    .setTo(UiConfig.Millis(3000))
+    .modify(_.tilesMuted)
+    .setTo(UiConfig.Tiles("/tiles-muted"))
+    .modify(_.docsUrl)
+    .setTo(UiConfig.Docs("https://example.test/docs"))
+    .modify(_.doiResolver)
+    .setTo(UiConfig.DoiResolver("https://doi.org/"))
+    .modify(_.mapStart)
+    .setTo(
+      UiConfig.MapStart(
+        UiConfig.MapStart.Mode("default"),
+        UiConfig.Degrees(0.0),
+        UiConfig.Degrees(0.0),
+        UiConfig.MapStart.Level(3.0),
+        UiConfig.MapStart.Label("World")
+      )
+    )
+    .modify(_.buildId)
+    .setTo(BuildId.read("0123456789abcdef0123456789abcdef").get)
