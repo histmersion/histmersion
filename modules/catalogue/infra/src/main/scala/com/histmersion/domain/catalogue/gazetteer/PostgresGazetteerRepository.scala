@@ -22,6 +22,8 @@ import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 
+import scala.annotation.tailrec
+
 final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None)
     extends GazetteerService.Repository,
       FindingPlaces.Repository:
@@ -725,7 +727,7 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None)
   ): (Int, Int) =
     val meters = GazetteerService.ToleranceKm.rawOf(toleranceKm).max(0.0) * 1000.0
     val degrees = GazetteerService.ToleranceKm.rawOf(toleranceKm).max(0.0) / 111.32
-    val (phIds, phNamed) = placeholders()
+    val (phIds, phNamed) = placeholders(selected)
     val phResolved = phNamed.map(_._1).distinct
     val byArea = sql"""INSERT INTO finding_places (finding_id, place_id)
             SELECT f.id, p.id FROM findings f JOIN places p ON ST_CoveredBy(f.geom, p.geom)
@@ -789,24 +791,35 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None)
   private def resolveNames(names: Vector[FindingName], hint: Geocode.KindHint)(using
       ReadTx
   ): Map[FindingName, Place.Id] =
-    names.distinct.flatMap { key =>
-      val (name, lo, hi) = key
-      Geocoding
-        .resolve(
-          this,
-          Geocode.Attempt.Name.lifted(name),
-          hint,
-          Geocode.periodOf(from = lo.flatMap(Gazetteer.YearLong.year), to = hi.flatMap(Gazetteer.YearLong.year)),
-          placeholderMin
+    val asked = names.distinct.map(key =>
+      (key, Geocode.Attempt.Name.lifted(key._1), Geocode.periodOf(from = yearOf(key._2), to = yearOf(key._3)))
+    )
+    @tailrec def loop(
+        rest: List[(FindingName, Geocode.Attempt.Name, Option[Place.Period])],
+        known: Geocoding.Remembered,
+        found: Map[FindingName, Place.Id]
+    ): Map[FindingName, Place.Id] = rest match
+      case Nil                        => found
+      case (key, name, at) :: pending =>
+        val resolved = Geocoding.remembering(this, known, name, hint, at, placeholderMin)
+        loop(
+          pending,
+          resolved.remembered,
+          resolved.resolution.fold(found)(chosen => found.updated(key, chosen.placeId))
         )
-        .toOption
-        .flatten
-        .map(found => key -> found.placeId)
-    }.toMap
+    if asked.isEmpty then Map.empty
+    else
+      val prefetched = Geocoding.Remembered
+        .prefetched(this, asked.map(entry => entry._2 -> entry._3), placeholderMin)
+        .getOrElse(Geocoding.Remembered.empty)
+      loop(asked.toList, prefetched, Map.empty)
 
-  private def placeholders()(using ReadTx): (Vector[SqlText], Vector[(SqlText, Place.Id)]) =
+  private def yearOf(bound: Option[Long]): Option[Year] = bound.flatMap(Gazetteer.YearLong.year)
+
+  private def placeholders(selected: Frag)(using ReadTx): (Vector[SqlText], Vector[(SqlText, Place.Id)]) =
     val rows = sql"""SELECT f.id, nullif(btrim(f.region_name), ''), lower(f.period), coalesce(upper(f.period) - 1, NULL)
-                     FROM findings f WHERE f.geom IS NOT NULL AND ${placeholderSql(sql"f")}"""
+                     FROM findings f WHERE f.geom IS NOT NULL AND ${placeholderSql(sql"f")} AND $selected
+                     ORDER BY f.id"""
       .query[placeholderRowTuple]
       .rows
       .map(_.map(placeholderRowFromTuple))
@@ -862,7 +875,8 @@ final class PostgresGazetteerRepository(exchange: Option[Carried.Site] = None)
   private def byResolution(ids: Option[Vector[Place.Id]], selected: Frag)(using WriteTx): Int =
     val named = sql"""SELECT f.id, btrim(f.region_name), lower(f.period), coalesce(upper(f.period) - 1, NULL)
                       FROM findings f
-                      WHERE btrim(coalesce(f.region_name, '')) <> ''"""
+                      WHERE btrim(coalesce(f.region_name, '')) <> '' AND $selected
+                      ORDER BY f.id"""
       .query[namedRowTuple]
       .rows
       .map(_.map(namedRowFromTuple))
