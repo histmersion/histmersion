@@ -659,7 +659,11 @@ class Candidate(Rehearsal):
             self.restore_copy()
         elif action == 'start':
             self.environment = self.tools()
-            self.start_server()
+            try:
+                self.start_server()
+            finally:
+                self.environment = self.tools()
+                self.drop_roles()
         elif action == 'stop':
             self.stop_server()
         else:
