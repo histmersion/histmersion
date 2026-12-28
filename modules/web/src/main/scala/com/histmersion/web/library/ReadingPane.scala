@@ -1,11 +1,12 @@
 package com.histmersion
 package web.library
 
-import api.kernel.Markdown
 import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
+import api.kernel.time.Year
 import api.library.{Citekey, LibraryOperations}
 import api.library.citations.{Edge, Neighbor}
+import api.library.findings.Finding
 import api.library.sources.Source
 import api.personal.Target
 import api.research.articles.{Article, ArticleOperations, Slug}
@@ -15,8 +16,8 @@ import web.explore.Rows
 import web.explore.Rows.*
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
-import web.kernel.markup.{Classes, HtmlSink}
-import web.kernel.request.{Call, Fetcher, Request}
+import web.kernel.markup.Classes
+import web.kernel.request.{Call, Fetcher, Loaded, Request}
 import web.windows.WindowKey
 
 import com.raquo.laminar.api.L.*
@@ -32,11 +33,27 @@ final class ReadingPane(
 ):
   private def open(key: WindowKey): Unit = personal.pin(key)
 
+  def pane(key: WindowKey, held: Entitlements, row: Option[TableRow]): HtmlElement = key match
+    case WindowKey.Source(citekey) =>
+      held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(source(citekey, held, _, ReadingPane.Place.Pane, row))
+    case WindowKey.Article(slug) =>
+      held.allowed[Permission.ResearchRead].fold(Sidebar.refused)(article(slug, held, _, ReadingPane.Place.Pane, row))
+    case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
+        WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
+        WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
+        WindowKey.Run(_) | WindowKey.Manager(_) =>
+      div()
+
   def element(key: WindowKey, held: Entitlements): HtmlElement = key match
     case WindowKey.Source(citekey) =>
-      held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(source(citekey, held, _))
-    case WindowKey.Article(slug)  => held.allowed[Permission.ResearchRead].fold(Sidebar.refused)(article(slug, held, _))
-    case WindowKey.Graph(citekey) => held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(graph(citekey, _))
+      held
+        .allowed[Permission.LibraryRead]
+        .fold(Sidebar.refused)(source(citekey, held, _, ReadingPane.Place.Window, None))
+    case WindowKey.Article(slug) =>
+      held
+        .allowed[Permission.ResearchRead]
+        .fold(Sidebar.refused)(article(slug, held, _, ReadingPane.Place.Window, None))
+    case WindowKey.Graph(citekey)      => held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(graph(citekey, _))
     case WindowKey.EditSource(citekey) =>
       held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(editing(citekey, held, _))
     case WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey |
@@ -44,146 +61,302 @@ final class ReadingPane(
         WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
       div()
 
-  private def source(citekey: Citekey, held: Entitlements, allowed: Allowed[Permission.LibraryRead]): HtmlElement =
-    given Allowed[Permission.LibraryRead] = allowed
-    val request = Request.of(LibraryOperations, LibraryOperations.ShowSource, transport)
-    div(
-      changed.filter(_ == citekey) --> (_ => request.run((citekey, Source.WithBody(literal = false)))),
-      ReadingPane.read(request, (citekey, Source.WithBody(literal = false))) { shown =>
-        val source = shown.source
-        val findings = ReadingPane.limit[Rows](Token.ReadingFindings).fold(shown.findings)(shown.findings.firstOf)
-        articleTag(
-          Classes.of(Class.ReadingItem),
-          onMountCallback(_ => named(WindowKey.Source(citekey), WindowKey.Caption.lift.rewrapped(source.title))),
-          h2(LibraryPage.written(source.title)),
-          p(
-            Classes.of(Class.HitMeta),
-            source.authors.map(LibraryPage.written(_)).mkString(", "),
-            " · ",
-            source.year.fold("")(_.reckoned),
-            " · ",
-            source.status.toString
-          ),
-          p(
-            Classes.of(Class.Muted),
-            LibraryLists.period(from = source.periodStart, to = source.periodEnd),
-            " · ",
-            source.regions.map(LibraryPage.written(_)).mkString(", ")
-          ),
-          div(
-            Classes.of(Class.Toolbar),
-            a(
+  private def actions(
+      key: WindowKey,
+      item: Target,
+      caption: Target.Title,
+      page: String,
+      held: Entitlements,
+      place: ReadingPane.Place,
+      byline: Option[MyLibrary.Byline]
+  ): HtmlElement =
+    val more: Vector[HtmlElement] = key match
+      case WindowKey.Source(citekey) =>
+        Vector(
+          button(typ := "button", Classes.of(Class.Btn), "Graph", onClick --> (_ => open(WindowKey.Graph(citekey))))
+        ) ++ held
+          .allowed[Permission.LibraryWrite]
+          .map(_ =>
+            button(
+              typ := "button",
               Classes.of(Class.Btn),
-              href := ReadingPane.path(citekey),
-              target := "_blank",
-              rel := "noopener",
-              "Open in a new tab"
-            ),
-            button(Classes.of(Class.Btn), "Pin as window", onClick --> (_ => open(WindowKey.Source(citekey)))),
-            button(Classes.of(Class.Btn), "Graph", onClick --> (_ => open(WindowKey.Graph(citekey)))),
-            held
-              .allowed[Permission.LibraryWrite]
-              .fold(emptyNode)(_ =>
-                button(Classes.of(Class.Btn), "Edit source", onClick --> (_ => open(WindowKey.EditSource(citekey))))
-              )
-          ),
-          personal.item(MyLibrary.source(citekey), Target.Title.lift.rewrapped(source.title), held),
-          personal.actions(
-            WindowKey.Source(citekey),
-            Target.Title.lift.rewrapped(source.title),
-            held,
-            byline = MyLibrary.present[MyLibrary.Byline](source.authors.map(LibraryPage.written(_)).mkString(", "))
-          ),
-          source.summary.map(summary =>
-            div(Classes.of(Class.ReadingText), HtmlSink(Val(NoteMarkup.of(summary))).bound)
-          ),
-          h3(s"Findings · ${shown.findings.size}"),
-          ul(findings.map(finding => li(LibraryPage.written(finding.claim)))),
-          Option.when(findings.size < shown.findings.size)(
-            a(Classes.of(Class.Btn), href := s"${ReadingPane.path(citekey)}#findings", "All findings")
-          ),
-          source.notes.map(notes => div(Classes.of(Class.ReadingText), HtmlSink(Val(NoteMarkup.of(notes))).bound)),
-          citations(citekey, held)
-        )
-      }
+              "Edit source",
+              onClick --> (_ => open(WindowKey.EditSource(citekey)))
+            )
+          )
+          .toVector
+      case WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload |
+          WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
+          WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
+          WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+        Vector.empty
+    div(
+      Classes.of(Class.ReadingActions),
+      personal.marking(item, caption, held),
+      personal.actions(key, caption, held, byline),
+      place match
+        case ReadingPane.Place.Pane =>
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.ReadingBack),
+            "← Back to list",
+            onClick --> (_ => personal.unchoose())
+          )
+        case ReadingPane.Place.Window => emptyNode
+      ,
+      div(
+        Classes.of(Class.BtnGroup, Class.ReadingActs),
+        a(
+          Classes.of(Class.Btn),
+          href := "/explore",
+          "Show on the map",
+          onClick --> { event =>
+            if LibraryLists.plain(event) then
+              event.preventDefault()
+              personal.showMap()
+          }
+        ),
+        a(
+          Classes.of(Class.Btn),
+          href := page,
+          target := "_blank",
+          rel := "noopener",
+          "Open in a new tab"
+        ),
+        place match
+          case ReadingPane.Place.Pane =>
+            button(
+              typ := "button",
+              Classes.of(Class.Btn),
+              "Pin as window",
+              title := "Keep it open in a window over the other pages",
+              onClick --> (_ => open(key))
+            )
+          case ReadingPane.Place.Window => emptyNode
+        ,
+        more
+      )
     )
 
-  private def article(slug: Slug, held: Entitlements, allowed: Allowed[Permission.ResearchRead]): HtmlElement =
-    given Allowed[Permission.ResearchRead] = allowed
-    val request = Request.of(ArticleOperations, ArticleOperations.GetArticle, transport)
-    ReadingPane.read(request, (slug, Article.Brief(literal = false), None)) { shown =>
-      articleTag(
-        Classes.of(Class.ReadingItem),
-        onMountCallback(_ => named(WindowKey.Article(slug), WindowKey.Caption.lift.rewrapped(shown.article.title))),
-        h2(LibraryPage.written(shown.article.title)),
+  private def head(shown: ReadingHead): HtmlElement =
+    div(
+      Classes.of(Class.ReadingHead),
+      Option.when(shown.what.nonEmpty)(p(Classes.of(Class.ReadingWhat), shown.what)),
+      h1(Classes.of(Class.ReadingTitle), shown.title),
+      Option.when(shown.authors.nonEmpty)(p(Classes.of(Class.ReadingAuthors), shown.authors)),
+      Option.when(shown.status.isDefined || shown.period.nonEmpty || shown.regions.nonEmpty)(
         p(
-          Classes.of(Class.Muted),
-          LibraryPage.written(shown.article.kind),
-          " · ",
-          LibraryLists.period(from = shown.article.periodStart, to = shown.article.periodEnd)
-        ),
-        div(
-          Classes.of(Class.Toolbar),
+          Classes.of(Class.ReadingFacts),
+          shown.status.map(LibraryLists.statusBadge),
+          Option.when(shown.period.nonEmpty)(span(Classes.of(Class.LibPeriod), shown.period)),
+          Option.when(shown.regions.nonEmpty)(span(Classes.of(Class.ReadingRegions), shown.regions))
+        )
+      ),
+      shown.summary.map(summary => p(Classes.of(Class.Reading, Class.ReadingSummary), summary)),
+      shown.created.map(created => p(Classes.of(Class.ItemProvenance, Class.Muted), created))
+    )
+
+  private def source(
+      citekey: Citekey,
+      held: Entitlements,
+      allowed: Allowed[Permission.LibraryRead],
+      place: ReadingPane.Place,
+      row: Option[TableRow]
+  ): HtmlElement =
+    given Allowed[Permission.LibraryRead] = allowed
+    val request = Request.of(LibraryOperations, LibraryOperations.ShowSource, transport)
+    val asked = (citekey, Source.WithBody(literal = false))
+    val item = MyLibrary.source(citekey)
+    val page = ReadingPane.path(citekey)
+    div(
+      Classes.of(Class.ReadingItem),
+      dataAttr("key") := LibraryPage.written(citekey),
+      changed.filter(_ == citekey) --> (_ => request.run(asked)),
+      child <-- request.state.map(_.shown).distinct.map {
+        case None =>
+          div(
+            Classes.of(Class.ReadingBody),
+            row.map(listed => head(ReadingHead.of(listed))),
+            p(
+              Classes.bound(request.state.map(Sidebar.statusClasses)),
+              child.text <-- request.state.map(Sidebar.line[Source.Shown](_ => "Loading…"))
+            )
+          )
+        case Some(shown) =>
+          val detail = shown.source
+          val title = Target.Title.lift.rewrapped(detail.title)
+          val authors = detail.authors.map(LibraryPage.written(_))
+          val byline = Vector(TableRow.authors(authors), detail.year.fold("")(LibraryPage.written(_)))
+            .filter(_.nonEmpty)
+            .mkString(", ")
+          div(
+            onMountCallback(_ => named(WindowKey.Source(citekey), WindowKey.Caption.lift.rewrapped(detail.title))),
+            actions(
+              WindowKey.Source(citekey),
+              item,
+              title,
+              page,
+              held,
+              place,
+              MyLibrary.present[MyLibrary.Byline](byline)
+            ),
+            div(
+              Classes.of(Class.ReadingBody),
+              head(ReadingHead.of(detail)),
+              findings(citekey, shown.findings),
+              personal.notes(item, held),
+              links(citekey, held)
+            )
+          )
+      },
+      onMountCallback(_ => request.run(asked))
+    )
+
+  private def findings(citekey: Citekey, all: Vector[Finding]): HtmlElement =
+    val limit = ReadingPane.limit[Rows](Token.ReadingFindings)
+    val first = limit.fold(all)(all.firstOf)
+    if all.isEmpty then div()
+    else
+      div(
+        Classes.of(Class.ReadingFindings),
+        h2(Classes.of(Class.ReadingSubtitle), s"Findings · ${all.size}"),
+        ul(first.map { finding =>
+          val period = Year.span(start = finding.periodStart, end = finding.periodEnd)
+          li(
+            Classes.of(Class.ReadingFinding),
+            LibraryPage.written(finding.claim),
+            Option.when(period.nonEmpty)(span(Classes.of(Class.LibPeriod), s" $period")),
+            finding.regionName
+              .map(LibraryPage.written(_))
+              .filter(_.trim.nonEmpty)
+              .map(region => span(Classes.of(Class.Muted), s" · ${TableRow.labelled(region)}"))
+          )
+        }),
+        Option.when(first.size < all.size)(
           a(
-            Classes.of(Class.Btn),
-            href := ReadingPane.articlePath(slug),
-            target := "_blank",
-            rel := "noopener",
-            "Open in a new tab"
-          ),
-          button(Classes.of(Class.Btn), "Pin as window", onClick --> (_ => open(WindowKey.Article(slug))))
-        ),
-        personal.item(MyLibrary.article(slug), Target.Title.lift.rewrapped(shown.article.title), held),
-        personal.actions(WindowKey.Article(slug), Target.Title.lift.rewrapped(shown.article.title), held),
-        shown.article.summary.map(summary =>
-          div(Classes.of(Class.ReadingText), HtmlSink(Val(NoteMarkup.of(summary))).bound)
-        ),
-        div(
-          Classes.of(Class.ReadingText),
-          HtmlSink(
-            Val(
-              NoteMarkup.of(
-                ReadingPane
-                  .limit[ReadingPane.Opening](Token.ReadingOpening)
-                  .fold(Markdown.lines(Vector(LibraryPage.written(shown.article.body))))(limit =>
-                    ReadingPane.Opening.of(shown.article.body, limit)
-                  )
-              )
-            )
-          ).bound
-        ),
-        a(Classes.of(Class.Btn), href := ReadingPane.articlePath(slug), "Read the article"),
-        h3(s"Sources cited · ${shown.sourcesCited.size}"),
-        ul(
-          shown.sourcesCited.map(cited =>
-            li(
-              button(
-                Classes.of(Class.Btn),
-                LibraryPage.written(cited.citekey),
-                onClick --> (_ => open(WindowKey.Source(cited.citekey)))
-              )
-            )
+            Classes.of(Class.ReadingAllFindings),
+            href := s"${ReadingPane.path(citekey)}#findings",
+            s"All ${all.size} findings"
           )
         )
       )
-    }
 
-  private def citations(citekey: Citekey, held: Entitlements)(using Allowed[Permission.LibraryRead]): HtmlElement =
-    val request = Request.of(LibraryOperations, LibraryOperations.Neighbors, transport)
-    ReadingPane.read(request, (citekey, List.empty[Edge.Kind])) { neighbors =>
-      div(
-        h3(s"What it cites · ${neighbors.count(_.direction == Edge.Direction.Out)}"),
-        h3(s"Who answers it · ${neighbors.filter(ReadingPane.answering).map(_.citekey).distinct.size}"),
-        ul(neighbors.map(neighbor => li(neighbor.kind.toString, " · ", LibraryPage.written(neighbor.citekey)))),
-        held.allowed[Permission.ResearchRead].fold(emptyNode) { allowed =>
-          given Allowed[Permission.ResearchRead] = allowed
-          val articles = Request.of(ArticleOperations, ArticleOperations.SourceArticles, transport)
-          ReadingPane.read(articles, citekey)(found =>
-            div(h3(s"Cited in articles · ${found.size}"), ul(found.map(row => li(LibraryPage.written(row.title)))))
+  private def links(citekey: Citekey, held: Entitlements)(using Allowed[Permission.LibraryRead]): HtmlElement =
+    val page = ReadingPane.path(citekey)
+    val neighbors = Request.of(LibraryOperations, LibraryOperations.Neighbors, transport)
+    val counts = neighbors.state.map(_.shown.map(CitationCounts.of))
+    navTag(
+      Classes.of(Class.ReadingLinks),
+      aria.label := "More about this source",
+      a(href := s"$page?full=true", "Read the full text"),
+      child <-- counts.map(found =>
+        ReadingPane.counted(
+          link = s"$page#cites",
+          text = s"What it cites (${found.fold("…")(_.cites.toString)})",
+          count = found.map(_.cites)
+        )
+      ),
+      child <-- counts.map(found =>
+        ReadingPane
+          .counted(
+            link = s"$page#cited-by",
+            text = s"Who answers it (${found.fold("…")(_.answers.toString)})",
+            count = found.map(_.answers)
           )
-        }
-      )
-    }
+          .amend(title := "The sources that challenge, refute, update or supersede it")
+      ),
+      held.allowed[Permission.ResearchRead].fold(emptyNode) { allowed =>
+        given Allowed[Permission.ResearchRead] = allowed
+        val articles = Request.of(ArticleOperations, ArticleOperations.SourceArticles, transport)
+        span(
+          child <-- articles.state.map {
+            case Loaded.Ready(found) =>
+              ReadingPane.counted(
+                link = s"$page#cited-by",
+                text = CitationCounts.articles(found.size),
+                count = Some(found.size)
+              )
+            case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) =>
+              emptyNode
+          },
+          onMountCallback(_ => articles.run(citekey))
+        )
+      },
+      onMountCallback(_ => neighbors.run((citekey, List.empty[Edge.Kind])))
+    )
+
+  private def article(
+      slug: Slug,
+      held: Entitlements,
+      allowed: Allowed[Permission.ResearchRead],
+      place: ReadingPane.Place,
+      listed: Option[TableRow]
+  ): HtmlElement =
+    given Allowed[Permission.ResearchRead] = allowed
+    val request = Request.of(ArticleOperations, ArticleOperations.GetArticle, transport)
+    val item = MyLibrary.article(slug)
+    val page = ReadingPane.articlePath(slug)
+    div(
+      Classes.of(Class.ReadingItem),
+      dataAttr("key") := LibraryPage.written(slug),
+      child <-- request.state.map(_.shown).distinct.map {
+        case None =>
+          div(
+            Classes.of(Class.ReadingBody),
+            listed.map(known => head(ReadingHead.of(known))),
+            p(
+              Classes.bound(request.state.map(Sidebar.statusClasses)),
+              child.text <-- request.state.map(Sidebar.line[Article.Shown](_ => "Loading…"))
+            )
+          )
+        case Some(shown) =>
+          val row = shown.article
+          val title = Target.Title.lift.rewrapped(row.title)
+          val opening = ReadingPane
+            .limit[ReadingPane.Opening](Token.ReadingOpening)
+            .flatMap(limit =>
+              ArticleOpening
+                .of(LibraryPage.written(Article.Body.withoutSources(row.body)), ReadingPane.Opening.size(limit))
+            )
+            .filterNot(found => row.summary.exists(summary => LibraryPage.written(summary).trim == found.text))
+          div(
+            onMountCallback(_ => named(WindowKey.Article(slug), WindowKey.Caption.lift.rewrapped(row.title))),
+            actions(WindowKey.Article(slug), item, title, page, held, place, None),
+            div(
+              Classes.of(Class.ReadingBody),
+              head(ReadingHead.of(row)),
+              personal.notes(item, held),
+              opening.map(found => p(Classes.of(Class.Reading, Class.ReadingOpening), found.text)),
+              navTag(
+                Classes.of(Class.ReadingLinks),
+                aria.label := "More about this article",
+                a(href := page, "Read the article"),
+                ReadingPane.counted(
+                  link = s"$page#sources-cited",
+                  text = s"Sources cited (${shown.sourcesCited.size})",
+                  count = Some(shown.sourcesCited.size)
+                )
+              ),
+              place match
+                case ReadingPane.Place.Window =>
+                  ul(
+                    shown.sourcesCited.map(cited =>
+                      li(
+                        button(
+                          typ := "button",
+                          Classes.of(Class.Btn),
+                          cited.title.fold(LibraryPage.written(cited.citekey))(LibraryPage.written(_)),
+                          onClick --> (_ => open(WindowKey.Source(cited.citekey)))
+                        )
+                      )
+                    )
+                  )
+                case ReadingPane.Place.Pane => emptyNode
+            )
+          )
+      },
+      onMountCallback(_ => request.run((slug, Article.Brief(literal = false), None)))
+    )
 
   private def graph(citekey: Citekey, allowed: Allowed[Permission.LibraryRead]): HtmlElement =
     given Allowed[Permission.LibraryRead] = allowed
@@ -220,21 +393,21 @@ final class ReadingPane(
     )
 
 object ReadingPane:
-  private def limit[A](token: Token)(using dom: DomValue[A]): Option[A] =
+  enum Place derives CanEqual:
+    case Pane, Window
+
+  private[library] def limit[A](token: Token)(using dom: DomValue[A]): Option[A] =
     dom.read(window.getComputedStyle(document.documentElement).getPropertyValue(s"--${token.name}").trim).toOption
 
   type Opening = Opening.T
   object Opening extends Newtype[Int, Pure]:
-    def of(body: Article.Body, limit: Opening): Markdown =
-      val text = LibraryPage
-        .written(Article.Body.withoutSources(body))
-        .linesIterator
-        .dropWhile(line => line.trim.isEmpty || line.startsWith("#"))
-        .mkString("\n")
-      Markdown.lines(Vector(text.take(unwrap(limit))))
+    def size(limit: Opening): Int = unwrap(limit)
 
   def path(citekey: Citekey): String = s"/source/${Call.component(LibraryPage.written(citekey))}"
   def articlePath(slug: Slug): String = s"/article/${Call.component(LibraryPage.written(slug))}"
+
+  def counted(link: String, text: String, count: Option[Int]): HtmlElement =
+    if count.exists(_ > 0) then a(href := link, text) else span(Classes.of(Class.ReadingNone), text)
 
   def read[I, O](request: Request[I, O], input: I)(render: O => HtmlElement): HtmlElement = div(
     p(

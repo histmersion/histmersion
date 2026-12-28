@@ -3,7 +3,7 @@ package web.library
 
 import api.kernel.Html
 import api.kernel.operation.Permission
-import api.kernel.style.Class
+import api.kernel.style.{Class, Token}
 import api.library.Citekey
 import api.personal.{Bookmark, Note, PersonalOperations, ReadMark, ReadOpened, Target, UnreadPage}
 import api.research.articles.Slug
@@ -24,24 +24,66 @@ import scala.scalajs.js.JavaScriptException
 
 final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore: () => Unit, transport: Fetcher):
   def pin(key: WindowKey): Unit = open(key)
+  def showMap(): Unit = explore()
+  def unchoose(): Unit = hash.update(_.catalogued(_.choosing(None)))
 
   private val drafts: Var[Map[MyLibrary.Draft, Note.Text]] = Var(Map.empty)
   private val changed: EventBus[Unit] = new EventBus[Unit]
   private val saved: Var[Option[Vector[Bookmark]]] = Var(None)
   private val marks: Var[Option[Vector[ReadMark]]] = Var(None)
+  private val noted: Var[Option[Int]] = Var(None)
+  private val unreadTotal: Var[Option[ListRange.Position]] = Var(None)
+
+  def unread(target: Target): Signal[Boolean] =
+    marks.signal.map(rows =>
+      rows.exists(listed => !listed.exists(mark => MyLibrary.matches(mark, target) && MyLibrary.read(mark)))
+    )
+
+  def count(shelf: LibraryPage.Shelf, everything: Signal[Option[ListRange.Position]]): Signal[Option[String]] =
+    shelf match
+      case LibraryPage.Shelf.Everything => everything.map(_.map(ListRange.groupedCount))
+      case LibraryPage.Shelf.Bookmarks  => saved.signal.map(_.map(rows => ListRange.grouped(rows.size)))
+      case LibraryPage.Shelf.Notes      => noted.signal.map(_.map(ListRange.grouped))
+      case LibraryPage.Shelf.Unread     => unreadTotal.signal.map(_.map(ListRange.groupedCount))
+      case LibraryPage.Shelf.Recent     =>
+        marks.signal.map(_.map(rows => ListRange.grouped(rows.count(_.openedAt.isDefined))))
 
   def binders(held: Entitlements): HtmlElement = held.allowed[Permission.PersonalRead].fold(div()) { allowed =>
     given Allowed[Permission.PersonalRead] = allowed
     val request = Request.of(PersonalOperations, PersonalOperations.Bookmarks, transport)
     val reading = Request.of(PersonalOperations, PersonalOperations.Reading, transport)
+    val notes = Request.of(PersonalOperations, PersonalOperations.Notes, transport)
+    val left = Request.of(PersonalOperations, PersonalOperations.Unread, transport)
+    val leftArticles = Request.of(PersonalOperations, PersonalOperations.Unread, transport)
+    val unreadSources: Var[Option[ListRange.Position]] = Var(None)
+    val unreadArticles: Var[Option[ListRange.Position]] = Var(None)
     def refresh(): Unit =
+      val one = Some(ReadMark.Limit.lift.rewrapped(ListRange.Position.of(1)))
       request.run((None, None, None))
       reading.run((None, Some(ReadMark.Show.All), None))
+      notes.run((None, None, None, None))
+      left.run((Some(Target.Kind.Source), one, None))
+      leftArticles.run((Some(Target.Kind.Article), one, None))
     div(
       status(request),
       request.state --> {
         case Loaded.Ready(rows) => saved.set(Some(rows))
         case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      notes.state --> {
+        case Loaded.Ready(rows) => noted.set(Some(rows.size))
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      left.state --> {
+        case Loaded.Ready(page) => unreadSources.set(Some(ListRange.Position.lift.rewrapped(page.total)))
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      leftArticles.state --> {
+        case Loaded.Ready(page) => unreadArticles.set(Some(ListRange.Position.lift.rewrapped(page.total)))
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      unreadSources.signal.combineWith(unreadArticles.signal) --> { (sources, articles) =>
+        unreadTotal.set(sources.zip(articles).map(ListRange.Position.sum))
       },
       reading.state --> {
         case Loaded.Ready(rows) => marks.set(Some(rows))
@@ -93,7 +135,8 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
       ),
       summaryTag(
         Classes.of(Class.Btn),
-        "Item actions",
+        aria.label := s"More actions for ${LibraryPage.written(title)}",
+        "⋯",
         child <-- marks.signal.map { rows =>
           val read = reference.exists(target =>
             rows.toVector.flatten.exists(mark => MyLibrary.matches(mark, target) && MyLibrary.read(mark))
@@ -152,7 +195,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
                   val read = rows.toVector.flatten.exists(row => MyLibrary.matches(row, target) && MyLibrary.read(row))
                   button(
                     Classes.of(Class.Btn),
-                    if read then "Mark unread" else "Mark read",
+                    if read then "Mark as unread" else "Mark as read",
                     disabled := rows.isEmpty,
                     onClick --> (_ =>
                       mark.run(
@@ -213,11 +256,26 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
     )
 
   def item(target: Target, title: Target.Title, held: Entitlements): HtmlElement =
+    div(Classes.of(Class.PersonalItem), marking(target, title, held), notes(target, held))
+
+  def notes(target: Target, held: Entitlements): HtmlElement =
+    held.allowed[Permission.PersonalRead].fold(div()) { allowed =>
+      given Allowed[Permission.PersonalRead] = allowed
+      val notes = Request.of(PersonalOperations, PersonalOperations.Notes, transport)
+      def refresh(): Unit = notes.run((Some(target.kind), target.id, None, None))
+      div(
+        changed.events --> (_ => refresh()),
+        status(notes),
+        children <-- notes.state.map(_.shown.toVector.flatten).split(_.id)((_, note, _) => noteRow(note, held)),
+        onMountCallback(_ => refresh())
+      )
+    }
+
+  def marking(target: Target, title: Target.Title, held: Entitlements): HtmlElement =
     held.allowed[Permission.PersonalRead].fold(div()) { allowed =>
       given Allowed[Permission.PersonalRead] = allowed
       val bookmarks = Request.of(PersonalOperations, PersonalOperations.Bookmarks, transport)
       val reading = Request.of(PersonalOperations, PersonalOperations.Reading, transport)
-      val notes = Request.of(PersonalOperations, PersonalOperations.Notes, transport)
       val marked =
         bookmarks.state.map(
           _.shown.toVector.flatten.find(bookmark => MyLibrary.same(left = bookmark.target, right = target))
@@ -228,9 +286,8 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
       def refresh(): Unit =
         bookmarks.run((Some(target.kind), None, None))
         reading.run((Some(target.kind), Some(ReadMark.Show.All), None))
-        notes.run((Some(target.kind), target.id, None, None))
       div(
-        Classes.of(Class.PersonalItem),
+        Classes.of(Class.ItemActions),
         bookmarks.state --> {
           case Loaded.Ready(rows) =>
             saved.update(previous => Some(previous.toVector.flatten.filterNot(_.target.kind == target.kind) ++ rows))
@@ -249,7 +306,9 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
           val mark = Request.of(PersonalOperations, PersonalOperations.MarkRead, transport)
           val opened = Request.of(PersonalOperations, PersonalOperations.MarkOpened, transport)
           div(
-            Classes.of(Class.Toolbar),
+            Classes.of(Class.BtnGroup),
+            role := "group",
+            aria.label := "Your marks",
             target.id.map(id => onMountCallback(_ => opened.run(ReadOpened(target.kind, id, Some(title))))),
             opened.state --> (_ => ()),
             mutation(add),
@@ -260,6 +319,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
                 Classes.of(Class.BtnGroup),
                 button(
                   Classes.of(Class.Btn),
+                  Classes.when(Val(bookmark.isDefined), Class.IsOn),
                   aria.pressed := bookmark.isDefined.toString,
                   if bookmark.isDefined then "Bookmarked" else "Bookmark",
                   onClick --> (_ =>
@@ -269,8 +329,9 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
                 target.id.map(id =>
                   button(
                     Classes.of(Class.Btn),
+                    Classes.when(Val(isRead), Class.IsOn),
                     aria.pressed := isRead.toString,
-                    if isRead then "Mark unread" else "Mark read",
+                    if isRead then "Mark as unread" else "Mark as read",
                     onClick --> (_ =>
                       mark.run(
                         ReadMark.Set(
@@ -288,99 +349,175 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
             editor(target, title, None, writable)
           )
         },
-        status(notes),
-        children <-- notes.state.map(_.shown.toVector.flatten).split(_.id)((_, note, _) => noteRow(note, held)),
         onMountCallback(_ => refresh())
       )
     }
 
-  def shelves(held: Entitlements, shelf: LibraryPage.Shelf): HtmlElement =
+  def shelves(held: Entitlements, shelf: LibraryPage.Shelf, kind: Target.Kind): HtmlElement =
     held.allowed[Permission.PersonalRead].fold(Sidebar.refused) { allowed =>
       given Allowed[Permission.PersonalRead] = allowed
       shelf match
         case LibraryPage.Shelf.Everything => div()
         case LibraryPage.Shelf.Bookmarks  =>
           val request = Request.of(PersonalOperations, PersonalOperations.Bookmarks, transport)
-          div(
-            status(request),
-            onMountCallback(_ => request.run((None, None, None))),
-            changed.events --> (_ => request.run((None, None, None))),
-            children <-- request.state.map(_.shown.toVector.flatten.map { bookmark =>
-              articleTag(
-                Classes.of(Class.ShelfRow),
-                button(
-                  Classes.of(Class.Btn),
-                  LibraryPage.written(bookmark.label.getOrElse(Bookmark.Label.lift.rewrapped(bookmark.title))),
-                  onClick --> (_ => back(bookmark.target))
-                ),
-                held.allowed[Permission.PersonalWrite].fold(emptyNode)(allowed => bookmarkControls(bookmark, allowed))
+          val rows = request.state.map(_.shown.toVector.flatten)
+          shelfList(
+            shelf,
+            request,
+            rows.map(listed => s"${ListRange.grouped(listed.size)} bookmarks"),
+            children <-- rows.combineWith(marks.signal).map { (listed, _) =>
+              listed.map(bookmark =>
+                shelfRow(
+                  ShelfRow.of(bookmark, unread = isUnread(bookmark.target)),
+                  held.allowed[Permission.PersonalWrite].fold(emptyNode)(allowed => bookmarkControls(bookmark, allowed))
+                )
               )
-            })
+            },
+            rows.map(_.isEmpty),
+            pager = emptyNode,
+            run = () => request.run((None, None, None))
           )
         case LibraryPage.Shelf.Notes =>
           val request = Request.of(PersonalOperations, PersonalOperations.Notes, transport)
-          div(
-            status(request),
-            onMountCallback(_ => request.run((None, None, None, None))),
-            changed.events --> (_ => request.run((None, None, None, None))),
-            children <-- request.state.map(_.shown.toVector.flatten.map(note => noteRow(note, held)))
+          val rows = request.state.map(_.shown.toVector.flatten)
+          shelfList(
+            shelf,
+            request,
+            rows.map(listed => s"${ListRange.grouped(listed.size)} notes"),
+            children <-- rows.combineWith(marks.signal).map { (listed, _) =>
+              listed.map(note =>
+                shelfRow(
+                  ShelfRow.of(note, unread = isUnread(note.target)),
+                  held.allowed[Permission.PersonalWrite].fold(emptyNode)(allowed => noteControls(note, allowed))
+                )
+              )
+            },
+            rows.map(_.isEmpty),
+            pager = emptyNode,
+            run = () => request.run((None, None, None, None))
           )
         case LibraryPage.Shelf.Recent =>
           val request = Request.of(PersonalOperations, PersonalOperations.Reading, transport)
-          div(
-            status(request),
-            onMountCallback(_ => request.run((None, Some(ReadMark.Show.Opened), None))),
-            changed.events --> (_ => request.run((None, Some(ReadMark.Show.Opened), None))),
-            children <-- request.state.map(
-              _.shown.toVector.flatten.map(mark =>
-                div(
-                  Classes.of(Class.ShelfRow),
-                  button(
-                    Classes.of(Class.Btn),
-                    LibraryPage.written(mark.title),
-                    onClick --> (_ => back(MyLibrary.target(mark.kind, mark.id)))
-                  )
-                )
-              )
-            )
+          val rows = request.state.map(answer => ShelfRow.recent(answer.shown.toVector.flatten))
+          shelfList(
+            shelf,
+            request,
+            rows.map(listed => s"${ListRange.grouped(listed.size)} recently opened"),
+            children <-- rows.map(_.map(mark => shelfRow(ShelfRow.of(mark), emptyNode))),
+            rows.map(_.isEmpty),
+            pager = emptyNode,
+            run = () => request.run((None, Some(ReadMark.Show.Opened), None))
           )
-        case LibraryPage.Shelf.Unread => unread
+        case LibraryPage.Shelf.Unread =>
+          val request = Request.of(PersonalOperations, PersonalOperations.Unread, transport)
+          val cursor: Var[LibraryLists.Cursor[UnreadPage.Offset]] = Var(LibraryLists.Cursor.first)
+          val current: Var[Option[UnreadPage]] = Var(None)
+          val page = request.state.map(_.shown)
+          shelfList(
+            shelf,
+            request,
+            page.map(_.fold("Loading…")(MyLibrary.unreadLine)),
+            children <-- page.combineWith(marks.signal).map { (shown, _) =>
+              shown.toVector
+                .flatMap(_.rows)
+                .map(ShelfRow.of)
+                .filter(row => isUnread(row.target))
+                .map(row => shelfRow(row, emptyNode))
+            },
+            page.map(_.exists(_.rows.isEmpty)),
+            pager = div(
+              Classes.of(Class.BtnGroup, Class.LibraryPager),
+              role := "group",
+              aria.label := "Pages",
+              page --> current.set,
+              button(
+                typ := "button",
+                Classes.of(Class.Btn),
+                "‹ Previous",
+                disabled <-- cursor.signal.map(_.previous.isEmpty),
+                onClick --> { _ =>
+                  val before = cursor.now().back
+                  cursor.set(before)
+                  request.run((Some(kind), MyLibrary.pageLimit, before.offset))
+                }
+              ),
+              button(
+                typ := "button",
+                Classes.of(Class.Btn),
+                "Next ›",
+                disabled <-- page.map(_.flatMap(MyLibrary.next).isEmpty),
+                onClick --> { _ =>
+                  current
+                    .now()
+                    .flatMap(MyLibrary.next)
+                    .foreach { offset =>
+                      val after = cursor.now().forward(offset)
+                      cursor.set(after)
+                      request.run((Some(kind), MyLibrary.pageLimit, after.offset))
+                    }
+                }
+              )
+            ),
+            run = () => request.run((Some(kind), MyLibrary.pageLimit, cursor.now().offset))
+          )
     }
 
-  private def unread(using Allowed[Permission.PersonalRead]): HtmlElement =
-    val request = Request.of(PersonalOperations, PersonalOperations.Unread, transport)
-    val offset: Var[Option[UnreadPage.Offset]] = Var(None)
+  private def isUnread(target: Target): Boolean =
+    ShelfRow.readable(target.kind) &&
+      marks.now().exists(listed => !listed.exists(mark => MyLibrary.matches(mark, target) && MyLibrary.read(mark)))
+
+  private def shelfList[I, O](
+      shelf: LibraryPage.Shelf,
+      request: Request[I, O],
+      range: Signal[String],
+      rows: Modifier[HtmlElement],
+      empty: Signal[Boolean],
+      pager: Modifier[HtmlElement],
+      run: () => Unit
+  ): HtmlElement =
     div(
-      status(request),
-      offset.signal --> (shown => request.run((None, None, shown))),
-      changed.events --> (_ => request.run((None, None, offset.now()))),
-      children <-- request.state.map(
-        _.shown.toVector
-          .flatMap(_.rows)
-          .map(row =>
-            div(
-              Classes.of(Class.ShelfRow),
-              button(
-                Classes.of(Class.Btn),
-                LibraryPage.written(row.title),
-                onClick --> (_ => back(MyLibrary.target(row.kind, row.id)))
-              )
-            )
-          )
+      Classes.of(Class.ShelfList),
+      dataAttr("shelf") := shelf.key,
+      div(
+        Classes.of(Class.LibraryToolbar, Class.Toolbar),
+        span(Classes.of(Class.LibraryRange), role := "status", child.text <-- range),
+        pager
       ),
-      button(Classes.of(Class.Btn), "First page", onClick --> (_ => offset.set(None))),
-      child <-- request.state.map(
-        _.shown
-          .map(page =>
-            button(
-              Classes.of(Class.Btn),
-              "Next page",
-              disabled := MyLibrary.next(page).isEmpty,
-              onClick --> (_ => offset.set(MyLibrary.next(page)))
-            )
-          )
-          .getOrElse(div())
-      )
+      status(request),
+      ul(Classes.of(Class.ShelfRows), aria.label := shelf.label, rows),
+      child.maybe <-- empty.map(nothing =>
+        Option.when(nothing)(p(Classes.of(Class.LibraryEmpty, Class.Muted), MyLibrary.emptyShelf(shelf)))
+      ),
+      changed.events --> (_ => run()),
+      onMountCallback(_ => run())
+    )
+
+  private def shelfRow(row: ShelfRow, controls: Modifier[HtmlElement]): HtmlElement =
+    val key = MyLibrary.window(row.target)
+    val chosen = hash.current.map(state => key.isDefined && state.library.item == key)
+    li(
+      Classes.of(Class.ShelfRow),
+      Classes.when(chosen, Class.IsChosen),
+      div(
+        Classes.of(Class.ShelfMain),
+        span(Classes.of(Class.ShelfKind, Class.Muted), row.kind),
+        a(
+          Classes.of(Class.ShelfTitle),
+          href := key.fold("/explore")(shown => s"#item=${shown.wire}"),
+          Option.when(row.unread)(
+            span(Classes.of(Class.UnreadDot), title := "Not read yet", aria.label := "Not read yet")
+          ),
+          row.name,
+          onClick --> { event =>
+            if LibraryLists.plain(event) then
+              event.preventDefault()
+              back(row.target)
+          }
+        ),
+        Option.when(row.line.nonEmpty)(div(Classes.of(Class.ShelfLine), row.line)),
+        Option.when(row.when.nonEmpty)(div(Classes.of(Class.ShelfWhen, Class.Muted), row.when))
+      ),
+      div(Classes.of(Class.ShelfActs, Class.BtnGroup), controls)
     )
 
   def savedView(held: Entitlements): HtmlElement = held.allowed[Permission.PersonalWrite].fold(div()) { allowed =>
@@ -435,6 +572,19 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
       onSubmit.preventDefault --> (_ => edit.run((bookmark.id, Bookmark.Edit(label.now()))))
     )
 
+  private def noteControls(note: Note, allowed: Allowed[Permission.PersonalWrite]): HtmlElement =
+    given Allowed[Permission.PersonalWrite] = allowed
+    val remove = Request.of(PersonalOperations, PersonalOperations.RemoveNote, transport)
+    div(
+      mutation(remove),
+      editor(note.target, note.title, Some(note), allowed),
+      Confirmation(
+        action = "Delete",
+        question = "Delete this note? It cannot be brought back here.",
+        act = () => remove.run(note.id)
+      ).element
+    )
+
   private def noteRow(note: Note, held: Entitlements): HtmlElement = articleTag(
     Classes.of(Class.ShelfRow),
     button(Classes.of(Class.Btn), LibraryPage.written(note.title), onClick --> (_ => back(note.target))),
@@ -480,7 +630,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
       edit.state --> saved,
       button(
         Classes.of(Class.Btn),
-        if note.isDefined then "Edit note" else "Add a note",
+        if note.isDefined then "Change" else "Add note",
         onClick --> { _ =>
           text.set(drafts.now().get(key).orElse(note.map(_.text)))
           preview.set(MyLibrary.Preview.Write)
@@ -627,6 +777,24 @@ object MyLibrary:
 
   def next(page: UnreadPage): Option[UnreadPage.Offset] =
     Position.next(page)
+
+  def pageLimit: Option[ReadMark.Limit] =
+    ReadingPane.limit[ListRange.Position](Token.LibraryPage).map(ReadMark.Limit.lift.rewrapped(_))
+
+  def unreadLine(page: UnreadPage): String =
+    val first = ListRange.Position.lift.rewrapped(page.offset)
+    val total = ListRange.Position.lift.rewrapped(page.total)
+    if ListRange.Position.number(total) == 0 then "Nothing left to read"
+    else s"${ListRange(offset = first, shown = page.rows.size, total = total).line("sources")} not read yet"
+
+  def emptyShelf(shelf: LibraryPage.Shelf): String = shelf match
+    case LibraryPage.Shelf.Bookmarks =>
+      "No bookmarks yet. Bookmark a source, an article, a place or a view of the map with the ribbon button."
+    case LibraryPage.Shelf.Notes =>
+      "No notes yet. “Add note” on anything you read, or right-click the map to leave one at a place."
+    case LibraryPage.Shelf.Recent =>
+      "Nothing opened yet. What you open in the reading pane or in Explore is listed here."
+    case LibraryPage.Shelf.Unread | LibraryPage.Shelf.Everything => "Everything here is marked read."
 
   private type Position = Position.T
   private object Position extends Newtype[Int, Pure]:

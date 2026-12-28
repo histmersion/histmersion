@@ -4,16 +4,17 @@ package web.library
 import api.kernel.operation.Permission
 import api.kernel.style.Class
 import api.library.Citekey
+import api.personal.Target
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.DomValue
-import web.explore.{Explore, Filter}
+import web.explore.{Delay, Explore, Filter, QueryBar, SearchDraft}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.Entitlements
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Request}
 import web.kernel.route.HashState
 import web.kernel.route.Hashed
-import web.shell.LibrarySection
+import web.shell.{LibrarySection, Route}
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -21,19 +22,20 @@ import com.raquo.laminar.api.L.*
 final class LibraryPage(
     hash: HashState[UiState],
     open: WindowKey => Unit,
-    explore: () => Unit,
+    go: Route => Unit,
     transport: Fetcher,
     named: (WindowKey, WindowKey.Caption) => Unit
 ):
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
-  private val personal = MyLibrary(hash, open, explore, transport)
+  private val personal = MyLibrary(hash, open, () => go(Route.Explore), transport)
   private val changed: EventBus[Citekey] = new EventBus[Citekey]
   private val reading = ReadingPane(transport, personal, named, changed.events, changed.emit)
+  private val adding = AddSources(go)
 
   def window(key: WindowKey, held: Entitlements): HtmlElement = key match
-    case WindowKey.Upload => element(LibrarySection.Upload, held)
-    case WindowKey.Merge  => element(LibrarySection.Merge, held)
+    case WindowKey.Upload => configured(LibraryPage.Shown.Bare(LibrarySection.Upload), held)
+    case WindowKey.Merge  => configured(LibraryPage.Shown.Bare(LibrarySection.Merge), held)
     case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) =>
       reading.element(key, held)
     case WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About |
@@ -41,57 +43,107 @@ final class LibraryPage(
         WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
       div()
 
-  def element(section: LibrarySection, held: Entitlements): HtmlElement = div(
+  def element(section: LibrarySection, held: Entitlements): HtmlElement =
+    configured(LibraryPage.Shown.Paged(section), held)
+
+  private def configured(shown: LibraryPage.Shown, held: Entitlements): HtmlElement = div(
     Classes.of(Class.LibraryPage),
     child <-- config.state.map(_.shown).distinct.map {
       case None =>
         p(Classes.bound(config.state.map(Sidebar.statusClasses)), child.text <-- config.state.map(Explore.settingsLine))
       case Some(settings) =>
-        section match
-          case LibrarySection.Sources | LibrarySection.Articles => browse(section, held, settings)
-          case LibrarySection.Doi                               =>
-            held
-              .allowed[Permission.LibraryWrite]
-              .fold(Sidebar.refused)(allowed => DoiForm(allowed, transport, open).element)
-          case LibrarySection.Upload =>
-            held
-              .allowed[Permission.LibraryWrite]
-              .fold(Sidebar.refused)(allowed => UploadForm(allowed, transport).element)
-          case LibrarySection.Merge => MergeForm(held, transport, settings.jobPollMs).element
+        shown match
+          case LibraryPage.Shown.Bare(section) => form(section, held, settings)
+          case LibraryPage.Shown.Paged(section @ (LibrarySection.Sources | LibrarySection.Articles)) =>
+            browse(section, held, settings)
+          case LibraryPage.Shown.Paged(section @ (LibrarySection.Doi | LibrarySection.Upload | LibrarySection.Merge)) =>
+            adding.page(section, form(section, held, settings))
     },
     onMountCallback(_ => config.run(()))
   )
 
+  private def form(section: LibrarySection, held: Entitlements, settings: UiConfig): HtmlElement = section match
+    case LibrarySection.Doi =>
+      held.allowed[Permission.LibraryWrite].fold(Sidebar.refused)(allowed => DoiForm(allowed, transport, open).element)
+    case LibrarySection.Upload =>
+      held.allowed[Permission.LibraryWrite].fold(Sidebar.refused)(allowed => UploadForm(allowed, transport).element)
+    case LibrarySection.Merge                             => MergeForm(held, transport, settings.jobPollMs).element
+    case LibrarySection.Sources | LibrarySection.Articles => div()
+
   private def browse(section: LibrarySection, held: Entitlements, settings: UiConfig): HtmlElement =
     val lists = LibraryLists(hash, transport, settings, personal, held, changed.events.map(_ => ()))
+    val tally = LibraryLists.Tally()
+    val everything = tally.everything
+    val filter = hash.current.map(_.filter).distinct
+    val refine: (Filter => Filter) => Unit = change => hash.update(_.filtered(change))
+    val draft = SearchDraft(filter, refine, Delay.configured(settings.debounce.searchMs))
+    val sideOpen: Var[Boolean] = Var(false)
     div(
       Classes.of(Class.LibraryGrid),
       Classes.when(hash.current.map(_.library.item.isDefined), Class.HasItem),
-      navTag(
-        Classes.of(Class.MyLibrary),
-        personal.binders(held),
-        aria.label := "My library",
-        h2("My library"),
-        LibraryPage.Shelf.values.toVector.map(shelf =>
-          button(
-            Classes.of(Class.Btn, Class.BtnBlock, Class.BtnToggle),
-            Classes.when(hash.current.map(_.library.shelf == shelf), Class.IsCurrent),
-            shelf.label,
-            onClick --> (_ => hash.update(_.catalogued(_.shelved(shelf))))
-          )
+      div(
+        Classes.of(Class.LibrarySide),
+        Classes.when(sideOpen.signal, Class.IsOpen),
+        draft.binders,
+        lists.counts(tally),
+        navTag(
+          Classes.of(Class.MyLibrary),
+          personal.binders(held),
+          aria.label := "My library",
+          h2(Classes.of(Class.MyLibraryTitle), "My library"),
+          LibraryPage.Shelf.values.toVector.map { shelf =>
+            val on = hash.current.map(_.library.shelf == shelf)
+            a(
+              Classes.of(Class.ShelfLink),
+              Classes.when(on, Class.IsCurrent),
+              dataAttr("shelf") := shelf.key,
+              aria.current <-- on.map(if _ then "page" else "false"),
+              href := AddSources.path(section),
+              onClick --> { event =>
+                event.preventDefault()
+                hash.update(_.catalogued(_.shelved(shelf)))
+              },
+              span(Classes.of(Class.ShelfLabel), shelf.label),
+              child.maybe <-- personal.count(shelf, everything).map(_.map(n => span(Classes.of(Class.ShelfCount), n)))
+            )
+          }
         ),
-        personal.savedView(held)
+        div(
+          Classes.of(Class.LibraryFilters),
+          h2(Classes.of(Class.LibraryFiltersTitle), "Filters"),
+          QueryBar(held, transport, settings, draft).element
+        ),
+        personal.savedView(held),
+        a(
+          Classes.of(Class.Btn, Class.BtnBlock, Class.ShowOnMap),
+          href := "/explore",
+          "Show these on the map",
+          onClick --> { event =>
+            event.preventDefault()
+            go(Route.Explore)
+          }
+        )
       ),
       div(
         Classes.of(Class.LibraryList),
-        select(
-          Classes.of(Class.Field),
-          aria.label := "Sort the sources",
-          option(value := "", "Default order"),
-          Filter.Order.values.toVector.map(order => option(value := order.word, order.label)),
-          controlled(
-            value <-- hash.current.map(_.library.order.fold("")(_.word)),
-            onChange.mapToValue --> (word => hash.update(_.catalogued(_.sorted(Filter.Order.worded(word)))))
+        div(
+          Classes.of(Class.LibraryHead),
+          navTag(
+            Classes.of(Class.LibraryTabs),
+            aria.label := "What to list",
+            tab(shown = LibrarySection.Sources, on = section, total = tally.sources.signal),
+            tab(shown = LibrarySection.Articles, on = section, total = tally.articles.signal)
+          ),
+          div(
+            Classes.of(Class.LibraryHeadEnd),
+            button(
+              typ := "button",
+              Classes.of(Class.Btn, Class.LibraryFiltersToggle),
+              aria.expanded <-- sideOpen.signal,
+              "Filters",
+              onClick --> (_ => sideOpen.update(!_))
+            ),
+            adding.menu
           )
         ),
         child <-- hash.current.map(_.library.shelf).distinct.map {
@@ -99,31 +151,84 @@ final class LibraryPage(
             section match
               case LibrarySection.Articles =>
                 held.allowed[Permission.ResearchRead].fold(Sidebar.refused)(lists.articles)
-              case LibrarySection.Sources => held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(lists.sources)
+              case LibrarySection.Sources =>
+                held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(lists.sources(_, sort))
               case LibrarySection.Upload | LibrarySection.Doi | LibrarySection.Merge => div()
-          case LibraryPage.Shelf.Bookmarks => personal.shelves(held, LibraryPage.Shelf.Bookmarks)
-          case LibraryPage.Shelf.Notes     => personal.shelves(held, LibraryPage.Shelf.Notes)
-          case LibraryPage.Shelf.Unread    => personal.shelves(held, LibraryPage.Shelf.Unread)
-          case LibraryPage.Shelf.Recent    => personal.shelves(held, LibraryPage.Shelf.Recent)
+          case LibraryPage.Shelf.Bookmarks => personal.shelves(held, LibraryPage.Shelf.Bookmarks, kind(section))
+          case LibraryPage.Shelf.Notes     => personal.shelves(held, LibraryPage.Shelf.Notes, kind(section))
+          case LibraryPage.Shelf.Unread    => personal.shelves(held, LibraryPage.Shelf.Unread, kind(section))
+          case LibraryPage.Shelf.Recent    => personal.shelves(held, LibraryPage.Shelf.Recent, kind(section))
         }
       ),
       asideTag(
         Classes.of(Class.ReadingPane),
         aria.label := "Reading pane",
-        button(
-          typ := "button",
-          Classes.of(Class.Btn, Class.ReadingBack),
-          "← Back to list",
-          onClick --> (_ => hash.update(_.catalogued(_.choosing(None))))
-        ),
         child <-- hash.current
           .map(_.library.item)
           .distinct
-          .map(_.fold(p(Classes.of(Class.Muted), "Choose an item to read."))(reading.element(_, held)))
+          .map(
+            _.fold(
+              div(
+                Classes.of(Class.ReadingEmpty, Class.Muted),
+                p(
+                  if section == LibrarySection.Articles then "Choose an article to read it here."
+                  else "Choose a source to read it here."
+                ),
+                p("↑ and ↓ move through the list; Enter opens the whole page.")
+              )
+            )(key => reading.pane(key, held, lists.row(key)))
+          )
+      )
+    )
+
+  private def tab(
+      shown: LibrarySection,
+      on: LibrarySection,
+      total: Signal[Option[ListRange.Position]]
+  ): HtmlElement =
+    a(
+      Classes.of(Class.LibraryTab),
+      Classes.when(Val(shown == on), Class.IsCurrent),
+      aria.current := (if shown == on then "page" else "false"),
+      href := AddSources.path(shown),
+      onClick --> { event =>
+        if LibraryLists.plain(event) then
+          event.preventDefault()
+          hash.update(_.catalogued(_.choosing(None)))
+          go(Route.Library(shown))
+      },
+      AddSources.label(shown),
+      span(
+        Classes.of(Class.LibraryTabCount),
+        child.text <-- total.map(_.fold("")(n => s" · ${ListRange.groupedCount(n)}"))
+      )
+    )
+
+  private def kind(section: LibrarySection): Target.Kind = section match
+    case LibrarySection.Articles => Target.Kind.Article
+    case LibrarySection.Sources | LibrarySection.Upload | LibrarySection.Doi | LibrarySection.Merge =>
+      Target.Kind.Source
+
+  private def sort: HtmlElement =
+    label(
+      Classes.of(Class.LibrarySort),
+      span(Classes.of(Class.Muted), "Sort "),
+      select(
+        Classes.of(Class.Field),
+        idAttr := "library-sort",
+        LibrarySort.values.toVector.map(sort => option(value := sort.word, sort.label)),
+        controlled(
+          value <-- hash.current.map(state => LibrarySort.of(state.library.order).word),
+          onChange.mapToValue --> (word => hash.update(_.catalogued(_.sorted(LibrarySort.chosen(word)))))
+        )
       )
     )
 
 object LibraryPage:
+  enum Shown derives CanEqual:
+    case Bare(section: LibrarySection)
+    case Paged(section: LibrarySection)
+
   enum Shelf derives CanEqual:
     case Everything, Bookmarks, Notes, Unread, Recent
 

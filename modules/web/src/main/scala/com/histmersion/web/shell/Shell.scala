@@ -67,7 +67,7 @@ final class Shell(
   private val explore: Explore = Explore(hash, desk.open, transport, exploreMap, chrome, router.go)
 
   private val library: LibraryPage =
-    LibraryPage(hash, desk.open, () => router.go(Route.Explore), transport, desk.retitle)
+    LibraryPage(hash, desk.open, route => router.go(route), transport, desk.retitle)
 
   private val settings: Preferences = Preferences(transport, desk.open, router.go)
 

@@ -123,8 +123,8 @@ final class LibraryUiSuite extends FunSuite:
       assert(container.textContent.contains("The book"))
       assert(container.textContent.contains("The summary"))
       assert(!container.textContent.contains("Edit source"))
-      assert(!container.textContent.contains("Add a note"))
-      assertEquals(container.querySelector("a").getAttribute("href"), "/source/smith2001")
+      assert(!container.textContent.contains("Add note"))
+      assertEquals(container.querySelector("a[target=_blank]").getAttribute("href"), "/source/smith2001")
     }
     val requests = calls.result()
     assert(requests.forall(_.method == Command.Method.Get))
@@ -251,9 +251,9 @@ final class LibraryUiSuite extends FunSuite:
       assert(bookmarked.now().isDefined)
       button(container, "Remove bookmark").click()
       assertEquals(bookmarked.now(), None)
-      button(container, "Mark read").click()
+      button(container, "Mark as read").click()
       assertEquals(read.now(), ReadMark.Read(literal = true))
-      button(container, "Mark unread").click()
+      button(container, "Mark as unread").click()
       assertEquals(read.now(), ReadMark.Read(literal = false))
     }
     assert(calls.result().exists(_.method == Command.Method.Delete))
@@ -266,7 +266,7 @@ final class LibraryUiSuite extends FunSuite:
     val mine = personal(transport)
     def item: HtmlElement = mine.item(MyLibrary.source(key), Target.Title("The book"), held)
     mounted(item) { container =>
-      button(container, "Add a note").click()
+      button(container, "Add note").click()
       container.querySelector("textarea") match
         case input: HTMLTextAreaElement =>
           input.value = "A retained draft"; val _ = input.dispatchEvent(new Event("input"))
@@ -275,7 +275,7 @@ final class LibraryUiSuite extends FunSuite:
       assert(container.textContent.contains("server"))
     }
     mounted(item) { container =>
-      button(container, "Add a note").click()
+      button(container, "Add note").click()
       container.querySelector("textarea") match
         case input: HTMLTextAreaElement => assertEquals(input.value, "A retained draft")
         case _                          => fail("No retained draft")
@@ -300,14 +300,14 @@ final class LibraryUiSuite extends FunSuite:
     val held = Entitlements.of(Vector(Permission.Name("personal.read"), Permission.Name("personal.write")))
     val mine = personal(transport)
     mounted(mine.item(MyLibrary.source(key), Target.Title("The book"), held)) { container =>
-      button(container, "Add a note").click()
+      button(container, "Add note").click()
       container.querySelector("textarea") match
         case input: HTMLTextAreaElement => input.value = "**New note**"; val _ = input.dispatchEvent(new Event("input"))
         case _                          => fail("No note input")
       button(container, "Preview").click()
       assertEquals(container.querySelector("strong").textContent, "New note")
       val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
-      button(container, "Add a note").click()
+      button(container, "Add note").click()
       container.querySelector("textarea") match
         case input: HTMLTextAreaElement => assertEquals(input.value, "")
         case _                          => fail("No new note input")
@@ -354,21 +354,21 @@ final class LibraryUiSuite extends FunSuite:
     val mine = personal(transport)
     def item: HtmlElement = mine.item(MyLibrary.source(key), Target.Title("The book"), held)
     mounted(item) { container =>
-      button(container, "Add a note").click()
+      button(container, "Add note").click()
       container.querySelector("textarea") match
         case input: HTMLTextAreaElement =>
           input.value = "**Unsaved draft**"; val _ = input.dispatchEvent(new Event("input"))
         case _ => fail("No draft input")
     }
     mounted(item) { container =>
-      button(container, "Add a note").click()
+      button(container, "Add note").click()
       container.querySelector("textarea") match
         case input: HTMLTextAreaElement => assertEquals(input.value, "**Unsaved draft**")
         case _                          => fail("No restored draft")
       button(container, "Discard draft").click()
     }
     mounted(item) { container =>
-      button(container, "Add a note").click()
+      button(container, "Add note").click()
       container.querySelector("textarea") match
         case input: HTMLTextAreaElement => assertEquals(input.value, "")
         case _                          => fail("No cleared draft")
