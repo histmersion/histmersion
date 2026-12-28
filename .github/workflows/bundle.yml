@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: VirtusLab/sloth
-          ref: ed68a4abad1f5c098a7ff48a30c273b8791e5a69
+          ref: c721b401ae77071f8af48b3142e420fc15c5a3c1
           path: target/sloth-tool
           persist-credentials: false
       - name: the pinned Sloth assembly
@@ -82,7 +82,7 @@ jobs:
           echo "RELEASE=$name" >> "$GITHUB_ENV"
           python3 scripts/bundle/dependencies.py --server-command target/native/histmersion-server.command \
             --cli-command target/native/histmersion.command --resolver-export target/release/resolver-classpath.txt \
-            --web-export target/release/web-classpath.txt --sloth-version ed68a4abad1f5c098a7ff48a30c273b8791e5a69 \
+            --web-export target/release/web-classpath.txt --sloth-version c721b401ae77071f8af48b3142e420fc15c5a3c1 \
             --out target/release/licences.json
           python3 scripts/bundle/assemble.py collect target/release/inputs --kit target/kit \
             --maven target/bundle/plugin-repository/maven --cli-command target/native/histmersion.command \
