@@ -67,7 +67,7 @@ psql -d "$DB" -At -c "SELECT string_agg(version, ' ' ORDER BY installed_rank) FR
 df -g "$HOME" | awk 'NR==2 {print $4 " GiB free"}'          # still above 10
 ```
 
-About 10 minutes at today's volume. `scripts/dev/m12/rehearse.sh` does 2.1–2.3 with the same guards (fresh name,
+About 10 minutes at today's volume (5 min 6 s on 2026-12-28, an 8.8 GB dump). `scripts/dev/m12/rehearse.sh` does 2.1–2.3 with the same guards (fresh name,
 55473 only, 10 GiB check before and after), then checks the history after the start against the candidate's
 `--migrations` list and runs the `continuation`, `stores` and `budgets` adapters (T4, built).
 `scripts/dev/m12/candidate.sh restore --name "$DB" --backup "$DUMP" --pg-bin "$PG"` does 2.1–2.4 with the 40 GiB
@@ -510,6 +510,12 @@ group. A push to `next` runs `remote-cache`. A `workflow_dispatch` of `bundle` p
 Record each command, exit status and duration; the migrations applied and their time at live volume; spans
 corrected; uninstall and scratch removal; §3.6 after. A second rehearsal only if the first changed the candidate or
 this runbook.
+
+The first run, on 2026-12-28, is [rehearsal-2026-12-28.md](rehearsal-2026-12-28.md): the restore, both data checks,
+the correction, the first start (V117–V120) and the checks on a jvm candidate, without the installer steps, which
+wait for T1's first release. What it changed here: the data check before the start admits what the candidate's own
+migrations fix and a third one after the start must be clean (T4); T9's snapshot takes `--token-file`; the owner's
+plugins need their grant digests in `plugin-host.approved-grants` before `plugin rebuild --check` passes (its F3).
 
 ## 9. Tooling still to build
 
