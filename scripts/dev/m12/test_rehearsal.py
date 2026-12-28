@@ -283,6 +283,8 @@ class FixtureDatabase(unittest.TestCase):
         state = json.loads((scratch / 'candidate.json').read_text())
         self.assertTrue(state['corrected'])
         self.assertTrue(state['checked-started'])
+        self.assertEqual(self.sql('postgres', "SELECT count(*) FROM pg_roles WHERE rolname = '" +
+                                  runner.reader_role(self.database) + "'"), '0')
         self.assertIn('data-check-after-start', json.loads((scratch / 'steps.json').read_text()))
         self.assertNotIn(state['port'], runner.LIVE_PORTS)
         self.assertEqual(self.sql(self.database, 'SELECT period::text FROM spans ORDER BY id'),
