@@ -6,6 +6,7 @@ package cli {
 
   import cli.PluginInstall.{Answer, Command, Coordinates, Described, Entry, Failure, Origin}
   import util.console.Console
+  import util.process.{Service, Streamed}
   import util.storage.{Content, Files, Key, Location, Root}
 
   import munit.FunSuite
@@ -304,6 +305,20 @@ package cli {
       assert(PluginInstall.Live.limits(minutes = 0L, output = 1024, grace = 2000L).isLeft)
       assert(PluginInstall.Live.limits(minutes = 60L, output = 0, grace = 2000L).isLeft)
       assert(PluginInstall.Live.limits(minutes = 60L, output = 1024, grace = -1L).isLeft)
-      assertEquals(PluginInstall.Live.changes(" ").size, 0)
-      assertEquals(PluginInstall.Live.changes("/data").size, 1)
+      val kept = PluginInstall.Live.kitVariables.size
+      assertEquals(PluginInstall.Live.changes(" ").size, kept)
+      assertEquals(PluginInstall.Live.changes("/data").size, kept + 1)
+
+    test(
+      "the relink keeps the variables that name its service, settings and JDK, so a scratch install never restarts another"
+    ):
+      val kept = PluginInstall.Live.changes("/data").collect { case Streamed.Change.Keep(name) => name }
+      Vector(
+        Service.Name("HISTMERSION_SERVICE"),
+        Service.Name("HISTMERSION_SERVICE_LABEL"),
+        Service.Name("HISTMERSION_CONFIG"),
+        Service.Name("HISTMERSION_JAVA_HOME"),
+        Service.Name("JAVA_HOME")
+      ).foreach(name => assert(kept.contains(name)))
+      assertEquals(kept.distinct.size, kept.size)
 }
