@@ -25,6 +25,42 @@ class Guards(unittest.TestCase):
                 runner.database_name(value)
         self.assertEqual(runner.database_name('m12_fixture_test'), 'm12_fixture_test')
 
+    def test_tables_a_migration_writes(self):
+        sql = ('CREATE TABLE IF NOT EXISTS public.source_places (id int);\n'
+               'update approvals SET proposal = proposal;\nALTER TABLE ONLY "agent_managers" ADD CHECK (true);\n'
+               'INSERT INTO source_place_labels SELECT 1;\nCREATE INDEX findings_x ON findings (id);')
+        self.assertEqual(runner.written_tables(sql),
+                         {'source_places', 'approvals', 'agent_managers', 'source_place_labels'})
+        self.assertEqual(runner.written_tables('SELECT 1 FROM sources'), frozenset())
+
+    def test_the_repository_migrations_after_v116_are_pending(self):
+        pending = runner.pending_tables()
+        self.assertIn('approvals', pending)
+        self.assertIn('source_places', pending)
+        self.assertNotIn('flyway_schema_history', pending)
+
+    def test_judged_admits_what_a_pending_migration_fixes_only_before_the_start(self):
+        def report(problems, status, stage, pending=frozenset({'approvals', 'source_places'})):
+            (runner.ROOT / 'target').mkdir(exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=runner.ROOT / 'target') as temporary:
+                path = Path(temporary) / 'report.json'
+                path.write_text(json.dumps({'problems': problems}))
+                return runner.judged(path, status, stage, pending)
+        span = {'kind': 'CorrectableSpan', 'table': 'places'}
+        refused = {'kind': 'Refused', 'table': 'approvals'}
+        missing = {'kind': 'Missing', 'table': 'source_places'}
+        stray = {'kind': 'Refused', 'table': 'sources'}
+        report([span, refused, missing], 2, 'before')
+        report([refused, missing], 2, 'after')
+        report([], 0, 'after')
+        report([], 0, 'started')
+        for problems, status, stage in (([stray], 2, 'before'), ([span], 2, 'after'), ([stray], 2, 'after'),
+                                        ([refused], 2, 'started'), ([], 3, 'after'), ([refused], 0, 'after')):
+            with self.subTest(problems=problems, stage=stage), self.assertRaises(ValueError):
+                report(problems, status, stage)
+        with self.assertRaises(ValueError):
+            report([refused], 2, 'before', frozenset())
+
     def test_paths_and_symlinks(self):
         (runner.ROOT / 'target').mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=runner.ROOT / 'target') as temporary:
@@ -133,7 +169,7 @@ class FixtureDatabase(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         steps = json.loads((self.root / 'run/steps.json').read_text())
         self.assertEqual(steps, ['restore:' + self.database, 'data-check', 'correct-spans',
-                                'data-check-after-correction', 'next-start',
+                                'data-check-after-correction', 'next-start', 'data-check-after-start',
                                 *runner.VERIFICATION, 'passed'])
         before = json.loads((self.root / 'run/data-check.json').read_text())
         self.assertEqual([problem['key'] for problem in before['problems']], ['1', '2', '3'])
@@ -246,6 +282,8 @@ class FixtureDatabase(unittest.TestCase):
         self.assertEqual(started.returncode, 0, started.stderr)
         state = json.loads((scratch / 'candidate.json').read_text())
         self.assertTrue(state['corrected'])
+        self.assertTrue(state['checked-started'])
+        self.assertIn('data-check-after-start', json.loads((scratch / 'steps.json').read_text()))
         self.assertNotIn(state['port'], runner.LIVE_PORTS)
         self.assertEqual(self.sql(self.database, 'SELECT period::text FROM spans ORDER BY id'),
                          '[1,5)\n[-30,0)\n[-10000000,-200)')

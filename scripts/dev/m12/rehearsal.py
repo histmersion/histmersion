@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[3]
 HISTORY = ('109', '110', '111', '112', '113', '115', '116')
 VERIFICATION = ('continuation', 'stores', 'budgets')
 BEFORE_CORRECTION = {'CorrectableSpan'}
+AWAITING_MIGRATION = {'Missing', 'Refused'}
 CANDIDATE_PORT = 18800
 LIVE_PORTS = {8000, 5433, 8100, 18000, 15433, 18100}
 RESTORE_RESERVE = 40 * 1024 ** 3
@@ -70,16 +71,40 @@ def reader_role(database):
     return 'm12_reader_' + hashlib.sha256(database.encode()).hexdigest()[:12]
 
 
-def judged(report_path, status, stage):
+def written_tables(sql_text):
+    names = re.findall(r'\b(?:CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?|ALTER\s+TABLE(?:\s+IF\s+EXISTS)?(?:\s+ONLY)?|'
+                       r'UPDATE(?:\s+ONLY)?|INSERT\s+INTO|DELETE\s+FROM)\s+(?:public\.)?"?([a-z_][a-z0-9_]*)"?',
+                       sql_text, flags=re.IGNORECASE)
+    return frozenset(name.lower() for name in names)
+
+
+def pending_tables(root=ROOT):
+    tables = set()
+    for path in sorted(root.glob('modules/**/src/main/resources/db/migration/V*__*.sql')):
+        found = re.fullmatch(r'V(\d+)__[A-Za-z0-9_]+\.sql', path.name)
+        if found and int(found.group(1)) > int(HISTORY[-1]):
+            tables |= written_tables(path.read_text())
+    return frozenset(tables)
+
+
+def judged(report_path, status, stage, pending=frozenset()):
     report = json.loads(report_path.read_text())
-    kinds = {problem['kind'] for problem in report.get('problems', [])}
+    problems = report.get('problems', [])
+    awaiting = {problem['kind'] for problem in problems
+                if problem['kind'] in AWAITING_MIGRATION and problem.get('table') in pending}
+    kinds = {problem['kind'] for problem in problems
+             if not (problem['kind'] in AWAITING_MIGRATION and problem.get('table') in pending)}
     if stage == 'before':
         if status not in (0, 2) or not kinds <= BEFORE_CORRECTION:
             raise ValueError('data check before the correction found more than correctable spans: ' +
                              ', '.join(sorted(kinds - BEFORE_CORRECTION)) + '; exit ' + str(status))
-    elif status != 0 or kinds:
-        raise ValueError('data check after the correction is not clean: ' + ', '.join(sorted(kinds)) +
-                         '; exit ' + str(status))
+    elif stage == 'after':
+        if status not in (0, 2) or kinds or (status == 2 and not awaiting) or (status == 0 and problems):
+            raise ValueError('data check after the correction is not clean: ' + ', '.join(sorted(kinds)) +
+                             '; exit ' + str(status))
+    elif status != 0 or problems:
+        raise ValueError('data check after the first start is not clean: ' +
+                         ', '.join(sorted({problem['kind'] for problem in problems})) + '; exit ' + str(status))
     return report
 
 
@@ -254,7 +279,7 @@ class Rehearsal:
                                     timeout=self.args.timeout).returncode
         if not report.is_file():
             raise ValueError(name + ' wrote no report; exit ' + str(status) + ', see its log')
-        judged(report, status, stage)
+        judged(report, status, stage, pending_tables())
         self.record(name)
 
     def drop_roles(self):
@@ -361,6 +386,7 @@ class Rehearsal:
             if '117' in self.args.migrations and indexes != '2':
                 raise ValueError('V117 indexes are missing')
             if self.args.mode == 'rehearse':
+                self.data_check(self.args.next_server, self.args.database, 'started', 'data-check-after-start')
                 for check in VERIFICATION:
                     self.check(check)
             else:
@@ -575,6 +601,10 @@ class Candidate(Rehearsal):
         pid = self.launch(port)
         state.update({'pid': pid, 'server': str(self.args.server), 'port': port, 'profile': self.args.profile})
         self.save(state)
+        if not state.get('checked-started'):
+            self.data_check(self.args.server, self.args.database, 'started', 'data-check-after-start')
+            state['checked-started'] = True
+            self.save(state)
         mcp = importlib.util.spec_from_file_location('mcp_json', ROOT / 'scripts/dev/mcp_json.py')
         module = importlib.util.module_from_spec(mcp)
         mcp.loader.exec_module(module)
