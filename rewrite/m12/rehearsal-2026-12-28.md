@@ -93,6 +93,7 @@ agents off nothing reconciles them; with agents on, `Engine.reconcile` pauses th
 | F11 | `lint` with every rule took 36 s on the copy (43 624 findings over 24 of 35 rules) | recorded; not interactive |
 | F12 | The page's header reads at load: `/api/agents/autopilot` 846–914 ms, `/api/agents/scheduler?limit=0` 669 ms, `/api/agents/runs?status=queued&status=running&limit=1` 587 ms, `/api/agents/approvals?state=open&limit=20` 587 ms, `/api/agents/approvals/digest` 284 ms | open. Not hover or typing, but every page load waits on them |
 | F13 | `candidate.sh start` left its read-only role behind after a refused data check, and the next start refused | fixed in `73ba265973` |
+| F14 | `candidate.sh` cannot start a jvm candidate by itself: its isolated environment hides every JDK (scratch `HOME`, no `HISTMERSION_JAVA_HOME`), so the run used a scratch wrapper that sets the JDK and the dummy plugin keys and execs `bin/histmersion-server`. `stop` then matched the process by the wrapper's path, which the JVM's command line does not show, reported success and left the server running (stopped by hand, `kill -TERM -<pid>`) | open. Recommendation: `candidate.sh start --java-home <jdk>` (as `macos-rehearsal.py stage` has) and `--env-file` for the scratch plugin keys; `stop` keys the process by the pid and process group it started, not by its command line |
 
 ## 5. Budgets at restored density (JVM candidate)
 
@@ -121,8 +122,8 @@ about 1.1 GB resident; free memory stayed at 88–89 %. One sbt server at `-mem 
 
 ## 7. Kept for the side-by-side session (S2b)
 
-The candidate and the copy are left for the owner's session. To start the candidate again after a stop, from
-`$CHECKOUT/.claude/worktrees/m12-rehearsal`:
+The copy and the staged candidate are kept for the owner's session; the server is stopped. To start it (5 s, the
+copy is already migrated), from `$CHECKOUT/.claude/worktrees/m12-rehearsal`:
 
 ```bash
 bash scripts/dev/m12/candidate.sh start --name s2_20261228_test --profile session \
@@ -132,5 +133,6 @@ bash scripts/dev/m12/candidate.sh start --name s2_20261228_test --profile sessio
 
 Open `http://localhost:18800` beside the live `http://127.0.0.1:8000` and paste the candidate's key
 (`target/m12/s2_20261228_test/candidate/owner.key`) into the page's "API key" box once. The copy holds the data of
-2026-12-28 02:57 UTC; agents are off on purpose. Afterwards: `candidate.sh stop --name s2_20261228_test`, then
-`candidate.sh drop --name s2_20261228_test --pg-bin …` (runbook §2.5).
+2026-12-28 02:57 UTC; agents are off on purpose. Afterwards stop it with `kill -TERM -<pid>` (the pid
+`candidate.json` names; F14) and then `candidate.sh stop --name s2_20261228_test` to clear the record, and drop the
+copy with `candidate.sh drop --name s2_20261228_test --pg-bin …` (runbook §2.5).
