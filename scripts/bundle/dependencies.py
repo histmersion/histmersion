@@ -93,8 +93,8 @@ def inventory(classpaths, licences, cache):
 
 
 def sloth_row(sloth):
-    return {"jar": "sloth.jar", "name": "org.virtuslab:sloth", "version": sloth, "license": UNSTATED,
-            "classification": "check", "parts": ["sloth"]}
+    return {"jar": "sloth.jar", "name": "org.virtuslab:sloth", "version": sloth, "license": "Apache-2.0",
+            "classification": "compatible", "parts": ["sloth"]}
 
 
 def web_jar(kit):
