@@ -992,3 +992,42 @@ candidate's (Playwright route), so no server was rebuilt or restarted. Screensho
 Interactions checked on the copy: a kind chip and a digest button narrow the decisions list; a state button reloads
 with its count; the state filter narrows every group as typed; "What the providers said" opens the attempts. Every
 write (accept, reject, bulk, hand over) was left unclicked on live; on the copy only reads were exercised.
+
+## 18. Web port: foundation and Explore (branch `web-foundation`, 2026-12-29)
+
+The owner's decision of 2026-12-28 (port master's page area by area; done means a side-by-side with the live app).
+Chunk 1 ports, from master: the themes and every colour token of `style.css` (light, dark, the system's), the
+controls (`.btn` and variants, `.field`, `.toolbar`), the icon set (`Icon`), the status badge (`StatusBadge`), the
+period ramp (`Fmt.color` → `PeriodRamp`), the timeline's curve and colouring (`TimelineView`, `TimelineCurve` →
+`Timeline`, `Curve`), the filters panel (`FilterBar`, `FilterChips`, `ChipInput` → `FiltersPanel`, `ChipField`,
+`Filter.Active`), the period presets moved to the timeline (`Zoom to period`), and the top bar (`TopBar`).
+
+Behaviours ported: theme cycle system → light → dark with master's icons, kept on the server; the dark palette
+when the system asks for it and nothing is chosen; the period ramp on both timeline strips; the overview's dimmed
+outside, handles dragged and the selection panned, a click outside centring the span; round-year marks; the hover's
+ramp-coloured dot and its bucket's count; Show all time, Fold/Show timeline; filters Words (shared with the top
+search), Place (gazetteer, Backspace removes the last), Period (typed years, BCE/CE, no year 0, refused out of
+order), Topic, More filters (Authors, Status with its mark, Tags, Published between) opening by itself when one is
+set; the active filters as chips (Period, Words, Title, Published, every chip) each removable, Clear all; folding to
+a rail that counts them; the panel beside Library's Sources and Articles, with top and foot slots for Library.
+
+Side-by-side (live master at :8000, read-only, non-GET aborted; next = the `s2_20261228_test` candidate at :18800
+with this branch's page and stylesheet swapped in by the browser, its base map read from the live app by GET),
+screenshots in `.claude/notes/web-port/explore/chunk1/` (`master*.png` / `next*.png`):
+
+| screen / interaction | 1440×900 | 390×844 | result |
+|---|---|---|---|
+| Explore at start (top bar, filters panel, timeline) | yes | yes | pass: layout, palette, controls, timeline colouring match; map and results differ (chunk 2) |
+| dark theme (system dark, nothing chosen) | yes | — | pass |
+| More filters opened | yes | — | pass, except Published between: two year fields, not master's slider (its bounds were constants in master's code; a config key comes with chunk 2) |
+| timeline hover | yes | — | pass: dot and count shown within the move (305 ms includes Playwright's 300 ms wait) |
+
+Not yet (chunk 2, in progress): the map (base map choice and switching, master's glyph markers, clusters, hover
+cards, legend, layers panel "Layers · n of 6"), the results panel (On the map / Everywhere, sort, title filter,
+tabs with counts), the timeline's speed select and actions menu, saved views, `/api/config`'s `mapLanguage`,
+`baseMapSource`, `agentsEnabled`, `plugins` (G10), the Library filters drawer on a phone.
+
+Verification: `web/testOnly *` 60 suites, 389 tests, 0 failed (new: `CurveLawSuite` 8, `FiltersPanelSuite` 8,
+`PeriodRampSuite` 5); `web-kernel/testOnly *` 12 suites, 0 failed; browser suite 57 tests, 46 passed, 11 skipped
+(servers not given), 0 failed; format check and `ImportConventions --check` passed. `architecture/testOnly *` runs
+out of the 4 GB heap on this machine; the pre-push queue runs it at 6 GB.
