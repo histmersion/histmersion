@@ -23,6 +23,12 @@ native/signing/provenance, smoke and docs/reference tools. The [plan's slice tab
 assigns the exact needed outputs to each slice. M11 has no plan at this audit base. None of those pending outputs
 is replaced by a process double.
 
+**2026-12-28, first run on a restored live copy:** [rehearsal-2026-12-28.md](rehearsal-2026-12-28.md) (backup
+SHA-256 `5817c5dd…`, candidate `173b4a88e4`, jvm). Restore, data check, correction (50 spans), first start (V117–V120
+in 7.9 s), clean data check after it, in-flight census unchanged, the owner's plugins rebuilt and registered. S1 and
+S2 stay **notYet**: the installer steps wait for T1's first release, the resume of runs for the `checks` profile's
+scripted provider, and F3, F5–F8 of that record are open.
+
 ## 2. Tooling evidence
 
 `scripts/dev/m12/rehearse.sh` and `rollback-rehearse.sh` share the isolated Python runner. The fixture tests create
