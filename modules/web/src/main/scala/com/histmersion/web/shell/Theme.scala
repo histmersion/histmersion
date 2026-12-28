@@ -2,28 +2,30 @@ package com.histmersion
 package web.shell
 
 import api.settings.{Change, Field, Page, Write}
+import kernel.Newtype
 import kernel.boundary.dom.DomValue
+import kernel.boundary.dom.DomValue.writeAttribute
+import web.widgets.Icon
 
-import org.scalajs.dom.{document, CSSMediaRule, CSSStyleSheet}
+import io.github.iltotore.iron.constraint.any.Pure
+import org.scalajs.dom.document
 
 import java.util.Locale
 
-import scala.scalajs.js.JavaScriptException
-
-enum Theme(val label: String, val stored: Option[Change.Value], val media: String) derives CanEqual:
-  case System extends Theme(label = "Theme: follows the system", stored = None, media = Theme.darkQuery)
-  case Light extends Theme(label = "Theme: light", stored = Some(Change.Value("light")), media = "not all")
-  case Dark extends Theme(label = "Theme: dark", stored = Some(Change.Value("dark")), media = "all")
+enum Theme(val label: String, val stored: Option[Change.Value], val chosen: Theme.Chosen) derives CanEqual:
+  case System extends Theme(label = "Theme: follows the system", stored = None, chosen = Theme.Chosen("system"))
+  case Light extends Theme(label = "Theme: light", stored = Some(Change.Value("light")), chosen = Theme.Chosen("light"))
+  case Dark extends Theme(label = "Theme: dark", stored = Some(Change.Value("dark")), chosen = Theme.Chosen("dark"))
 
   def next: Theme = this match
     case System => Light
     case Light  => Dark
     case Dark   => System
 
-  def mark: String = this match
-    case System => "◐"
-    case Light  => "☀"
-    case Dark   => "☾"
+  def icon: Icon = this match
+    case System => Icon.ThemeSystem
+    case Light  => Icon.ThemeLight
+    case Dark   => Icon.ThemeDark
 
   def tooltip: String =
     val following = next match
@@ -33,7 +35,10 @@ enum Theme(val label: String, val stored: Option[Change.Value], val media: Strin
     s"$label. Click for $following."
 
 object Theme:
-  def darkQuery: String = "(prefers-color-scheme: dark)"
+  type Chosen = Chosen.T
+  object Chosen extends Newtype[String, Pure]
+
+  def attribute: String = "data-theme"
 
   def key: Field.Key = Field.Key("histmersion.ui.theme")
 
@@ -55,30 +60,4 @@ object Theme:
       reload = Write.Reload(literal = false)
     )
 
-  def governs(media: String): Boolean =
-    values.exists(theme => normalisedMedia(theme.media) == normalisedMedia(media))
-
-  def normalisedMedia(media: String): String = media.replace(" ", "").toLowerCase(Locale.ROOT)
-
-  def shown(theme: Theme): Unit =
-    val sheets = document.styleSheets
-    (0 until sheets.length).foreach { index =>
-      sheets(index) match
-        case sheet: CSSStyleSheet =>
-          try
-            val rules = sheet.cssRules
-            (0 until rules.length).foreach { at =>
-              rules(at) match
-                case rule: CSSMediaRule if governs(rule.media.mediaText) => redirect(rule, theme)
-                case _                                                   => ()
-            }
-          catch case _: JavaScriptException => ()
-        case _ => ()
-    }
-
-  private def redirect(rule: CSSMediaRule, theme: Theme): Unit =
-    val media = rule.media
-    if normalisedMedia(media.mediaText) != normalisedMedia(theme.media) then
-      val before = (0 until media.length).map(index => media(index)).toVector
-      media.appendMedium(theme.media)
-      before.filter(medium => normalisedMedia(medium) != normalisedMedia(theme.media)).foreach(media.deleteMedium)
+  def shown(theme: Theme): Unit = document.documentElement.writeAttribute(attribute, theme.chosen)

@@ -102,8 +102,10 @@ final class Shell(
     div(
       Classes.of(Class.Shell),
       Classes.bound(width.map(_.classes)),
+      Classes.when(router.current.map(route => !Shell.navigated(route)).distinct, Class.IsNavless),
       windowEvents(_.onResize) --> (_ => screen.set(PageWidth.Screen.measured())),
       session.state --> sessionSeen.writer,
+      version.state --> Observer.empty,
       theme.signal --> Theme.shown,
       updated,
       unreachable,
@@ -111,6 +113,7 @@ final class Shell(
       navigation,
       mainTag(
         Classes.of(Class.ShellMain),
+        Classes.when(router.current.map(Shell.flush).distinct, Class.IsFlush),
         exploreShown --> (shown => if shown then exploreVisited.set(true)),
         child <-- exploreVisited.signal.distinct.map(visited => if visited then exploreKept else emptyNode),
         child <-- router.current.combineWith(locked).map { (route, locked) =>
@@ -168,19 +171,17 @@ final class Shell(
   private def bar: HtmlElement =
     headerTag(
       Classes.of(Class.ShellBar),
-      span(Classes.of(Class.ShellBrand), "Histmersion"),
-      div(
-        Classes.of(Class.Toolbar),
-        div(Classes.of(Class.BtnGroup), Route.Tab.values.toVector.map(tab => tabButton(tab))),
-        div(
-          Classes.of(Class.BtnGroup),
-          button(
-            typ := "button",
-            Classes.of(Class.Btn),
-            WindowKey.About.title,
-            onClick --> (_ => desk.open(WindowKey.About))
-          )
-        )
+      a(
+        Classes.of(Class.ShellBrand),
+        aria.label := "Histmersion — explore",
+        Route.followed(Route.Explore, router.go),
+        span(Classes.of(Class.BrandMark), aria.hidden := true, "H"),
+        span("Histmersion")
+      ),
+      navTag(
+        Classes.of(Class.Places),
+        aria.label := "Main",
+        Route.Tab.values.toVector.map(tab => tabButton(tab))
       ),
       child <-- config.state.map(Explore.ready).distinct.map(_.fold(emptyNode)(search)),
       div(
@@ -193,8 +194,7 @@ final class Shell(
           case Some(reading) => themed(using reading)
           case None          => emptyNode
         },
-        child <-- config.state.map(_.shown.flatMap(Shell.help)).distinct.map(_.fold(emptyNode)(helpLink)),
-        span(child.text <-- version.state.map(Shell.versionLine), Classes.bound(version.state.map(Shell.statusClasses)))
+        child <-- config.state.map(_.shown.flatMap(Shell.help)).distinct.map(_.fold(emptyNode)(helpLink))
       )
     )
 
@@ -212,7 +212,7 @@ final class Shell(
 
   private def helpLink(address: String): HtmlElement =
     a(
-      Classes.of(Class.Btn, Class.HelpLink),
+      Classes.of(Class.Btn, Class.BtnGhost, Class.HelpLink),
       href := address,
       target := "_blank",
       rel := "noopener",
@@ -240,10 +240,11 @@ final class Shell(
     val save = Request.of(SettingsOperations, SettingsOperations.Save, transport)
     button(
       typ := "button",
-      Classes.of(Class.Btn, Class.BtnIcon, Class.ThemeBtn),
+      Classes.of(Class.Btn, Class.BtnGhost, Class.BtnIcon, Class.ThemeBtn),
+      Classes.when(theme.signal.map(_ == Theme.System), Class.IsSystem),
       aria.label <-- theme.signal.map(_.tooltip),
       title <-- theme.signal.map(_.tooltip),
-      child.text <-- theme.signal.map(_.mark),
+      child <-- theme.signal.map(_.icon.element),
       onClick --> { _ =>
         val chosen = theme.now().next
         theme.set(chosen)
@@ -254,17 +255,20 @@ final class Shell(
     )
 
   private def tabButton(tab: Route.Tab): HtmlElement =
-    button(
-      Classes.of(Class.Btn, Class.BtnToggle),
+    a(
+      Classes.of(Class.PlaceTab),
       Classes.when(router.current.map(_.tab.contains(tab)), Class.IsCurrent),
-      tab.label,
-      onClick --> (_ => router.go(tab.entry))
+      aria.current <-- router.current.map(route => if route.tab.contains(tab) then "page" else "false"),
+      Route.followed(tab.entry, router.go),
+      tab.label
     )
 
   private def navigation: HtmlElement =
     navTag(
       Classes.of(Class.ShellNav),
-      children <-- router.current.map(current => current.tab.toVector.flatMap(_.sections).map(sectionButton))
+      children <-- router.current.map(current =>
+        if Shell.navigated(current) then current.tab.toVector.flatMap(_.sections).map(sectionButton) else Vector.empty
+      )
     )
 
   private def sectionButton(route: Route): HtmlElement =
@@ -278,6 +282,14 @@ final class Shell(
   private def page(route: Route): HtmlElement = route match
     case Route.Settings(SettingsSection.About) => div(aboutFacts, child <-- entitlements.map(settings.about))
     case Route.Explore                         => div()
+    case Route.Library(section @ (LibrarySection.Sources | LibrarySection.Articles)) =>
+      div(
+        Classes.of(Class.LibraryFiltered),
+        child <-- config.state.map(Explore.ready).distinct.combineWith(entitlements).map { (ready, held) =>
+          ready.fold(emptyNode)(settings => explore.filters(held, settings, top = emptyMod, foot = emptyMod))
+        },
+        div(Classes.of(Class.LibraryFilteredBody), child <-- entitlements.map(held => library.element(section, held)))
+      )
     case Route.Library(section)  => div(child <-- entitlements.map(held => library.element(section, held)))
     case Route.Settings(section) => div(child <-- entitlements.map(settings.element(section, _)))
     case Route.Setup             => div(child <-- entitlements.map(settings.setup))
@@ -340,6 +352,16 @@ final class Shell(
       div(child <-- entitlements.map(held => automation.window(key, held)))
 
 object Shell:
+  def navigated(route: Route): Boolean =
+    route.tab.exists(tab => tab != Route.Tab.Library && tab.sections.nonEmpty)
+
+  def flush(route: Route): Boolean = route match
+    case Route.Explore | Route.Library(LibrarySection.Sources | LibrarySection.Articles) => true
+    case Route.Library(_) | Route.Settings(_) | Route.Setup | Route.Research(_) | Route.GoalPage(_) |
+        Route.Activity(_) | Route.PlacePage(_) | Route.EventPage(_) | Route.JobPage(_) | Route.RunPage(_) |
+        Route.ManagerPage(_) =>
+      false
+
   def unreachableNotice: String =
     "The server does not answer. What the page shows was loaded before; it is brought up to date when the server " +
       "answers again."

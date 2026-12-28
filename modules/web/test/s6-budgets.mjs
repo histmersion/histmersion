@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 export const budgetPaths = Object.freeze([
-  { id: 'library-typing', event: 'input', target: '[aria-label="Search the corpus"]', panel: '.library-table-wrap', settled: 'mutation' },
+  { id: 'library-typing', event: 'input', target: '#f-words', panel: '.library-table-wrap', settled: 'mutation' },
   { id: 'library-reading', event: 'click', target: '.library-row', panel: '.reading-pane', settled: 'mutation' },
   { id: 'library-hover', event: 'pointerover', target: '.library-row', panel: '.library-table', settled: 'frame' },
 ]);

@@ -4,6 +4,7 @@ package web.shell
 import api.kernel.style.Class
 import web.explore.SearchDraft
 import web.kernel.markup.Classes
+import web.widgets.Icon
 import web.windows.Desk
 
 import com.raquo.laminar.api.L.*
@@ -15,6 +16,13 @@ final class TopSearch(draft: SearchDraft, current: Signal[Route], go: Route => U
       Classes.of(Class.TopSearch),
       role := "search",
       draft.binders,
+      svg.svg(
+        Classes.drawn(Class.Icon, Class.TopSearchIcon),
+        svg.viewBox := Icon.viewBox,
+        aria.hidden := true,
+        svg.path(svg.d := TopSearch.lens),
+        svg.path(svg.d := TopSearch.handle)
+      ),
       label(forId := TopSearch.fieldId, Classes.of(Class.SrOnly), "Search everything"),
       input(
         typ := "search",
@@ -38,6 +46,10 @@ final class TopSearch(draft: SearchDraft, current: Signal[Route], go: Route => U
 
 object TopSearch:
   def fieldId: String = "f-q"
+
+  def lens: String = "M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14z"
+
+  def handle: String = "m20 20-4-4"
 
   def showsResults(route: Route): Boolean = route match
     case Route.Explore | Route.Library(LibrarySection.Sources | LibrarySection.Articles) => true

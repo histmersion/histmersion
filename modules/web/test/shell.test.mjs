@@ -47,10 +47,10 @@ test("the top bar searches everything, takes / as its shortcut and jumps to the 
     assert.equal(await search.inputValue(), "", "and is not typed into it");
     await search.pressSequentially("walls of Troy");
     await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("q") === "walls of Troy");
-    assert.equal(await page.locator(".explore-filter .field[type=search]").inputValue(), "walls of Troy",
-      "the filter bar's search shares the words");
+    assert.equal(await page.locator("#f-words").inputValue(), "walls of Troy",
+      "the filter panel's words share the search");
 
-    await page.locator(".shell-bar button", { hasText: "Settings" }).click();
+    await page.locator(".shell-bar .place-tab", { hasText: "Settings" }).click();
     await page.waitForURL(/\/settings\//);
     await search.fill("Mycenae");
     await search.press("Enter");

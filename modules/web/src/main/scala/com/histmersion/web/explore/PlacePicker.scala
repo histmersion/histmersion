@@ -19,7 +19,8 @@ final class PlacePicker(
     transport: Fetcher,
     config: UiConfig,
     filter: Signal[Filter],
-    add: Filter.Chip => Unit
+    refine: (Filter => Filter) => Unit,
+    hint: String
 )(using Allowed[Permission.CatalogueRead]):
   private val typed: Var[String] = Var("")
   private val highlighted: Var[Option[Int]] = Var(None)
@@ -33,7 +34,8 @@ final class PlacePicker(
       input(
         typ := "text",
         Classes.of(Class.Field),
-        placeholder := "Gazetteer place",
+        idAttr := PlacePicker.inputId,
+        placeholder := hint,
         aria.label := "Add a gazetteer place",
         role := "combobox",
         aria.autoComplete := "list",
@@ -54,7 +56,11 @@ final class PlacePicker(
           case Loaded.Failed(_) | Loaded.Garbled                       => offered.set(Vector.empty)
           case Loaded.Idle | Loaded.Loading(_) | Loaded.Unreachable(_) => ()
         },
-        onKeyDown --> key,
+        onKeyDown.compose(_.withCurrentValueOf(filter)) --> { (event, current) =>
+          if event.key == "Backspace" && typed.now().isEmpty then
+            current.chipsOf(Filter.Chip.Field.Gazetteers).lastOption.foreach(chip => refine(_.removing(chip)))
+          else key(event)
+        },
         onBlur --> (_ => highlighted.set(None))
       ),
       ul(
@@ -71,10 +77,10 @@ final class PlacePicker(
   private def key(event: KeyboardEvent): Unit = event.key match
     case "ArrowDown" =>
       event.preventDefault()
-      highlighted.update(QueryBar.moved(_, offered.now().size, QueryBar.Step.Forward))
+      highlighted.update(ChipField.moved(_, offered.now().size, ChipField.Step.Forward))
     case "ArrowUp" =>
       event.preventDefault()
-      highlighted.update(QueryBar.moved(_, offered.now().size, QueryBar.Step.Back))
+      highlighted.update(ChipField.moved(_, offered.now().size, ChipField.Step.Back))
     case "Enter" =>
       event.preventDefault()
       highlighted.now().orElse(Option.when(offered.now().size == 1)(0)).flatMap(offered.now().lift).foreach(pick)
@@ -97,12 +103,14 @@ final class PlacePicker(
     )
 
   private def pick(hit: Place.Hit): Unit =
-    add(Filter.Chip.Gazetteer(hit.id))
+    refine(_.adding(Filter.Chip.Gazetteer(hit.id)))
     typed.set("")
     offered.set(Vector.empty)
     highlighted.set(None)
 
 object PlacePicker:
+  def inputId: String = "f-place-search"
+
   def listId: String = "place-suggestions"
 
   def optionId(index: Int): String = s"$listId-$index"

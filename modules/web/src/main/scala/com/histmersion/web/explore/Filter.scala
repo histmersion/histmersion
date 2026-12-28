@@ -12,6 +12,10 @@ import web.explore.timeline.Interval
 import web.kernel.map.Bounds
 import web.kernel.route.Hashed
 
+import java.util.Locale
+
+import scala.math.abs
+
 final case class Filter(
     words: Option[Search.Words],
     title: Option[Search.TitlePart],
@@ -42,6 +46,8 @@ final case class Filter(
 
   def adding(chip: Filter.Chip): Filter = withChips(chips :+ chip)
 
+  def addingAll(more: Vector[Filter.Chip]): Filter = withChips(chips ++ more)
+
   def removing(chip: Filter.Chip): Filter = withChips(chips.filterNot(_ == chip))
 
   def searching(text: Option[Search.Words]): Filter = rebuilt(words = text)
@@ -58,7 +64,38 @@ final case class Filter(
     val interval = Interval.of(from = from, to = to, fallback = time, limits = Interval.Limits.configured(time))
     Regions(from = interval.from, to = interval.to)
 
+  def published(start: Option[Year], end: Option[Year]): Filter =
+    rebuilt(yearFrom = start, yearTo = end).normalised
+
+  def titled(part: Option[Search.TitlePart]): Filter = rebuilt(title = part)
+
+  def without(field: Filter.Chip.Field): Filter = withChips(chips.filterNot(_.field == field))
+
+  def chipsOf(field: Filter.Chip.Field): Vector[Filter.Chip] = chips.filter(_.field == field)
+
   def cleared: Filter = Filter.none.during(start = from, end = to)
+
+  def clearedAll: Filter = Filter.none.sorted(order).scoped(scope).framed(box)
+
+  def periodSet(time: UiConfig.Time): Boolean =
+    from.exists(_ != time.defaultFrom) || to.exists(_ != time.defaultTo)
+
+  def active(time: UiConfig.Time): Vector[Filter.Active] =
+    Vector(
+      Option.when(periodSet(time))(
+        Filter.Active.Period(from = from.getOrElse(time.defaultFrom), to = to.getOrElse(time.defaultTo))
+      ),
+      words.map(Filter.Active.Words(_)),
+      title.map(Filter.Active.Title(_)),
+      Option.when(yearFrom.isDefined || yearTo.isDefined)(Filter.Active.Published(from = yearFrom, to = yearTo))
+    ).flatten ++ chips.map(Filter.Active.Chosen(_))
+
+  def dropping(shown: Filter.Active, time: UiConfig.Time): Filter = shown match
+    case Filter.Active.Period(_, _)    => during(start = Some(time.defaultFrom), end = Some(time.defaultTo))
+    case Filter.Active.Words(_)        => searching(None)
+    case Filter.Active.Title(_)        => titled(None)
+    case Filter.Active.Published(_, _) => published(start = None, end = None)
+    case Filter.Active.Chosen(chip)    => removing(chip)
 
   def boxed: Option[Filter.Box] = scope match
     case Filter.Scope.InView   => box
@@ -94,7 +131,10 @@ final case class Filter(
 
   private def rebuilt(
       words: Option[Search.Words] = words,
+      title: Option[Search.TitlePart] = title,
       chips: Vector[Filter.Chip] = chips,
+      yearFrom: Option[Year] = yearFrom,
+      yearTo: Option[Year] = yearTo,
       from: Option[Year] = from,
       to: Option[Year] = to,
       order: Option[Filter.Order] = order,
@@ -207,6 +247,45 @@ object Filter:
       def keyed(key: String): Option[Field] = values.find(_.key == key)
 
       def facetted: Vector[Field] = values.toVector.filter(_ != Gazetteers)
+
+  enum Active derives CanEqual:
+    case Period(from: Year, to: Year)
+    case Words(words: Search.Words)
+    case Title(title: Search.TitlePart)
+    case Published(from: Option[Year], to: Option[Year])
+    case Chosen(chip: Filter.Chip)
+
+    def label: String = this match
+      case Period(_, _)    => "Period"
+      case Words(_)        => "Words"
+      case Title(_)        => "Title"
+      case Published(_, _) => "Published"
+      case Chosen(chip)    => chip.field.label
+
+    def text: String = this match
+      case Period(start, end)    => Year.span(start = Some(start), end = Some(end))
+      case Words(shown)          => written(shown)
+      case Title(shown)          => written(shown)
+      case Published(start, end) =>
+        s"${start.fold("…")(year => written(year))}–${end.fold("…")(year => written(year))}"
+      case Chosen(chip) => chip.text
+
+  def typedYear(text: String): Option[Year] =
+    val folded = text.trim.toLowerCase(Locale.ROOT).replace(",", "").replace(".", "")
+    val era = "^([+-]?\\d+)\\s*(bce|bc|ce|ad)?$".r
+    val eraFirst = "^(bce|bc|ce|ad)\\s*(\\d+)$".r
+    def signed(number: String, written: Option[String]): Option[Long] =
+      number.toLongOption.flatMap { counted =>
+        written match
+          case Some("bce") | Some("bc") => Some(-abs(counted))
+          case Some(_) if counted < 0   => None
+          case _                        => Some(counted)
+      }
+    val parsed = folded match
+      case era(number, written)      => Option(number).flatMap(counted => signed(counted, Option(written)))
+      case eraFirst(written, number) => Option(number).flatMap(counted => signed(counted, Option(written)))
+      case _                         => None
+    parsed.filter(_ != 0L).flatMap(year => present[Year](year.toString))
 
   enum Order derives CanEqual:
     case Relevance

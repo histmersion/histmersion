@@ -8,7 +8,7 @@ import api.kernel.time.Year
 import api.library.findings.Finding
 import api.library.search.{Facet, Histogram, Search}
 import api.settings.instance.UiConfig
-import web.explore.{Filter, QueryBar}
+import web.explore.{ChipField, Filter}
 import web.layout.Sheet
 import web.windows.Px
 
@@ -99,8 +99,8 @@ final class SidebarSuite extends FunSuite:
     assert(Sidebar.placesQuery(Filter.none.searching(Filter.words("s")), UiConfig.Letters(1)).isDefined)
 
   test("the suggestion highlight cycles both ways and is empty without suggestions"):
-    assertEquals(QueryBar.moved(None, 3, QueryBar.Step.Forward), Some(0))
-    assertEquals(QueryBar.moved(Some(2), 3, QueryBar.Step.Forward), Some(0))
-    assertEquals(QueryBar.moved(None, 3, QueryBar.Step.Back), Some(2))
-    assertEquals(QueryBar.moved(Some(0), 3, QueryBar.Step.Back), Some(2))
-    assertEquals(QueryBar.moved(Some(1), 0, QueryBar.Step.Forward), None)
+    assertEquals(ChipField.moved(None, 3, ChipField.Step.Forward), Some(0))
+    assertEquals(ChipField.moved(Some(2), 3, ChipField.Step.Forward), Some(0))
+    assertEquals(ChipField.moved(None, 3, ChipField.Step.Back), Some(2))
+    assertEquals(ChipField.moved(Some(0), 3, ChipField.Step.Back), Some(2))
+    assertEquals(ChipField.moved(Some(1), 0, ChipField.Step.Forward), None)
