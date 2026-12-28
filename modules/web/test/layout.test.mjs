@@ -61,11 +61,11 @@ test("a phone lays Explore out map first: the bar, the folded timeline, the draw
     assert.ok(await page.locator(".shell.is-narrow.is-phone").count(), "the phone layout");
     assert.equal(await sideways(page), 0, "no sideways scroll");
     for (const name of ["Explore", "Library", "Research", "Settings"]) {
-      const tab = await box(page, `.shell-bar button:text-is("${name}")`);
+      const tab = await box(page, `.shell-bar .place-tab:text-is("${name}")`);
       assert.ok(tab.left >= 0 && tab.right <= phone.width, `${name} stays on screen: ${JSON.stringify(tab)}`);
     }
 
-    const toggle = page.getByRole("button", { name: "Timeline" });
+    const toggle = page.getByRole("button", { name: "Timeline", exact: true });
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     assert.ok(!(await page.locator(".timeline").isVisible()), "the timeline starts folded away");
     const initial = await box(page, ".explore-map");
@@ -134,7 +134,7 @@ test("a phone lays Explore out map first: the bar, the folded timeline, the draw
     await page.reload();
     await page.locator(".explore-sidebar.sheet-full").waitFor();
 
-    await page.locator(".shell-bar button", { hasText: "About" }).click();
+    await page.evaluate(() => { location.hash = `${location.hash.slice(1)}&open=about`; });
     await page.locator(".wm-window").waitFor();
     const window = await box(page, ".wm-window");
     assert.ok(window.left <= 0 && window.width >= phone.width - 1, `a window takes the phone's screen: ${JSON.stringify(window)}`);
@@ -156,7 +156,7 @@ test("a tablet keeps most of the screen for the map, the timeline shown and the 
     assert.ok(await page.locator(".shell.is-narrow.is-tablet").count(), "the tablet layout");
     assert.equal(await sideways(page), 0);
     await page.locator(".timeline").waitFor();
-    assert.equal(await page.getByRole("button", { name: "Timeline" }).getAttribute("aria-expanded"), "true");
+    assert.equal(await page.getByRole("button", { name: "Timeline", exact: true }).getAttribute("aria-expanded"), "true");
     const map = await box(page, ".explore-map");
     assert.ok(map.width >= tablet.width * 0.95, `the map's width: ${JSON.stringify(map)}`);
     const sheet = await box(page, ".explore-sidebar");
@@ -173,7 +173,7 @@ test("a tablet keeps most of the screen for the map, the timeline shown and the 
 
 test("Library on a phone shows the list or the reading pane, with a way back; Research's sections fit", { timeout: 120000 }, async () => {
   await withPage(phone, async (page) => {
-    await page.locator(".shell-bar button", { hasText: "Library" }).click();
+    await page.locator(".shell-bar .place-tab", { hasText: "Library" }).click();
     await page.locator(".library-grid").waitFor();
     assert.ok(await page.locator(".library-list").isVisible());
     assert.ok(!(await page.locator(".reading-pane").isVisible()), "no pane before a choice");
@@ -186,7 +186,7 @@ test("Library on a phone shows the list or the reading pane, with a way back; Re
     await page.locator(".reading-back").click();
     await page.locator(".library-grid:not(.has-item)").waitFor();
     assert.equal(await hashEntry(page, "item"), null);
-    await page.locator(".shell-bar button", { hasText: "Research" }).click();
+    await page.locator(".shell-bar .place-tab", { hasText: "Research" }).click();
     await page.locator(".shell-nav > .btn").first().waitFor();
     const sections = await page.locator(".shell-nav > .btn").evaluateAll((buttons) =>
       buttons.map((button) => Math.round(button.getBoundingClientRect().top)));

@@ -51,9 +51,8 @@ test("a gazetteer place is picked by its name, filters by its id and leaves with
     for (let waited = 0; !asked() && waited < 100; waited++) await new Promise((resolve) => setTimeout(resolve, 20));
     assert.ok(asked(), "the sources are asked for the place's gazetteer id");
 
-    const chips = page.getByRole("combobox", { name: "Add a filter" });
-    await chips.focus();
-    await chips.press("Backspace");
+    await picker.focus();
+    await picker.press("Backspace");
     await page.waitForFunction(() => !new URLSearchParams(location.hash.slice(1)).has("placeId"));
     assert.deepEqual(await hashEntries(page, "placeId"), []);
   });
@@ -82,7 +81,7 @@ test("the results list walks with the arrows and opens a row's details with Ente
 
 test("a chosen period is kept among my periods, chosen again from the Periods menu and removed", { timeout: 60000 }, async () => {
   await withExplore(async (page, server) => {
-    const periods = page.getByRole("button", { name: "Periods", exact: true });
+    const periods = page.getByRole("button", { name: /^Zoom to period/ });
     await periods.click();
     await page.getByRole("menuitem", { name: /^Keep .* as one of my periods/ }).click();
     const name = page.getByRole("textbox", { name: /^Name for / });

@@ -159,7 +159,7 @@ test("every view shows when the server stops answering and clears when it answer
       assert.equal(await notice.isVisible(), false);
       server.answering(false);
       for (const view of ["Library", "Research", "Settings"]) {
-        await page.locator(".shell-bar").getByRole("button", { name: view, exact: true }).click();
+        await page.locator(".shell-bar").getByRole("link", { name: view, exact: true }).click();
         await notice.waitFor({ state: "visible" });
         assert.match(await notice.textContent(), /The server does not answer/);
       }

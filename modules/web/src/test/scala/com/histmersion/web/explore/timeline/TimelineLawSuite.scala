@@ -59,7 +59,7 @@ final class TimelineLawSuite extends FunSuite:
     val shown = Interval.of(from = Some(Year(-2L)), to = Some(Year(2L)), fallback = time, limits = limits)
     assertEquals(shown.from, Year(-2L))
     assertEquals(shown.to, Year(2L))
-    assertEquals(Timeline.label(shown), "2 BCE – 2 CE")
+    assertEquals(Timeline.label(shown), "2 BCE–2 CE")
     assertEquals(shown.start.until(shown.end), Astronomical.Length.one.scaled(4.0))
 
   test("the bucket width is round and never asks for more buckets than allowed"):

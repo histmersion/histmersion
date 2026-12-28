@@ -30,6 +30,21 @@ final class Explore(
 
   private val filter: Signal[Filter] = hash.current.map(_.filter).distinct
 
+  val filtersFolded: Var[Boolean] = Var(false)
+
+  def filters(
+      held: Entitlements,
+      settings: UiConfig,
+      top: Modifier[HtmlElement],
+      foot: Modifier[HtmlElement]
+  ): HtmlElement =
+    val draft = SearchDraft(filter, refine, Delay.configured(settings.debounce.searchMs))
+    div(
+      Classes.of(Class.FilterHost),
+      draft.binders,
+      FiltersPanel(held, transport, settings, draft, filtersFolded).element(top = top, foot = foot)
+    )
+
   private def refine(change: Filter => Filter): Unit = hash.update(_.filtered(change))
 
   def element(held: Entitlements): HtmlElement =
@@ -60,12 +75,15 @@ final class Explore(
         filter.map(shown => Timeline.label(Timeline.shownIn(settings, limits)(shown))),
         filter.map(_.chips.size)
       ),
-      chrome.holding(Drawer.Filters, QueryBar(held, transport, settings, draft).element),
+      chrome.holding(
+        Drawer.Filters,
+        FiltersPanel(held, transport, settings, draft, filtersFolded).element(top = emptyMod, foot = emptyMod)
+      ),
       map.element(Val(held)),
       Sidebar(hash, open, held, transport, settings, width, go).element,
       held.allowed[Permission.LibraryRead].fold(emptyNode) { allowed =>
         given Allowed[Permission.LibraryRead] = allowed
-        Timeline(filter.map(_.asking).distinct, refine, transport, settings).element
+        Timeline(filter.map(_.asking).distinct, refine, transport, settings, held).element
       },
       chrome.scrim,
       chrome.edges

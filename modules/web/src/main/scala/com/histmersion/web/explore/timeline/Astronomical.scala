@@ -35,6 +35,20 @@ object Astronomical extends Newtype[Long, Pure]:
     val step = max(1L, width.years)
     (high - (low - floorMod(low, step))) / step + 1
 
+  def marks(first: Astronomical, end: Astronomical, most: Int): Vector[Astronomical] =
+    val low = signed(first)
+    val high = signed(end)
+    if most <= 0 || high <= low then Vector.empty
+    else
+      val step = Length.rounder(max(1L, (high - low) / most.toLong))
+      val opening = if floorMod(low, step) == 0 then low else low - floorMod(low, step) + step
+      Iterator
+        .iterate(opening)(_ + step)
+        .takeWhile(_ < high)
+        .filter(_ != 0)
+        .map(mark => carry(if mark < 0 then mark + 1 else mark))
+        .toVector
+
   type Length = Length.T
 
   object Length extends Newtype[Long, Pure]:
@@ -64,7 +78,7 @@ object Astronomical extends Newtype[Long, Pure]:
 
     def isRound(length: Length): Boolean = rounder(unwrap(length)) == unwrap(length)
 
-    private def rounder(least: Long): Long =
+    private[Astronomical] def rounder(least: Long): Long =
       @tailrec def loop(power: Long): Long =
         if power >= least then power
         else if 2 * power >= least then 2 * power

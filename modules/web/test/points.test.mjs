@@ -27,6 +27,7 @@ test("point proxies, period filtering, media activation and graph work in Chromi
       assert.equal(await page.getByRole("button", { name: "An undated site", exact: true }).count(), 0);
       assert.ok(server.requests.some((path) => path.startsWith("/api/tiles/sites/")));
       await page.getByRole("button", { name: "▲ Pictures", exact: true }).click();
+      await page.getByRole("button", { name: /^Map and layers/ }).click();
       const cluster = page.locator(".point-proxies button").filter({ hasText: /nearby \(.*Pictures/ }).first();
       await cluster.waitFor();
       await cluster.focus();
