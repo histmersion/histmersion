@@ -148,7 +148,10 @@ final class Lists(
     )
     sectionTag(
       Classes.of(Class.ResearchPane, Class.QueuePane),
-      h2(Classes.of(Class.PanelTitle), kind.label),
+      kind match
+        case ListState.Kind.Log                            => h2(Classes.of(Class.PanelTitle), kind.label)
+        case ListState.Kind.Tasks | ListState.Kind.Acquire => h1(Classes.of(Class.PageTitle), kind.label)
+      ,
       div(
         Classes.of(Class.Toolbar),
         Research.button("Refresh", () => load()),

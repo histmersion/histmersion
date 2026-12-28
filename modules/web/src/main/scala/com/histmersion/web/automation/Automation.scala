@@ -13,6 +13,7 @@ import web.kernel.entitlement.Entitlements
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Request}
 import web.kernel.route.{HashState, Router}
+import web.research.StateView
 import web.shell.{ResearchSection, Route}
 import web.windows.{UiState, WindowKey}
 
@@ -29,7 +30,7 @@ final class Automation(
   def overview(held: Entitlements): HtmlElement = configured { settings =>
     val decisions = DecisionsView(router, transport, settings)
     val managers = ManagersView(router, open, transport, counters(settings))
-    OverviewView(router, transport, settings, decisions, managers).element(held)
+    OverviewView(router, transport, decisions, managers).element(held)
   }
 
   def scheduler(held: Entitlements): HtmlElement = configured { settings =>
@@ -39,7 +40,7 @@ final class Automation(
   def decisions(held: Entitlements): HtmlElement = configured { settings =>
     sectionTag(
       Classes.of(Class.ResearchPane),
-      h2(Classes.of(Class.PanelTitle), "Decisions"),
+      h1(Classes.of(Class.PageTitle), "Needs your decision"),
       DecisionsView(router, transport, settings).element(held)
     )
   }
@@ -69,7 +70,7 @@ final class Automation(
 
   def page(route: Route, held: Entitlements): HtmlElement = route match
     case Route.Research(ResearchSection.Overview)  => overview(held)
-    case Route.Research(ResearchSection.State)     => scheduler(held)
+    case Route.Research(ResearchSection.State)     => StateView(router, transport).element(held)
     case Route.Research(ResearchSection.Decisions) => decisions(held)
     case Route.Research(ResearchSection.Models)    => models(held)
     case Route.RunPage(id)                         => run(id, held)

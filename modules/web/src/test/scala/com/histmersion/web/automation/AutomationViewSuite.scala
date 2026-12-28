@@ -36,6 +36,22 @@ final class AutomationViewSuite extends FunSuite:
     )
   )
 
+  private val leadingGoal: AutopilotInfo.GoalProgress =
+    AutopilotInfo.GoalProgress(
+      slug = AutopilotInfo.Text("bronze-age"),
+      title = AutopilotInfo.Text("The Bronze Age"),
+      stage = AutopilotInfo.Text("seeding"),
+      parent = None,
+      managers = Vector.empty,
+      sources = AutopilotInfo.Count(3),
+      articles = AutopilotInfo.Count(1),
+      openApprovals = AutopilotInfo.Count(1),
+      lastActivity = None,
+      doneLastWeek = AutopilotInfo.Count(0),
+      open = AutopilotInfo.Count(3),
+      etaDays = None
+    )
+
   private def fresh(): HashState[UiState] =
     window.history.replaceState(undefined, "", "/research")
     HashState[UiState]
@@ -166,13 +182,13 @@ final class AutomationViewSuite extends FunSuite:
       }
     )
     mounted(automation(transport).decisions(reader)) { container =>
-      assert(container.textContent.contains("2 decisions wait for you."), container.textContent)
-      assert(button(container, "Accept").isEmpty)
+      assert(container.textContent.contains("Waiting for a person: 2 approvals"), container.textContent)
+      assert(button(container, "Approve").isEmpty)
     }
     mounted(automation(transport).decisions(writer)) { container =>
       val lists = transport.calls.now().count(_.segments == Vector("api", "agents", "approvals"))
-      assertEquals(buttons(container).count(_.textContent == "Accept"), 2)
-      buttons(container).find(_.textContent == "Accept").foreach(_.click())
+      assertEquals(buttons(container).count(_.textContent == "Approve"), 2)
+      buttons(container).find(_.textContent == "Approve").foreach(_.click())
       assert(transport.calls.now().exists(call => call.segments.contains("approve")), transport.calls.now().map(_.path))
       assert(transport.calls.now().count(_.segments == Vector("api", "agents", "approvals")) > lists)
     }
@@ -183,7 +199,15 @@ final class AutomationViewSuite extends FunSuite:
       config(call).getOrElse {
         if call.segments.contains("autopilot") then
           if call.body.isDefined then mode.set("pause")
-          (200, writeToString(AutomationSamples.autopilotIn(AutomationFixtures.read[AutopilotInfo.Mode](mode.now()))))
+          (
+            200,
+            writeToString(
+              AutomationSamples
+                .autopilotIn(AutomationFixtures.read[AutopilotInfo.Mode](mode.now()))
+                .modify(_.goals)
+                .setTo(Vector(leadingGoal))
+            )
+          )
         else if call.segments == Vector("api", "agents", "managers") then
           (200, writeToString(AutomationSamples.managers))
         else if call.segments == Vector("api", "goals") then (200, writeToString(AutomationSamples.goals))
@@ -191,10 +215,11 @@ final class AutomationViewSuite extends FunSuite:
       }
     )
     mounted(automation(transport).overview(writer)) { container =>
-      assert(container.textContent.contains("The agents are working"), container.textContent)
+      assert(container.textContent.contains("Research agents are working"), container.textContent)
       assert(container.textContent.contains("1 of 4 steps"), container.textContent)
-      button(container, "Paused").foreach(_.click())
-      assert(container.textContent.contains("The agents are paused"), container.textContent)
+      assert(container.textContent.contains("Blocked: waits for your decision"), container.textContent)
+      button(container, "Pause now").foreach(_.click())
+      assert(container.textContent.contains("Research agents are paused"), container.textContent)
     }
 
   test("a manager page needs a confirmation to stop and lists its items, hints and events"):

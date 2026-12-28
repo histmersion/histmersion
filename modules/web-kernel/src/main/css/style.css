@@ -219,34 +219,52 @@
 }
 
 .research-pane {
-  padding: var(--bar-px);
-  max-width: var(--read-measure);
+  padding: 10px;
+  max-width: 1240px;
 }
 
 .goal-tree {
   list-style: none;
+  margin: 0;
   padding: 0;
 }
 
 .goal-row {
   display: flex;
   align-items: center;
-  gap: var(--gap-inline);
-  padding: var(--gap-inline);
-  padding-inline-start: calc(var(--goal-depth) * var(--goal-indent));
+  gap: 8px;
+  padding: 4px 6px 4px calc(6px + var(--goal-depth) * var(--goal-indent));
+  border-radius: var(--radius-sm);
 }
 
-.goal-status {
-  border-radius: var(--radius-pill);
-  padding: var(--gap-inline);
+.goal-row:hover {
+  background: var(--sunk);
+}
+
+.goal-legend {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 10px;
+  align-items: baseline;
+  margin: 0 0 10px;
+  padding: 0 0 8px;
+  list-style: none;
   font-size: var(--fs-xs);
+  border-bottom: 1px solid var(--line);
 }
 
-.goal-planned { color: var(--goal-planned); background: var(--goal-planned-soft); }
-.goal-seeding { color: var(--goal-seeding); background: var(--goal-seeding-soft); }
-.goal-compiled { color: var(--goal-compiled); background: var(--goal-compiled-soft); }
-.goal-reviewed { color: var(--goal-reviewed); background: var(--goal-reviewed-soft); }
-.goal-done { color: var(--review-passed); background: var(--review-passed-soft); }
+.goal-legend li {
+  display: contents;
+}
+
+.goal-legend .job-state {
+  margin-top: 0;
+}
+
+.goal-status.state-done {
+  background: var(--review-passed-soft);
+  color: var(--review-passed);
+}
 
 .research-form {
   margin-block: var(--gap-group);
@@ -2627,18 +2645,19 @@ a.chip:hover {
   width: 100%;
 }
 
-.research-overview {
+.research-overview,
+.research-state {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-group);
-  max-width: 78rem;
-  padding: var(--bar-px);
+  gap: 20px;
+  max-width: 1240px;
+  padding: 10px;
 }
 
 .research-columns {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: var(--gap-group);
+  gap: 20px;
   align-items: start;
 }
 
@@ -2657,8 +2676,8 @@ a.chip:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap-inline) var(--gap-group);
-  padding: var(--gap-inline) var(--bar-px);
+  gap: 6px 10px;
+  padding: 12px 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -2674,7 +2693,7 @@ a.chip:hover {
 }
 
 .card-row {
-  padding: var(--gap-inline) var(--bar-px);
+  padding: 10px 16px;
   border-bottom: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
@@ -2687,21 +2706,25 @@ a.chip:hover {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap-inline) var(--gap-group);
-  padding: var(--gap-inline) var(--bar-px);
+  gap: 6px 10px;
+  padding: 12px 16px;
   font-weight: var(--fw-strong);
+}
+
+.research-state-line .card-link {
+  font-weight: normal;
 }
 
 .research-agents {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap-group);
-  padding: var(--gap-inline) var(--bar-px);
+  gap: 12px 18px;
+  padding: 14px 16px;
 }
 
 .research-agents-text {
-  flex: 1 1 20rem;
+  flex: 1 1 320px;
   min-width: 0;
 }
 
@@ -2746,27 +2769,323 @@ a.chip:hover {
 
 .decision-question {
   font-weight: var(--fw-strong);
+  overflow-wrap: anywhere;
 }
 
 .decision-reason {
-  margin-top: var(--gap-inline);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
 }
 
 .decision-row .btn-group {
-  margin-top: var(--gap-inline);
+  margin-top: 8px;
 }
 
 .goal-progress {
   display: flex;
   flex-direction: column;
-  gap: var(--gap-inline);
+  gap: 6px;
 }
 
 .goal-progress-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--gap-inline);
+  gap: 4px 8px;
+}
+
+.goal-progress-title {
+  font-weight: var(--fw-strong);
+}
+
+.goal-progress-steps {
+  margin-inline-start: auto;
+}
+
+.page-title {
+  margin: 0 0 12px;
+  font-size: 26px;
+  font-weight: var(--fw-strong);
+  overflow-wrap: anywhere;
+}
+
+.state-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+}
+
+.state-totals {
+  margin: 0;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-strong);
+}
+
+.state-filter {
+  flex: 1 1 240px;
+  min-width: 240px;
+}
+
+.state-group.is-empty {
+  display: none;
+}
+
+.state-group-head {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
+  border-bottom: 1px solid var(--line);
+}
+
+.state-title {
+  font-weight: var(--fw-strong);
+  overflow-wrap: anywhere;
+}
+
+.state-reason {
+  margin-top: 4px;
+}
+
+.state-actions {
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.state-tag {
+  float: right;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  font-size: var(--fs-sm);
+  color: var(--ink-muted);
+}
+
+.state-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.state-table th,
+.state-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: start;
+  vertical-align: top;
+}
+
+.state-table td:first-child {
+  overflow-wrap: anywhere;
+}
+
+.state-history {
+  margin-top: 6px;
+}
+
+.state-attempts {
+  margin: 0;
+  padding-inline-start: 16px;
+}
+
+.state-attempt + .state-attempt {
+  margin-top: 6px;
+}
+
+.state-answer {
+  color: var(--ink-soft);
+}
+
+.state-waiting,
+.state-agents,
+.state-acquisitions {
+  overflow: hidden;
+}
+
+.state-row {
+  overflow-wrap: anywhere;
+}
+
+.state-why,
+.state-hand {
+  white-space: nowrap;
+}
+
+.research-decisions,
+.research-goals,
+.research-activity {
+  overflow: hidden;
+}
+
+.goal-blocker {
+  overflow-wrap: anywhere;
+}
+
+.research-managers {
+  min-width: 0;
+}
+
+.research-managers-head {
+  margin: 0 0 8px;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-strong);
+}
+
+.activity-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 12px;
+}
+
+.card-head .activity-chips {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.fchip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: var(--surface-raised);
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-strong);
+  text-decoration: none;
+}
+
+.fchip:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.fchip.is-on {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.approvals-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.approvals-digest {
+  margin-bottom: var(--gap-group);
+}
+
+.approvals-state {
+  flex-wrap: wrap;
+}
+
+.list-filters {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.list-heading {
+  margin: 0 0 6px;
+}
+
+.approvals-bulk {
+  margin: 0 0 8px;
+}
+
+.approval-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.job-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+}
+
+.job-row:hover {
+  background: var(--sunk);
+}
+
+.approval-row {
+  overflow-wrap: anywhere;
+}
+
+.approval-pick {
+  flex: none;
+  margin-top: 4px;
+}
+
+.job-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.job-subject {
+  font-weight: var(--fw-strong);
+}
+
+.approval-change a {
+  color: var(--accent);
+}
+
+.job-meta {
+  margin-top: 2px;
+}
+
+.approval-evidence {
+  margin: 4px 0;
+  font-size: var(--fs-sm);
+}
+
+.approval-quote {
+  margin: 4px 0;
+  padding: 4px 10px;
+  border-inline-start: 3px solid var(--line);
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+}
+
+.approval-actions {
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+
+.item-provenance {
+  margin-top: 2px;
+}
+
+.job-state.state-open {
+  background: var(--review-attention-soft);
+  color: var(--review-attention);
+}
+
+.job-state.state-approved {
+  background: var(--review-passed-soft);
+  color: var(--review-passed);
+}
+
+.job-state.state-rejected {
+  background: var(--sunk);
+  color: var(--ink-soft);
+}
+
+.job-state.state-failed {
+  background: var(--review-danger-soft);
+  color: var(--review-danger);
 }
 
 .meter {

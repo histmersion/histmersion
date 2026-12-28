@@ -969,3 +969,26 @@ Verification (JDK 25.0.5, sbt server at 4 GB):
 The runs window's state filter updates the hash and asks the server within the click's own task (measured in the
 browser suite, under 100 ms); live-density budgets were not measured (no restored copy). No frozen answer was
 re-recorded; `WindowKeySuite` now expects `manager:<id>` to open a window, since M9 S11 brought the id.
+
+## 18. Web port: Research (branch `web-port-research`, 2026-12-28)
+
+The owner's verdict on the rewritten Research place was "unreadable"; this lane ports master's views
+(`ResearchOverview`, `ResearchState`, `ApprovalsView`, `GoalsView`) onto next's wire and styling rules. Compared side by
+side in Chromium at 1440×900 and 390×844: master is the live app (every non-GET request blocked), next is the
+rehearsal copy `s2_20261228_test` on :18800 with this branch's `fastLinkJS` bundle and stylesheet served in place of the
+candidate's (Playwright route), so no server was rebuilt or restarted. Screenshots: `.claude/notes/web-port/research/
+<screen>/{master,next,next-ported}{,-phone}.png` (git-excluded).
+
+| screen | master behaviour | next before | next now |
+|---|---|---|---|
+| Overview | page title; "N wait for you · M the agents will handle" line; agents' three-way control with master's words; the three OLDEST decisions with reason, proposer (`agent work 1234abcd`), evidence buttons, accept/reject and "N · oldest waiting X days"; the six latest top-level goals with stage badge, steps and progress bar, blocker line, "All N"; activity chips; managers | scheduler line, newest decisions, goals empty (first page held no top-level goal), no activity | ported, except the activity list's six rows and the managers' fold (see gaps) |
+| State | the research state: totals, text filter, "Waiting for you" by next step, "Agents will handle" by now/today/later, acquisitions table, providers' attempts per item, hand a task over or take it back | the scheduler's queue | ported (`StateView` over `AcquisitionOperations.State`/`Why`, `QueueOperations.PatchItem`) |
+| Needs your decision | digest line and kind buttons (pick a kind), state buttons with counts, kind chips with counts, subject filter, explanation line, select all/unselect/approve or reject selected, "Latest N of M approvals · …", rows with tick box, state badge, the change with source links, evidence, creator, quote, note, result, `#id · run … · kind · proposed …`, note field and Approve/Reject | digest table with accept/reject all per kind, state toggles, kind select, rows with question only | ported; bulk decisions go through next's one `DecideAll` (ids), confirmed first |
+| Goals | page title, stage legend, badges with glyph and capitalised stage, tree | lower-case badges without glyph, no legend | ported |
+| Activity | page title, tab chips, ONE merged feed of runs, jobs and worklog notes ("Waits for you", "Done · 11:36", "Note · 11:36") with cancel buttons | the structured request log under link-styled tabs | title and chips ported; the merged feed needs a server operation next does not have (master's `/api/activity`), so the tab still shows the structured log |
+| Backlog, To acquire, AI models and limits | page titles; master's models page is plans with meters, a chains table, allowances, problems | panel headings; models as per-role cards | page titles and the full-width pane ported; the models layout not yet |
+| run page, manager page, goal page | master's run head, facts, steps table and trace; manager and goal pages | different layouts | not yet |
+
+Interactions checked on the copy: a kind chip and a digest button narrow the decisions list; a state button reloads
+with its count; the state filter narrows every group as typed; "What the providers said" opens the attempts. Every
+write (accept, reject, bulk, hand over) was left unclicked on live; on the copy only reads were exercised.

@@ -2,13 +2,13 @@ package com.histmersion
 package web.automation
 
 import api.automation.autopilot.{AutopilotInfo, AutopilotOperations}
-import api.automation.goals.{Goal, GoalOperations}
+import api.automation.goals.Goal
 import api.automation.managers.{ManagerInfo, ManagerOperations}
 import api.automation.models.{ModelOperations, QuotaInfo}
 import api.automation.scheduler.{SchedulerInfo, SchedulerOperations}
 import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
-import api.settings.instance.UiConfig
+import api.library.acquisition.AcquisitionOperations
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
 import web.activity.Activity
@@ -17,7 +17,7 @@ import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.Router
-import web.research.Research
+import web.research.{Research, StateView}
 import web.shell.{ResearchSection, Route}
 
 import com.raquo.laminar.api.L.*
@@ -25,7 +25,6 @@ import com.raquo.laminar.api.L.*
 final class OverviewView(
     router: Router[Route],
     transport: Fetcher,
-    settings: UiConfig,
     decisions: DecisionsView,
     managers: ManagersView
 ):
@@ -34,15 +33,19 @@ final class OverviewView(
       given Allowed[Permission.ResearchRead] = allowed
       val scheduler = Request.of(SchedulerOperations, SchedulerOperations.ShowScheduler, transport)
       val autopilot = Request.of(AutopilotOperations, AutopilotOperations.ShowAutopilot, transport)
-      val goals = Request.of(GoalOperations, GoalOperations.ListGoals, transport)
       val listed = Request.of(ManagerOperations, ManagerOperations.ListManagers, transport)
       val known = Var(Vector.empty[ManagerInfo])
       div(
         Classes.of(Class.ResearchOverview),
+        h1(Classes.of(Class.PageTitle), "Research"),
         listed.state.map(_.shown.map(_.managers)) --> (found => found.foreach(known.set)),
         div(
           Classes.of(Class.Card, Class.ResearchStateLine),
-          span(child.text <-- scheduler.state.map(Sidebar.line[SchedulerInfo](SchedulerView.headline))),
+          held
+            .allowed[Permission.LibraryRead]
+            .fold(span(child.text <-- scheduler.state.map(Sidebar.line[SchedulerInfo](SchedulerView.headline))))(
+              reading => totals(reading)
+            ),
           a(
             Classes.of(Class.CardLink),
             Route.followed(Route.Research(ResearchSection.State), router.go),
@@ -52,22 +55,9 @@ final class OverviewView(
         agents(autopilot, scheduler.state, held),
         div(
           Classes.of(Class.ResearchColumns),
+          decisions.card(held, shown = 3),
           sectionTag(
-            Classes.of(Class.Card),
-            aria.label := "Needs your decision",
-            div(
-              Classes.of(Class.CardHead),
-              h2("Needs your decision"),
-              a(
-                Classes.of(Class.CardLink),
-                Route.followed(Route.Research(ResearchSection.Decisions), router.go),
-                "All decisions"
-              )
-            ),
-            decisions.oldest(held, shown = 3)
-          ),
-          sectionTag(
-            Classes.of(Class.Card),
+            Classes.of(Class.Card, Class.ResearchGoals),
             aria.label := "Goals",
             div(
               Classes.of(Class.CardHead),
@@ -75,52 +65,57 @@ final class OverviewView(
               a(
                 Classes.of(Class.CardLink),
                 Route.followed(Route.Research(ResearchSection.Goals), router.go),
-                "All goals"
+                child.text <-- autopilot.state.map(_.shown.fold("All goals")(info => s"All ${info.goals.size}"))
               )
             ),
-            p(
-              Classes.bound(goals.state.map(Sidebar.statusClasses)),
-              child.text <-- goals.state.map(Sidebar.line[Goal.List](_ => ""))
-            ),
-            child <-- goals.state
-              .map(_.shown.map(list => OverviewView.leading(list.goals)))
+            child <-- autopilot.state
+              .map(_.shown.map(info => OverviewView.leading(info.goals)))
               .distinct
-              .map(
-                _.fold(emptyNode)(found => goalRows(found, known.signal.distinct))
-              )
+              .map {
+                case None        => p(Classes.of(Class.CardRow, Class.Muted), "Loading…")
+                case Some(found) => goalRows(found, known.signal.distinct)
+              }
           )
         ),
         sectionTag(
-          Classes.of(Class.Card),
+          Classes.of(Class.Card, Class.ResearchActivity),
           aria.label := "Activity",
           div(
             Classes.of(Class.CardHead),
             h2("Activity"),
+            div(
+              Classes.of(Class.ActivityChips),
+              OverviewView.chips
+                .map(tab => a(Classes.of(Class.Fchip), Route.followed(Route.Activity(tab), router.go), tab.label))
+            ),
             a(
               Classes.of(Class.CardLink),
-              Route.followed(Route.Activity(Activity.Tab.Agents), router.go),
+              Route.followed(Route.Activity(Activity.Tab.Everything), router.go),
               "Full history"
             )
-          ),
-          div(
-            Classes.of(Class.CardRow),
-            a(Route.followed(Route.Activity(Activity.Tab.Running), router.go), "Running now")
           )
         ),
         sectionTag(
-          Classes.of(Class.Card),
+          Classes.of(Class.ResearchManagers),
           aria.label := "Agent managers",
-          div(Classes.of(Class.CardHead), h2("Agent managers, in detail")),
-          div(Classes.of(Class.CardRow), managers.element(held))
+          h2(Classes.of(Class.ResearchManagersHead), "Agent managers, in detail"),
+          managers.element(held)
         ),
         onMountCallback { _ =>
           scheduler.run(Some(SchedulerInfo.Count(0)))
           autopilot.run(())
-          goals.run((None, Some(Goal.Count.lift.rewrapped(settings.pageSize)), None))
           listed.run(())
         }
       )
     }
+
+  private def totals(allowed: Allowed[Permission.LibraryRead]): HtmlElement =
+    given Allowed[Permission.LibraryRead] = allowed
+    val state = Request.of(AcquisitionOperations, AcquisitionOperations.State, transport)
+    span(
+      child.text <-- state.state.map(_.shown.fold("Who acts next…")(StateView.totals)),
+      onMountCallback(_ => state.run((None, None, None)))
+    )
 
   private def agents(
       autopilot: Request[Unit, AutopilotInfo],
@@ -195,18 +190,23 @@ final class OverviewView(
         .map(_.fold(emptyNode)(reason => p(Classes.of(Class.Status, Class.StatusFailed), role := "alert", reason)))
     )
 
-  private def goalRows(found: Vector[Goal], known: Signal[Vector[ManagerInfo]]): HtmlElement =
+  private def goalRows(found: Vector[AutopilotInfo.GoalProgress], known: Signal[Vector[ManagerInfo]]): HtmlElement =
     if found.isEmpty then p(Classes.of(Class.CardRow, Class.Muted), "No research goals yet.")
     else
       div(found.map { goal =>
-        val progress = known.map(managers => ManagersView.goalProgress(goal.slug, managers)).distinct
+        val slug = Goal.Slug.lift.rewrapped(goal.slug)
+        val progress = known.map(managers => ManagersView.goalProgress(slug, managers)).distinct
         div(
           Classes.of(Class.CardRow, Class.GoalProgress),
           div(
             Classes.of(Class.GoalProgressHead),
-            Research.badge(goal.status),
-            a(Route.followed(Route.GoalPage(goal.slug), router.go), Research.written(goal.title)),
-            span(Classes.of(Class.Muted), child.text <-- progress.map(_.words))
+            Research.badge(Goal.Status.lift.rewrapped(goal.stage)),
+            a(
+              Classes.of(Class.GoalProgressTitle),
+              Route.followed(Route.GoalPage(slug), router.go),
+              Research.written(goal.title)
+            ),
+            span(Classes.of(Class.Muted, Class.GoalProgressSteps), child.text <-- progress.map(_.words))
           ),
           div(
             Classes.of(Class.Meter),
@@ -218,11 +218,30 @@ final class OverviewView(
               progress --> (found => meter.ref.writeProperty(s"--${Token.MeterFill.name}", found.share))
             ),
             i()
-          )
+          ),
+          OverviewView
+            .blocker(goal)
+            .fold(emptyNode)(reason => div(Classes.of(Class.Muted, Class.GoalBlocker), s"Blocked: $reason"))
         )
       })
 
 object OverviewView:
+  def chips: Vector[Activity.Tab] =
+    Vector(
+      Activity.Tab.Everything,
+      Activity.Tab.Running,
+      Activity.Tab.Agents,
+      Activity.Tab.Jobs,
+      Activity.Tab.Yours,
+      Activity.Tab.Problems
+    )
+
+  def blocker(goal: AutopilotInfo.GoalProgress): Option[String] =
+    written(goal.openApprovals).toIntOption.filter(_ > 0).map {
+      case 1     => "waits for your decision"
+      case count => s"waits for $count of your decisions"
+    }
+
   def written[A](value: A)(using dom: DomValue[A]): String = dom.write(value)
 
   def modes: Vector[AutopilotInfo.Mode] =
@@ -230,14 +249,14 @@ object OverviewView:
 
   def modeLabel(mode: AutopilotInfo.Mode): String = written(mode) match
     case "working" => "Working"
-    case "finish"  => "Finish what is started"
-    case "pause"   => "Paused"
+    case "finish"  => "Finish current work, then pause"
+    case "pause"   => "Pause now"
     case other     => other
 
   def heading(mode: AutopilotInfo.Mode): String = written(mode) match
-    case "working" => "The agents are working"
-    case "finish"  => "The agents finish what they started"
-    case "pause"   => "The agents are paused"
+    case "working" => "Research agents are working"
+    case "finish"  => "Research agents are finishing current work, then pausing"
+    case "pause"   => "Research agents are paused"
     case other     => s"Research agents: $other"
 
   def busyLine(info: SchedulerInfo): String =
@@ -252,5 +271,5 @@ object OverviewView:
       )
       .mkString(" · ")
 
-  def leading(goals: Vector[Goal]): Vector[Goal] =
-    goals.filter(_.parentSlug.isEmpty).sortBy(goal => written(goal.updatedAt)).reverse.take(6)
+  def leading(goals: Vector[AutopilotInfo.GoalProgress]): Vector[AutopilotInfo.GoalProgress] =
+    goals.filter(_.parent.isEmpty).sortBy(goal => goal.lastActivity.fold("")(written(_))).reverse.take(6)

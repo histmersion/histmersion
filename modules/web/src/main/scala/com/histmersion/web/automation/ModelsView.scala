@@ -26,7 +26,7 @@ final class ModelsView(transport: Fetcher):
       val writer = held.allowed[Permission.SettingsWrite]
       sectionTag(
         Classes.of(Class.ResearchPane),
-        h2(Classes.of(Class.PanelTitle), "AI models and limits"),
+        h1(Classes.of(Class.PageTitle), "AI models and limits"),
         div(Classes.of(Class.Toolbar), Research.button("Refresh", () => load())),
         p(
           Classes.bound(models.state.map(Sidebar.statusClasses)),

@@ -26,6 +26,8 @@ import web.windows.{UiState, WindowKey}
 import com.raquo.laminar.api.L.{button as buttonTag, *}
 import org.scalajs.dom.{window, MouseEvent}
 
+import java.util.Locale
+
 final class Research(
     hash: HashState[UiState],
     router: Router[Route],
@@ -60,13 +62,14 @@ final class Research(
         request.run((None, Some(Goal.Count.lift.rewrapped(settings.pageSize)), None))
       sectionTag(
         Classes.of(Class.ResearchPane),
-        h2(Classes.of(Class.PanelTitle), "Research goals"),
+        h1(Classes.of(Class.PageTitle), "Goals"),
         div(
           Classes.of(Class.Toolbar),
           Research.button("Refresh", () => load()),
           Research.button("Open window", () => open(WindowKey.Goals))
         ),
         held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => createGoal(write, () => load())),
+        Research.legend,
         Research.status(request, (_: Goal.List) => ""),
         request.state --> {
           case Loaded.Ready(page) =>
@@ -304,7 +307,7 @@ final class Research(
     val notes = Var(Goal.Notes(""))
     val parent = Var(Goal.Slug(""))
     detailsTag(
-      summaryTag("New research goal"),
+      summaryTag("New research area"),
       Classes.of(Class.ResearchForm),
       Research.field(slug, "New goal slug"),
       Research.field(title, "New goal title"),
@@ -476,13 +479,41 @@ object Research:
     case Goal.Link.Kind.QueueItem => "queue-item"
 
   def badge(status: Goal.Status): HtmlElement =
+    val word = written(status)
     span(
-      Classes.of(Class.GoalStatus),
-      Classes.of(written(status) match
-        case "seeding"  => Class.GoalSeeding
-        case "compiled" => Class.GoalCompiled
-        case "reviewed" => Class.GoalReviewed
-        case "done"     => Class.GoalDone
-        case _          => Class.GoalPlanned),
-      written(status)
+      Classes.of(Class.JobState, Class.GoalStatus),
+      Classes.of(word match
+        case "seeding"  => Class.StateSeeding
+        case "compiled" => Class.StateCompiled
+        case "reviewed" => Class.StateReviewed
+        case "done"     => Class.StateDone
+        case _          => Class.StatePlanned),
+      meaning(word).fold(emptyMod)(text => title := text),
+      s"${word.take(1).toUpperCase(Locale.ROOT)}${word.drop(1)}"
+    )
+
+  def stages: Vector[Goal.Status] =
+    Vector(
+      Goal.Status("planned"),
+      Goal.Status("seeding"),
+      Goal.Status("compiled"),
+      Goal.Status("reviewed"),
+      Goal.Status("done")
+    )
+
+  def meaning(stage: String): Option[String] = stage match
+    case "planned"  => Some("created; nothing works on it yet")
+    case "seeding"  => Some("finding and reading sources, writing its articles")
+    case "compiled" => Some("its articles are written; not all have passed review yet")
+    case "reviewed" => Some("every article (and sub-goal) passed the review panel")
+    case "done"     => Some("finished: only you set this, the autopilot never does")
+    case _          => None
+
+  def legend: HtmlElement =
+    ul(
+      Classes.of(Class.GoalLegend),
+      aria.label := "goal stages",
+      stages.map(stage =>
+        li(badge(stage), span(Classes.of(Class.Muted), meaning(written(stage)).fold(written(stage))(identity)))
+      )
     )

@@ -18,6 +18,8 @@ import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
+import java.time.Duration
+
 final class AutomationLawSuite extends FunSuite:
   private def holds(property: Prop): Unit =
     val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(300), property)
@@ -176,7 +178,7 @@ final class AutomationLawSuite extends FunSuite:
 
   test("a decision asks its question and points at what to read first"):
     val status = AutomationSamples.approval
-    assertEquals(DecisionsView.question(status), "Mark smith2020 as superseded (now current)?")
+    assertEquals(DecisionsView.question(status), "Status of smith2020: current → superseded?")
     assertEquals(
       DecisionsView.evidence(status),
       Vector(DecisionsView.Evidence.Page(label = "See the evidence", address = "/source/smith2020"))
@@ -213,3 +215,35 @@ final class AutomationLawSuite extends FunSuite:
     assertEquals(TopPills.decisionsLine(Some(Approval.Count(4))), "4 decisions wait")
     assertEquals(TopPills.decisionsLine(Some(Approval.Count(0))), "No decisions wait")
     assert(TopPills.waiting(Some(Approval.Count(1))) && !TopPills.waiting(Some(Approval.Count(0))))
+
+  test("the decisions page reads its counts, its waits and its bulk question as master's"):
+    assertEquals(DecisionsView.grouped(3692), "3,692")
+    assertEquals(DecisionsView.grouped(12), "12")
+    assertEquals(DecisionsView.waited(Duration.ofMinutes(5)), "less than an hour")
+    assertEquals(DecisionsView.waited(Duration.ofHours(1)), "1 hour")
+    assertEquals(DecisionsView.waited(Duration.ofHours(30)), "30 hours")
+    assertEquals(DecisionsView.waited(Duration.ofDays(57)), "57 days")
+    val page = Approval.Page(
+      approvals = Vector.empty,
+      next = None,
+      states = Vector(
+        Approval.Facet(value = Approval.Word("open"), count = Approval.Count(264)),
+        Approval.Facet(value = Approval.Word("approved"), count = Approval.Count(3695))
+      ),
+      kinds = Vector.empty,
+      decidedBy = Vector.empty
+    )
+    assertEquals(DecisionsView.countOf(page, Approval.Word.open), " 264")
+    assertEquals(DecisionsView.countOf(page, Approval.Word("all")), " 3,959")
+    assertEquals(DecisionsView.countOf(page, Approval.Word("failed")), "")
+    assertEquals(
+      DecisionsView.heading(100, page, Approval.Word.open, Some(Approval.Word("edge"))),
+      "Latest 100 of 264 approvals · Needs a decision · Link two sources"
+    )
+    val two = Vector(AutomationSamples.approval, AutomationSamples.approval.modify(_.id).setTo(Approval.Id(2L)))
+    assertEquals(
+      DecisionsView.confirmText(Approval.Word("approve"), two),
+      "Approve 2 approvals (2 change a source's status)?"
+    )
+    assertEquals(DecisionsView.stateLabel(Approval.Word.open), "Needs a decision")
+    assertEquals(DecisionsView.kindLabel(Approval.Word("article-publish")), "Make an article readable")

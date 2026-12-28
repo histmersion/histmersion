@@ -35,17 +35,17 @@ final class Activity(
 
   def element(tab: Activity.Tab, held: Entitlements): HtmlElement =
     sectionTag(
-      Classes.of(Class.Panel),
-      h1(Classes.of(Class.PanelTitle), "Activity"),
+      Classes.of(Class.ResearchPane, Class.ActivityPane),
+      h1(Classes.of(Class.PageTitle), "Activity"),
       navTag(
-        Classes.of(Class.Toolbar),
         aria.label := "Show activity",
         div(
-          Classes.of(Class.BtnGroup),
+          Classes.of(Class.ActivityChips),
           Activity.Tab.values.toVector.map { each =>
             a(
-              Classes.of(Class.Btn, Class.BtnToggle),
-              if each == tab then Classes.of(Class.IsCurrent) else emptyMod,
+              Classes.of(Class.Fchip),
+              if each == tab then Classes.of(Class.IsOn) else emptyMod,
+              aria.current := (if each == tab then "page" else "false"),
               href := Addressed.pathname(summon[Addressed[Route]].path(Route.Activity(each))),
               each.label,
               onClick.preventDefault --> (_ => router.go(Route.Activity(each)))
