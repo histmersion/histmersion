@@ -1102,3 +1102,43 @@ Verification: `web/testOnly *` 60 suites, 389 tests, 0 failed (new: `CurveLawSui
 `PeriodRampSuite` 5); `web-kernel/testOnly *` 12 suites, 0 failed; browser suite 57 tests, 46 passed, 11 skipped
 (servers not given), 0 failed; format check and `ImportConventions --check` passed. `architecture/testOnly *` runs
 out of the 4 GB heap on this machine; the pre-push queue runs it at 6 GB.
+## Web port: Library (branch `web-port-library`, 2026-12-28)
+
+This follows the owner's decision of 2026-12-28 to port master's web UI area by area (`.claude/notes/brief-web-port.md`).
+Master's Library is `modules/web/.../library/*`, `LibrarySection`, `SourceEditor`, `UploadView`, `MergeView`, the
+`marks/*` that My library uses, and the Library rules of master's `style.css`. Next's version was rebuilt from master's
+views and logic, using next's wire operations. The shared files (shell, filter panel, tokens, themes, icons) belong to
+the foundation lane and are not changed here. The Library rules sit in one block of `style.css` and use only next's
+existing tokens.
+
+Side by side: master is the live app (GET only, every other method aborted). Next is this branch's page, served in front
+of the rehearsal candidate on `s2_20261228_test` through a page-asset proxy. Both run at 1440×900 and 390×844, and the
+screenshots are in `.claude/notes/web-port/library/{before,after}/` (git-excluded).
+
+| master behaviour | state | comparison |
+|---|---|---|
+| Tabs "Sources · n" / "Articles · n" in the list head, counted under the filters | ported | pass (1,464 / 1,855 both) |
+| "Add sources ▾" menu: Upload a file, Add by DOI, Merge another collection, the Calibre hint; closes on outside click and Escape | ported | pass |
+| Add-sources page: back link, title, three tabs, the form, the Calibre hint | frame ported | pass for the frame; the forms differ (rows below) |
+| Toolbar: range "1–50 of 1,464", Sort (Relevance, Newest publication, Oldest publication, Title, Period start), "‹ Previous" / "Next ›"; articles say "By kind, then title" | ported | pass; 50 rows a page (`--library-page`) |
+| Table: title link with unread dot, the first three authors then "et al.", Year, status badge, Period; articles show regions, Kind, Period | ported | pass |
+| Row: click or Enter chooses it; ↑/↓ (and next's Home/End) move the choice and focus; Enter on a title opens its page; context menu on right click and on the ContextMenu key | ported | pass (keyboard checked in the jsdom suites) |
+| My library shelves with counts (Everything = all sources and articles, Bookmarks, My notes, Not read yet = unread sources and articles, Recently opened) | ported | pass (3,319 / 0 / 0 / 3,319 / 3 both) |
+| Shelf lists: kind, title link with unread dot, line, when; Remove for a bookmark, Change and Delete for a note; "1–50 of 1,464 not read yet" with a pager; master's empty-shelf texts | ported | pass; "when" shows the date where master shows "n days ago" (no relative-time helper on next) |
+| "Show these on the map" | ported | pass |
+| Reading pane, empty: "Choose a source/an article to read it here." and the key hint | ported | pass |
+| Reading pane, actions: Bookmark, Add note, Mark as read, ⋯ menu; ← Back to list (narrow); Show on the map, Open in a new tab, Pin as window | ported | pass; next adds Graph and Edit source (they were in master's source window) |
+| Reading head: kind · venue · year, title in reading type, authors, status, period, regions, summary, "Created by …" | ported | pass; next leaves out the creation date (no `DomText[LocalDate]`) |
+| Source: first findings with period and region, "All n findings", your notes, "Read the full text", "What it cites (n)", "Who answers it (n)", "Cited in n articles" | ported | pass |
+| Article: your notes, the first prose paragraph as plain text, "Read the article", "Sources cited (n)" | ported | pass |
+| Phone: list or pane alone, "Filters" button opens My library and the filters, Add-sources menu inside the screen | ported (Library-local toggle until the shared drawer) | pass |
+| Show on the map also fits the map to the source's findings and opens it in Explore's results | not yet | needs Explore's results and map API (foundation lane) |
+| Filter panel (Words, Place, Period, Topic, More filters, active chips, Clear all) beside the lists | not yet | foundation lane's shared filter panel; the Library shows next's query bar under "Filters" for now |
+| Upload form (queue item to fulfil, drop zone, citekey, title, authors, year, DOI, OCR quality, store a duplicate) | not yet | next's form keeps only file, citekey, replace and OCR; the operation accepts the rest |
+| DOI form (master `DoiForm` + `DoiIngest`) and Merge (master `MergeView`: bundle upload, plan questions, sessions, apply) | not yet | next's forms work but were re-made; their port is the next chunk |
+| Source editor (master `SourceEditor`), the source/article windows (master `Preview`), item context menu as a floating menu (master `ItemMenu`) | not yet | next's editor, windows and `<details>` menu are kept |
+
+Tests: `web/testOnly *` passes 381 tests in 58 suites, including the new `LibraryTableLawSuite` (authors, labels, range
+lines, a property for digit grouping, sort round trip, shelf rows, the ways to add sources) and the article-opening
+properties in `ReadingPaneLawSuite`. No frozen answer was re-recorded. No hover or typing budget was measured on the
+copy for these views yet.
