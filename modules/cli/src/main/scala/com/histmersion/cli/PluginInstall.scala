@@ -510,8 +510,38 @@ package cli {
           held <- Run.Grace.lift.parsed(RawLong.of(grace)).left.map(_ => "invalid plugin command grace")
         yield Streamed.Limits(time = time, output = bytes, diagnostics = bytes, drain = held, grace = held)
 
+      val kitVariables: Vector[Service.Name] = Vector(
+        Service.Name("HISTMERSION_HOME"),
+        Service.Name("HISTMERSION_CONFIG"),
+        Service.Name("HISTMERSION_SERVICE"),
+        Service.Name("HISTMERSION_SERVICE_LABEL"),
+        Service.Name("HISTMERSION_SERVICE_UNIT"),
+        Service.Name("HISTMERSION_SERVICE_FILE"),
+        Service.Name("HISTMERSION_PORT"),
+        Service.Name("HISTMERSION_SERVER_URL"),
+        Service.Name("HISTMERSION_JAVA_HOME"),
+        Service.Name("HISTMERSION_GRAALVM_HOME"),
+        Service.Name("HISTMERSION_GRAALVM_PINS"),
+        Service.Name("HISTMERSION_TOOLCHAIN_PLATFORM"),
+        Service.Name("HISTMERSION_NATIVE_XMX"),
+        Service.Name("HISTMERSION_MACHINE_ID"),
+        Service.Name("HISTMERSION_RELINK_HEALTH_SECONDS"),
+        Service.Name("HISTMERSION_RELINK_MEMORY_BYTES"),
+        Service.Name("HISTMERSION_RELINK_MIN_MEMORY_GB"),
+        Service.Name("HISTMERSION_CODESIGN_IDENTITY"),
+        Service.Name("HISTMERSION_CODESIGN_KEYCHAIN"),
+        Service.Name("HISTMERSION_GPG"),
+        Service.Name("HISTMERSION_JVM_OPTS"),
+        Service.Name("GNUPGHOME"),
+        Service.Name("JAVA_HOME"),
+        Service.Name("GRAALVM_HOME"),
+        Service.Name("SDKMAN_DIR"),
+        Service.Name("XDG_CONFIG_HOME"),
+        Service.Name("XDG_DATA_HOME")
+      )
+
       def changes(data: String): Vector[Streamed.Change] =
-        Option
+        kitVariables.map(Streamed.Change.Keep(_)) ++ Option
           .when(data.trim.nonEmpty)(
             Streamed.Change
               .Put(Service.Name.lift.carried(Raw.of("HISTMERSION_DATA_DIR")), Service.Value.lift.carried(Raw.of(data)))
