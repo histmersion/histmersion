@@ -23,6 +23,7 @@ class App:
     def __init__(self, answers):
         self.answers = answers
         self.methods = []
+        self.authorizations = set()
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -31,6 +32,7 @@ class App:
 
             def do_GET(self):
                 owner.methods.append('GET')
+                owner.authorizations.add(self.headers.get('Authorization'))
                 parts = urllib.parse.urlsplit(self.path)
                 query = urllib.parse.parse_qs(parts.query)
                 answer = owner.answers.get(parts.path)
@@ -108,6 +110,16 @@ class ContinuationTests(unittest.TestCase):
         self.assertEqual({v['verdict'] for v in verdicts.values()}, {'pass'})
         self.assertEqual(verdicts['goals']['rows'], 450)
         self.assertEqual(set(old.methods + new.methods), {'GET'})
+        self.assertEqual(old.authorizations, {None})
+
+    def test_a_token_file_sends_the_key_on_every_read(self):
+        app = self.served(self.old())
+        key = self.root / 'owner.key'
+        key.write_text('fixture-owner-key\n')
+        status = continuation.main(['snapshot', '--server', app.url, '--out', str(self.root / 'keyed.json'),
+                                    '--token-file', str(key)], out=io.StringIO())
+        self.assertEqual(status, 0)
+        self.assertEqual(app.authorizations, {'Bearer fixture-owner-key'})
 
     def test_spellings_of_a_field_compare_equal(self):
         renamed = self.old()

@@ -56,8 +56,11 @@ def records(document):
     raise ValueError('an answer that is neither a list nor an object')
 
 
-def fetched(base, path, opener):
-    request = urllib.request.Request(base.rstrip('/') + path, method='GET', headers={'Accept': 'application/json'})
+def fetched(base, path, opener, token=None):
+    headers = {'Accept': 'application/json'}
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    request = urllib.request.Request(base.rstrip('/') + path, method='GET', headers=headers)
     try:
         with opener.open(request, timeout=30) as response:
             return json.loads(response.read().decode('utf-8'))
@@ -68,20 +71,20 @@ def fetched(base, path, opener):
         raise
 
 
-def section(base, spec, opener):
+def section(base, spec, opener, token=None):
     found = []
     for path in spec['paths']:
         if spec['paged']:
             offset = 0
             while True:
                 joiner = '&' if '?' in path else '?'
-                page = records(fetched(base, f'{path}{joiner}limit={PAGE}&offset={offset}', opener))
+                page = records(fetched(base, f'{path}{joiner}limit={PAGE}&offset={offset}', opener, token))
                 found.extend(page)
                 if len(page) < PAGE:
                     break
                 offset += PAGE
         else:
-            found.extend(records(fetched(base, path, opener)))
+            found.extend(records(fetched(base, path, opener, token)))
     rows = {}
     for index, record in enumerate(found):
         if not isinstance(record, dict):
@@ -93,12 +96,12 @@ def section(base, spec, opener):
     return dict(sorted(rows.items()))
 
 
-def snapshot(base, opener=None):
+def snapshot(base, opener=None, token=None):
     opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}))
     taken = {'server': base, 'sections': {}}
     for spec in SECTIONS:
         try:
-            taken['sections'][spec['name']] = {'state': 'read', 'rows': section(base, spec, opener)}
+            taken['sections'][spec['name']] = {'state': 'read', 'rows': section(base, spec, opener, token)}
         except Absent as missing:
             taken['sections'][spec['name']] = {'state': 'absent', 'path': str(missing)}
     return taken
@@ -141,7 +144,9 @@ def main(argv=None, opener=None, out=sys.stdout):
     take = commands.add_parser('snapshot')
     take.add_argument('--server', required=True)
     take.add_argument('--out', required=True, type=Path)
-    compare = commands.add_parser('compare')
+    take.add_argument('--token-file', type=Path,
+                      help='a file holding the API key sent as a bearer token (next refuses unauthenticated reads)')
+    compare =commands.add_parser('compare')
     compare.add_argument('before', type=Path)
     compare.add_argument('after', type=Path)
     compare.add_argument('--out', type=Path)
@@ -154,7 +159,8 @@ def main(argv=None, opener=None, out=sys.stdout):
                 raise ValueError('--server must be an http(s) URL')
             if args.out.exists():
                 raise ValueError('refusing to overwrite ' + str(args.out))
-            taken = snapshot(args.server, opener)
+            token = args.token_file.read_text().strip() if args.token_file else None
+            taken = snapshot(args.server, opener, token)
             args.out.write_text(json.dumps(taken, indent=2, sort_keys=True) + '\n')
             for name, part in taken['sections'].items():
                 print(f"{name}: {part['state']}" + (f" ({len(part['rows'])} rows)" if part['state'] == 'read' else ''),
