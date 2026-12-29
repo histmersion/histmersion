@@ -35,6 +35,11 @@ final class PluginInventorySuite extends FunSuite:
     endpoints = Vector(Settings.Key("base-url"))
   )
 
+  private def testJar: Option[String] = PluginInventory.jar(found("hello", Staged.Ownership.External))
+
+  test("a plugin names the jar it was loaded from by its file name, which the relink matches to the plugins folder"):
+    assert(testJar.exists(name => name.endsWith(".jar") && !name.contains('/')), testJar.toString)
+
   test("only the user's plugins are described, each with its state, grants and contributions"):
     val discovered = Guarded.Discovered(
       getClass.getClassLoader,
@@ -53,16 +58,16 @@ final class PluginInventorySuite extends FunSuite:
     )
     assertEquals(
       PluginInventory.rows(discovered, set, info => Right(if info.id == id("hello") then grants else Grants.none)),
-      Vector(
-        s"plugin\thello\t1.0\t${Plugin.Spi.current.plain.toString}\tregistered\t",
-        "grant\thello\thosts\texample.org,www.example.org",
-        "grant\thello\tendpoints\tbase-url",
-        "grant\thello\ttools\tcalibredb",
-        "grant\thello\tregistries\tsource-fetchers",
-        "provides\thello\tsource-fetcher\thello",
-        "bundled\t1",
-        s"spi\t${Plugin.Spi.current.plain.toString}"
-      )
+      Vector(s"plugin\thello\t1.0\t${Plugin.Spi.current.plain.toString}\tregistered\t") ++
+        testJar.toVector.map(name => s"jar\thello\t$name") ++ Vector(
+          "grant\thello\thosts\texample.org,www.example.org",
+          "grant\thello\tendpoints\tbase-url",
+          "grant\thello\ttools\tcalibredb",
+          "grant\thello\tregistries\tsource-fetchers",
+          "provides\thello\tsource-fetcher\thello",
+          "bundled\t1",
+          s"spi\t${Plugin.Spi.current.plain.toString}"
+        )
     )
 
   test("a plugin the lineup refused is refused; one that failed to register failed; one never admitted failed"):

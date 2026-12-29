@@ -14,7 +14,7 @@ import plugin.api.{
   Registry,
   SiteTypeRefiner
 }
-import util.plugins.{PluginSet, Staged}
+import util.plugins.{LinkedPlugins, PluginSet, RelinkRecord, Staged}
 import util.runtime.{Live, Scope}
 import util.settings.Access
 
@@ -45,6 +45,30 @@ final class PluginsListingSuite extends FunSuite:
       Vector(Staged.Contribution[SiteTypeRefiner](id, Registry.Id("fixture-sites"), PluginsListingSuite.Refiner()))
     )
 
+  private def linked: RelinkRecord = RelinkRecord.InMemory(
+    Some(
+      LinkedPlugins.Recorded(
+        LinkedPlugins.SpiVersion.lift.rewrapped(Plugin.Spi.current),
+        LinkedPlugins.Mode.Native,
+        Vector(
+          LinkedPlugins.Jar(
+            LinkedPlugins.File("fixture-catalogue-1.0.0.jar"),
+            LinkedPlugins.Sha256("1111111111111111111111111111111111111111111111111111111111111111"),
+            Vector(LinkedPlugins.Id("fixture-catalogue"))
+          )
+        ),
+        Vector(
+          LinkedPlugins.Dependency(
+            LinkedPlugins.File("org.example-xml_3-2.4.0.jar"),
+            LinkedPlugins.Sha256("4444444444444444444444444444444444444444444444444444444444444444")
+          )
+        ),
+        Some(LinkedPlugins.Kit("0.9.0")),
+        Some(LinkedPlugins.LinkedAt("2026-12-29T10:00:00Z"))
+      )
+    )
+  )
+
   private def parsed(text: String): Json = readFromString(text)(using JsonCodec.jsonValueCodec)
   private def fixture: Json =
     val source = Source.fromResource("contract/plugins.json")
@@ -65,7 +89,8 @@ final class PluginsListingSuite extends FunSuite:
       "histmersion.server.port = 8000",
       Vector(loopback),
       TestComposition.owner,
-      plugins = Live.fixed(set)
+      plugins = Live.fixed(set),
+      relinkRecord = linked
     ).composition
     val options = composition.options
     val endpoints = composition.endpoints.toList
@@ -95,7 +120,8 @@ final class PluginsListingSuite extends FunSuite:
       "histmersion.server.port = 8000",
       Vector(loopback),
       TestComposition.owner,
-      plugins = Live.fixed(set)
+      plugins = Live.fixed(set),
+      relinkRecord = linked
     ).composition
     val body = Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(
@@ -116,6 +142,9 @@ final class PluginsListingSuite extends FunSuite:
     assert(body.contains("event-catalogue:fixture-events"), body)
     assert(body.contains("gazetteer-source:fixture-places"), body)
     assert(body.contains("site-type-refiner:fixture-sites"), body)
+    assert(body.contains("plugin set: f504a9b7e9a4… · 1 jar (native): fixture-catalogue-1.0.0.jar"), body)
+    assert(body.contains("fixture-catalogue-1.0.0.jar sha256:1111"), body)
+    assert(body.contains("lib/org.example-xml_3-2.4.0.jar sha256:4444"), body)
     assert(!body.contains("\"isError\":true"), body)
 
 object PluginsListingSuite:

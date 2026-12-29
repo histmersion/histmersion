@@ -921,7 +921,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>place&#95;remove</code> | <code>POST</code> | <code>/api/places/{id}/remove</code> | <code>catalogue.write</code> | remove a place nothing refers to (refused while an event, attestation, child, hand-added name or a finding with no other place does); no re-seed brings it back |
 | <code>place&#95;rename</code> | <code>POST</code> | <code>/api/places/{id}/rename</code> | <code>catalogue.write</code> | give a place a new id; the old one stays an alias and every reference is rewritten |
 | <code>place&#95;tree</code> | <code>GET</code> | <code>/api/places/{id}/tree</code> | <code>catalogue.read</code> | one place and its descendants as an indented tree, up to depth levels |
-| <code>plugins</code> | <code>GET</code> | <code>/api/plugins</code> | <code>settings.read</code> | the plugins and the kinds they registered in this generation |
+| <code>plugins</code> | <code>GET</code> | <code>/api/plugins</code> | <code>settings.read</code> | the plugins, the kinds they registered in this generation and the plugin set linked in |
 | <code>log&#95;problem</code> | <code>GET</code> | <code>/api/problems/{id}</code> | <code>settings.read</code> | every step of the trace a problem was raised in, oldest first |
 | <code>query</code> | <code>POST</code> | <code>/api/query</code> | <code>library.read</code> | the rows one read-only SQL statement answers |
 | <code>acquire&#95;list</code> | <code>GET</code> | <code>/api/queue/acquire</code> | <code>library.read</code> | the acquisition list, with its stored checks; paged as the log is when limit or before is given: the newest items first, older ones with before set to the answer's older |

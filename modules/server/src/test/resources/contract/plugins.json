@@ -12,5 +12,25 @@
     }
   ],
   "warnings": [],
-  "notInstalled": []
+  "notInstalled": [],
+  "set": {
+    "digest": "f504a9b7e9a415ea54b66160e1c91eed76d14c044a5d4fa12c8f5ca9a270a385",
+    "spiVersion": 14,
+    "mode": "native",
+    "jars": [
+      {
+        "file": "fixture-catalogue-1.0.0.jar",
+        "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "plugins": ["fixture-catalogue"]
+      }
+    ],
+    "dependencies": [
+      {
+        "file": "org.example-xml_3-2.4.0.jar",
+        "sha256": "4444444444444444444444444444444444444444444444444444444444444444"
+      }
+    ],
+    "kit": "0.9.0",
+    "linkedAt": "2026-12-29T10:00:00Z"
+  }
 }

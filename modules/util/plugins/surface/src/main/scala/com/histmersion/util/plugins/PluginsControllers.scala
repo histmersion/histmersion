@@ -7,9 +7,21 @@ import operations.registry.Answers
 import plugin.api.{Plugin, Registry}
 import util.runtime.Live
 
-final class PluginsControllers(plugins: Live[PluginSet], answers: Answers, named: PluginsControllers.Named):
+import io.scalaland.chimney.dsl.*
+
+import scala.caps.SharedCapability
+
+final class PluginsControllers(
+    plugins: Live[PluginSet],
+    answers: Answers,
+    named: PluginsControllers.Named,
+    record: RelinkRecord^
+) extends SharedCapability:
   def list: Either[Problems, PluginsReport] =
     val set = plugins.current
+    val (installed, unread) = record.linked() match
+      case Right(linked)  => (linked.into[Option[PluginsReport.Installed]].transform, Vector.empty)
+      case Left(problems) => (None, problems.toVector.map(answers.wire))
     def entries[A](
         contributions: Vector[Staged.Contribution[A]],
         plugin: Plugin.Info.Id,
@@ -47,8 +59,9 @@ final class PluginsControllers(plugins: Live[PluginSet], answers: Answers, named
             errors
           )
         },
-        set.notes.map(answers.wire),
-        PluginsControllers.notInstalled(set, fetchChain = named.fetchChain, modelProviders = providers)
+        set.notes.map(answers.wire) ++ unread,
+        PluginsControllers.notInstalled(set, fetchChain = named.fetchChain, modelProviders = providers),
+        installed
       )
     }
 

@@ -298,6 +298,7 @@ import util.ocr.{ConverterRuntime, ConverterSupervisor}
 import util.plugins.Grants
 import util.plugins.PluginSet
 import util.plugins.ProviderCalled
+import util.plugins.{RelinkRecord, StoredRelinkRecord}
 import util.plugins.guard.{GrantedAiRun, Guarded, HeldHomes, HostDownload}
 import util.process.Processes
 import util.runtime.Response as StreamResponse
@@ -918,6 +919,7 @@ object Serving:
       shown <- LibraryConfig.pages(layers.resolved).left.map(_.toString)
       logConf <- LogConfig.settings(layers.resolved).left.map(_.toString)
       dataHome = runtimeConfig.dataDir.orElse(fallbackData)
+      installHome = runtimeConfig.home.orElse(fallbackHome)
       recording = logConf.recording(dataHome / Key("logs/structured"))
       logFiles <- Files.mount(Location.Logs, recording.dir).left.map(_.toString)
       agentRuntimes <- ConfigReader[Root]
@@ -1514,6 +1516,10 @@ object Serving:
                               clock,
                               pass => Logger.root.info(s"codex home retention: ${pass.summary.shown}")
                             )
+                            val relinkRecord: RelinkRecord^ =
+                              Files.existing(Location.Install, installHome / Key("bin")) match
+                                case Right(bin) => StoredRelinkRecord(bin)
+                                case Left(_)    => RelinkRecord.InMemory(None)
                             val composition = Composition(
                               findingPlacements = FindingPlacements(
                                 opened.transactor,
@@ -1772,6 +1778,7 @@ object Serving:
                                 environment.get("PATH"),
                                 clock
                               ),
+                              relinkRecord = relinkRecord,
                               storageReports = FileStorageReports(
                                 Composition.dataRegistry,
                                 InstalledStores.served(

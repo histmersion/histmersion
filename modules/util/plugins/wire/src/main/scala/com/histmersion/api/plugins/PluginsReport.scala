@@ -16,11 +16,61 @@ final case class PluginsReport(
     spiVersion: PluginsReport.SpiVersion,
     plugins: Vector[PluginsReport.Entry],
     warnings: Vector[Problem],
-    notInstalled: Vector[PluginsReport.Named]
+    notInstalled: Vector[PluginsReport.Named],
+    set: Option[PluginsReport.Installed]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object PluginsReport:
+  final case class Installed(
+      digest: Digest,
+      spiVersion: SpiVersion,
+      mode: Mode,
+      jars: Vector[Jar],
+      dependencies: Vector[Dependency],
+      kit: Option[Kit],
+      linkedAt: Option[LinkedAt]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Installed:
+    val emptyDigest: Digest = Digest("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+
+    def describe(set: Option[Installed]): Description = set.filter(_.jars.nonEmpty) match
+      case None =>
+        Description.of(s"first-party plugins only (digest ${set.fold(emptyDigest)(_.digest).shown.take(12)}…)")
+      case Some(linked) =>
+        val count = if linked.jars.size == 1 then "1 jar" else s"${linked.jars.size.toString} jars"
+        val mode = linked.mode match
+          case Mode.Native => "native"
+          case Mode.Jvm    => "jvm"
+        Description.of(
+          s"${linked.digest.shown.take(12)}… · $count ($mode): ${linked.jars.map(_.file.shown).mkString(", ")}"
+        )
+
+    type Description = Description.T
+    object Description extends Newtype[String, Pure]:
+      private[Installed] def of(text: String): Description = carry(text)
+
+  final case class Jar(file: File, sha256: Sha256, plugins: Vector[Id]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  final case class Dependency(file: File, sha256: Sha256) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  enum Mode derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
+    @named("native") case Native
+    @named("jvm") case Jvm
+
+  type Digest = Digest.T
+  object Digest extends Newtype[String, Pure]
+  type File = File.T
+  object File extends Newtype[String, Pure]
+  type Sha256 = Sha256.T
+  object Sha256 extends Newtype[String, Pure]
+  type Kit = Kit.T
+  object Kit extends Newtype[String, Pure]
+  type LinkedAt = LinkedAt.T
+  object LinkedAt extends Newtype[String, Pure]
+
   type SpiVersion = SpiVersion.T
   object SpiVersion extends Newtype[Int, Pure]
   type Id = Id.T
