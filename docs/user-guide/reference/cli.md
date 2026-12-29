@@ -294,6 +294,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion acquire list &#91;--all &lt;value&gt;&#93;</code> | <code>library.read</code> | the acquisition list, with its stored checks |
 | <code>histmersion acquire recheck &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | recheck acquisition items through the legal chain, or preview the pass without writing |
 | <code>histmersion acquire why &lt;id&gt;</code> | <code>library.read</code> | Why one acquisition-list item is where it is: its verdict and its kept attempts |
+| <code>histmersion activity &#91;--show &lt;value&gt;&#93; &#91;--since &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93;</code> | <code>research.read</code> | runs, jobs, worklog notes and decisions as one list, newest first, a page at a time |
 | <code>histmersion agent allowance &#91;--target &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--reserve &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | save a model's or a provider's (provider:&#42;) allowance over config: limits like 500k tokens/5h or 5 usd/day, and a reserve percent kept back |
 | <code>histmersion agent allowance reset --target &lt;value&gt;</code> | <code>settings.write</code> | drop a target's saved allowance, so config's applies again |
 | <code>histmersion agent approvals &#91;--state &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93; &#91;--subject &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--decidedBy &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93; &#91;--upTo &lt;value&gt;&#93;</code> | <code>research.read</code> | changes proposed by agent runs, newest first, with cursors and facets |
@@ -574,6 +575,11 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | command | query argument | required | description |
 | --- | --- | --- | --- |
 | <code>acquire list</code> | <code>--all</code> | Optional |  |
+| <code>activity</code> | <code>--before</code> | Optional | the next older page: the cursor the last page gave |
+| <code>activity</code> | <code>--goal</code> | Optional | one research goal's slug: its runs, notes and decisions |
+| <code>activity</code> | <code>--limit</code> | Optional | entries per page (default 30) |
+| <code>activity</code> | <code>--show</code> | Optional | all (the default), running, agents, jobs, yours or problems |
+| <code>activity</code> | <code>--since</code> | Optional | from: an ISO instant, a date, or 7d / 12h / 30m ago |
 | <code>agent allowance reset</code> | <code>--target</code> | Required | provider:model or provider:&#42; |
 | <code>agent approvals</code> | <code>--before</code> | Optional |  |
 | <code>agent approvals</code> | <code>--decidedBy</code> | Optional |  |

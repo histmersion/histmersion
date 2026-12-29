@@ -263,11 +263,7 @@ object ApprovalControllers:
     payload.map { json =>
       def text(name: String): Option[Wire.Word] =
         json.asObject.flatMap(_(name)).flatMap(_.asString).map(value => Wire.Word.lift.carried(Text.of(value)))
-      val by = if row.state == DecisionState.Open then None
-      else if row.note.exists(note => Text.read(note).startsWith("autopilot:")) then Some(Wire.Word("autopilot"))
-      else if row.note.isEmpty && ApprovalService.Result.actor(row.result) == OpenWork.Actor.Agents
-      then Some(Wire.Word("auto"))
-      else Some(Wire.Word("person"))
+      val by = ApprovalService.Decider.of(row).map(decider => Wire.Word.lift.carried(decider.wire))
       val details = row.proposed.details
       Wire(
         id = Wire.Id.lift.carried(row.id),
