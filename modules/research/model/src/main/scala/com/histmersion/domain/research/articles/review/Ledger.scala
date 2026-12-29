@@ -767,4 +767,5 @@ object Ledger:
 
   private[review] trait Repository:
     def ledgers(slugs: Set[Slug])(using ReadTx): Either[Problems, Map[Slug, Ledger]]
+    def settled(slugs: Set[Slug])(using ReadTx): Either[Problems, Set[Slug]]
     def put(ledger: Ledger, creator: Creator)(using WriteTx): Either[Problems, Unit]

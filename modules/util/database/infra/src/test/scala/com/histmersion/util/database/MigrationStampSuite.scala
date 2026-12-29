@@ -114,7 +114,7 @@ final class MigrationStampSuite extends FunSuite:
     val lastDataChange =
       versions.collect { case (version, false) if !Migrator.derivedOnly.contains(version) => version }.last
     assertEquals(Migrator.lastDataChange(latest), Schema.Version.written(lastDataChange))
-    assertEquals(Migrator.lastDataChange(latest), Schema.Version("121"))
+    assertEquals(Migrator.lastDataChange(latest), Schema.Version("122"))
 
   test("a database below an index-only or derived-only migration is stamped with its own last data change"):
     assertEquals(Migrator.lastDataChange(Schema.Version("120")), Schema.Version("119"))
