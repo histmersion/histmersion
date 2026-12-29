@@ -993,6 +993,27 @@ Interactions checked on the copy: a kind chip and a digest button narrow the dec
 with its count; the state filter narrows every group as typed; "What the providers said" opens the attempts. Every
 write (accept, reject, bulk, hand over) was left unclicked on live; on the copy only reads were exercised.
 
+### 18.1 Research part 2 (branch `web-port-research-2`, 2026-12-29)
+
+Same setup as above (live master read-only, every non-GET aborted; the copy on :18800 with this branch's bundle and
+stylesheet routed in). Screenshots: `.claude/notes/web-port/research/<screen>/{master,next-ported}{,-phone}.png`;
+decisions blocks in `decisions/{master,next-ported}-{plan,draft,decided-by}.png`.
+
+| screen | master behaviour | next now | left out, with the reason |
+|---|---|---|---|
+| AI models and limits | refresh, check providers (doctor), plans with a used bar and floor marker per window, reset, reading age and source, hold/release, refresh; chains table (role, chain with each model's state, edit/reset, next call, from); allowances with change/remove and an add form; problems | ported | an allowance's used/left bar: next's allowance status carries no per-limit usage; the plan's refresh mode and plan type: not on next's wire |
+| run page | "Agent run · <pipeline>", pin as window, run head with state, dry run, target and options, paused/waiting lines, goal, facts, controls, warnings, steps table (master's columns, failed attempts red, narrow cards), trace per step | ported (plus manager and parent links) | the resume budget field (next's resume takes none from the page); the queue items the run wrote (QueueView.ofJob) |
+| manager page | title in words, badge, status, facts, pause / pause + runs / resume / stop, in flight and items with hold / priority / skip / release / reopen, status toggles, hints with retire, events, settings editor | ported, except the settings editor | the settings editor and the "today" spend line: next's manager record has no day spend; editing settings is next's UpdateManager, not yet in the page |
+| goal page | head (crumbs, question, provenance, stage, steps done, currency schedule, check now, pause/resume, edit), Plan card, What it produced, History | ported; the facts, sub-goals, links and approved plan stay below | "on the map" and Library filtered by goal: next's filter has no goal field (foundation lane); History lists nothing until the merged feed exists (item 5, G8) |
+| decisions: plan and draft blocks | rationale, sub-goals, queries, works (in corpus / to acquire), dropped; draft line, self-check, not used, the text; "decided by" chips | ported, read from the proposal JSON | none |
+| Backlog, To acquire | show done / add item toggles and the count; one heading per topic; tick box, text, reason, check, goals, provenance, edit/delete | ported | Re-check all / Re-check now, Upload…, Link existing source…: no acquisition re-check operation on next's wire; source references show citekeys, not master's author-year preview labels |
+| `--fs-2xl` | defined with `.page-title` | defined; `.page-title` uses it | no new colour token was needed: every colour used is an existing themed token |
+
+Interactions checked: models — check providers shows the provider check, edit opens the chain as typed, cancel
+closes it, add an allowance opens the form (copy only, nothing saved); decisions — "Plan a goal" and "Make an article
+readable" chips show the plan and draft blocks on both sides, a "decided by" chip narrows the list (copy). Writes
+(save chain, hold, pause, approve, tick) were left unclicked.
+
 ## 18. Web port: foundation and Explore (branch `web-foundation`, 2026-12-29)
 
 The owner's decision of 2026-12-28 (port master's page area by area; done means a side-by-side with the live app).
