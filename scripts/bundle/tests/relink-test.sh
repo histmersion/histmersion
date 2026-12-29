@@ -25,6 +25,7 @@ args=" $* "
 inventory() {
   local state="$1"
   printf 'plugin\thello\t0.1.0\t24\t%s\t%s\n' "$state" "$([ "$state" = registered ] || echo "UnknownSetting(hello,api-key)")"
+  printf 'jar\thello\thello-0.1.0.jar\n'
   printf 'grant\thello\thosts\texample.org\n'
   [ -f "$STATE/jvm-plugins-unapproved" ] && printf 'approval\thello\t%s\n' "$(printf 'ab%.0s' $(seq 32))"
   printf 'provides\thello\tsource-fetcher\thello\n'
@@ -157,6 +158,8 @@ check "a relink succeeds (exit 0)" '[ "$rc" = 0 ] || { cat "$tmp/out"; false; }'
 check "the new binary is in bin/, the old one is .prev" 'binary_has "# linked" && grep -q "# stock" "$INSTALL/bin/histmersion-server.prev"'
 check "the plugin-set record names this directory's digest, SPI and jar; the old one is kept" \
   'grep -q "\"digest\":\"$(hk_plugins_fingerprint "$HISTMERSION_DATA_DIR/plugins")\"" "$INSTALL/bin/histmersion-server.plugin-set.json" && grep -q "\"spiVersion\":24" "$INSTALL/bin/histmersion-server.plugin-set.json" && grep -q "\"file\":\"hello-0.1.0.jar\"" "$INSTALL/bin/histmersion-server.plugin-set.json" && grep -q e3b0 "$INSTALL/bin/histmersion-server.plugin-set.json.prev"'
+check "the plugin-set record names what each jar provides, the dependencies, the kit and the link time" \
+  'grep -q "\"file\":\"hello-0.1.0.jar\",\"sha256\":\"$(hk_sha256 "$HISTMERSION_DATA_DIR/plugins/hello-0.1.0.jar")\",\"plugins\":\[\"hello\"\]" "$INSTALL/bin/histmersion-server.plugin-set.json" && grep -q "\"dependencies\":\[\]" "$INSTALL/bin/histmersion-server.plugin-set.json" && grep -q "\"kit\":\"0.1.0\"" "$INSTALL/bin/histmersion-server.plugin-set.json" && grep -Eq "\"linkedAt\":\"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z\"" "$INSTALL/bin/histmersion-server.plugin-set.json" && python3 -c "import json,sys; json.load(open(sys.argv[1]))" "$INSTALL/bin/histmersion-server.plugin-set.json"'
 check "native-image got the kit's arguments, its class path and the Sloth-patched plugin, the output and the main class" \
   'grep -q "@$INSTALL/kit/native-image.args -cp $INSTALL/kit/lib/a.jar:$INSTALL/.relink/plugins/hello-0.1.0.jar -o $INSTALL/.relink/histmersion-server.new com.histmersion.server.histmersionServer" "$state/ni.calls"'
 check "Sloth ran over the plugin jar only, then its verifier" 'grep -q "sloth.jar $INSTALL/.relink/plugins/hello-0.1.0.jar" "$state/java.calls" && grep -q SlothVerify.java "$state/java.calls"'
@@ -337,6 +340,8 @@ check "deps: the pre-flight resolves the plugins' dependencies into plugins/lib 
 check "deps: the dependency is Sloth-patched and linked beside the plugin" \
   'grep -q "sloth.jar $INSTALL/.relink/plugins/org.example-xml_3-2.4.0.jar" "$state/java.calls" && grep -q -- "-cp $INSTALL/kit/lib/a.jar:$INSTALL/.relink/plugins/hello-0.1.0.jar:$INSTALL/.relink/plugins/org.example-xml_3-2.4.0.jar " "$state/ni.calls"'
 check "deps: the JVM inventory has it on the class path" 'grep -- "--plugins" "$state/java.calls" | grep -q "$lib/org.example-xml_3-2.4.0.jar"'
+check "deps: the plugin-set record lists it with its SHA-256" \
+  'grep -q "\"dependencies\":\[{\"file\":\"org.example-xml_3-2.4.0.jar\",\"sha256\":\"$(hk_sha256 "$lib/org.example-xml_3-2.4.0.jar")\"}\]" "$INSTALL/bin/histmersion-server.plugin-set.json"'
 check "deps: the build record changes with a dependency jar of lib/" \
   'hk_build_current "$INSTALL/bin/histmersion-server" "$INSTALL/kit" "$HISTMERSION_DATA_DIR/plugins" >/dev/null && echo other > "$lib/org.example-xml_3-2.4.0.jar" && ! hk_build_current "$INSTALL/bin/histmersion-server" "$INSTALL/kit" "$HISTMERSION_DATA_DIR/plugins" >/dev/null && echo dep > "$lib/org.example-xml_3-2.4.0.jar"'
 check "deps: the build record changes with the POM" \

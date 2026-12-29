@@ -509,7 +509,15 @@ import util.jobs.stored.JobTable
 import util.log.{LogControllers, LogHandlers}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
-import util.plugins.{FetchChain, KnownContributions, PluginsControllers, PluginSet, PluginsHandlers, ProviderCalled}
+import util.plugins.{
+  FetchChain,
+  KnownContributions,
+  PluginsControllers,
+  PluginSet,
+  PluginsHandlers,
+  ProviderCalled,
+  RelinkRecord
+}
 import util.plugins.guard.{Guarded, HostDownload, PluginLog}
 import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Hot, Live, Plan, Scope, Serial}
@@ -596,6 +604,7 @@ final class Composition(
     val basemapSite: BasemapService.Site,
     val credits: Credits,
     val storageReports: StorageReports,
+    val relinkRecord: RelinkRecord^,
     val storageBudgets: Live[StorageBudgets],
     val physicalStats: PhysicalStats,
     val backups: BackupWiring^,
@@ -1021,7 +1030,8 @@ final class Composition(
               .map(_.provider)
               .distinct
               .map(provider => PluginRegistry.Id.lift.carried(provider))
-          }
+          },
+    relinkRecord
   )
   lazy val pluginsHandlers: PluginsHandlers = PluginsHandlers(pluginsControllers, authorizer)
   lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)

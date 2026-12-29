@@ -263,7 +263,10 @@ final class CatalogueRenderingSuite extends FunSuite:
           """{"spiVersion":12,"plugins":[{"id":"fixture","version":"1.0.0","spiVersion":12,"enabled":true,"state":"registered","provides":["event-catalogue:events","gazetteer-source:places"],"errors":[]}],"warnings":[],"notInstalled":[]}"""
         )
       ),
-      Some("SPI 12\nfixture: registered · event-catalogue:events, gazetteer-source:places")
+      Some(
+        "SPI 12\nplugin set: first-party plugins only (digest e3b0c44298fc…)\n" +
+          "fixture: registered · event-catalogue:events, gazetteer-source:places"
+      )
     )
     assertEquals(
       shown(
@@ -273,5 +276,8 @@ final class CatalogueRenderingSuite extends FunSuite:
           """{"spiVersion":12,"plugins":[],"warnings":[],"notInstalled":[{"id":"gone","where":["plugins-order","fetch-chain"]}]}"""
         )
       ),
-      Some("SPI 12\nnamed but not installed:\n- gone: in plugins.order, the acquisition chain")
+      Some(
+        "SPI 12\nplugin set: first-party plugins only (digest e3b0c44298fc…)\n" +
+          "named but not installed:\n- gone: in plugins.order, the acquisition chain"
+      )
     )

@@ -7,7 +7,7 @@ import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Handlers
 
-final class PluginsHandlers(controllers: PluginsControllers, authorizer: Authorizer)
+final class PluginsHandlers(controllers: PluginsControllers^, authorizer: Authorizer)
     extends Handlers[PluginsOperations]:
   def answer[I, O](operation: PluginsOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match

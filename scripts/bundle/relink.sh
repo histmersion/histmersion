@@ -215,9 +215,21 @@ sign_checksum() {
 }
 
 plugin_set_record() {
-  local out="$1" set_mode="$2" spi="$3" j first=1
-  { printf '{"digest":"%s","spiVersion":%s,"mode":"%s","jars":[' "$(hk_plugins_fingerprint "$plugins")" "$spi" "$set_mode"
+  local out="$1" set_mode="$2" spi="$3" listing="$4" j first=1 provided version
+  version="$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$kit/kit.json" | head -1 | sed 's/[\\"]/_/g')"
+  { printf '{"digest":"%s","spiVersion":%s,"mode":"%s"' "$(hk_plugins_fingerprint "$plugins")" "$spi" "$set_mode"
+    if [ -n "$version" ]; then printf ',"kit":"%s"' "$version"; fi
+    printf ',"linkedAt":"%s","jars":[' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
     for j in ${jars[@]+"${jars[@]}"}; do
+      [ -n "$first" ] || printf ','
+      first=""
+      provided="$(awk -F '\t' -v jar="$(basename "$j")" \
+        '$1 == "jar" && $3 == jar {gsub(/[\\"]/, "_", $2); printf "%s\"%s\"", (n++ ? "," : ""), $2}' "$listing")"
+      printf '{"file":"%s","sha256":"%s","plugins":[%s]}' "$(basename "$j" | sed 's/[\\"]/_/g')" "$(hk_sha256 "$j")" "$provided"
+    done
+    printf '],"dependencies":['
+    first=1
+    for j in ${deps[@]+"${deps[@]}"}; do
       [ -n "$first" ] || printf ','
       first=""
       printf '{"file":"%s","sha256":"%s"}' "$(basename "$j" | sed 's/[\\"]/_/g')" "$(hk_sha256 "$j")"
@@ -292,7 +304,7 @@ problems="$(inventory_problems "$work/jvm-plugins.tsv")"
 spi="$(awk -F '\t' '$1 == "spi" {print $2; exit}' "$work/jvm-plugins.tsv")"
 [ -n "$spi" ] || hk_die 2 "pre-flight: the server's inventory names no SPI generation"
 set_mode=native; [ "$mode" = jvm ] && set_mode=jvm
-plugin_set_record "$work/plugin-set.json" "$set_mode" "$spi"
+plugin_set_record "$work/plugin-set.json" "$set_mode" "$spi" "$work/jvm-plugins.tsv"
 [ "$mode" = check ] && { echo "pre-flight passed: ${#jars[@]} plugin jar(s), ${#deps[@]} dependency jar(s)"; exit 0; }
 
 if [ "$mode" = jvm ]; then

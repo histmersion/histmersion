@@ -16,7 +16,8 @@ object PluginsOperations extends Catalogue[PluginsOperations], Rendered[PluginsO
     case List =>
       Operation(
         id = Operation.Id("plugins"),
-        summary = Operation.Summary("the plugins and the kinds they registered in this generation"),
+        summary =
+          Operation.Summary("the plugins, the kinds they registered in this generation and the plugin set linked in"),
         surfaces = Surfaces.All,
         exchange = Exchange.get(Input.empty.at("api", "plugins"), Output.body(Operation.json[PluginsReport]))
       )
@@ -24,8 +25,21 @@ object PluginsOperations extends Catalogue[PluginsOperations], Rendered[PluginsO
   def markdown[I, O](declared: PluginsOperations[I, O], asked: I, answer: O): Markdown = declared match
     case List =>
       Markdown.lines(
-        Vector(s"SPI ${answer.spiVersion.shown}") ++ answer.plugins.map(entry =>
-          s"${entry.id.shown}: ${entry.state.wire.shown} · ${entry.provides.map(_.shown).mkString(", ")}"
-        ) ++ Option.when(answer.notInstalled.nonEmpty)("named but not installed:").toVector ++
+        Vector(
+          s"SPI ${answer.spiVersion.shown}",
+          s"plugin set: ${PluginsReport.Installed.describe(answer.set).shown}"
+        ) ++
+          answer.set.toVector.flatMap(set =>
+            set.jars.map(jar =>
+              s"- ${jar.file.shown} sha256:${jar.sha256.shown}${
+                  if jar.plugins.isEmpty then "" else jar.plugins.map(_.shown).mkString(" provides ", ", ", "")
+                }"
+            ) ++ set.dependencies.map(dependency =>
+              s"- lib/${dependency.file.shown} sha256:${dependency.sha256.shown}"
+            ) ++ set.kit.map(kit => s"relink kit ${kit.shown}").toVector ++
+              set.linkedAt.map(at => s"linked ${at.shown}").toVector
+          ) ++ answer.plugins.map(entry =>
+            s"${entry.id.shown}: ${entry.state.wire.shown} · ${entry.provides.map(_.shown).mkString(", ")}"
+          ) ++ Option.when(answer.notInstalled.nonEmpty)("named but not installed:").toVector ++
           answer.notInstalled.map(named => s"- ${named.id.shown}: in ${named.where.map(_.word).mkString(", ")}")
       )

@@ -4338,6 +4338,22 @@
         "title": "Deletion",
         "type": "object"
       },
+      "Dependency": {
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "sha256"
+        ],
+        "title": "Dependency",
+        "type": "object"
+      },
       "Description": {
         "properties": {
           "lang": {
@@ -9232,6 +9248,47 @@
         "title": "Installed",
         "type": "object"
       },
+      "Installed1": {
+        "properties": {
+          "dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/Dependency"
+            },
+            "type": "array"
+          },
+          "digest": {
+            "type": "string"
+          },
+          "jars": {
+            "items": {
+              "$ref": "#/components/schemas/Jar"
+            },
+            "type": "array"
+          },
+          "kit": {
+            "type": "string"
+          },
+          "linkedAt": {
+            "type": "string"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/Mode2"
+          },
+          "spiVersion": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "digest",
+          "spiVersion",
+          "mode",
+          "jars",
+          "dependencies"
+        ],
+        "title": "Installed",
+        "type": "object"
+      },
       "InstanceInfo": {
         "properties": {
           "createdAt": {
@@ -9359,6 +9416,29 @@
           }
         ],
         "title": "Item"
+      },
+      "Jar": {
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "plugins": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sha256": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "sha256",
+          "plugins"
+        ],
+        "title": "Jar",
+        "type": "object"
       },
       "Job": {
         "properties": {
@@ -12880,6 +12960,14 @@
         "title": "Mode",
         "type": "string"
       },
+      "Mode2": {
+        "enum": [
+          "native",
+          "jvm"
+        ],
+        "title": "Mode",
+        "type": "string"
+      },
       "Model": {
         "properties": {
           "model": {
@@ -14944,6 +15032,9 @@
               "$ref": "#/components/schemas/Entry4"
             },
             "type": "array"
+          },
+          "set": {
+            "$ref": "#/components/schemas/Installed1"
           },
           "spiVersion": {
             "format": "int32",

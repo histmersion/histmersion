@@ -114,6 +114,7 @@ import util.identity.Origin
 import util.jobs.{Job, JobsAnswers, MergeApplyRuns, RunJobs}
 import util.log.{LogAnswers, LogProblem}
 import util.plugins.PluginSet
+import util.plugins.RelinkRecord
 import util.plugins.guard.PluginCall
 import util.runtime.Graph
 import util.runtime.Request
@@ -725,6 +726,14 @@ final class ServerAnswers extends Answers:
         ServerAnswers.text(
           s"${plugin.shown}'s ${key.shown} names the variable ${variable.shown}, which is no plugin secret: " +
             "name a HISTMERSION_PLUGIN_SECRET_ variable, or list it in plugin-host.secret-variables"
+        )
+      )
+    case RelinkRecord.Problem.Unreadable =>
+      ServerAnswers.entry(
+        WireProblem.Group("plugins"),
+        WireProblem.Case("UnreadableRecord"),
+        WireProblem.Text(
+          "bin/histmersion-server.plugin-set.json is not a plugin-set record: relink with `histmersion plugin rebuild`"
         )
       )
     case _ => ServerAnswers.unclassified

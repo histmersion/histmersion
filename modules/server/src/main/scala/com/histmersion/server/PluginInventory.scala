@@ -7,6 +7,8 @@ import plugin.api.Plugin
 import util.plugins.{Grants, PluginSet, Staged}
 import util.plugins.guard.Guarded
 
+import scala.util.Try
+
 object PluginInventory:
   enum State derives CanEqual:
     case Registered, Disabled, Failed, Refused
@@ -29,7 +31,12 @@ object PluginInventory:
       val (state, detail) = judged(status)
       val head = row(Vector("plugin", info.id.plain, info.version.plain, info.spi.plain.toString, state.word, detail))
       val granted = grants(info).toOption.toVector.flatMap(granting(info.id, _))
-      head +: (granted ++ awaiting(info.id, status) ++ provided(set, info.id))
+      val jars = discovered.found
+        .filter(_.info == info)
+        .flatMap(found => jar(found).toVector)
+        .distinct
+        .map(name => row(Vector("jar", info.id.plain, name)))
+      head +: (jars ++ granted ++ awaiting(info.id, status) ++ provided(set, info.id))
     } ++ Vector(row(Vector("bundled", bundled.toString)), row(Vector("spi", Plugin.Spi.current.plain.toString)))
 
   def judged(status: Option[PluginSet.Status]): (State, String) = status match
@@ -70,6 +77,16 @@ object PluginInventory:
       of("media-collection", set.media) ++ of("ai-provider", set.ai)
 
   def text(rows: Vector[String]): String = rows.mkString("", "\n", "\n")
+
+  def jar(found: Guarded.Found): Option[String] =
+    for
+      domain <- Option(found.plugin.getClass.getProtectionDomain)
+      source <- Option(domain.getCodeSource)
+      location <- Option(source.getLocation)
+      path <- Try(location.toURI.getPath).toOption.flatMap(Option(_))
+      name = path.substring(path.lastIndexOf('/') + 1)
+      if name.endsWith(".jar")
+    yield name
 
   private def refusing(problem: Problem): Boolean = problem match
     case PluginSet.Problem.Duplicate(_) | PluginSet.Problem.OtherSpi(_, _, _) | PluginSet.Problem.Misnamed(_) |

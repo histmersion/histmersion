@@ -197,6 +197,7 @@ import util.ocr.ConverterSupervisor
 import util.plugins.Grants
 import util.plugins.PluginSet
 import util.plugins.ProviderCalled
+import util.plugins.RelinkRecord
 import util.plugins.guard.Guarded
 import util.runtime.{Graph, Live, Response as StreamResponse}
 import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
@@ -221,6 +222,7 @@ final case class TestComposition(
     ledgers: LedgerService = LedgerService.InMemory(SharedState(ResearchState.empty)),
     subjects: SubjectService = SubjectService.InMemory(SharedState(SubjectState.empty)),
     plugins: Live[PluginSet] = Live.fixed(PluginSet.empty),
+    relinkRecord: RelinkRecord = RelinkRecord.InMemory(None),
     jobService: Option[JobService] = None,
     dataRoots: Vector[StorageReports.Target] = Vector.empty,
     physicalStats: PhysicalStats = PhysicalStats.Fixed(
@@ -835,6 +837,7 @@ final case class TestComposition(
       basemapSite = basemapSite,
       credits = Credits(creditConfig.credits.map(_.defined)),
       backups = backups,
+      relinkRecord = relinkRecord,
       storageReports = FileStorageReports(
         Composition.dataRegistry,
         dataRoots,
