@@ -306,9 +306,8 @@ object Installation:
     val missing =
       report.notInstalled.map(named => p(Classes.of(Class.Muted), s"Not installed: ${Sidebar.written(named.id)}"))
     div(
-      p(
-        s"${report.plugins.size} plugins are loaded; they speak plugin interface ${Sidebar.written(report.spiVersion)}."
-      ),
+      p(Sidebar.written(PluginsReport.Installed.describe(report.set))),
+      report.set.toVector.flatMap(_.jars).map(jar => p(Classes.of(Class.Muted), Sidebar.written(jar.file))),
       warnings,
       missing
     )

@@ -91,7 +91,28 @@ final class SettingsSuite extends FunSuite:
     ),
     Vector.empty,
     Vector.empty,
-    None
+    Some(
+      PluginsReport.Installed(
+        PluginsReport.Digest("9f084c1a4f2b630d4d1b64edc58e8d0d57abde3ddd3c6cbf33de216711d878a2"),
+        PluginsReport.SpiVersion(26),
+        PluginsReport.Mode.Jvm,
+        Vector(
+          PluginsReport.Jar(
+            PluginsReport.File("histmersion-plugin-oabooks_3-0.5.0.jar"),
+            PluginsReport.Sha256("05347b70606d075b96778e6e274a2f7a65964aabd3c8f51b5031c464bc744b75"),
+            Vector(PluginsReport.Id("oabooks"))
+          ),
+          PluginsReport.Jar(
+            PluginsReport.File("histmersion-plugin-scadu_3-0.5.0.jar"),
+            PluginsReport.Sha256("f57abb324d1b4177322d04aa571cf80bc3e24b62f6ed0e4abffeadbea8a081c2"),
+            Vector(PluginsReport.Id("scadu"))
+          )
+        ),
+        Vector.empty,
+        Some(PluginsReport.Kit("0.0.0-SNAPSHOT")),
+        Some(PluginsReport.LinkedAt("2026-12-29T23:04:53Z"))
+      )
+    )
   )
 
   private def settings(transport: Fetcher): Settings = Settings(transport, Var(Theme.System), HashState[UiState])
@@ -262,6 +283,22 @@ final class SettingsSuite extends FunSuite:
       Vector(Some("Working · Finds papers"), Some("Working · Pictures"), Some("Turned off · Finds papers"))
     )
     assertEquals(items.map(_.name), Vector("Internet Archive", "Pictures: Met", "Oabooks"))
+
+  test("added to this install lists the linked plugin set and its jars, or first-party plugins only"):
+    mounted(Installation.addedLines(report)) { container =>
+      val lines = container.querySelectorAll("p")
+      assertEquals(
+        Vector.tabulate(lines.length)(lines(_).textContent),
+        Vector(
+          "9f084c1a4f2b… · 2 jars (jvm): histmersion-plugin-oabooks_3-0.5.0.jar, histmersion-plugin-scadu_3-0.5.0.jar",
+          "histmersion-plugin-oabooks_3-0.5.0.jar",
+          "histmersion-plugin-scadu_3-0.5.0.jar"
+        )
+      )
+    }
+    mounted(Installation.addedLines(report.modify(_.set).setTo(None))) { container =>
+      assertEquals(container.textContent, "first-party plugins only (digest e3b0c44298fc…)")
+    }
 
   test("the save button counts the changes and the saved line says where they went"):
     assertEquals(Vector(0, 1, 3).map(Settings.saveLabel), Vector("Save", "Save the change", "Save 3 changes"))
