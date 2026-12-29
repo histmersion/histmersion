@@ -16,6 +16,7 @@ import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
 import web.layout.{Drawer, MobileChrome}
 import web.shell.{Route, SettingsSection}
+import web.widgets.Icon
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -75,7 +76,7 @@ object ExplorePage:
 
   def foldId: String = "map-fold-body"
 
-  def layersLine(on: Int): String = s"· $on of ${PointLayers.Kind.values.length} layers on"
+  def layersLine(on: Int): String = s"Layers · $on of ${PointLayers.Kind.values.length} on"
 
   def waiting(ui: Loaded[UiConfig], basemap: Loaded[Basemap.Status]): String =
     (ui, basemap) match
@@ -344,8 +345,8 @@ object ExplorePage:
           Classes.of(Class.Btn, Class.MapFoldToggle),
           aria.controls := ExplorePage.foldId,
           aria.expanded <-- open.signal,
-          "Map and layers ",
-          span(Classes.of(Class.Muted), child.text <-- layersOn.map(ExplorePage.layersLine)),
+          Icon.Layers.element,
+          span(child.text <-- layersOn.map(ExplorePage.layersLine)),
           onClick --> (_ => open.update(!_))
         ),
         div(
