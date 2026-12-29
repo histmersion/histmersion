@@ -137,3 +137,102 @@ scadu still needs its key resolvable at registration (a vault reference in the o
 
 Scratch databases `m12ds_master_test`, `m12ds_restore_test` (and its replaced twin) and `m12ds_import_test` were
 dropped; the scratch worktree, the backup clone and the bundle were removed.
+
+## 8. The blockers' fixes, the import with originals, and remote rehearsals (later the same evening)
+
+Each fix is on its own branch from `next`, queued separately. Evidence beside the rest
+(`$CHECKOUT/.claude/notes/m12/m12ds-20261229/`, files `b3-*`, `b2-*`).
+
+### 8.1 B3: the agents lease through a long backup (`fix-b3-backup-lease`, `cb94e64d14`)
+
+Reproduced on a fresh restore (`b3_copy_test`) with agents on and the backup due, with thread dumps every 10 s. The
+backup itself is not in the lease's way (it runs on its own fork, as on master, which also takes a due backup at its
+first tick after a gap). The review manager's refill scores every article's coverage inside **one** lease-fenced
+transaction, which holds `FOR SHARE` on the lease row; under the dump's I/O it outlasted the TTL, and the keeper's
+renewal (`FOR UPDATE`) waited on it: lock waits at 20:58:40, lease lapsed at 20:58:55, HTTP down at 20:59:36. When the
+renewal finally ran, its write **deadlocked** in the `log_counts` trigger; that `SqlException` escaped the run
+supervisor's loop and ended the top-level scope, which then waited for `pg_dump` (the server exited only when the dump
+finished, rethrowing it).
+
+Fix: fenced work takes `FOR KEY SHARE`; the holder's renewal `FOR NO KEY UPDATE` and an in-place `UPDATE`, which do
+not conflict; a claim that changes the holder, a takeover and a release keep `FOR UPDATE` and still wait for the old
+holder's fenced work. A claim that throws stops the owned work and answers `RunSupervisor.Refused.Faulted` (logged as
+"run supervision failed"), and the next poll takes the lease again; a failure in one round of the supervisor loop is
+reported, never ends it. Tests: `PostgresLeaseSuite` "the holder renews while its own fenced work runs longer than the
+lease; a takeover waits for that work" (fails on the old locking), `LeaseKeeperSuite` "a claim that throws (a deadlock)
+stops the work and answers a problem; the next poll takes the lease again"; `InMemoryLeaseSuite` 7, `DurableWorkerSuite`
+1 unchanged. On the copy with the fix: the lease renewed through the whole live-size dump, health 200 throughout, the
+review run's resume was accepted during the dump (no `Fenced`), an approved plan-goal run finished, no fault logged.
+
+Found, not fixed: the `log_counts` trigger can deadlock two writers (it upserts one counter row per table and
+operation); a renewal no longer waits minutes, so it is rare, and it is now contained. A server stopped while a backup
+runs leaves its `pg_dump` child running (seen twice; stopped by hand).
+
+### 8.2 B1: an upload's body read as the handler asks (`fix-b1-streamed-upload`, `16cac8721b`)
+
+`BodyCap` turns netty's auto-read off for the body of a request to an upload route (ingest and bundle operations) and
+on again after its last content, so tapir's reactive-streams publisher reads only as the handler consumes, the mode it
+is built for; a body refused for its size and any failure on the connection are logged. Tests (`BodyCapSuite`, 9): the
+route paces and frees the channel; a 256 MiB upload to a handler that stops after 1 MiB is held back (under 48 MiB
+taken; the old handler took all of it) and then read whole. On the live-density import below, a 9.3 GB body was
+received with the server at about 1 GB resident (6.4 GB for a 5 GB body before) and no direct-memory flag.
+
+### 8.3 B2: the whole bundle with the originals (approved clone)
+
+With the owner's approval, one APFS clone of the live `uploads/` (1,185 files) served as master's originals store
+(`HISTMERSION_SPOOL_DIR`; master reads originals from `converter.spool-dir`, not the data directory). Master's whole
+bundle: **200, 9,325,709,861 bytes** in 6 min 44 s, 26 entities. Imported on next (B1 fix, `-Xmx4g`):
+
+- **64 `MissingBlob`**: 64 live sources record an original digest with **no extension**, and no such file exists in the
+  live store (1,179 of the 1,243 recorded originals are there). Master only expects an original blob when the digest
+  comes with an extension (`originalSha256.zip(originalExt)`), so its own reader accepts the bundle; next expected one
+  for every digest, and next's **export** refused such a source outright, so a whole export of the live data would fail
+  after the cut-over. Fixed on `fix-b2-lost-originals` (`d3c3868c27`): an export carries an original only when its file
+  is there and keeps the digest otherwise; an import expects and writes an original blob only for a digest with an
+  extension (`LibraryContributionSuite` "a source whose original file is gone keeps its digest and carries no original
+  blob", both twins). With it the plan had no problem and the import went on to apply.
+- **B4, open — the media import holds every picture in memory.** The apply failed after 16 min with
+  `OutOfMemoryError: Java heap space` in `MediaImports.Preparation.prepare`: it reads all 23,573 pictures (5.3 GB)
+  into the batch, each through a boxed `Vector[Byte]`, before writing any. Bounding it needs the pictures read one at a
+  time at write time (the writers get the `ImportBindings.Blobs` at write time, or the media writer stages pictures to
+  files first), a change to the contract every domain's writer implements.
+- **B5, open — a fault answered "Unclassified" and not logged.** A run with a 10 GB heap got past the memory error and
+  failed 12 min in with 500 `server.Unclassified`; neither the server log nor the structured log says what it was.
+
+Proof 2's apply at live density is therefore still unproved (B4, B5). The clone, the bundle and both databases were
+deleted after these results were recorded.
+
+### 8.4 Remote rehearsals over Tailscale
+
+`candidate.sh start … --remote 100.64.0.1` (runbook §3.4a) binds loopback and the tailnet address, puts the tailnet
+ranges in `authenticated-networks` (the key is needed for every request from there), lists `cp-m4.mjk-empire`,
+`macbook-chili-piper.taila0b104.ts.net` and the address in `hosts` and their origins on the candidate's port in
+`origins`, and sets `public-url` to `http://cp-m4.mjk-empire:<port>`; it refuses an address outside the tailnet and
+touches nothing of Tailscale. Testing it against a real next server found two next defects, fixed on
+`fix-bind-every-address` (`92d77b75d1`, `9b7982937d`):
+
+- next bound only the **first** address `server.host` lists while logging all of them (`ServingListenedSuite`);
+- next compared `auth.hosts` with the whole Host header, port included, while master compared the name: behind
+  `tailscale serve` on `:8443`, every request to the tailnet names would have been refused `UnknownHost` after the
+  switch (`AccessSuite` "a listed host is named with whatever port the request came to").
+
+With both fixes, from this Mac to 100.64.0.1: health without the key 403 `KeyRequired`; sources with the key 200, by
+either name; an unknown Host 403 `UnknownHost`; a change from the candidate's page 200, from a foreign page 403
+`ForeignOrigin`; loopback health without the key 200 and loopback sources without it 403.
+
+**The handoff's access settings** (runbook §5, "Access settings in the plan"; `handoff.py plan`, `test_handoff.py`
+20): master admitted `public-url`'s host and origin by itself and next does not, so the plan appends the public-url
+host to `auth.hosts` when missing and `auth.origins` for it and every listed name on public-url's scheme and port
+(for the owner: `https://macbook-chili-piper.taila0b104.ts.net:8443` and `https://cp-m4.mjk-empire:8443`).
+**Flagged, not changed:** the owner's `auth.trusted-networks` includes the tailnet. On master that meant keyless
+**owner** access from the tailnet (`trusted-as = owner`); on next a trusted network gets only the anonymous public
+operations, and the owner key (or a session it opened) is needed for everything else from every network. So nothing
+weakens, and the owner's other devices will ask for the key once after the switch. To make the tailnet need the key
+even for the public operations, move its ranges to `auth.authenticated-networks`: the owner's call.
+
+### 8.5 Still blocking the cut-over
+
+- B4 and B5 (the bundle import's apply at live density), unless the owner moves the whole-bundle import after it:
+  the cut-over itself restores no bundle.
+- The four queued branches (`fix-b3-backup-lease`, `fix-b1-streamed-upload`, `fix-b2-lost-originals`,
+  `fix-bind-every-address`) landing on `next`.
