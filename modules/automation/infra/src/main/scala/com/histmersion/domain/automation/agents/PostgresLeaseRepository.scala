@@ -19,8 +19,28 @@ final class PostgresLeaseRepository extends LeaseService.Repository:
       .rows
       .map(_.headOption.map(PostgresLeaseRepository.lease).filter(PostgresLeaseRepository.held))
 
+  def renewable(name: Lease.Name)(using WriteTx): Either[Problems, Option[Lease]] =
+    val _ = sql"""INSERT INTO agent_leases (name, owner, until) VALUES ($name, '', 'epoch'::timestamptz)
+      ON CONFLICT (name) DO NOTHING""".update.written
+    sql"SELECT name, owner, until FROM agent_leases WHERE name = $name ORDER BY name FOR NO KEY UPDATE"
+      .query[(Lease.Name, Lease.Held, Lease.Until)]
+      .rows
+      .map(_.headOption.map(PostgresLeaseRepository.lease).filter(PostgresLeaseRepository.held))
+
+  def renewed(lease: Lease)(using WriteTx): Either[Problems, Lease] =
+    val held = Lease.Held.of(lease.owner, lease.fence)
+    sql"""UPDATE agent_leases SET until = ${lease.until} WHERE name = ${lease.name} AND owner = $held
+      RETURNING name, owner, until"""
+      .query[(Lease.Name, Lease.Held, Lease.Until)]
+      .rows
+      .flatMap(
+        _.headOption
+          .map(PostgresLeaseRepository.lease)
+          .toRight(NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("agent_leases"), Schema.Column("name"))))
+      )
+
   def shared(name: Lease.Name)(using WriteTx): Either[Problems, Option[Lease]] =
-    sql"SELECT name, owner, until FROM agent_leases WHERE name = $name ORDER BY name FOR SHARE"
+    sql"SELECT name, owner, until FROM agent_leases WHERE name = $name ORDER BY name FOR KEY SHARE"
       .query[(Lease.Name, Lease.Held, Lease.Until)]
       .rows
       .map(_.headOption.map(PostgresLeaseRepository.lease).filter(PostgresLeaseRepository.held))

@@ -79,7 +79,8 @@ final class DurableSupervisor(
     val keeper = Lease.Keeper(leases, owners.fresh, ttl, grace, worker, SharedState(None))
     phase.set(Phase.Running)
     try
-      if settings.current.enabled == RunSupervisor.Enabled.On then keeper.poll().left.foreach(reporter.report)
+      if settings.current.enabled == RunSupervisor.Enabled.On then
+        RunSupervisor.contained(keeper.poll()).left.foreach(reporter.report)
       ready.complete(())
       var running = true
       while running do
@@ -87,9 +88,9 @@ final class DurableSupervisor(
         if running then
           if phase.get() == Phase.Running then
             if settings.current.enabled == RunSupervisor.Enabled.On then
-              keeper.poll().left.foreach(reporter.report)
-              worker.tick()
-            else keeper.close().left.foreach(reporter.report)
+              RunSupervisor.contained(keeper.poll()).left.foreach(reporter.report)
+              RunSupervisor.contained(Right(worker.tick())).left.foreach(reporter.report)
+            else RunSupervisor.contained(keeper.close()).left.foreach(reporter.report)
           wakeup.await(settings.current.every)
     finally
       val _ = keeper.close().left.foreach(reporter.report)
