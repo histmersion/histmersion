@@ -15,11 +15,21 @@ import sttp.tapir.Schema.annotations.encodedName
 
 import java.time.Instant
 
-final case class ModelsInfo(roles: Vector[ModelsInfo.RoleChain], allowances: Vector[ModelsInfo.AllowanceStatus])
-    derives KindlingsJsonValueCodec,
+final case class ModelsInfo(
+    roles: Vector[ModelsInfo.RoleChain],
+    allowances: Vector[ModelsInfo.AllowanceStatus],
+    pipelines: Vector[ModelsInfo.Pipeline],
+    maxConcurrentRuns: Option[ModelsInfo.Runs]
+) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object ModelsInfo:
+  type Pipeline = Pipeline.T
+  object Pipeline extends Newtype[String, Pure]
+
+  type Runs = Runs.T
+  object Runs extends Newtype[Int, Pure]
+
   type Role = Role.T
   object Role extends Newtype[String, Pure]
 
@@ -127,7 +137,12 @@ object ModelsInfo:
 
   def markdown(info: ModelsInfo): Markdown =
     Markdown.lines(
-      info.roles.flatMap(chain => RoleChain.lines(chain) :+ "") ++
+      Vector(
+        "pipelines: " + (if info.pipelines.isEmpty then "none" else info.pipelines.map(_.shown).mkString(", ")) +
+          info.maxConcurrentRuns.fold("")(most => s"; at most ${most.shown} runs at once (agents.max-concurrent-runs)"),
+        ""
+      ) ++
+        info.roles.flatMap(chain => RoleChain.lines(chain) :+ "") ++
         (if info.allowances.isEmpty then Vector("_No allowances._")
          else Vector("### Allowances") ++ info.allowances.map(AllowanceStatus.line))
     )

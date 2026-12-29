@@ -1951,7 +1951,11 @@ final class Composition(
           choice.plans,
           spending.plans,
           clock,
-          contributions
+          contributions,
+          ModelControllers.Engine(
+            agentRegistry.contributions.workflows.map(_.id),
+            schedulerSettings.map(_.maxRuns)
+          )
         ),
         ProviderControllers(
           spending.saved,

@@ -12,8 +12,11 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.Schema.annotations.encodedName
 
-final case class QuotaInfo(plans: Vector[QuotaInfo.PoolStatus], fallthrough: Vector[QuotaInfo.RoleFallthrough])
-    derives KindlingsJsonValueCodec,
+final case class QuotaInfo(
+    plans: Vector[QuotaInfo.PoolStatus],
+    fallthrough: Vector[QuotaInfo.RoleFallthrough],
+    metered: Vector[ModelsInfo.AllowanceStatus]
+) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object QuotaInfo:
@@ -124,7 +127,9 @@ object QuotaInfo:
         Vector("### Fallthrough to a paid key") ++
         info.fallthrough.map(role =>
           s"- ${role.role.shown}: ${if role.fallthrough == ModelsInfo.Fallthrough.Allowed then "on" else "off"}"
-        )
+        ) ++
+        Vector("", "### Metered allowances") ++
+        (if info.metered.isEmpty then Vector("_No allowances._") else info.metered.map(ModelsInfo.AllowanceStatus.line))
     )
 
   object Asked:

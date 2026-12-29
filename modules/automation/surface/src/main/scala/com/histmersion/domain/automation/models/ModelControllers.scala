@@ -4,6 +4,8 @@ package domain.automation.models
 import api.automation.models.{ModelsInfo, QuotaInfo}
 import api.kernel.contribution.PluginStanding
 import domain.automation.agents.AgentRole
+import domain.automation.scheduler.Pass
+import domain.automation.workflows.WorkflowDefinition
 import domain.kernel.contribution.PluginContribution
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import util.nonempty.NonEmptyVector
@@ -21,7 +23,8 @@ final class ModelControllers(
     refresh: PlanRefresh,
     rules: Live[PlanRefresh.Settings],
     clock: Clock,
-    contributions: PluginContribution.Directory
+    contributions: PluginContribution.Directory,
+    engine: ModelControllers.Engine
 ) extends SharedCapability:
   import ModelControllers.*
 
@@ -31,7 +34,12 @@ final class ModelControllers(
       roles <- AgentRole.values.toVector.foldLeft[Either[Problems, Vector[ModelsInfo.RoleChain]]](Right(Vector.empty))(
         (before, role) => before.flatMap(done => chained(saved, role).map(done :+ _))
       )
-    yield ModelsInfo(roles, saved.allowancesIn(defaults.current).map(allowance))
+    yield ModelsInfo(
+      roles,
+      saved.allowancesIn(defaults.current).map(allowance),
+      engine.pipelines.sorted.map(ModelsInfo.Pipeline.lift.rewrapped(_)),
+      engine.maxRuns.map(ModelsInfo.Runs.lift.rewrapped(_))
+    )
 
   def setChain(role: ModelsInfo.Role, asked: ModelsInfo.ChainSet): Either[Problems, ModelsInfo.RoleChain] =
     for
@@ -97,7 +105,8 @@ final class ModelControllers(
       AgentRole.values.toVector.map { role =>
         val inEffect = saved.fallthroughOf(role, defaults.current)
         QuotaInfo.RoleFallthrough(name(role), fallthrough(inEffect.value), source(inEffect.source))
-      }
+      },
+      saved.allowancesIn(defaults.current).map(allowance)
     )
 
   def setPool(pool: QuotaInfo.Pool, asked: QuotaInfo.PoolSet): Either[Problems, QuotaInfo.PoolStatus] =
@@ -250,6 +259,11 @@ final class ModelControllers(
       case PluginContribution.Standing.NotInstalled => PluginStanding.NotInstalled
 
 object ModelControllers:
+  final case class Engine(pipelines: Vector[WorkflowDefinition.Id], maxRuns: Option[Pass.Places]) derives CanEqual
+
+  object Engine:
+    def none: Engine = Engine(Vector.empty, None)
+
   enum Problem extends KernelProblem derives CanEqual:
     case UnknownRole(role: ModelsInfo.Role)
     case UnknownPool(pool: QuotaInfo.Pool)
