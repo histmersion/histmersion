@@ -26,19 +26,18 @@ final class QueryAccessSuite extends FunSuite:
     case Right(Statement.Result(_, Vector(Vector(cell)), _)) => cell
     case other                                               => fail("expected one cell", clues(other))
 
-  test("the configured role is provisioned and answers, and the log's tables are closed to it"):
+  test("the configured role is provisioned and answers, and reads the personal and the log's tables but writes none"):
     within(TestDatabase.queryRole) { access =>
       access.role match
         case QueryAccess.Role.Dedicated(provisioning) => assertEquals(provisioning, None)
         case other @ QueryAccess.Role.Application(_)  => fail("expected the dedicated role", clues(other))
       assertEquals(single(asked(access, "SELECT current_user")), Some(Statement.Cell("histmersion_query")))
-      asked(access, "SELECT count(*) FROM log_events") match
-        case Left(Vector(Statement.Problem.Failed(_))) => ()
-        case other                                     => fail("the log was readable", clues(other))
-      Vector("bookmarks", "notes", "read_marks").foreach { table =>
-        assert(asked(access, s"SELECT count(*) FROM $table").isLeft)
-      }
+      readable.foreach(table => assert(asked(access, s"SELECT count(*) FROM $table").isRight, table))
+      assert(asked(access, "DELETE FROM notes").isLeft)
     }
+
+  private def readable: Vector[String] =
+    Vector("bookmarks", "notes", "read_marks", "log_events", "log_writes", "log_counts")
 
   test("the schema lists the tables the role may read, with their columns in order, and nothing else"):
     within(TestDatabase.queryRole) { access =>
@@ -49,10 +48,7 @@ final class QueryAccessSuite extends FunSuite:
       assertEquals(names, names.sorted)
       assert(names.contains(Schema.Table("jobs")), names)
       assert(!names.contains(Schema.Table("flyway_schema_history")), names)
-      assert(!names.contains(Schema.Table("log_events")), names)
-      assert(!names.contains(Schema.Table("bookmarks")), names)
-      assert(!names.contains(Schema.Table("notes")), names)
-      assert(!names.contains(Schema.Table("read_marks")), names)
+      readable.foreach(table => assert(names.contains(Schema.Table.written(table)), table))
       val jobs = relations.find(_.name == Schema.Table("jobs")).getOrElse(fail("no jobs table"))
       assertEquals(jobs.kind, Schema.Kind.Table)
       assertEquals(
@@ -102,7 +98,26 @@ final class QueryAccessSuite extends FunSuite:
           )
           assertEquals(single(asked(access, "SELECT current_setting('statement_timeout')")), Some(Statement.Cell("2s")))
           assert(access.relations().isRight)
-          assert(asked(access, "SELECT count(*) FROM log_events").isLeft)
+          assert(asked(access, "SELECT count(*) FROM log_events").isRight)
+        }
+      }
+    }
+
+  test("a role an older start closed the personal and log tables to reads them again after the next start"):
+    TestDatabase.scratchQuery("queryreopened") { settings =>
+      TestDatabase.opened(settings, application) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        database.queryAccess(access => assert(access.relations().isRight))
+        val tables = readable.map(table => s"public.$table").mkString(", ")
+        TestDatabase.scripted(
+          suite = "queryreopened",
+          script = s"""DO $$$$ DECLARE r text; BEGIN
+                        FOR r IN SELECT rolname FROM pg_roles WHERE rolname LIKE 'histmersion_query%' LOOP
+                          EXECUTE format('REVOKE ALL ON $tables FROM %I', r);
+                        END LOOP; END $$$$"""
+        )
+        database.queryAccess { access =>
+          readable.foreach(table => assert(asked(access, s"SELECT count(*) FROM $table").isRight, table))
         }
       }
     }
@@ -112,7 +127,7 @@ final class QueryAccessSuite extends FunSuite:
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val _ = database.transactor
-          .write(Right(sql"DROP TABLE public.log_counts".update.written))
+          .write(Right(sql"ALTER SCHEMA public RENAME TO public_moved".update.written))
           .getOrElse(fail("the fixture did not apply"))
         database.queryAccess { access =>
           val refused = access.role match

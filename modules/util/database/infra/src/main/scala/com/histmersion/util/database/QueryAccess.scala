@@ -166,8 +166,6 @@ object QueryAccess:
       sql"SELECT format('GRANT USAGE ON SCHEMA public TO %I', $login)",
       sql"SELECT format('GRANT SELECT ON ALL TABLES IN SCHEMA public TO %I', $login)",
       sql"SELECT format('ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO %I', $login)",
-      sql"SELECT format('REVOKE ALL ON public.log_events, public.log_writes, public.log_counts FROM %I', $login)",
-      sql"SELECT format('REVOKE ALL ON public.bookmarks, public.notes, public.read_marks FROM %I', $login)",
       sql"SELECT format('REVOKE CREATE ON SCHEMA public FROM %I', $login)"
     ).foreach(formatted => formatted.query[String].run().foreach(executed))
 
