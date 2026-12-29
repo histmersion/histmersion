@@ -7,6 +7,7 @@ import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.models.{ModelsInfo, QuotaInfo}
+import api.automation.scheduler.SchedulerInfo
 import api.samples.automation.AutomationSamples
 import web.activity.{Activity, ActivitySuite}
 import web.automation.AutomationFixtures.read
@@ -53,6 +54,18 @@ final class AutomationLawSuite extends FunSuite:
       OverviewView.ingestsLine(AutomationSamples.autopilot.ingests),
       "ingests today 3 of 20 · 12 waiting to be ingested"
     )
+
+  test("the scheduler's headline names each plan pool's use and what waits for a person, as master's did"):
+    val headline = SchedulerView.headline(AutomationSamples.scheduler)
+    assert(headline.contains("claude-plan 1/2"), headline)
+    assert(headline.contains("1 wait for a person"), headline)
+    assertEquals(SchedulerView.strategyLine(AutomationSamples.scheduler), "fair (in effect): each job type its share")
+    val bare = AutomationSamples.scheduler
+      .modify(_.pools)
+      .setTo(Vector.empty)
+      .modify(_.forPerson)
+      .setTo(read[SchedulerInfo.Count]("0"))
+    assert(!SchedulerView.headline(bare).contains("person"), SchedulerView.headline(bare))
 
   test("run filters round-trip in the shared hash beside the open windows and the log filters"):
     val hashed = summon[Hashed[UiState]]

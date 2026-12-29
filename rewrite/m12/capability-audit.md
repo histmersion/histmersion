@@ -197,8 +197,8 @@ renamed (`geo-when` → `geo when`, `activity` → `log`/`research_state`, `plug
 | a goal's schedules inside its view | `schedules` in `/api/goals/{slug}/view` | separate read | present | R | |
 | list schedules of one goal over REST | `/api/agents/schedules?goal=` | parameter ignored (all 428 watcher sweeps) | different | R | `goal_schedules {slug}` on MCP filters |
 | scheduler: the pass, strategy, why an item waits, stalls | `scheduler {action}` | `scheduler`, `scheduler_strategy`, `scheduler_why`, `stalls` | agreed | R M | |
-| scheduler readouts: strategies offered, pools, items for a person, dry flag | in `/api/agents/scheduler` | absent | different | R | |
-| stalls counted by reason | `byReason` | absent | different | R | |
+| scheduler readouts: strategies offered, pools, items for a person, dry flag | in `/api/agents/scheduler` | absent | done (G9 slice 5): `strategies` with what each does, `pools` (used, cap), `forPerson`; the dry flag was already `mode`; on the scheduler page's heading | R | |
+| stalls counted by reason | `byReason` | absent | done (G9 slice 4): `byReason`, most frequent first, on the stalls line | R | |
 | autopilot: on/off, finish (drain), focus, repair | `POST /api/agents/autopilot`, `…/drain`, `…/focus`, `manager` actions | `…/mode` (working, finish, pause), `…/focus`, `…/repair-acquire` | agreed | C | §6 and next's CLI reference |
 | autopilot dashboard: ingest cap and ingested today, backlog, acquisition re-check, library and upstreams, last backup and lint, auto-approval caps | one read, `/api/agents/autopilot` | cadences, decisions with caps, goal plans; re-check and upstreams in About; no ingest cap/today/backlog read | done (G9 slice 1): the autopilot read has today's legal ingests, the shared cap and the waiting backlog, shown on the Overview's agents card | R | owner watches it daily |
 | model chains per role, allowances, quotas, probe, doctor | `/api/agents/models`, `quota`, `probe`, `doctor`, `agent_models`, `set_agent_models` | same | present | R M | |

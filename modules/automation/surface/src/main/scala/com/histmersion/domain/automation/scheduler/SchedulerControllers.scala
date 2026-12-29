@@ -171,8 +171,27 @@ object SchedulerControllers:
         Words.said(s"gathering places ${ranking.gatheringSlots.shown}"),
         Words.said(s"pool overcommit ${status.settings.overcommit.shown} %")
       ),
-      changes = changes
+      changes = changes,
+      strategies = Ranking.Strategy.values.toVector.map(strategy =>
+        SchedulerInfo.Offered(SchedulerInfo.Strategy.lift.rewrapped(strategy.wire), described(strategy))
+      ),
+      pools = (decision.snapshot.poolCaps.keySet ++ decision.snapshot.poolBusy.keySet).toVector.sorted.map(pool =>
+        SchedulerInfo.PoolUse(
+          pool = SchedulerInfo.Text.lift.rewrapped(pool),
+          used = SchedulerInfo.Count.lift.rewrapped(decision.snapshot.poolBusy.getOrElse(pool, Pass.Places.none)),
+          cap = decision.snapshot.poolCaps.get(pool).map(SchedulerInfo.Count.lift.rewrapped(_))
+        )
+      ),
+      forPerson = SchedulerInfo.Count.lift.rewrapped(
+        Snapshot.Count.size(decision.waiting.filter(_.why == Pass.Why.WaitsFor))
+      )
     )
+
+  private def described(strategy: Ranking.Strategy): SchedulerInfo.Text = strategy match
+    case Ranking.Strategy.TypeBalanced =>
+      SchedulerInfo.Text("each job type gets its weighted share of the places; the oldest waiting first within a type")
+    case Ranking.Strategy.GoalFirst =>
+      SchedulerInfo.Text("the work of the highest-priority goal first; job types only break ties")
 
   private def line(
       candidate: Snapshot.Candidate,
@@ -318,19 +337,21 @@ object SchedulerControllers:
     case Stalls.Unblock.AddWork => SchedulerInfo.Action("enqueue work: histmersion agent enqueue")
 
   private def stalls(report: Stalls.Report): SchedulerInfo.Stalls =
+    val listed = report.stalls.map { found =>
+      val (code, text) = stall(found.code)
+      SchedulerInfo.Stall(
+        goal = WireGoal.Slug.lift.rewrapped(found.goal),
+        idleDays = SchedulerInfo.Days.lift.rewrapped(found.idle),
+        code = code,
+        why = text,
+        unblock = unblock(found.unblock)
+      )
+    }
     SchedulerInfo.Stalls(
       days = SchedulerInfo.Days.lift.rewrapped(report.days),
       at = Words.said(report.at.shown),
-      stalls = report.stalls.map { found =>
-        val (code, text) = stall(found.code)
-        SchedulerInfo.Stall(
-          goal = WireGoal.Slug.lift.rewrapped(found.goal),
-          idleDays = SchedulerInfo.Days.lift.rewrapped(found.idle),
-          code = code,
-          why = text,
-          unblock = unblock(found.unblock)
-        )
-      }
+      stalls = listed,
+      byReason = SchedulerInfo.Stalls.counted(listed)
     )
 
   private def focused(placed: GoalFocus.Placed, facts: Map[Goal.Slug, GoalFocus.Facts]): SchedulerInfo.Focused =
