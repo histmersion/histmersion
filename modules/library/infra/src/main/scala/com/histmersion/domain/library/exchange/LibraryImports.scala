@@ -182,7 +182,7 @@ object LibraryImports:
         reserved <- incoming
           .filter(row => written(row.uid))
           .foldLeft[Either[Problems, Vector[ImportBindings.Original]]](Right(Vector.empty)) { (done, row) =>
-            row.originalSha256.fold(done) { digest =>
+            row.carriedOriginal.fold(done) { digest =>
               for
                 found <- done
                 blob <- blobs.describe(digest)
@@ -270,7 +270,7 @@ object LibraryImports:
             .flatMap(value => keys.get(value.record).map(_ -> value))
             .toMap,
           tombstones.filter(_.kind == Kind.Finding.record).map(value => value.record -> value).toMap,
-          incoming.filter(row => written(row.uid)).flatMap(row => row.bodySha256.toVector ++ row.originalSha256).toSet,
+          incoming.filter(row => written(row.uid)).flatMap(row => row.bodySha256.toVector ++ row.carriedOriginal).toSet,
           (models.map(_.uid) ++ findings.filter(row => written(row.uid)).map(_.sourceUid)).distinct
         )
 

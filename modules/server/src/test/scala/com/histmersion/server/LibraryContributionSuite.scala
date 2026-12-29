@@ -346,6 +346,31 @@ final class LibraryContributionSuite extends FunSuite:
         assertEquals(rows(carried, Entry.Name("entities/assessments.ndjson"), all), Vector.empty)
       }
 
+    test(s"${twin.label}: a source whose original file is gone keeps its digest and carries no original blob"):
+      given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+      withFixture(twin) { (sources, _, carried, originals) =>
+        val upload = Upload(Upload.Name("lost.pdf"), Upload.Bytes.copied(IArray[Byte](4, 5, 6)))
+        val sha = originals.digest(upload).fold(problems => fail(problems.toString), identity)
+        val key = Citekey("exchange2020_lost")
+        val stored = sources
+          .converted(key, Body.Text("a body whose original was lost"), sha, creator)
+          .fold(problems => fail(problems.toString), identity)
+        val selected = rows(carried, Kind.Source.entry, Bundle.Scope(None))
+        assertEquals(selected.size, 1)
+        val line = readFromString[SourceLine](raw(selected.head.payload))
+        assertEquals(line.uid, stored.uid)
+        assert(line.originalSha256.isDefined, "the recorded digest is kept")
+        assertEquals(line.originalExt, None)
+        assertEquals(line.carriedOriginal, None)
+        assertEquals(selected.head.blobs.map(_.sha256), line.bodySha256.toVector)
+        val entry = carried.entries.find(_.record.contains(Kind.Source)).get
+        assertEquals(
+          carried.checked(entry, selected.head.payload, Bundle.File.Lines(1)).map(_.blobs.toSet),
+          Right(line.bodySha256.toSet)
+        )
+        assertEquals(line.model(Bundle.File.Lines(1)).map(_.sha256), Right(stored.sha256))
+      }
+
     test(s"${twin.label}: registered exports stream originals, verify and recheck same-clock mutations"):
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       withFixture(twin) { (sources, _, carried, originals) =>
