@@ -5,11 +5,19 @@ import domain.automation.agents.{Lease, RunSupervisor}
 import domain.kernel.entity.{Id, IdSource}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
+import util.database.SharedState
 
 import io.github.iltotore.iron.constraint.any.Pure
 
 final class RunOwners(ids: IdSource) extends RunSupervisor.Owners:
-  def fresh: Lease.Owner = RunOwners.Text.of(ids.next[Lease]())
+  private val issued = SharedState(Vector.empty[Lease.Owner])
+
+  def fresh: Lease.Owner =
+    val owner = RunOwners.Text.of(ids.next[Lease]())
+    val _ = issued.updateAndGet(_ :+ owner)
+    owner
+
+  def mine(owner: Lease.Owner): Boolean = issued.get().contains(owner)
 
 object RunOwners:
   private object Text extends Newtype[String, Pure]:

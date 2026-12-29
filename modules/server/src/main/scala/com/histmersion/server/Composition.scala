@@ -1047,7 +1047,12 @@ final class Composition(
     pageReadings
   )
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
-  lazy val aboutControllers: AboutControllers^ = AboutControllers(instanceControllers, diagnostics, storageControllers)
+  lazy val aboutControllers: AboutControllers^ = AboutControllers(
+    instanceControllers,
+    diagnostics,
+    storageControllers,
+    AgentLeaseReading(runStorage.map(_.leases), runOwners, clock)
+  )
   lazy val aboutHandlers: AboutHandlers^ = AboutHandlers(aboutControllers, authorizer)
   lazy val articlesControllers: ArticlesControllers = ArticlesControllers(articles, sources)
   lazy val coverage: CoverageService =
@@ -1773,6 +1778,8 @@ final class Composition(
           )
       case _ => Right(None)
 
+  lazy val runOwners: RunOwners = RunOwners(ids)
+
   val runSupervisor: Option[RunSupervisor] =
     (runEngine, runStorage, modelSpending, runSupervision) match
       case (Some(engine), Some(storage), Some(spending), Some(policy)) =>
@@ -1780,7 +1787,7 @@ final class Composition(
         val supervisor: RunSupervisor = DurableSupervisor(
           engine,
           storage.leases,
-          RunOwners(ids),
+          runOwners,
           policy,
           StepTokens(runTokens, authorizer, spending.tokenGrace),
           new DurableWorker.Reporter:

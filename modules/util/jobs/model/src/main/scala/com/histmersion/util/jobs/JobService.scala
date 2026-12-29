@@ -40,6 +40,7 @@ trait JobService:
   def pending(kind: Job.Kind): Either[Problems, Vector[Job]]
   def completed(kind: Job.Kind): Either[Problems, Vector[Job]]
   def counts: Either[Problems, Job.Counts]
+  def kinds: Either[Problems, Vector[Job.KindCount]]
   def page(query: Job.Query): Either[Problems, Job.Page]
 
 object JobService:
@@ -173,6 +174,8 @@ object JobService:
 
     def counts: Either[Problems, Job.Counts] = transactor.read(repository.counts).map(Job.Counts.of)
 
+    def kinds: Either[Problems, Vector[Job.KindCount]] = transactor.read(repository.kinds)
+
     def page(query: Job.Query): Either[Problems, Job.Page] = transactor.read(repository.page(query)).map(query.paged)
 
   final class InMemory(state: SharedState[Map[Id[Job], Job]], clock: Clock, ids: IdSource) extends JobService:
@@ -293,6 +296,9 @@ object JobService:
 
     def counts: Either[Problems, Job.Counts] =
       Right(Job.Counts.of(state.get().values.toVector.map(job => job.stage -> Job.Count(1))))
+
+    def kinds: Either[Problems, Vector[Job.KindCount]] =
+      Right(Job.KindCount.of(state.get().values.toVector.map(_.kind)))
 
     def page(query: Job.Query): Either[Problems, Job.Page] =
       Right(query.paged(state.get().values.toVector.filter(query.admits).sorted(using Job.Query.newestFirst)))

@@ -6,6 +6,9 @@
           "acquireRecheck": {
             "$ref": "#/components/schemas/Recheck"
           },
+          "agentLease": {
+            "$ref": "#/components/schemas/AgentLease"
+          },
           "build": {
             "$ref": "#/components/schemas/Build"
           },
@@ -467,6 +470,31 @@
           "kind"
         ],
         "title": "Agent",
+        "type": "object"
+      },
+      "AgentLease": {
+        "properties": {
+          "expired": {
+            "type": "boolean"
+          },
+          "owner": {
+            "type": "string"
+          },
+          "thisServer": {
+            "type": "boolean"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner",
+          "until",
+          "expired",
+          "thisServer"
+        ],
+        "title": "AgentLease",
         "type": "object"
       },
       "AgentRun": {
@@ -9440,12 +9468,19 @@
             },
             "type": "array"
           },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/KindCount"
+            },
+            "type": "array"
+          },
           "next": {
             "type": "string"
           }
         },
         "required": [
-          "jobs"
+          "jobs",
+          "kinds"
         ],
         "title": "JobPage",
         "type": "object"
@@ -9595,6 +9630,23 @@
         ],
         "title": "Kind",
         "type": "string"
+      },
+      "KindCount": {
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "title": "KindCount",
+        "type": "object"
       },
       "Known": {
         "properties": {

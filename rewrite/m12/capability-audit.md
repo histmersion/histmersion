@@ -57,7 +57,7 @@ renamed (`geo-when` → `geo when`, `activity` → `log`/`research_state`, `plug
 |---|---|---|---|---|---|
 | version, health | `/api/version`, `/api/health`, `ping` | same, `version`/`health` tools | present | R M | |
 | About: build, counts, storage, jobs, upstreams, acquisition re-check | `/api/about` | same | present | R | |
-| About: agent lease holder, last backup and its age, plugin list | in `/api/about` | not in About; the backup in `/api/backups`, plugins in `/api/plugins`, no lease holder | different | R | lease holder has no read on next |
+| About: agent lease holder, last backup and its age, plugin list | in `/api/about` | not in About; the backup in `/api/backups`, plugins in `/api/plugins`, no lease holder | done (G9 slice 9): About has `agentLease` (owner, until, expired, this server), in its Markdown and the web's About; the backup and plugins stay in their own reads | R | |
 | the page's configuration (`/api/config`) | 28 keys | 27 keys: lacks `agentsEnabled`, `baseMapSource`, `mapLanguage`, `plugins` (adds `doiResolver`, `placeSearchLetters`, `tilesMuted`) | different | R | the settings exist (`ui.base-map-source`, `basemap.language`); the page cannot read them; foundation web lane |
 | read every setting with its source and default | `GET /api/settings` (783 keys) | 845 keys | present | R | |
 | plugin settings on the Settings page | section `plugins`: each plugin's declared settings (66 keys: `plugins.<id>.enabled`, Calibre paths, oabooks, scadu, unpaywall contact, vaults) | 12 plugin keys listed | done (G11) | R | every found plugin's declared settings are listed and typed, one card per plugin on the page; before: change them by editing the file; `POST /api/settings` with such a key not tried (it would rewrite the shared candidate file) |
@@ -227,7 +227,7 @@ renamed (`geo-when` → `geo when`, `activity` → `log`/`research_state`, `plug
 |---|---|---|---|---|---|
 | list jobs by kind and status; one job | `/api/jobs`, `job_status` | same; `jobs`, `job` | agreed | R M | |
 | list jobs by time window and subject (`since`, `until`, `subject`) | `/api/jobs?since=&until=&subject=` | absent, ignored | different | R | small |
-| counts by kind in the job list | `job_status` header (`agent 14 770 · ingest 1 311 …`) | absent | different | M | readout |
+| counts by kind in the job list | `job_status` header (`agent 14 770 · ingest 1 311 …`) | absent | done (G9 slice 10): the job list carries `kinds` (every job by kind, agent runs included) and its Markdown opens with them | M | readout |
 | pause, resume, cancel a job | `job_control`, `/api/jobs/{id}/{action}` | `job_pause`, `job_resume`, `job_cancel` | agreed | C | |
 | the 15 job kinds and the unknown kind | ingest … media-covers | all registered (`JobInfo`, `Composition`, the runners) | present | C | |
 

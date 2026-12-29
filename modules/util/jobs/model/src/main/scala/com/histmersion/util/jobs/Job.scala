@@ -233,9 +233,16 @@ object Job:
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:
     def total(counts: Vector[Count]): Count = carry(counts.map(count => unwrap(count)).sum)
+    def tallied[A](values: Vector[A]): Count = carry(values.size)
 
   final case class Counts(queued: Count, running: Count, paused: Count, done: Count, failed: Count, cancelled: Count)
       derives CanEqual
+
+  final case class KindCount(kind: Kind, count: Count) derives CanEqual
+
+  object KindCount:
+    def of(kinds: Vector[Kind]): Vector[KindCount] =
+      kinds.distinct.sorted.map(kind => KindCount(kind, Count.tallied(kinds.filter(_ == kind))))
 
   object Counts:
     def none: Counts = of(Vector.empty)
@@ -281,6 +288,7 @@ object Job:
     def progress(noted: Job)(using WriteTx): Either[Problems, Job]
     def detailed(job: Job)(using WriteTx): Either[Problems, Job]
     def counts(using ReadTx): Either[Problems, Vector[(Stage, Count)]]
+    def kinds(using ReadTx): Either[Problems, Vector[KindCount]]
     def page(query: Query)(using ReadTx): Either[Problems, Vector[Job]]
 
   def queued(

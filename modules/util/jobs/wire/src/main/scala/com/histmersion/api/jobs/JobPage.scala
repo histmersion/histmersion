@@ -9,12 +9,20 @@ import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 
-final case class JobPage(jobs: Vector[JobInfo], next: Option[JobPage.Cursor])
+final case class JobPage(jobs: Vector[JobInfo], next: Option[JobPage.Cursor], kinds: Vector[JobPage.KindCount])
     derives KindlingsJsonValueCodec,
       KindlingsSchema,
       CanEqual
 
 object JobPage:
+  type Count = Count.T
+  object Count extends Newtype[Int, Pure]
+
+  final case class KindCount(kind: JobInfo.Kind, count: Count)
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema,
+        CanEqual
+
   type Cursor = Cursor.T
   object Cursor extends Newtype[String, Pure]
 
