@@ -11,6 +11,7 @@ import api.library.Citekey
 import api.library.search.{Histogram, Search, SearchOperations}
 import api.media.assets.Asset
 import api.media.pictures.{Picture, PictureOperations}
+import api.personal.Target
 import api.research.articles.{ArticleOperations, Listing, Slug}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
@@ -22,6 +23,7 @@ import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
 import web.layout.{Drawer, MobileChrome, Sheet}
+import web.library.MyLibrary
 import web.shell.{Preview, Route}
 import web.widgets.{Icon, StatusBadge}
 import web.windows.{Px, UiState, WindowKey}
@@ -37,7 +39,8 @@ final class Sidebar(
     held: Entitlements,
     transport: Fetcher,
     config: UiConfig,
-    go: Route => Unit
+    go: Route => Unit,
+    personal: MyLibrary^
 ):
   import Sidebar.given
 
@@ -137,6 +140,17 @@ final class Sidebar(
           )
         )
       ),
+      child.maybe <-- card.signal.map(_.flatMap(shown => MyLibrary.present[Target.Title](shown.title)).map { title =>
+        val target = MyLibrary.presented(item)
+        div(
+          Classes.of(Class.DetailMarks),
+          personal.menu.on(
+            s"Actions: ${Sidebar.written(title)}",
+            MyLibrary.Item(target, item.address, title, None)
+          ),
+          personal.marking(target, title, held)
+        )
+      }),
       child <-- card.signal.map {
         case None        => p(Classes.of(Class.Muted), "Loading…")
         case Some(shown) =>
@@ -470,8 +484,11 @@ final class Sidebar(
           )
         )
       ,
+      personal.menu
+        .on(s"Actions: ${Sidebar.written(listed.title)}", Sidebar.marked(item, Sidebar.written(listed.title))),
       div(
         Classes.of(Class.RowActions),
+        personal.bookmarkIcon(Sidebar.marked(item, Sidebar.written(listed.title)), held),
         button(
           typ := "button",
           Classes.of(Class.Btn, Class.BtnBare, Class.BtnIcon, Class.BtnSm),
@@ -597,8 +614,11 @@ final class Sidebar(
     )
 
   private def articleRow(row: Listing.Row): HtmlElement =
+    val marked = Sidebar.marked(Preview.Item.Article(row.slug), Sidebar.written(row.title))
     articleTag(
-      Classes.of(Class.Hit),
+      Classes.of(Class.Hit, Class.HasActions),
+      personal.menu.on(s"Actions: ${Sidebar.written(row.title)}", marked),
+      div(Classes.of(Class.RowActions), personal.bookmarkIcon(marked, held)),
       role := "listitem",
       tabIndex := 0,
       Sidebar.activating --> (_ => open(WindowKey.Article(row.slug))),
@@ -706,6 +726,13 @@ final class Sidebar(
     )
 
 object Sidebar:
+  def marked(item: Preview.Item, title: String): MyLibrary.Item =
+    MyLibrary.Item(
+      target = MyLibrary.presented(item),
+      page = item.address,
+      caption = MyLibrary.present[Target.Title](title).getOrElse(Target.Title("Untitled")),
+      byline = None
+    )
   enum Tab derives CanEqual:
     case Sources
     case Articles
