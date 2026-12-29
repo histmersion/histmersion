@@ -1,0 +1,7 @@
+#!/usr/bin/env python3
+import sys
+
+if sys.argv[1:] == ["list", "--serials"]:
+    print("111")
+else:
+    sys.exit(2)

@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+import os
+import sys
+
+args = sys.argv[1:]
+if any("zq-op-token" in arg for arg in args) or any(name.startswith("HISTMERSION") for name in os.environ):
+    sys.stderr.write("a secret reached the command line or a server variable the program\n")
+    sys.exit(9)
+if os.environ.get("OP_SERVICE_ACCOUNT_TOKEN") != "zq-op-token":
+    sys.stderr.write("[ERROR] You are not currently signed in.\n")
+    sys.exit(1)
+if args[0] != "read":
+    sys.exit(2)
+if args[1] == "op://Private/Portal/password":
+    print("zq-portal")
+else:
+    sys.stderr.write('[ERROR] "' + args[1] + "\" isn't an item.\n")
+    sys.exit(1)

@@ -83,8 +83,13 @@ final class FirstPartyPluginsSuite extends FunSuite:
         Plugin.Info.Id("ai-opencode")
       )
     )
-    assertEquals(set.plugins.size, 31)
+    assertEquals(set.plugins.size, 34)
     assertEquals(set.status(Plugin.Info.Id("hello-ai")), Some(PluginSet.Status.Disabled))
+    assertEquals(
+      Vector("keepassxc", "1password", "bitwarden").map(id => set.status(Plugin.Info.Id.of(id))),
+      Vector.fill(3)(Some(PluginSet.Status.Disabled))
+    )
+    assertEquals(set.vaults, Vector.empty)
     assertEquals(
       set.ai.map(_.id).toSet,
       Set("anthropic", "openai", "local", "claude-code", "codex", "opencode").map(Registry.Id.of)

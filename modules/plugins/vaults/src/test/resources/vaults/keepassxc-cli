@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+import os
+import pathlib
+import sys
+
+ENTRIES = {
+    ("Work/Histmersion/Anna's Archive", "password"): "zq-anna",
+    ("Work/Histmersion/CORE", "password"): "zq-core",
+    ("Work/Histmersion/CORE", "UserName"): "zq-user",
+}
+CONNECTED = {"1:111", "111"}
+PASSWORD = "zq-master"
+
+calls = pathlib.Path(sys.argv[0]).resolve().parent.parent.parent.parent.parent / "target" / "vault-fakes" / "keepassxc.log"
+calls.parent.mkdir(parents=True, exist_ok=True)
+args = sys.argv[1:]
+with calls.open("a") as log:
+    log.write(" ".join(args) + "\n")
+
+if any(PASSWORD in arg for arg in args):
+    sys.stderr.write("the password reached the command line\n")
+    sys.exit(9)
+if any(name.startswith("HISTMERSION") for name in os.environ):
+    sys.stderr.write("a server variable reached the program\n")
+    sys.exit(9)
+
+
+def option(name):
+    return args[args.index(name) + 1] if name in args else None
+
+
+def unlock():
+    key = option("-y")
+    if key is not None and key not in CONNECTED:
+        sys.stderr.write("Could not find hardware key.\n")
+        sys.exit(1)
+    if option("-k") is None:
+        sys.stderr.write("Error while reading the database: Invalid credentials were provided\n")
+        sys.exit(1)
+    if "--no-password" not in args:
+        given = sys.stdin.readline().rstrip("\n")
+        if given != PASSWORD:
+            sys.stderr.write("Error while reading the database: Invalid credentials were provided\n")
+            sys.exit(1)
+
+
+def unescaped(text):
+    words, word, escape = [], "", False
+    for character in text:
+        if escape:
+            word, escape = word + character, False
+        elif character == "\\":
+            escape = True
+        elif character == " ":
+            words.append(word)
+            word = ""
+        else:
+            word += character
+    return words + [word]
+
+
+command = args[0]
+unlock()
+if command == "show":
+    attribute = option("-a")
+    entry = args[-1]
+    value = ENTRIES.get((entry, attribute))
+    if value is None:
+        sys.stderr.write("Could not find entry with path " + entry + ".\n")
+        sys.exit(1)
+    print(value)
+elif command == "open":
+    for line in sys.stdin:
+        sys.stdout.write("kp2db> ")
+        sys.stdout.flush()
+        words = unescaped(line.rstrip("\n"))
+        if words == ["exit"]:
+            sys.exit(0)
+        attribute, entry = words[3], words[4]
+        value = ENTRIES.get((entry, attribute))
+        if value is None:
+            sys.stderr.write("Could not find entry with path " + entry + ".\n")
+            sys.stderr.flush()
+        else:
+            print(value)
+            sys.stdout.flush()
+    sys.stdout.write("kp2db> ")
+else:
+    sys.exit(2)
