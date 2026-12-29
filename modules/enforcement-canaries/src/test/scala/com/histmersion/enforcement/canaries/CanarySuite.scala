@@ -59,6 +59,7 @@ final class CanarySuite extends FunSuite:
     "NewtypeFromRuntimeConstrained",
     "NewtypeOverNonLiteral",
     "LiftOutsideKernel",
+    "SecretRevealedOutsideKernel",
     "GrantMintedOutsideOperations",
     "GrantMintedThroughInlineWrapper",
     "GrantConstructedOutsideKernel",

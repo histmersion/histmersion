@@ -522,6 +522,14 @@ object Architecture {
           Seq(L.scala, L.iron, L.sttpClient)
         ),
         single(
+          "boundary-process",
+          Boundary,
+          Seq("com.histmersion.kernel.boundary.process"),
+          Seq("newtype"),
+          Seq(L.iron),
+          Seq(L.scala, L.iron)
+        ),
+        single(
           "boundary-cli",
           Boundary,
           Seq("com.histmersion.kernel.boundary.cli"),
@@ -617,7 +625,7 @@ object Architecture {
       "util-process-launcher",
       Infra,
       Seq("com.histmersion.util.process"),
-      Seq("util-process-model", "util-storage-infra", "boundary-faults"),
+      Seq("util-process-model", "util-storage-infra", "boundary-faults", "boundary-process"),
       infraLibraries.filterNot(_ == L.magnum),
       infraAllowed.filterNot(library => Seq(L.magnum, L.postgres, L.hikari).contains(library)),
       directory = Some("modules/util/process/launcher")
