@@ -29,7 +29,6 @@ import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
 import api.kernel.{BuildId, Markdown}
 import api.kernel.operation.{Catalogue, Command, Operation, Projection}
-import api.kernel.time.Year
 import api.library.Citekey as WireCitekey
 import api.library.{LibraryOperations, SourceFiles}
 import api.library.acquisition.DiscoveryOperations
@@ -532,6 +531,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.writeToArray
 import hearth.kindlings.di.DI
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
+import io.scalaland.chimney.dsl.*
 import org.ekrich.config.ConfigFactory
 import scribe.Logger
 import sttp.model.Header
@@ -868,62 +868,14 @@ final class Composition(
   ): FetchChain^{download, upstreamBudgets} =
     FetchChain(guarded, sink, download, upstreamBudgets, generation.registered.toSet)
 
-  lazy val page: UiConfig = UiConfig(
-    tiles = UiConfig.Tiles.lift.rewrapped(ui.tiles),
-    tilesMaxZoom = UiConfig.Zoom.lift.rewrapped(ui.tilesMaxZoom),
-    markerRadius = UiConfig.Pixels.lift.rewrapped(ui.markerRadius),
-    viewportDebounceMs = UiConfig.Millis.lift.rewrapped(ui.viewportDebounceMs),
-    pageSize = UiConfig.Rows.lift.rewrapped(ui.pageSize),
-    facetSuggestions = UiConfig.Rows.lift.rewrapped(ui.facetSuggestions),
-    placeSearchLetters = UiConfig.Letters.lift.rewrapped(ui.placeSearchLetters),
-    treeDepth = UiConfig.Depth.lift.rewrapped(ui.treeDepth),
-    treeSamples = UiConfig.Rows.lift.rewrapped(ui.treeSamples),
-    maxBuckets = UiConfig.Limit.lift.rewrapped(ui.maxBuckets),
-    debounce = UiConfig.Debounce(
-      suggestMs = UiConfig.Millis.lift.rewrapped(ui.debounce.suggestMs),
-      searchMs = UiConfig.Millis.lift.rewrapped(ui.debounce.searchMs),
-      reloadMs = UiConfig.Millis.lift.rewrapped(ui.debounce.reloadMs),
-      previewMs = UiConfig.Millis.lift.rewrapped(ui.debounce.previewMs)
-    ),
-    time = UiConfig.Time(
-      min = Year.lift.rewrapped(ui.time.min),
-      max = Year.lift.rewrapped(ui.time.max),
-      defaultFrom = Year.lift.rewrapped(ui.time.defaultFrom),
-      defaultTo = Year.lift.rewrapped(ui.time.defaultTo)
-    ),
-    narrowMaxWidthPx = UiConfig.Pixels.lift.rewrapped(ui.narrowMaxWidthPx),
-    narrowMaxHeightPx = UiConfig.Pixels.lift.rewrapped(ui.narrowMaxHeightPx),
-    tabletMaxWidthPx = UiConfig.Pixels.lift.rewrapped(ui.tabletMaxWidthPx),
-    events = UiConfig.Events(
-      localFadeSeconds = UiConfig.Interval.lift.rewrapped(ui.events.localFadeSeconds),
-      regionalFadeSeconds = UiConfig.Interval.lift.rewrapped(ui.events.regionalFadeSeconds),
-      mapLimit = UiConfig.Limit.lift.rewrapped(ui.events.mapLimit),
-      outlineToleranceDeg = UiConfig.Degrees.lift.rewrapped(ui.events.outlineToleranceDeg)
-    ),
-    mapTiles = UiConfig.MapTiles(
-      maxZoom = UiConfig.Zoom.lift.rewrapped(ui.mapTiles.maxZoom),
-      playbackBucketSeconds = UiConfig.Interval.lift.rewrapped(ui.mapTiles.playbackBucketSeconds)
-    ),
-    countersPollSeconds = UiConfig.Seconds.lift.rewrapped(ui.countersPollSeconds),
-    jobPollMs = UiConfig.Millis.lift.rewrapped(ui.jobPollMs),
-    keyRequired = UiConfig.KeyRequired(literal = true),
-    tilesTone = UiConfig.Tone.lift.rewrapped(ui.tilesTone),
-    tilesMuted = UiConfig.Tiles.lift.rewrapped(ui.tilesMuted),
-    docsUrl = UiConfig.Docs.lift.rewrapped(ui.docsUrl),
-    doiResolver = UiConfig.DoiResolver.lift.rewrapped(ui.doiResolver),
-    mapStart = UiConfig.MapStart(
-      mode = UiConfig.MapStart.Mode.lift.rewrapped(ui.mapStart.mode),
-      lat = UiConfig.Degrees.lift.rewrapped(ui.mapStart.lat),
-      lon = UiConfig.Degrees.lift.rewrapped(ui.mapStart.lon),
-      zoom = UiConfig.MapStart.Level.lift.rewrapped(ui.mapStart.zoom),
-      label = UiConfig.MapStart.Label.lift.rewrapped(ui.mapStart.label)
-    ),
-    setupDue = UiConfig.SetupDue(literal = false),
-    buildId = webBuild,
-    baseMapSource = UiConfig.BaseMapSource.lift.rewrapped(ui.baseMapSource),
-    mapLanguage = UiConfig.MapLanguage.lift.carried(basemapSite.language),
-    agentsEnabled = UiConfig.AgentsEnabled(literal = false)
-  )
+  lazy val page: UiConfig = ui
+    .into[UiConfig]
+    .withFieldConst(_.keyRequired, UiConfig.KeyRequired(literal = true))
+    .withFieldConst(_.setupDue, UiConfig.SetupDue(literal = false))
+    .withFieldConst(_.buildId, webBuild)
+    .withFieldConst(_.mapLanguage, UiConfig.MapLanguage.lift.carried(basemapSite.language))
+    .withFieldConst(_.agentsEnabled, UiConfig.AgentsEnabled(literal = false))
+    .transform
   lazy val pageReadings: PageReadings = ServerPageReadings(basemap, runSupervision)
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]

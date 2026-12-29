@@ -6,11 +6,8 @@ import domain.kernel.problem.Problems
 import domain.library.findings.{Finding, FindingService}
 import domain.media.assets.Asset
 import domain.media.imports.{ImportSnapshot, ImportTarget, MediaJobs}
-import kernel.Newtype
 import util.database.SharedTransactor
 
-import io.github.iltotore.iron.constraint.any.Pure
-import io.scalaland.chimney.Transformer
 import io.scalaland.chimney.dsl.*
 
 final class ImportCatalogue(
@@ -18,8 +15,6 @@ final class ImportCatalogue(
     catalogue: PictureCatalogueService,
     findings: FindingService
 ) extends MediaJobs.Targets:
-  import ImportCatalogue.given
-
   def snapshot(query: ImportTarget.Query): Either[Problems, MediaJobs.Snapshot] =
     transactions.readOnly {
       for
@@ -50,8 +45,3 @@ final class ImportCatalogue(
         )
       yield imported.jobs
     }
-
-object ImportCatalogue:
-  private given [From, To, A]
-    => (from: Newtype.Lift[From, A, Pure], to: Newtype.Lift[To, A, Pure]) => Transformer[From, To]:
-    def transform(value: From): To = to.rewrapped(value)
