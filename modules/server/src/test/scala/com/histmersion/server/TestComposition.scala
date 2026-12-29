@@ -1385,6 +1385,7 @@ object TestComposition:
       correctionsPageSize = EventsControllers.Limits.PageSize.lift.carried(conf.correctionsLimit),
       maxPage = EventsControllers.Limits.MaxPage.lift.carried(searching.most),
       fullSetMax = EventsControllers.Limits.FullSetMax.lift.carried(conf.fullSetMax),
+      citingArticles = EventsControllers.Limits.CitingArticles.lift.carried(conf.citingArticles),
       mapLimit = EventsControllers.Limits.MapLimit.lift.carried(ui.events.mapLimit),
       outlineTolerance = EventsControllers.Limits.OutlineTolerance.lift.carried(ui.events.outlineToleranceDeg),
       leadsKm = EventsControllers.Limits.LeadsKm.lift.carried(conf.leads.km),

@@ -42,7 +42,8 @@ final class EventsControllers(
     placeScope: PlaceScopeService,
     limits: EventsControllers.Limits,
     geometry: Event.Geometry.Codec,
-    standing: CatalogueStanding
+    standing: CatalogueStanding,
+    citing: Event.ArticleRef.Citing
 ):
   import EventsControllers.*
 
@@ -103,9 +104,27 @@ final class EventsControllers(
 
   def show(id: WireEvent.Id)(using granted: Granted.CatalogueRead): Either[Problems, WireEvent.Entry] =
     events.get(Event.Id.lift.carried(id)).flatMap {
-      case Some(entry) => attributed(wireEntry(entry))
+      case Some(entry) => cited(entry).flatMap(attributed)
       case None        => Left(NonEmptyVector.one(Event.Problem.Missing(Event.Id.lift.carried(id))))
     }
+
+  private def cited(entry: Event.Entry): Either[Problems, WireEvent.Entry] =
+    citing
+      .citing(entry.sources.map(_.citekey).distinct)
+      .map(found =>
+        wireEntry(entry)
+          .modify(_.articles)
+          .setTo(
+            limits.citingArticles
+              .first(found)
+              .map(
+                _.into[WireEvent.Article]
+                  .withFieldComputed(_.slug, ref => WireEvent.ArticleSlug.lift.carried(ref.slug))
+                  .withFieldComputed(_.title, ref => WireEvent.ArticleTitle.lift.carried(ref.title))
+                  .transform
+              )
+          )
+      )
 
   def geo(
       input: EventsOperations.ListInput
@@ -209,7 +228,8 @@ final class EventsControllers(
       )
       in <- putOf(Event.Id.lift.carried(id), body, scale)
       entry <- events.put(Event.Id.lift.carried(id), in)(using creator)(using granted)
-    yield wireEntry(entry)
+      answered <- cited(entry)
+    yield answered
 
   def patch(input: (WireEvent.Id, WireEvent.Patch))(using
       granted: Granted.CatalogueWrite,
@@ -219,7 +239,8 @@ final class EventsControllers(
     for
       in <- patchOf(Event.Id.lift.carried(id), body)
       entry <- events.patch(Event.Id.lift.carried(id), in)(using creator)(using granted)
-    yield wireEntry(entry)
+      answered <- cited(entry)
+    yield answered
 
   def rename(input: (WireEvent.Id, WireEvent.RenameBody))(using
       granted: Granted.CatalogueWrite,
@@ -694,6 +715,7 @@ object EventsControllers:
       correctionsPageSize: Limits.PageSize,
       maxPage: Limits.MaxPage,
       fullSetMax: Limits.FullSetMax,
+      citingArticles: Limits.CitingArticles,
       mapLimit: Limits.MapLimit,
       outlineTolerance: Limits.OutlineTolerance,
       leadsKm: Limits.LeadsKm,
@@ -712,6 +734,10 @@ object EventsControllers:
 
     type FullSetMax = FullSetMax.T
     object FullSetMax extends Newtype[Int, Pure]
+
+    type CitingArticles = CitingArticles.T
+    object CitingArticles extends Newtype[Int, Pure]:
+      extension (most: CitingArticles) private[events] def first[A](all: Vector[A]): Vector[A] = all.take(unwrap(most))
 
     type MapLimit = MapLimit.T
     object MapLimit extends Newtype[Int, Pure]

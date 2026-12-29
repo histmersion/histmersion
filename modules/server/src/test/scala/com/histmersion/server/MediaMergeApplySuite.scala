@@ -9,7 +9,7 @@ import api.library.Citekey as WireCitekey
 import api.library.sources.Put as WireSourcePut
 import api.media.assets.Asset as WireAsset
 import domain.automation.worklists.{MergeFollowUps, PostgresQueueRepository, QueueService}
-import domain.catalogue.events.{EventsControllers, GeometryCodec}
+import domain.catalogue.events.{Event, EventsControllers, GeometryCodec}
 import domain.catalogue.gazetteer.{CatalogueJobs, GazetteerControllers, GazetteerService}
 import domain.catalogue.periods.PeriodsSources
 import domain.kernel.creator.Creator
@@ -387,7 +387,8 @@ final class MediaMergeApplySuite extends FunSuite:
           world.scope,
           TestComposition.eventsLimits,
           GeometryCodec(),
-          TestComposition.catalogueStanding
+          TestComposition.catalogueStanding,
+          Event.ArticleRef.Citing.none
         ).put(
           WireEvent.Id.lift.carried(MediaMergeApplySuite.Text.of("zq_siege")) -> readFromString[WireEvent.Put](
             input(3)

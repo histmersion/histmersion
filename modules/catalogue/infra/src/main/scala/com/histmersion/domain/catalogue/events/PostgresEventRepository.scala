@@ -430,7 +430,6 @@ final class PostgresEventRepository(
                 findings = findings,
                 candidates = candidates,
                 lead = lead,
-                articles = Vector.empty,
                 media = Vector.empty
               )
             )
