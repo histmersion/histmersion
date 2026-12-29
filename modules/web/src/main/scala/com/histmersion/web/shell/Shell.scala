@@ -21,7 +21,6 @@ import web.layout.{Drawer, MobileChrome, PageWidth}
 import web.library.LibraryPage
 import web.research.{ListState, Research}
 import web.settings.Preferences
-import web.widgets.Icon
 import web.windows.{Desk, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -70,7 +69,7 @@ final class Shell(
   private val explore: Explore = Explore(hash, desk.open, transport, exploreMap, chrome, router.go, clock)
 
   private val library: LibraryPage =
-    LibraryPage(hash, desk.open, route => router.go(route), transport, desk.retitle, clock)
+    LibraryPage(hash, desk.open, route => router.go(route), transport, desk.retitle, clock, chrome)
 
   private val settings: Preferences = Preferences(transport, desk.open, router.go)
 
@@ -219,17 +218,6 @@ final class Shell(
       div(
         Classes.of(Class.LibraryFiltered),
         chrome.binders,
-        div(
-          Classes.of(Class.LibraryFiltersBar),
-          button(
-            typ := "button",
-            Classes.of(Class.Btn),
-            aria.expanded <-- chrome.drawer.map(_.contains(Drawer.Filters)),
-            Icon.Filter.element,
-            Drawer.Filters.title,
-            onClick --> (_ => chrome.toggle(Drawer.Filters))
-          )
-        ),
         chrome.scrim,
         chrome.holding(
           Drawer.Filters,
