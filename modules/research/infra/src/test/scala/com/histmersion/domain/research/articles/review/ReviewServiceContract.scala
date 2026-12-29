@@ -46,6 +46,18 @@ abstract class ReviewServiceContract extends FunSuite:
       assertEquals(ledgers.ledgers(Set.empty), Right(Map.empty))
     }
 
+  test("the settled ledgers are exactly the read ledgers without an open major finding"):
+    reviews(stored, subjects) { (_, ledgers) =>
+      val asked = Set(running, fresh, Slug("zz-art"), Slug("zz-none"))
+      val read = ledgers.ledgers(asked).fold(problems => fail(problems.toString), identity)
+      assertEquals(
+        ledgers.settled(asked),
+        Right(read.collect { case (slug, ledger) if ledger.openMajors.isEmpty => slug }.toSet)
+      )
+      assert(!ledgers.settled(Set(running)).exists(_.contains(running)), "the populated review has an open major")
+      assertEquals(ledgers.settled(Set.empty), Right(Set.empty))
+    }
+
   test("a ledger put reads back whole, and a second put of the article replaces the first"):
     reviews(stored, subjects) { (_, ledgers) =>
       given Granted.ResearchWrite = Granted.ResearchWrite(Principal.Local)

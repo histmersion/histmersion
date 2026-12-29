@@ -28,6 +28,14 @@ final class PostgresLedgerRepository extends Ledger.Repository:
           case None             => Right(read.collect { case (slug, Some(ledger)) => slug -> ledger }.toMap)
       }
 
+  def settled(slugs: Set[Slug])(using ReadTx): Either[Problems, Set[Slug]] =
+    val wanted = slugs.toVector
+    sql"""SELECT slug FROM review_ledgers WHERE slug = ANY($wanted::text[]) AND open_majors = 0
+           ORDER BY slug COLLATE "C""""
+      .query[Slug]
+      .rows
+      .map(_.toSet)
+
   def put(ledger: Ledger, creator: Creator)(using WriteTx): Either[Problems, Unit] =
     val document = LedgerStored.written(ledger)
     val written = StoredCreator.column(creator)

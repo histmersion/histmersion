@@ -3,7 +3,7 @@ package domain.research.stored
 
 import domain.automation.managers.{Manager, ManagerService, ManagerState}
 import domain.automation.subjects.Goal
-import domain.automation.workflows.ManagerKindDefinition
+import domain.automation.workflows.{ManagerKindDefinition, ObjectiveProgress}
 import domain.kernel.creator.Creator
 import domain.research.articles.Article
 import domain.research.workflows.PlannedCompiles
@@ -132,6 +132,10 @@ final class PlannedCompilesSuite extends FunSuite:
     )
     val planned = ok(PlannedCompiles(managers, CompileSpecs).planned(Vector(Goal.Slug("rome"), Goal.Slug("ostia"))))
     assertEquals(planned.map(found => (found.slug.toString, found.title)), Vector("walls" -> Article.Title("Walls")))
+    assertEquals(
+      ok(PlannedCompiles(managers, CompileSpecs).open(Set(Goal.Slug("rome"), Goal.Slug("ostia")))),
+      Map(Goal.Slug("rome") -> ObjectiveProgress.Count(1), Goal.Slug("ostia") -> ObjectiveProgress.Count(0))
+    )
 
 object PlannedCompilesSuite:
   def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:00:00Z"), ZoneOffset.UTC)

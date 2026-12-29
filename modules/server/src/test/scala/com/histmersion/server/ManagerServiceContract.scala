@@ -117,6 +117,16 @@ abstract class ManagerServiceContract extends FunSuite:
           val every = listed.flatMap(manager => ok(managers.items(manager.id, Set.empty)))
           val unsettled = ok(managers.unsettled)
           assertEquals(unsettled, every.filterNot(item => Generated.settled.contains(item.status)))
+          val some = Set(Manager.Id("walls-b"), Manager.Id("roads"), Manager.Id("absent"))
+          assertEquals(
+            ok(managers.itemsOf(some, Set.empty)),
+            every.filter(item => some.contains(item.manager))
+          )
+          assertEquals(
+            ok(managers.itemsOf(some, Set(Manager.Item.Status.Pending))),
+            every.filter(item => some.contains(item.manager) && item.status == Manager.Item.Status.Pending)
+          )
+          assertEquals(ok(managers.itemsOf(Set.empty, Set.empty)), Vector.empty)
           sizes.foreach { (slots, window) =>
             val summary = ok(managers.settled(runful, window))
             assertEquals(summary, SettledItems.summarized(listed, every, runful, window))
