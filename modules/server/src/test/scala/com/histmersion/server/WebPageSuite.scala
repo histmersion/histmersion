@@ -58,6 +58,14 @@ final class WebPageSuite extends FunSuite:
         ("/web/styles/readable.json", 200, Some("application/json"))
       )
     )
+
+  test("a served script answers with the page's policy, so the map's worker it starts may fetch the base map's tiles"):
+    assertEquals(
+      served(Vector("/web/main.js")).map((path, code, _, policy) => (path, code, policy)),
+      Vector(("/web/main.js", 200, Some(WebPage.mapPolicy(WebPageSuite.tiles))))
+    )
+    assert(WebPage.mapPolicy(WebPageSuite.tiles).contains("connect-src 'self'"))
+    assert(!WebPage.mapPolicy(WebPageSuite.tiles).contains("sandbox"))
     assertEquals(
       served(Vector("/nowhere", "/web/nope.js", "/api/version")).map((path, code, _, _) => (path, code)),
       Vector(("/nowhere", 404), ("/web/nope.js", 404), ("/api/version", 404))
