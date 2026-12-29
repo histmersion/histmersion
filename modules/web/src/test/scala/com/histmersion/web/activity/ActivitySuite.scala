@@ -61,7 +61,7 @@ final class ActivitySuite extends FunSuite:
         else if call.query.contains("before" -> "older") then olderPage
         else first
         EventStream.fromValue(Fetcher.Answer.Answered(200, body))
-    mounted(ActivityTab.Everything, transport, tick, reader) { container =>
+    mounted(ActivityTab.Log, transport, tick, reader) { container =>
       assert(container.textContent.contains("MCP tool a"), container.textContent)
       assert(calls.now().exists(_.query.contains("limit" -> "7")))
       val before = calls.now().size
@@ -118,7 +118,7 @@ final class ActivitySuite extends FunSuite:
             else writeToString(LogPage(Vector(event), None, LogPage.Origin.Database))
           )
         )
-    mounted(ActivityTab.Everything, transport, new EventBus[Unit], reader) { container =>
+    mounted(ActivityTab.Log, transport, new EventBus[Unit], reader) { container =>
       click(container, "Problem context")
       assertEquals(calls.now().last.query.filter(_._1 == "problem"), Vector("problem" -> "problem one"))
       assert(!calls.now().last.query.exists(_._1 == "kind"))
@@ -133,6 +133,9 @@ final class ActivitySuite extends FunSuite:
         calls.update(_ :+ call)
         EventStream.fromValue(Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config)))
     mounted(ActivityTab.Everything, transport, new EventBus[Unit], Entitlements.none) { container =>
+      assert(container.textContent.contains("not permitted"), container.textContent)
+    }
+    mounted(ActivityTab.Log, transport, new EventBus[Unit], Entitlements.none) { container =>
       assert(container.textContent.contains("not permitted"), container.textContent)
     }
     mounted(ActivityTab.JobList, transport, new EventBus[Unit], reader) { container =>
@@ -150,7 +153,7 @@ final class ActivitySuite extends FunSuite:
           EventStream.fromValue(Fetcher.Answer.Answered(200, writeToString(ActivitySuite.config)))
         else if call.query.contains("job" -> "new-job") then fresh.events.take(1)
         else old.events.take(1)
-    mounted(ActivityTab.Everything, transport, new EventBus[Unit], reader) { container =>
+    mounted(ActivityTab.Log, transport, new EventBus[Unit], reader) { container =>
       container.querySelector("input[aria-label='Job']") match
         case input: HTMLInputElement =>
           input.value = "new-job"

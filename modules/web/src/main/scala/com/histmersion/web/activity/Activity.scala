@@ -57,7 +57,11 @@ final class Activity(
         case None           => p(Classes.of(Class.Status), child.text <-- config.state.map(Explore.settingsLine))
         case Some(settings) =>
           tab match
-            case Activity.Tab.Everything | Activity.Tab.Problems =>
+            case Activity.Tab.Everything =>
+              held
+                .allowed[Permission.ResearchRead]
+                .fold(Sidebar.refused)(allowed => Feed(router, transport, allowed).full(None, ticks(settings)))
+            case Activity.Tab.Problems | Activity.Tab.Log =>
               held.allowed[Permission.SettingsRead].fold(Sidebar.refused)(allowed => journal(tab, settings, allowed))
             case Activity.Tab.Worklog =>
               worklog match
@@ -92,10 +96,7 @@ final class Activity(
       pages.ask(shown.asked(tab, settings, before = None))
     div(
       Classes.of(Class.ActivityPane),
-      p(
-        Classes.of(Class.Status),
-        "Structured server activity. The combined jobs and agent activity feed is not available yet."
-      ),
+      p(Classes.of(Class.Status), "Structured server activity: requests, tool calls, problems and writes."),
       filters(() => first(LogSelection.none)),
       pages.binders,
       selection --> first,
@@ -228,7 +229,7 @@ final class Activity(
 
   private def context(id: LogEvent.ProblemId): Unit =
     hash.update(_.logging(LogSelection.none.modify(_.problem).setTo(Some(id))))
-    router.go(Route.Activity(Activity.Tab.Everything))
+    router.go(Route.Activity(Activity.Tab.Log))
 
 object Activity:
   enum Tab(val slug: String, val label: String) derives CanEqual:
@@ -241,6 +242,7 @@ object Activity:
     case Runs extends Tab("runs", "Every agent run")
     case JobList extends Tab("all-jobs", "Every background job")
     case Worklog extends Tab("worklog", "The worklog, by day")
+    case Log extends Tab("log", "Server log")
 
   object Tab:
     def named(slug: String): Option[Tab] = values.find(_.slug == slug)
