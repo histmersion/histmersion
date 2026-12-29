@@ -1,10 +1,12 @@
-package com.histmersion.operations.registry
+package com.histmersion
+package operations.registry
 
-import com.histmersion.domain.kernel.problem.Outcome
+import domain.kernel.problem.Outcome
+
 import munit.FunSuite
 import sttp.capabilities.StreamMaxLengthExceededException
+import sttp.tapir.{header, path, query, queryParams, stringBody, DecodeResult, ValidationError, Validator}
 import sttp.tapir.DecodeResult.Error.{JsonDecodeException, JsonError}
-import sttp.tapir.{header, path, query, stringBody, DecodeResult, ValidationError, Validator}
 
 final class UndecodableSuite extends FunSuite:
   private def none: Option[Undecodable.Sent] = None
@@ -70,6 +72,35 @@ final class UndecodableSuite extends FunSuite:
       Undecodable.Failure.of(DecodeResult.Error("{", broken), none).toVector,
       Vector(Undecodable.Failure.Unparsable(Undecodable.Reported("unexpected end of input")))
     )
+
+  test("a query parameter an operation does not take is refused, naming it and the ones it takes"):
+    val declared = Undecodable.Parameters.of(
+      Vector(
+        query[Option[Int]]("limit")
+          .and(query[Option[String]]("q"))
+          .map((limit, q) => q.toVector ++ limit.map(_.toString))(_ => (None, None)),
+        path[String]("id").and(header[Option[String]]("X-Probe"))
+      )
+    )
+    val known = Vector(Undecodable.Sent("limit"), Undecodable.Sent("q"))
+    assertEquals(Undecodable.Parameters.refused(declared, Vector("q", "limit", "q")), None)
+    assertEquals(Undecodable.Parameters.refused(declared, Vector.empty), None)
+    assertEquals(
+      Undecodable.Parameters.refused(declared, Vector("q", "statu", "statu", "goal")).map(_.toVector),
+      Some(
+        Vector(
+          Undecodable(input = Undecodable.Input("statu"), failure = Undecodable.Failure.Unasked(known)),
+          Undecodable(input = Undecodable.Input("goal"), failure = Undecodable.Failure.Unasked(known))
+        )
+      )
+    )
+    val bare = Undecodable.Parameters.of(Vector(path[String]("id")))
+    assertEquals(
+      Undecodable.Parameters.refused(bare, Vector("x")).map(_.toVector),
+      Some(Vector(Undecodable(input = Undecodable.Input("x"), failure = Undecodable.Failure.Unasked(Vector.empty))))
+    )
+    val open = Undecodable.Parameters.of(Vector(path[String]("id").and(queryParams)))
+    assertEquals(Undecodable.Parameters.refused(open, Vector("anything")), None)
 
   test("an undecodable request is the caller's mistake"):
     val problem = Undecodable(input = Undecodable.Input("limit"), failure = Undecodable.Failure.Missing)

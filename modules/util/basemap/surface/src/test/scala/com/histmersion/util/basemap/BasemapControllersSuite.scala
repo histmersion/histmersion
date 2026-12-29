@@ -879,6 +879,7 @@ final class BasemapControllersSuite extends FunSuite:
         WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(0L)),
         WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L)),
         None,
+        None,
         None
       ),
       Principal.Local
@@ -899,6 +900,7 @@ final class BasemapControllersSuite extends FunSuite:
           WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(1L)),
           WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L)),
           None,
+          None,
           None
         ),
         Principal.Local
@@ -914,6 +916,7 @@ final class BasemapControllersSuite extends FunSuite:
           WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(1L)),
           WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(1L)),
           None,
+          None,
           None
         ),
         Principal.Local
@@ -928,6 +931,7 @@ final class BasemapControllersSuite extends FunSuite:
         WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
         WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(0L)),
         WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L)),
+        None,
         None,
         None
       ),
@@ -946,6 +950,7 @@ final class BasemapControllersSuite extends FunSuite:
         WireBasemap.Zoom.lift.carried(PmTiles.Zoom.lifted(0)),
         WireBasemap.Tile.Column.lift.carried(PmTiles.TileColumn.lifted(0L)),
         WireBasemap.Tile.Row.lift.carried(PmTiles.TileRow.lifted(0L)),
+        None,
         None,
         None
       ),

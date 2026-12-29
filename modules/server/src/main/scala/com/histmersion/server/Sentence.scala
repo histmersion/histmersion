@@ -24,6 +24,9 @@ object Sentence extends Newtype[String, Pure]:
       case Undecodable.Failure.Above(sent, greatest) => s"$named ${text(sent)} is above ${text(greatest)}"
       case Undecodable.Failure.Malformed(sent, rule) => s"'${text(sent)}' is not a $named: ${text(rule)}"
       case Undecodable.Failure.Stray(keys)           => s"the json data at $named cannot be read — ${stray(keys)}"
+      case Undecodable.Failure.Unasked(known)        =>
+        val taken = if known.isEmpty then "it takes none" else known.map(text).mkString("it takes: ", ", ", "")
+        s"unknown query parameter '$named' — $taken"
     WireProblem.Text.lift.carried(carry(said))
 
   private def stray(found: Undeclared): String =

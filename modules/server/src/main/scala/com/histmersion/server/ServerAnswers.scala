@@ -866,6 +866,7 @@ object ServerAnswers:
       case Undecodable.Failure.Above(_, _)     => WireProblem.Case("OutOfRange")
       case Undecodable.Failure.Malformed(_, _) => WireProblem.Case("Malformed")
       case Undecodable.Failure.Stray(_)        => WireProblem.Case("Unparsable")
+      case Undecodable.Failure.Unasked(_)      => WireProblem.Case("UnknownParameter")
     entry(WireProblem.Group("request"), problemCase, Sentence.undecodable(input, failure))
 
   private def access(problem: Access.Problem): WireProblem =

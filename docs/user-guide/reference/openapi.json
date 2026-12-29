@@ -27862,6 +27862,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "the page's cache key: the layer's version when it asked; the stored tile answers",
+            "in": "query",
+            "name": "v",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

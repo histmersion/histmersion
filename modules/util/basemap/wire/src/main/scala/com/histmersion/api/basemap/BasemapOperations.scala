@@ -45,7 +45,8 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
             Basemap.Tile.Column,
             Basemap.Tile.Row,
             Option[Basemap.Tile.Layers],
-            Option[Basemap.Tile.Keys]
+            Option[Basemap.Tile.Keys],
+            Option[Basemap.Tile.Version]
         ),
         (
             ByteBuffer,
@@ -186,14 +187,24 @@ object BasemapOperations extends Catalogue[BasemapOperations], Rendered[BasemapO
         summary = Operation.Summary("one stored tile of a basemap layer"),
         surfaces = restOnly,
         exchange = Exchange.get(
-          Input.sextuple(
-            Input.capture(path[Basemap.LayerWire]("layer")).at("api", "basemap"),
-            Input.capture(path[Basemap.Zoom]("z")),
-            Input.capture(path[Basemap.Tile.Column]("x")),
-            Input.capture(path[Basemap.Tile.Row]("y")),
-            Input.query(query[Option[Basemap.Tile.Layers]]("layers")),
-            Input.query(query[Option[Basemap.Tile.Keys]]("keys"))
-          ),
+          Input
+            .pair(
+              Input.sextuple(
+                Input.capture(path[Basemap.LayerWire]("layer")).at("api", "basemap"),
+                Input.capture(path[Basemap.Zoom]("z")),
+                Input.capture(path[Basemap.Tile.Column]("x")),
+                Input.capture(path[Basemap.Tile.Row]("y")),
+                Input.query(query[Option[Basemap.Tile.Layers]]("layers")),
+                Input.query(query[Option[Basemap.Tile.Keys]]("keys"))
+              ),
+              Input.query(
+                query[Option[Basemap.Tile.Version]]("v")
+                  .description("the page's cache key: the layer's version when it asked; the stored tile answers")
+              )
+            )
+            .map(parts => (parts._1._1, parts._1._2, parts._1._3, parts._1._4, parts._1._5, parts._1._6, parts._2))(
+              asked => ((asked._1, asked._2, asked._3, asked._4, asked._5, asked._6), asked._7)
+            ),
           Output.quintuple(
             Output.binary(byteBufferBody),
             Output.header(header[Basemap.Tile.ContentType](HeaderNames.ContentType)),

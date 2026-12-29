@@ -558,6 +558,11 @@ corpus folder 503 `seed`/`Unconfigured`. A note older than its stored source is 
 `skipped` unless `force` is true; the answer is the note import's `{imported, failed, edgesResolved,
 skipped}`. There is no MCP tool; the CLI command is `histmersion seed`.
 
+**Unknown query parameters.** Every endpoint refuses a query parameter it does not take, before it reads
+anything: 400, group `request`, case `UnknownParameter`, naming the parameter and the ones the endpoint takes. A
+misspelt filter therefore never answers as if it were absent. The tile URLs' `v` (the page's cache key) is a
+declared parameter of the base map's tiles.
+
 **Errors.** Every endpoint fails the same way: the body is `{"problems": [{group, case, data, text}, …], "code"?}` —
 one or more problems, each with its group and case, its fields (`data`) and its English sentence (`text`) — and the
 status is the first problem's group's: 400 invalid input (a request body that is not a document of its format

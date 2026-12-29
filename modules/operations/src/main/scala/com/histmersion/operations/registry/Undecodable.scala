@@ -19,6 +19,8 @@ final case class Undecodable(input: Undecodable.Input, failure: Undecodable.Fail
 object Undecodable:
   type Input = Input.T
   object Input extends Newtype[String, Pure]:
+    private[registry] def parameter(name: String): Input = carry(name)
+
     def of(input: EndpointInput[?]): Input = input match
       case EndpointInput.Query(name, _, _, _)    => carry(name)
       case EndpointInput.PathCapture(name, _, _) => carry(name.getOrElse("path"))
@@ -61,6 +63,7 @@ object Undecodable:
     case Above(sent: Sent, greatest: Sent)
     case Malformed(sent: Sent, rule: Rule)
     case Stray(keys: Undeclared)
+    case Unasked(known: Vector[Sent])
 
   object Failure:
     def of(failure: DecodeResult.Failure, request: Option[Sent]): NonEmptyVector[Failure] = failure match
@@ -86,6 +89,39 @@ object Undecodable:
 
     private def known[T](enumeration: Validator.Enumeration[T]): Vector[Sent] =
       enumeration.possibleValues.toVector.map(value => Sent.of(enumeration.encode.flatMap(_(value)).getOrElse(value)))
+
+  final private[registry] case class Parameters(known: Vector[String], open: Parameters.Open)
+
+  private[registry] object Parameters:
+    enum Open derives CanEqual:
+      case Any, Declared
+
+    def of(declared: Vector[EndpointInput[?]]): Parameters =
+      val inputs = declared.flatMap(leaves)
+      val open = inputs.collectFirst { case _: EndpointInput.QueryParams[?] => Open.Any }.getOrElse(Open.Declared)
+      Parameters(known = inputs.collect { case query: EndpointInput.Query[?] => query.name }.distinct.sorted, open)
+
+    private def leaves(input: EndpointInput[?]): Vector[EndpointInput[?]] = input match
+      case EndpointInput.Pair(left, right, _, _) => leaves(left) ++ leaves(right)
+      case EndpointIO.Pair(left, right, _, _)    => leaves(left) ++ leaves(right)
+      case EndpointInput.MappedPair(pair, _)     => leaves(pair)
+      case EndpointIO.MappedPair(pair, _)        => leaves(pair)
+      case auth: EndpointInput.Auth[?, ?]        => leaves(auth.input)
+      case other                                 => Vector(other)
+
+    def refused(parameters: Parameters, sent: Vector[String]): Option[Problems] = parameters.open match
+      case Open.Any      => None
+      case Open.Declared =>
+        NonEmptyVector
+          .from(sent.distinct.filterNot(parameters.known.contains))
+          .map(
+            _.map(name =>
+              Undecodable(
+                input = Input.parameter(name),
+                failure = Failure.Unasked(parameters.known.map(Sent.said))
+              )
+            )
+          )
 
   def of(context: DecodeFailureContext): Problems =
     val input = Input.of(context.failingInput)

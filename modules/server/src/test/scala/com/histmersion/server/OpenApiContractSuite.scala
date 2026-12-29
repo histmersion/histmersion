@@ -272,6 +272,7 @@ object OpenApiContractSuite:
         "schema UnreadRow (next: Row).title: master UnreadRow, next Row"
       )
   def basemap: Vector[String] = Vector(
+    "/api/basemap/{layer}/{z}/{x}/{y}.get.parameters: master has 6 items, next 7",
     "schema InitPlan: only next has required = [\"gazetteer\",\"periodPresets\",\"fetch\",\"check\"]",
     "schema JobDetail.properties: only next has basemap = {\"type\":[\"string\",\"null\"]}",
     "schema JobDetail: only next has required = [\"skippedPeriodCount\",\"skippedPeriods\"]",

@@ -56,6 +56,8 @@ object Basemap:
     object Layers extends Newtype[String, Pure]
     type Keys = Keys.T
     object Keys extends Newtype[String, Pure]
+    type Version = Version.T
+    object Version extends Newtype[String, Pure]
     type Column = Column.T
     object Column extends Newtype[Long, Pure]
 

@@ -87,11 +87,19 @@ final class Registry(
       declared: Op[I, O],
       gate: Gated[I, O]^
   ): ServerEndpoint[Any, Identity] =
+    val asked = Registry.parameters(catalogue.operation(declared).endpoint)
     catalogue
       .operation(declared)
       .endpoint
       .securityIn(extractFromRequest(request => request))
-      .handleSecurity(request => authentication.reached(request).map(_ => request).left.map(answers.error))
+      .handleSecurity(request =>
+        authentication
+          .reached(request)
+          .flatMap(_ => Registry.admitted(asked, request))
+          .map(_ => request)
+          .left
+          .map(answers.error)
+      )
       .handle((request: ServerRequest) =>
         (input: I) =>
           Registry
@@ -113,12 +121,19 @@ final class Registry(
       metadata: O -> Output.Download,
       transport: Response.Transport^
   ): ServerEndpoint[Any, Identity] =
+    val asked = Registry.parameters(catalogue.operation(declared).endpoint)
     catalogue
       .operation(declared)
       .endpoint
       .copy(output = headers.and(inputStreamRangeBody))
       .securityIn(extractFromRequest(request => request))
-      .handleSecurity(request => authentication.principal(request).left.map(answers.error))
+      .handleSecurity(request =>
+        authentication
+          .principal(request)
+          .flatMap(principal => Registry.admitted(asked, request).map(_ => principal))
+          .left
+          .map(answers.error)
+      )
       .handle((principal: Principal) =>
         (input: I) =>
           Registry
@@ -152,6 +167,7 @@ final class Registry(
       handlers: Handlers[Op]^,
       declared: Op[I, O]
   ): ServerEndpoint[Any, Identity] =
+    val asked = Registry.parameters(catalogue.operation(declared).endpoint)
     catalogue
       .operation(declared)
       .endpoint
@@ -159,6 +175,7 @@ final class Registry(
       .handleSecurity(request =>
         authentication
           .principal(request)
+          .flatMap(principal => Registry.admitted(asked, request).map(_ => principal))
           .flatMap(principal =>
             Calling
               .requested(request)
@@ -177,12 +194,14 @@ final class Registry(
       declared: Op[I, O]
   ): ServerEndpoint[Any, Identity] =
     val operation = catalogue.operation(declared)
+    val asked = Registry.parameters(operation.endpoint)
     operation.endpoint
       .copy(input = operation.endpoint.input.map(value => Registry.Received(value))(_.value).and(inputStreamBody))
       .securityIn(extractFromRequest(request => request))
       .handleSecurity(request =>
         authentication
           .principal(request)
+          .flatMap(principal => Registry.admitted(asked, request).map(_ => principal))
           .flatMap(principal =>
             Calling
               .requested(request)
@@ -235,6 +254,12 @@ object Registry:
     else if operation.exchange.output.download.nonEmpty then
       operation.endpoint.copy(output = headers.and(inputStreamRangeBody))
     else operation.endpoint
+
+  private def parameters(endpoint: AnyEndpoint): Undecodable.Parameters =
+    Undecodable.Parameters.of(Vector(endpoint.securityInput, endpoint.input))
+
+  private def admitted(parameters: Undecodable.Parameters, request: ServerRequest): Either[Problems, Unit] =
+    Undecodable.Parameters.refused(parameters, request.queryParameters.toMultiSeq.map(_._1).toVector).toLeft(())
 
   private def attempt[A](work: => Either[Problems, A]): Either[Problems, A] =
     try work

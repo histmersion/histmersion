@@ -23,6 +23,17 @@ final class SentenceSuite extends FunSuite:
     )
     assertEquals(said(show, failure), WireProblem.Text("unknown show 'bogus' (one of: all, opened, read)"))
 
+  test("a query parameter the route does not take is named with the ones it takes"):
+    val stray = Undecodable.Input("statu")
+    assertEquals(
+      said(stray, Undecodable.Failure.Unasked(Vector(Undecodable.Sent("limit"), Undecodable.Sent("status")))),
+      WireProblem.Text("unknown query parameter 'statu' — it takes: limit, status")
+    )
+    assertEquals(
+      said(stray, Undecodable.Failure.Unasked(Vector.empty)),
+      WireProblem.Text("unknown query parameter 'statu' — it takes none")
+    )
+
   test("a stored value the server cannot read is answered as a fault naming its table and column"):
     val answered = ServerAnswers().wire(DatabaseProblem.Unreadable(Schema.Table("sources"), Schema.Column("period")))
     assertEquals(
