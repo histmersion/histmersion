@@ -5,25 +5,53 @@ import api.kernel.operation.Permission
 import api.kernel.problem.Problem
 import api.kernel.style.Class
 import api.settings.{Field, Page as SettingsPage, SettingsOperations}
-import api.settings.instance.{InstanceOperations, Session}
+import api.settings.instance.{InstanceOperations, Session, UiConfig}
 import kernel.boundary.dom.DomValue
+import web.activity.Activity
+import web.automation.TopPills
+import web.explore.{Delay, Explore, Filter, SearchDraft}
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
-import web.shell.{Shell, Theme}
-import web.windows.Desk
+import web.kernel.route.Hashed
+import web.shell.{LibrarySection, Route, Shell, Theme, TopBar, TopSearch}
+import web.windows.{Desk, UiState}
 
 import com.raquo.laminar.api.L.*
-import org.scalajs.dom.{document, Element, KeyboardEvent, MouseEvent}
+import org.scalajs.dom.{document, window, Element, KeyboardEvent, MouseEvent}
 
-final class ReadingPage(transport: Fetcher, reveal: Element => Unit):
+final class ReadingPage(transport: Fetcher, reveal: Element => Unit, kind: ReadingPage.Kind):
   private val session: Request[Unit, Session] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Session, transport)
+  private val config: Request[Unit, UiConfig] =
+    Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
   private val width: Var[TextWidth] = Var(TextWidth.Reading)
   private val current: Var[Option[MatchNav.Index]] = Var(None)
+  private val typed: Var[Filter] = Var(Filter.none)
 
   private val entitlements: Signal[Entitlements] =
     session.state.map(_.shown.fold(Entitlements.none)(Shell.entitlements))
+
+  private val visit: Route -> Unit = ReadingPage.visiting(typed)
+
+  private val topBar: TopBar = TopBar(transport, Val(kind.route), visit, entitlements, config.state)
+
+  def bar: HtmlElement =
+    div(
+      topBar.theme.signal --> Theme.shown,
+      topBar.element(
+        settings =>
+          TopSearch(
+            SearchDraft(typed.signal, change => typed.update(change), Delay.configured(settings.debounce.searchMs)),
+            Val(Route.Setup),
+            visit
+          ).element,
+        entitlements.combineWith(config.state.map(Explore.ready).distinct).map { (held, ready) =>
+          ready.fold[Node](emptyNode)(settings => TopPills(visit, transport, Activity.ticks(settings)).element(held))
+        }
+      ),
+      onMountCallback(_ => config.run(()))
+    )
 
   def element: HtmlElement =
     div(
@@ -45,7 +73,6 @@ final class ReadingPage(transport: Fetcher, reveal: Element => Unit):
 
   private def widths(using Allowed[Permission.SettingsRead]): HtmlElement =
     val read = Request.of(SettingsOperations, SettingsOperations.Read, transport)
-    val themed = Request.of(SettingsOperations, SettingsOperations.Read, transport)
     div(
       Classes.of(Class.BtnGroup),
       role := "group",
@@ -54,11 +81,6 @@ final class ReadingPage(transport: Fetcher, reveal: Element => Unit):
         case Loaded.Ready(page) => width.set(TextWidth.chosen(page))
         case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
       },
-      themed.state --> {
-        case Loaded.Ready(page) => Theme.shown(Theme.chosen(page))
-        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
-      },
-      onMountCallback(_ => themed.run(Some(Theme.key))),
       child <-- entitlements.map(_.allowed[Permission.SettingsWrite]).distinctBy(_.isDefined).map {
         case Some(writing) => choices(read)(using writing)
         case None          => emptyNode
@@ -134,9 +156,29 @@ object ReadingPage:
     case element: Element => Option(element.closest("[data-matches] a[href='#hl1']")).isDefined
     case _                => false
 
+  enum Kind(val word: String, val route: Route) derives CanEqual:
+    case Source extends Kind("source", Route.Library(LibrarySection.Sources))
+    case Article extends Kind("article", Route.Library(LibrarySection.Articles))
+
+  object Kind:
+    def of(word: Option[String]): Kind = values.find(kind => word.contains(kind.word)).getOrElse(Source)
+
+  def visiting(typed: Var[Filter]): Route -> Unit =
+    route => window.location.assign(address(route, typed.now()))
+
+  def address(route: Route, typed: Filter): String =
+    val entries = summon[Hashed[UiState]].entries(UiState.none.filtered(_ => typed))
+    val fragment = if typed == Filter.none then "" else s"#${Hashed.fragment(entries)}"
+    Route.address(route) + fragment
+
   def install(transport: Fetcher, reveal: Element => Unit): Unit =
     Option(document.getElementById("page-content")).foreach { content =>
+      val page = ReadingPage(transport, reveal, Kind.of(Option(document.body.getAttribute("data-page"))))
+      Option(document.querySelector(s"body > .${Class.Nav.name}")).foreach { nav =>
+        nav.textContent = ""
+        val _ = render(nav, page.bar)
+      }
       val holder = document.createElement("div")
       val _ = content.parentNode.insertBefore(holder, content)
-      val _ = render(holder, ReadingPage(transport, reveal).element)
+      val _ = render(holder, page.element)
     }

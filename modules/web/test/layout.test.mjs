@@ -187,8 +187,8 @@ test("Library on a phone shows the list or the reading pane, with a way back; Re
     await page.locator(".library-grid:not(.has-item)").waitFor();
     assert.equal(await hashEntry(page, "item"), null);
     await page.locator(".shell-bar .place-tab", { hasText: "Research" }).click();
-    await page.locator(".shell-nav > .btn").first().waitFor();
-    const sections = await page.locator(".shell-nav > .btn").evaluateAll((buttons) =>
+    await page.locator(".shell-nav > .side-link").first().waitFor();
+    const sections = await page.locator(".shell-nav > .side-link").evaluateAll((buttons) =>
       buttons.map((button) => Math.round(button.getBoundingClientRect().top)));
     assert.equal(new Set(sections).size, 1, `the sections stand in one scrolling row: ${sections}`);
     assert.equal(await sideways(page), 0, "the row scrolls inside itself, not the page");

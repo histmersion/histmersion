@@ -5,7 +5,9 @@ import api.kernel.operation.Command
 import api.kernel.style.Class
 import api.samples.settings.SettingsSamples
 import api.settings.{Field, Page, Write}
+import web.explore.Filter
 import web.kernel.request.{Call, Fetcher}
+import web.shell.{LibrarySection, ResearchSection, Route}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.render
@@ -89,7 +91,7 @@ final class ReadingPageSuite extends FunSuite:
     val _ = document.body.appendChild(content)
     val holder = document.createElement("div")
     val _ = document.body.insertBefore(holder, content)
-    val root = render(holder, ReadingPage(transport, found => revealed += found).element)
+    val root = render(holder, ReadingPage(transport, found => revealed += found, ReadingPage.Kind.Source).element)
     try run(holder)
     finally
       val _ = root.unmount()
@@ -198,3 +200,14 @@ final class ReadingPageSuite extends FunSuite:
       assertEquals(current, Vector(true, false))
       assertEquals(revealed.map(_.id).toVector, Vector("hl1", "hl2", "hl1"))
     }
+
+  test("the reading page's top bar leaves for the page it names, carrying the words typed in its search"):
+    assertEquals(ReadingPage.Kind.of(Some("article")), ReadingPage.Kind.Article)
+    assertEquals(ReadingPage.Kind.of(Some("source")), ReadingPage.Kind.Source)
+    assertEquals(ReadingPage.Kind.of(None), ReadingPage.Kind.Source)
+    assertEquals(ReadingPage.Kind.Article.route, Route.Library(LibrarySection.Articles))
+    assertEquals(ReadingPage.address(Route.Research(ResearchSection.Decisions), Filter.none), "/research/decisions")
+    val searched =
+      ReadingPage.address(Route.Library(LibrarySection.Sources), Filter.none.searching(Filter.words("walls")))
+    assert(searched.startsWith("/library/sources#"), searched)
+    assert(searched.contains("walls"), searched)
