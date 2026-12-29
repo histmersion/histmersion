@@ -1031,3 +1031,35 @@ Verification: `web/testOnly *` 60 suites, 389 tests, 0 failed (new: `CurveLawSui
 `PeriodRampSuite` 5); `web-kernel/testOnly *` 12 suites, 0 failed; browser suite 57 tests, 46 passed, 11 skipped
 (servers not given), 0 failed; format check and `ImportConventions --check` passed. `architecture/testOnly *` runs
 out of the 4 GB heap on this machine; the pre-push queue runs it at 6 GB.
+
+### 18.1 Chunk 2: the Explore map, results, saved views and phone drawers (2026-12-29)
+
+Ported from master: the markers' and bubbles' colours (`MapView.colorFor`, `rampEnds`, `Certainty` → `MarkerPalette`,
+`Certainty`; a spanning bubble's 135° gradient drawn as eight bands), the findings asked everywhere until a period is
+chosen (`App.load`), the legend and its key (`MapView.addLegend`, `MapKey`), the layers panel with Boundaries and My
+notes as layers and "States shown" (`ViewportToggle`, `MapLayer`), the base-map options popup (`BaseMaps.panel`), the
+zoom buttons and the "⋯" map actions, the results head (`ResultsPanel`: On the map / Everywhere, Sort by, filter by
+title, tab counts), saved views (`marks/SavedViews`), the playback speed (`TimelinePlayback.Speeds`), the phone
+filters drawer on Library and every filter shown at once in the phone drawers. Fixed: "Style is not done loading"
+on switching base maps (a Var read inside the transaction that set it) and the animated camera move that threw in
+MapLibre (an own `duration: undefined`). Screenshots in `.claude/notes/web-port/explore/<item>/`:
+
+| screen / interaction | 1440×900 | 390×844 | result |
+|---|---|---|---|
+| marker and bubble colours (`colours/`) | yes | yes | pass: mostly the ramp's oldest purple, as master; bubbles spanning the ramp show its gradient |
+| legend, key opened (`legend/`) | yes | yes | pass: ramp with the span's years, certainty pips, key groups; folds to "legend" on a phone |
+| layers panel, layers on with their options (`layers-panel/`) | yes | yes | pass; master's custom icon selects are native selects named "site type: all" and so on |
+| base-map options popup (`layers-panel/*options*`) | yes | — | pass: same options, reasons and placement |
+| zoom + / − and ⋯ (`zoom/`) | yes | yes | pass: placed right of the filters panel, zoom moves the map, ⋯ opens the actions at the centre |
+| base map switched eight times (`basemap-switch/`) | yes | — | pass: no "Style is not done loading", markers redrawn |
+| results head, title typed (`results/`) | yes | — | pass; typing echoes at once, the list follows after the search debounce |
+| saved views, naming (`saved-views/`) | yes | — | pass (saving itself not exercised: the proxy refuses writes) |
+| phone filters drawer, Explore and Library (`phone-filters/`) | — | yes | pass |
+| timeline speed select (`timeline-speed/`) | yes | — | pass; the "⋯" timeline menu waits for the shared `ContextMenu` |
+
+Still open: the timeline's "⋯" actions menu (lock, start the timeline at this span, add to my periods) needs
+`widgets/ContextMenu` from `web-port-library` on this branch's base; the map's credits box (master's `map-foot`:
+folded credits with the terrain notice; next still shows MapLibre's own attribution); the results rows (master's
+compact DOI, title, year · status rows with bookmark and open icons); events and pictures not narrowed by the title
+filter in next's queries (master's "Events 2" for "bronze"); a finding of unstated certainty drawn with a dashed
+outline.
