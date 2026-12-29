@@ -3,8 +3,11 @@ package web.explore.timeline
 
 import api.kernel.time.Year
 import api.library.search.Histogram
+import api.settings.{Change, Field, Write}
 import api.settings.instance.UiConfig
 import web.explore.{Delay, Filter}
+import web.kernel.request.Loaded
+import web.widgets.ContextMenu
 import web.windows.Px
 
 import munit.FunSuite
@@ -211,3 +214,57 @@ final class TimelineLawSuite extends FunSuite:
     assertEquals(millis, millis.sorted.reverse)
     assertEquals(tick.faster(Timeline.Speed.Normal.factor).millis, 2000)
     assertEquals(Timeline.Speed.Normal.words, "Normal speed")
+
+  private def bronze: Interval =
+    Interval.of(from = Some(Year(-3000L)), to = Some(Year(-1200L)), fallback = time, limits = limits)
+
+  test("the timeline's menu locks and unlocks it, and offers its years as the start and as one of my periods"):
+    val free = Timeline.actions(lock = Timeline.Lock.Free, shown = bronze, startable = true, keepable = true)
+    assertEquals(
+      free.collect { case ContextMenu.Entry.Action(label, act, _, pressed, enabled) => (label, act, pressed, enabled) },
+      Vector(
+        ("Lock the timeline", Timeline.Act.ToggleLock, Some(false), true),
+        ("Start the timeline at 3000 BCE–1200 BCE", Timeline.Act.StartAt(bronze), None, true),
+        ("Add these years to my periods…", Timeline.Act.Keep(bronze), None, true)
+      )
+    )
+    val locked = Timeline.actions(lock = Timeline.Lock.Locked, shown = bronze, startable = false, keepable = false)
+    assertEquals(
+      locked.collect { case ContextMenu.Entry.Action(label, _, hint, pressed, enabled) =>
+        (label, hint.isDefined, pressed, enabled)
+      },
+      Vector(
+        ("Unlock the timeline", false, Some(true), true),
+        ("Start the timeline at 3000 BCE–1200 BCE", true, None, false),
+        ("Add these years to my periods…", true, None, false)
+      )
+    )
+    assertEquals(Timeline.Lock.values.toVector.map(_.toggled.toggled), Timeline.Lock.values.toVector)
+    assertEquals(Timeline.Lock.Free.toggled, Timeline.Lock.Locked)
+
+  test("the years kept as my period are the filter's own, else the years the timeline shows"):
+    val chosen = Filter.none.during(start = Some(Year(-1200L)), end = Some(Year(-1100L)))
+    assertEquals(Timeline.spanned(chosen, bronze).from, Some(Year(-1200L)))
+    assertEquals(Timeline.spanned(chosen, bronze).to, Some(Year(-1100L)))
+    assertEquals(Timeline.spanned(Filter.none, bronze).from, Some(bronze.from))
+    assertEquals(Timeline.spanned(Filter.none, bronze).to, Some(bronze.to))
+
+  test("starting the timeline at its years writes both default years and reloads the settings"):
+    val write = Timeline.startWrite(bronze)
+    val (fromKey, toKey) = Timeline.startKeys
+    assertEquals(
+      write.changes.map(change => (change.key, change.value)),
+      Vector(fromKey -> Some(Change.Value("-3000")), toKey -> Some(Change.Value("-1200")))
+    )
+    assertEquals(fromKey, Field.Key("histmersion.ui.time.default-from"))
+    assertEquals(write.version, None)
+    assertEquals(write.reload, Write.Reload(literal = true))
+    assertEquals(Timeline.startLine(Loaded.Idle, Some(bronze)), "")
+    assertEquals(
+      Timeline.startLine(Loaded.Loading(None), Some(bronze)),
+      "Saving 3000 BCE–1200 BCE as the timeline's start…"
+    )
+    assertEquals(
+      Timeline.startLine(Loaded.Unreachable(None), Some(bronze)),
+      "The start was not saved: the server does not answer."
+    )

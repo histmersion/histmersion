@@ -4748,6 +4748,30 @@ a.chip:hover {
   max-height: min(60vh, 460px);
   overflow: auto;
 }
+.tl-lock-note {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-3);
+  margin: var(--space-2) var(--space-4) 0;
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  border: 1px solid var(--attn);
+  border-radius: var(--radius-pill);
+  background: var(--attn-soft);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+}
+.tl-lock-note .icon {
+  width: 16px;
+  height: 16px;
+}
+.timeline.is-locked .tl-curve {
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+.timeline > .status {
+  margin: var(--space-2) var(--space-4) 0;
+}
 
 .settings-page {
   max-width: var(--settings-measure);
