@@ -19,11 +19,14 @@ import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
 
+import java.time.Clock
+
 final class Automation(
     hash: HashState[UiState],
     router: Router[Route],
     open: WindowKey -> Unit,
     transport: Fetcher,
+    clock: Clock,
     counters: UiConfig -> EventStream[Unit] = Activity.ticks,
     polls: UiConfig -> EventStream[Unit] = Automation.polls
 ):
@@ -45,7 +48,7 @@ final class Automation(
     )
   }
 
-  def models(held: Entitlements): HtmlElement = ModelsView(transport).element(held)
+  def models(held: Entitlements): HtmlElement = ModelsView(transport, clock).element(held)
 
   def runs(scope: RunsView.Scope, held: Entitlements): HtmlElement = configured { settings =>
     RunsView(hash, router, open, transport, settings, polls(settings)).element(scope, held)
