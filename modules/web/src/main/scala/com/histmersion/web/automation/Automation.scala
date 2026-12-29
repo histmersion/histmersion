@@ -55,7 +55,11 @@ final class Automation(
   }
 
   def run(id: RunInfo.Id, held: Entitlements): HtmlElement = configured { settings =>
-    RunPage(router, transport, polls(settings)).element(id, held)
+    RunPage(router, transport, polls(settings), open).element(id, held, pin = None)
+  }
+
+  def runPage(id: RunInfo.Id, held: Entitlements): HtmlElement = configured { settings =>
+    RunPage(router, transport, polls(settings), open).element(id, held, pin = Some(WindowKey.Run(id)))
   }
 
   def managers(held: Entitlements): HtmlElement = configured { settings =>
@@ -63,7 +67,11 @@ final class Automation(
   }
 
   def manager(id: ManagerInfo.Id, held: Entitlements): HtmlElement = configured { settings =>
-    ManagerPage(router, transport, settings, polls(settings)).element(id, held)
+    ManagerPage(router, transport, settings, polls(settings), open).element(id, held, pin = None)
+  }
+
+  def managerPage(id: ManagerInfo.Id, held: Entitlements): HtmlElement = configured { settings =>
+    ManagerPage(router, transport, settings, polls(settings), open).element(id, held, pin = Some(WindowKey.Manager(id)))
   }
 
   def schedules(slug: Goal.Slug, held: Entitlements): HtmlElement = GoalSchedules(router, transport).element(slug, held)
@@ -83,8 +91,8 @@ final class Automation(
     case Route.Research(ResearchSection.State)     => StateView(router, transport).element(held)
     case Route.Research(ResearchSection.Decisions) => decisions(held)
     case Route.Research(ResearchSection.Models)    => models(held)
-    case Route.RunPage(id)                         => run(id, held)
-    case Route.ManagerPage(id)                     => manager(id, held)
+    case Route.RunPage(id)                         => runPage(id, held)
+    case Route.ManagerPage(id)                     => managerPage(id, held)
     case Route.Activity(tab)                       => Automation.scope(tab).fold(div())(scope => runs(scope, held))
     case Route.Explore | Route.Library(_) | Route.Research(_) | Route.GoalPage(_) | Route.PlacePage(_) |
         Route.EventPage(_) | Route.JobPage(_) | Route.Settings(_) | Route.Setup =>

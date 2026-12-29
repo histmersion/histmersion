@@ -2,6 +2,7 @@ package com.histmersion
 package web.research
 
 import api.automation.goals.Goal
+import api.automation.managers.ManagerInfo
 import api.automation.worklists.{QueueImported, QueueItem}
 import api.kernel.creator.Creation
 import api.settings.instance.UiConfig
@@ -11,8 +12,11 @@ import web.kernel.route.{Addressed, Hashed}
 import web.shell.Route
 import web.windows.{UiState, WindowKey}
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
+
+import java.time.Instant
 
 final class ResearchLawSuite extends FunSuite:
   private def holds(property: Prop): Unit =
@@ -205,3 +209,44 @@ final class ResearchLawSuite extends FunSuite:
     }
     assert(instant.read("yesterday").isLeft)
     assert(budget.read("many").isLeft)
+
+  private def step(id: Long, status: String, day: Int): ManagerInfo.Item =
+    readFromString[ManagerInfo.Item](
+      s"""{"id":$id,"manager":"seed:g","kind":"article-compile","target":"t$id","status":"$status","priority":0,
+         |"attempts":1,"failures":0,"run":null,"notBefore":null,"hold":null,"outcome":null,"origin":"plan",
+         |"marks":[],"createdAt":"2026-12-01T00:00:00Z","updatedAt":"2026-12-1${day}T00:00:00Z"}""".stripMargin
+    )
+
+  test("a goal's plan lists running steps first, then to do, stopped and done, newest first in each"):
+    val shown = Research.planSteps(
+      Vector(
+        step(1, "done", 1),
+        step(2, "done", 5),
+        step(3, "pending", 2),
+        step(4, "active", 3),
+        step(5, "failed", 4),
+        step(5, "failed", 4)
+      )
+    )
+    assertEquals(shown.map(item => Research.written(item.id)), Vector("4", "3", "5", "2", "1"))
+    holds(Prop.forAll(Gen.listOf(Gen.oneOf("done", "active", "pending", "failed", "held"))) { statuses =>
+      val ranks = Research
+        .planSteps(
+          statuses.zipWithIndex.toVector.map((status, index) => step(index.toLong, status, 1))
+        )
+        .map(item => Research.Mark.of(item).rank)
+      ranks == ranks.sorted && ranks.size <= 12
+    })
+    assertEquals(Research.stepName(step(9, "done", 1)), "Article compile — t9")
+
+  test("goal page words: days apart, ids as words and an empty plan"):
+    val now = Instant.parse("2026-12-28T12:00:00Z")
+    assertEquals(Research.days(at = now, now = now), "today")
+    assertEquals(Research.days(at = Instant.parse("2026-12-27T23:00:00Z"), now = now), "yesterday")
+    assertEquals(Research.days(at = Instant.parse("2026-12-22T00:00:00Z"), now = now), "6 days ago")
+    assertEquals(Research.days(at = Instant.parse("2026-12-29T00:00:00Z"), now = now), "tomorrow")
+    assertEquals(Research.days(at = Instant.parse("2026-12-31T00:00:00Z"), now = now), "in 3 days")
+    assertEquals(Research.humanize("comparative-religion"), "Comparative religion")
+    assertEquals(Research.emptyPlan(None), "No steps yet: the goal's agents have not planned its work.")
+    assertEquals(Research.items(1), "1 item")
+    assertEquals(Research.items(3), "3 items")

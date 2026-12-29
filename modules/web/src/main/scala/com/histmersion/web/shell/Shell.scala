@@ -76,7 +76,7 @@ final class Shell(
   private val automation: Automation = Automation(hash, router, desk.open, transport, clock)
 
   private val research: Research =
-    Research(hash, router, desk.open, transport, Some((slug, held) => automation.schedules(slug, held)))
+    Research(hash, router, desk.open, transport, clock, Some((slug, held) => automation.schedules(slug, held)))
 
   private val activity: Activity = Activity(
     hash,

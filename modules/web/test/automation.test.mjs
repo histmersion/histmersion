@@ -86,7 +86,8 @@ test("the runs window filters by state at once, keeps the filter in the hash and
     await window.getByText("No agent runs here.").waitFor();
     assert.ok(server.requests.some((request) => request.startsWith("/api/agents/runs?") && request.includes("status=failed")));
     await page.goto(`${server.origin}/run/${runId}`);
-    await page.getByRole("heading", { name: "enrich-source · smith2020" }).waitFor();
+    await page.getByRole("heading", { name: "Agent run · Enrich a source" }).waitFor();
+    await page.locator(".run-head", { hasText: "smith2020" }).waitFor();
     await page.getByText("No step has run yet.").waitFor();
     assert.equal(await page.locator("a[href='/manager/enrich']").count(), 1);
   });
