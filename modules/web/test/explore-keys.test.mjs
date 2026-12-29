@@ -58,7 +58,7 @@ test("a gazetteer place is picked by its name, filters by its id and leaves with
   });
 });
 
-test("the results list walks with the arrows and opens a row's details with Enter or Space", { timeout: 60000 }, async () => {
+test("the results list walks with the arrows and opens a row's card with Enter, as master's results panel does", { timeout: 60000 }, async () => {
   await withExplore(async (page) => {
     const first = page.locator(".results-list .hit").first();
     await first.waitFor();
@@ -69,13 +69,17 @@ test("the results list walks with the arrows and opens a row's details with Ente
     assert.equal(await focusedText(page), "Third source");
     await page.keyboard.press("ArrowDown");
     assert.equal(await focusedText(page), "Third source", "the last row keeps the focus");
-    await page.keyboard.press("Enter");
-    const third = page.locator(".results-list .hit").nth(2);
-    assert.equal(await third.getAttribute("aria-expanded"), "true");
-    await page.keyboard.press(" ");
-    assert.equal(await third.getAttribute("aria-expanded"), "false");
     await page.keyboard.press("Home");
     assert.equal(await focusedText(page), "First source");
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.locator(".result-detail").waitFor();
+    const detail = await page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get("detail"));
+    assert.ok(detail && detail.startsWith("/source/"), `the card is in the address: ${detail}`);
+    assert.ok(!(await page.locator(".results-list").first().isVisible()), "the list makes way for the card");
+    await page.getByRole("button", { name: "← Results" }).click();
+    await page.locator(".results-list .hit").first().waitFor();
+    assert.equal(await page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get("detail")), null);
   });
 });
 

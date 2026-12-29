@@ -10,7 +10,7 @@ import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
-import web.layout.{Drawer, MobileChrome, PageWidth}
+import web.layout.{Drawer, MobileChrome}
 import web.shell.Route
 import web.windows.{UiState, WindowKey}
 
@@ -22,7 +22,6 @@ final class Explore(
     transport: Fetcher,
     map: ExplorePage,
     chrome: MobileChrome,
-    width: Signal[PageWidth],
     go: Route => Unit
 ):
   private val config: Request[Unit, UiConfig] =
@@ -83,7 +82,7 @@ final class Explore(
           .element(top = emptyMod, foot = savedViews.element(held))
       ),
       map.element(Val(held)),
-      Sidebar(hash, open, held, transport, settings, width, go).element,
+      Sidebar(hash, open, held, transport, settings, go).element,
       held.allowed[Permission.LibraryRead].fold(emptyNode) { allowed =>
         given Allowed[Permission.LibraryRead] = allowed
         Timeline(filter.map(_.asking).distinct, refine, transport, settings, held).element

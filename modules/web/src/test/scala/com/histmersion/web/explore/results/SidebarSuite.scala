@@ -5,8 +5,10 @@ import api.catalogue.events.EventsOperations
 import api.catalogue.places.Place
 import api.kernel.style.Class
 import api.kernel.time.Year
+import api.library.Citekey
 import api.library.findings.Finding
 import api.library.search.{Facet, Histogram, Search}
+import api.library.sources.Source
 import api.settings.instance.UiConfig
 import web.explore.{ChipField, Filter}
 import web.layout.Sheet
@@ -81,6 +83,29 @@ final class SidebarSuite extends FunSuite:
     assertEquals(asked._8, None)
     val titled = shown.titled(Some(Search.TitlePart("bronze")))
     assertEquals(Sidebar.eventsAsked(titled, limit = None, offset = None)._8, Some(EventsOperations.Title("bronze")))
+
+  test("a source's row names it by its DOI, else its citekey, and says year · status · period"):
+    def listedWith(doi: Option[Source.Doi]) = Search.Listed(
+      citekey = Citekey("cline2014"),
+      title = Source.Title("1177 B.C."),
+      year = Some(Year(2014L)),
+      status = Source.Status.Current,
+      topics = Vector.empty,
+      regions = Vector.empty,
+      periodStart = Some(Year(-1300L)),
+      periodEnd = Some(Year(-1100L)),
+      summary = None,
+      snippet = None,
+      matchedHeading = None,
+      doi = doi,
+      authors = Vector.empty
+    )
+    val listed = listedWith(None)
+    assertEquals(Sidebar.idLabel(listed), "cline2014")
+    assertEquals(Sidebar.idLabel(listedWith(Some(Source.Doi(" 10.1/x ")))), "10.1/x")
+    assertEquals(Sidebar.meta(listed), "2014 · current · 1300 BCE–1100 BCE")
+    assert(Sidebar.aboutPeriod("Period overlaps the span"))
+    assert(!Sidebar.aboutPeriod("matches the words"))
 
   test("the results tab is read from its key and falls back to Sources"):
     assertEquals(Sidebar.Tab.values.toVector.flatMap(tab => Sidebar.Tab.keyed(tab.key)), Sidebar.Tab.values.toVector)
