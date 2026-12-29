@@ -143,6 +143,9 @@ object RunInfo:
   @encodedName("RunListing")
   final case class Listed(runs: Vector[RunInfo], page: Paging) derives KindlingsJsonValueCodec, KindlingsSchema
 
+  @encodedName("RunCounts")
+  final case class Counts(total: Count, states: Vector[StateCount]) derives KindlingsJsonValueCodec, KindlingsSchema
+
   @encodedName("RunContext")
   final case class Context(
       version: Option[Version],
@@ -351,6 +354,12 @@ object RunInfo:
         s"- ${message.n.shown} ${message.role.shown}: ${message.content.fold("")(_.shown)}" +
           message.tool.fold("")(tool => s" `${tool.shown}`") + message.result.fold("")(result => s" ${result.shown}")
       )
+    )
+  )
+
+  def counted(answer: Counts): Markdown = Markdown.lines(
+    Vector(s"### ${answer.total.shown} run(s)") ++ answer.states.map(value =>
+      s"- ${value.status.shown}: ${value.count.shown}"
     )
   )
 

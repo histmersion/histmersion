@@ -42,6 +42,7 @@ object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
   case object Status
       extends RunOperations[RunInfo.StatusQuery, RunInfo.StatusReply]
       with Requires[Permission.ResearchRead]
+  case object Counts extends RunOperations[List[RunInfo.Status], RunInfo.Counts] with Requires[Permission.ResearchRead]
 
   def operations: Vector[Catalogue.Declared[RunOperations, ?, ?]] =
     val started: Catalogue.Declared[RunOperations, ?, ?] = declare(Start)
@@ -53,7 +54,8 @@ object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
     val cancelled: Catalogue.Declared[RunOperations, ?, ?] = declare(Cancel)
     val status: Catalogue.Declared[RunOperations, ?, ?] = declare(Status)
     val state: Catalogue.Declared[RunOperations, ?, ?] = declare(State)
-    Vector(started, listed, shown, compared, paused, resumed, cancelled, status, state)
+    val counts: Catalogue.Declared[RunOperations, ?, ?] = declare(Counts)
+    Vector(started, listed, shown, compared, paused, resumed, cancelled, status, state, counts)
 
   override def words[I, O](declared: RunOperations[I, O]): Vector[Command.Word] = declared match
     case Start    => Vector(Command.Word("agent"), Command.Word("run"))
@@ -65,6 +67,7 @@ object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
     case Resume   => Vector(Command.Word("agent"), Command.Word("resume"))
     case Cancel   => Vector(Command.Word("agent"), Command.Word("cancel"))
     case Status   => Vector(Command.Word("agent"), Command.Word("status-query"))
+    case Counts   => Vector(Command.Word("agent"), Command.Word("run-counts"))
 
   private type Text = Text.T
   private object Text extends Newtype[String, Pure]:
@@ -129,7 +132,7 @@ object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
           job = None
         )
       )
-    case ListRuns | Show | State | Compare | Pause | Cancel | Status => None
+    case ListRuns | Show | State | Compare | Pause | Cancel | Status | Counts => None
 
   def markdown[I, O](declared: RunOperations[I, O], asked: I, answer: O): Markdown = displayed(declared, answer)
 
@@ -147,6 +150,7 @@ object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
     case State    => RunInfo.markdown(answer)
     case Compare  => RunInfo.status(answer)
     case Status   => RunInfo.status(answer)
+    case Counts   => RunInfo.counted(answer)
 
   private def supplied[A](values: List[A]): Option[Vector[A]] = Option.when(values.nonEmpty)(values.toVector)
 
@@ -299,5 +303,20 @@ object RunOperations extends Catalogue[RunOperations], Rendered[RunOperations]:
         Exchange.post(
           Input.body(Operation.json[RunInfo.StatusQuery]).at("api", "agents", "run-status"),
           Output.body(Operation.json[RunInfo.StatusReply])
+        )
+      )
+    case Counts =>
+      Operation(
+        Operation.Id("run_counts"),
+        Operation.Summary(
+          "Count durable runs in the given states (every state when none is given) without reading the runs themselves."
+        ),
+        Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Mcp),
+          Rationale("the CLI's agent runs command lists the runs with their counts")
+        ),
+        Exchange.get(
+          Input.query(query[List[RunInfo.Status]]("status")).at("api", "agents", "run-counts"),
+          Output.body(Operation.json[RunInfo.Counts])
         )
       )

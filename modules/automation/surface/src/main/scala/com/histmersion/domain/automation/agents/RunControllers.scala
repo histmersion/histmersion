@@ -116,6 +116,8 @@ final class RunControllers(
         RunRead(runs, journal).listed(query, reading.current, engine.pipelines).map(RunControllers.page)
       )
 
+  def counts(asked: Vector[RunInfo.Status]): Either[Problems, RunInfo.Counts] = RunControllers.counted(asked, runs)
+
   def show(id: RunInfo.Id): Either[Problems, RunInfo.Detail] =
     for
       record <- runs.found(Id.lift[RunJobs.Row].carried(id))
@@ -262,6 +264,42 @@ object RunControllers:
         parsed
           .map(at => Some(RunJobs.Stamp.lift.carried(Moment.of(at))))
           .toRight(NonEmptyVector.one(Refused.UnreadableTime(value)))
+
+  private def counted(asked: Vector[RunInfo.Status], runs: RunService): Either[Problems, RunInfo.Counts] =
+    Words
+      .parts(Some(asked), Matching.Folded)
+      .foldLeft[Either[Problems, Vector[RunState]]](Right(Vector.empty)) { (before, value) =>
+        before.flatMap(chosen =>
+          RunState
+            .parsed(RunState.Wire.lift.carried(value))
+            .map(chosen :+ _)
+            .toRight(NonEmptyVector.one(Refused.UnknownStatus(value)))
+        )
+      }
+      .flatMap { chosen =>
+        val wanted = if chosen.isEmpty then RunState.values.toVector else chosen.distinct
+        runs.counted(wanted.toSet).map { found =>
+          val states = wanted
+            .sortBy(_.wire)
+            .map(state =>
+              RunInfo.StateCount(
+                RunInfo.Status.lift.carried(state.wire),
+                Tally.of(found.getOrElse(state, RunJobs.Count.none))
+              )
+            )
+          RunInfo.Counts(Tally.total(found.values.toVector), states)
+        }
+      }
+
+  private object Tally extends Newtype[Long, Pure]:
+    private[RunControllers] def of(count: RunJobs.Count): RunInfo.Count = bounded(unwrap(lift.carried(count)))
+    private[RunControllers] def total(counts: Vector[RunJobs.Count]): RunInfo.Count =
+      bounded(counts.map(count => unwrap(lift.carried(count))).sum)
+    private def bounded(count: Long): RunInfo.Count =
+      RunInfo.Count.lift.carried(Whole.of(count.min(Int.MaxValue.toLong).toInt))
+
+  private object Whole extends Newtype[Int, Pure]:
+    private[RunControllers] def of(count: Int): Whole.T = carry(count)
 
   private def query(asked: RunInfo.ListQuery, now: Instant): Either[Problems, RunRead.Query] =
     val states = Words.parts(asked.status, Matching.Folded)
