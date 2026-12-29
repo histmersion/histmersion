@@ -93,7 +93,8 @@ final class Shell(
 
   private val topBar: TopBar = TopBar(transport, router.current, router.go, entitlements, config.state)
 
-  private val settings: Preferences = Preferences(transport, desk.open, router.go, topBar.theme, hash)
+  private val settings: Preferences =
+    Preferences(transport, desk.open, router.go, topBar.theme, hash, exploreMap.baseCredits)
 
   private val notices: Notices = Notices(transport)
 

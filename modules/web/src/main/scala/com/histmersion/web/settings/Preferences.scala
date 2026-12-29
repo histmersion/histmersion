@@ -18,10 +18,11 @@ final class Preferences(
     open: WindowKey => Unit,
     go: Route => Unit,
     theme: Var[Theme],
-    hash: HashState[UiState]
+    hash: HashState[UiState],
+    baseCredits: Signal[Vector[String]]
 ):
   private val settings: Settings = Settings(transport, theme, hash)
-  private val installation: Installation^{open} = Installation(transport, open)
+  private val installation: Installation^{open} = Installation(transport, open, baseCredits)
   private val downloads: Downloads = Downloads(transport)
   private val data: DataPage = DataPage(transport)
   private val wizard: Wizard^{go} = Wizard(transport, downloads, go, hash.current.map(_.map.camera))
