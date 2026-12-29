@@ -75,6 +75,17 @@ final class PostgresApprovalRepository extends ApprovalService.Repository:
       )
     }
 
+  def pending(since: ApprovalService.At)(using ReadTx): Either[Problems, Vector[ApprovalService.Record]] =
+    sql"""$select WHERE state = ${DecisionState.Open.wire} OR decided_at >= $since
+          ORDER BY created_at DESC, id DESC""".query[Row].rows.flatMap { found =>
+      found.foldLeft[Either[Problems, Vector[ApprovalService.Record]]](Right(Vector.empty))((before, row) =>
+        for
+          done <- before
+          record <- decoded(row)
+        yield done :+ record
+      )
+    }
+
   def forRun(run: AgentRun.Id)(using ReadTx): Either[Problems, Vector[ApprovalService.Record]] =
     sql"$select WHERE job_id = $run ORDER BY created_at, id".query[Row].rows.flatMap { rows =>
       rows.foldLeft[Either[Problems, Vector[ApprovalService.Record]]](Right(Vector.empty))((before, row) =>
