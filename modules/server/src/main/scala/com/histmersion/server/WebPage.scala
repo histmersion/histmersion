@@ -57,6 +57,7 @@ final class WebPage(
         .in(WebPage.served)
         .in(paths)
         .errorOut(statusCode(StatusCode.NotFound))
+        .out(header(Header(WebPage.policyHeader, WebPage.mapPolicy(tiles))))
         .out(header[String](HeaderNames.ContentType))
         .out(oneOfBody(byteArrayBody, WebPage.jsonBytes))
         .serverLogic[Identity](segments => WebPage.resource(segments).flatMap(asset).toRight(()))
