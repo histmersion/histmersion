@@ -11,6 +11,7 @@ import domain.library.findings.Finding
 import domain.library.sources.Source
 import kernel.{Newtype, Words}
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.{Not, Pure}
 import io.github.iltotore.iron.constraint.numeric.{Negative, Positive}
 
@@ -72,7 +73,31 @@ object Search:
     case Unread
     case Read(best: Vector[Chunk])
 
-  final case class Scope(places: Map[Filter.PlaceWord, Reach], chunks: Chunks = Chunks.Unread):
+  enum Linked derives CanEqual:
+    case Anything
+    case Only(citekeys: Vector[Citekey])
+
+  object Linked:
+    extension (linked: Linked)
+      private[library] def admits(citekey: Citekey): Boolean = linked match
+        case Anything       => true
+        case Only(citekeys) => citekeys.contains(citekey)
+
+  trait Goals:
+    def linked(goal: Filter.Goal): Either[Problems, Vector[Citekey]]
+
+  object Goals:
+    extension (goals: Goals)
+      def restriction(goal: Option[Filter.Goal]): Either[Problems, Linked] =
+        goal.fold[Either[Problems, Linked]](Right(Linked.Anything))(one =>
+          goals.linked(one).map(citekeys => Linked.Only(citekeys.distinct.sorted))
+        )
+
+  final case class Scope(
+      places: Map[Filter.PlaceWord, Reach],
+      chunks: Chunks = Chunks.Unread,
+      linked: Linked = Linked.Anything
+  ):
     private[library] def labelOf(word: Filter.PlaceWord): Place.Label = places.get(word) match
       case Some(Reach.Within(label, _)) => label
       case Some(Reach.Named(_)) | None  => Place.Label.lift.carried(word)
@@ -181,19 +206,7 @@ object Search:
 
   private def askedOf(wanted: Filter): Filter =
     val normal = Filter.normalised(wanted)
-    Filter(
-      words = wanted.words,
-      title = wanted.title,
-      tags = wanted.tags,
-      authors = wanted.authors,
-      places = wanted.places,
-      topics = wanted.topics,
-      statuses = wanted.statuses,
-      years = normal.years,
-      span = normal.span,
-      box = wanted.box,
-      sort = normal.sort
-    )
+    wanted.modify(_.years).setTo(normal.years).modify(_.span).setTo(normal.span).modify(_.sort).setTo(normal.sort)
 
   private def same[A, B](one: A, other: B)(using Newtype.Lift[A, String, ?], Newtype.Lift[B, String, ?]): Boolean =
     Ordering[Words.Text].equiv(Words.text(one), Words.text(other))

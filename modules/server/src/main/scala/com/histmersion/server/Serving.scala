@@ -187,7 +187,7 @@ import domain.library.ingest.{AcquisitionItems, ConversionService, HttpConversio
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
 import domain.library.search.{
-  PostgresEventSourceFilter,
+  GoalLinks,
   PostgresSearchRepository,
   PostgresSourcePlacesRepository,
   SearchService,
@@ -982,7 +982,7 @@ object Serving:
                     leadsKm = EventService.Tolerance.Km(0.0),
                     leadsYears = EventService.Tolerance.Years(0L)
                   ),
-                  PostgresEventSourceFilter(),
+                  EventComponents.sources(transactor),
                   Vector.empty,
                   GeometryCodec(),
                   clock
@@ -1452,7 +1452,7 @@ object Serving:
                               sources = passageSource,
                               settings = linkSettings,
                               attestations = PostgresAttestationRepository(),
-                              filter = PostgresEventSourceFilter()
+                              filter = EventComponents.sources(opened.transactor)
                             )
                             val backups = BackupWiring.live(backupSettings, database, environment.get("PATH"), clock)
                             val retainedHome = CodexHome(
@@ -2032,7 +2032,8 @@ object Serving:
                                 repository = PostgresSearchRepository(),
                                 site = SearchService.Site(
                                   places = PlaceScopeService(transactor, PostgresPlaceScopeRepository()),
-                                  snippet = library.searching.snippet.words
+                                  snippet = library.searching.snippet.words,
+                                  goals = GoalLinks(GoalService(transactor, PostgresGoalRepository()))
                                 )
                               ),
                               sourcePlaces = SourcePlacesService(transactor, PostgresSourcePlacesRepository()),

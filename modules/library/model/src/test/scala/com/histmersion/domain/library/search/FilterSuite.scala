@@ -18,6 +18,7 @@ final class FilterSuite extends FunSuite:
     years = Filter.Bounds(lower = Some(Year(2005L)), upper = Some(Year(1980L))),
     span = Filter.Bounds(lower = None, upper = Some(Year(-1200L))),
     box = None,
+    goal = None,
     sort = Filter.Sort.Relevance
   )
 
@@ -48,6 +49,7 @@ final class FilterSuite extends FunSuite:
         years = Filter.Bounds.open,
         span = Filter.Bounds.open,
         box = None,
+        goal = None,
         sort = Filter.Sort.Relevance
       )
     )
@@ -71,6 +73,7 @@ final class FilterSuite extends FunSuite:
       years = Filter.Bounds.open,
       span = Filter.Bounds.open,
       box = None,
+      goal = None,
       sort = Filter.Sort.Title
     )
     assertEquals(titled.narrowing, Some(titled))

@@ -153,6 +153,7 @@ abstract class ListingServiceContract extends FunSuite:
       years = Filter.Bounds.open,
       span = Filter.Bounds.open,
       box = None,
+      goal = None,
       sort = Filter.Sort.Relevance
     )
 

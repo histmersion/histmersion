@@ -39,7 +39,8 @@ object PointTiles:
       None,
       layers.filters.get(PointLayers.Field.EventTier).map(word => EventsOperations.Tier.lift.rewrapped(word)),
       Some(true),
-      None
+      None,
+      EventsOperations.SourceFacets.none
     )
 
   def template(

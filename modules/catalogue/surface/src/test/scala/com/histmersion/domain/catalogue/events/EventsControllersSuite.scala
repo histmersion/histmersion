@@ -147,7 +147,24 @@ final class EventsControllersSuite extends FunSuite:
         limit: Option[EventsOperations.Limit] = None,
         offset: Option[EventsOperations.Offset] = None
     ): EventsOperations.ListInput =
-      (None, Vector.empty, Vector.empty, from, to, limit, offset, None, None, kind, None, None, None, None, None)
+      (
+        None,
+        Vector.empty,
+        Vector.empty,
+        from,
+        to,
+        limit,
+        offset,
+        None,
+        None,
+        kind,
+        None,
+        None,
+        None,
+        None,
+        None,
+        EventsOperations.SourceFacets.none
+      )
     given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
     def listed(asked: EventsOperations.ListInput) = controllers(state).list(asked).map(_.events.map(_.id))
     assertEquals(
@@ -165,6 +182,39 @@ final class EventsControllersSuite extends FunSuite:
       listed(input(limit = Some(EventsOperations.Limit(1)), offset = Some(EventsOperations.Offset(1)))),
       Right(Vector(WireEvent.Id("b")))
     )
+
+  test("every source facet of an event list reaches the filter the events' sources are chosen by"):
+    val facets = EventsOperations.SourceFacets(
+      author = Vector(EventsOperations.SourceFacets.Author("Renfrew")),
+      topic = Vector(EventsOperations.SourceFacets.Topic("trade, war")),
+      status = Vector(EventsOperations.SourceFacets.Status("current")),
+      yearFrom = Some(WireYear(1990L)),
+      yearTo = Some(WireYear(2000L)),
+      minLon = Some(EventsOperations.SourceFacets.Degrees(20.0)),
+      minLat = Some(EventsOperations.SourceFacets.Degrees(30.0)),
+      maxLon = Some(EventsOperations.SourceFacets.Degrees(30.0)),
+      maxLat = Some(EventsOperations.SourceFacets.Degrees(40.0)),
+      goal = Some(EventsOperations.SourceFacets.Goal(" bronze-age "))
+    )
+    def input(asked: EventsOperations.SourceFacets): EventsOperations.ListInput =
+      (None, Vector.empty, Vector.empty, None, None, None, None, None, None, None, None, None, None, None, None, asked)
+    val filter = controllers(SharedState(CatalogueState())).queryOf(input(facets)).map(_.filter)
+    assertEquals(filter.map(_.authors), Right(Vector(Event.Query.Filter.Author("Renfrew"))))
+    assertEquals(
+      filter.map(_.topics),
+      Right(Vector(Event.Query.Filter.Topic("trade"), Event.Query.Filter.Topic("war")))
+    )
+    assertEquals(filter.map(_.statuses), Right(Vector(Event.Query.Filter.Status("current"))))
+    assertEquals(
+      filter.map(_.published),
+      Right(Event.Query.Filter.Published(from = Some(Year(1990L)), to = Some(Year(2000L))))
+    )
+    assertEquals(filter.map(_.box), Right(Event.Query.Area.parse(Event.Query.Area.Raw("20,30,30,40"))))
+    assertEquals(filter.map(_.goal), Right(Some(Event.Query.Filter.Goal("bronze-age"))))
+    val bare = controllers(SharedState(CatalogueState()))
+      .queryOf(input(facets.modify(_.minLat).setTo(None)))
+      .map(_.filter.box)
+    assertEquals(bare, Right(None))
 
   test("corrections default to the unagreed and narrow to the asked status"):
     def correction(id: Event.Correction.Id, status: Event.Correction.Status): Event.Correction =
@@ -216,7 +266,8 @@ final class EventsControllersSuite extends FunSuite:
       None,
       None,
       None,
-      None
+      None,
+      EventsOperations.SourceFacets.none
     )
     given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
     assertEquals(controllers(state).leads(input).map(_.leads.map(_.eventId)), Right(Vector(WireEvent.Id("b"))))

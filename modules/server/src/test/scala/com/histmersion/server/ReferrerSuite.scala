@@ -98,7 +98,7 @@ final class ReferrerSuite extends FunSuite:
         leadsKm = EventService.Tolerance.Km(0.0),
         leadsYears = EventService.Tolerance.Years(0L)
       ),
-      PostgresEventSourceFilter(),
+      PostgresEventSourceFilter(_ => Right(Vector.empty)),
       Vector.empty,
       GeometryCodec(),
       TestComposition.clock

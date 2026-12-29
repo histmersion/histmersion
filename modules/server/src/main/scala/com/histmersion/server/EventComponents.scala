@@ -4,6 +4,7 @@ package server
 import config.catalogue.EventsConfig
 import config.library.LibraryConfig
 import config.settings.{Layers, Ui}
+import domain.automation.goals.{GoalService, PostgresGoalRepository}
 import domain.catalogue.events.{
   CatalogueStanding,
   Event,
@@ -18,7 +19,7 @@ import domain.catalogue.places.PlaceScopeService
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
-import domain.library.search.PostgresEventSourceFilter
+import domain.library.search.{GoalLinks, PostgresEventSourceFilter}
 import util.http.Http
 import util.nonempty.NonEmptyVector
 import util.runtime.{Graph, Hot, Live, Plan}
@@ -118,11 +119,14 @@ object EventComponents:
     EventService(
       transactor,
       repository(settings),
-      PostgresEventSourceFilter(),
+      sources(transactor),
       Composition.catalogueInfos(settings),
       GeometryCodec(),
       clock
     )
+
+  def sources(transactor: Transactor): PostgresEventSourceFilter =
+    PostgresEventSourceFilter(GoalLinks(GoalService(transactor, PostgresGoalRepository())))
 
   def repository(settings: EventsConfig): PostgresEventRepository =
     PostgresEventRepository(

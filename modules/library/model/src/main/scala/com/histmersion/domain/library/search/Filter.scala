@@ -14,6 +14,7 @@ import domain.library.verified.search.{
 }
 import kernel.{Newtype, Words as Folded}
 
+import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.util.Locale
@@ -32,6 +33,7 @@ final case class Filter(
     years: Filter.Bounds,
     span: Filter.Bounds,
     box: Option[Filter.Box],
+    goal: Option[Filter.Goal],
     sort: Filter.Sort
 ):
   private[library] def findingCriteria: Boolean =
@@ -42,53 +44,23 @@ final case class Filter(
   def narrowing: Option[Filter] =
     Option.when(
       words.isDefined || title.isDefined || tags.nonEmpty || authors.nonEmpty || places.nonEmpty || topics.nonEmpty ||
-        statuses.nonEmpty || years.bounded || span.bounded || box.isDefined
+        statuses.nonEmpty || years.bounded || span.bounded || box.isDefined || goal.isDefined
     )(this)
 
-  def untitled: Filter =
-    Filter(
-      words = words,
-      title = None,
-      tags = tags,
-      authors = authors,
-      places = places,
-      topics = topics,
-      statuses = statuses,
-      years = years,
-      span = span,
-      box = box,
-      sort = sort
-    )
+  def untitled: Filter = this.modify(_.title).setTo(None)
 
-  private[library] def spanning(bounds: Filter.Bounds): Filter =
-    Filter(
-      words = words,
-      title = title,
-      tags = tags,
-      authors = authors,
-      places = places,
-      topics = topics,
-      statuses = statuses,
-      years = years,
-      span = bounds,
-      box = box,
-      sort = sort
-    )
+  private[library] def spanning(bounds: Filter.Bounds): Filter = this.modify(_.span).setTo(bounds)
 
   private[library] def sourceOnly: Filter =
-    Filter(
-      words = words,
-      title = title,
-      tags = Vector.empty,
-      authors = authors,
-      places = Vector.empty,
-      topics = topics,
-      statuses = statuses,
-      years = years,
-      span = Filter.Bounds.open,
-      box = None,
-      sort = sort
-    )
+    this
+      .modify(_.tags)
+      .setTo(Vector.empty)
+      .modify(_.places)
+      .setTo(Vector.empty)
+      .modify(_.span)
+      .setTo(Filter.Bounds.open)
+      .modify(_.box)
+      .setTo(None)
 
 object Filter:
   type Words = Words.T
@@ -139,9 +111,16 @@ object Filter:
   object Topic extends Newtype[String, Pure]:
     def listed(asked: Topic): Vector[Topic] = pieces(unwrap(asked)).map(carry)
 
+  type Goal = Goal.T
+  object Goal extends Newtype[String, Pure]:
+    def trimmed(asked: Goal): Option[Goal] = Some(unwrap(asked).trim).filter(_.nonEmpty).map(carry)
+
   type StatusWord = StatusWord.T
   object StatusWord extends Newtype[String, Pure]:
     def listed(asked: StatusWord): Vector[StatusWord] = pieces(unwrap(asked)).map(carry)
+
+    def known: Vector[StatusWord] =
+      Vector("foundational", "current", "contested", "superseded", "debunked", "retracted", "unassessed").map(carry)
 
     def status(word: StatusWord): Option[Source.Status] = unwrap(word).toLowerCase(Locale.ROOT) match
       case "foundational" => Some(Source.Status.Foundational)
@@ -203,6 +182,7 @@ object Filter:
       years = Bounds.open,
       span = Bounds.open,
       box = None,
+      goal = None,
       sort = Sort.Relevance
     )
 
@@ -238,6 +218,7 @@ object Filter:
       years = years.kept(normal.years),
       span = span.kept(normal.span),
       box = filter.box,
+      goal = filter.goal.flatMap(Goal.trimmed),
       sort = sorted(normal.sort)
     )
 

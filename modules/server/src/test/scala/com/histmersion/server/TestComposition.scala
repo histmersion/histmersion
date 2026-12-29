@@ -105,7 +105,7 @@ import domain.library.formatting.MarkdownParser
 import domain.library.ingest.{ConversionService, Converter, Ingest, Originals, StoredOriginals, Worker}
 import domain.library.notes.stored.NoteYaml
 import domain.library.query.QueryService
-import domain.library.search.{Search, SearchService, SourcePlacesService}
+import domain.library.search.{GoalLinks, Search, SearchService, SourcePlacesService}
 import domain.library.sources.{
   AttestationSourceReferrer,
   Body,
@@ -256,6 +256,7 @@ final case class TestComposition(
     IdentityExchange.InMemory(transactions.cell(IdentityExchange.State.empty))
   private val goalSite: Carried.Site =
     Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(97)), TestComposition.origin)
+  val searchGoals: Search.Goals = GoalLinks(GoalService.InMemory(goalState, goalIdentity, goalSite))
   val managers: ManagerService = ManagerService.InMemory(
     transactions.cell(ManagerState.empty),
     ManagerService.Goals.over(GoalService.InMemory(goalState, goalIdentity, goalSite)),
@@ -420,7 +421,8 @@ final case class TestComposition(
           placed = transactions.cell(Vector.empty),
           site = SearchService.Site(
             places = TestComposition.placeScope(catalogue),
-            snippet = TestComposition.searching.snippet.words
+            snippet = TestComposition.searching.snippet.words,
+            goals = searchGoals
           )
         )
       ),
@@ -486,7 +488,8 @@ final case class TestComposition(
         placed = transactions.cell(Vector.empty),
         site = SearchService.Site(
           places = TestComposition.placeScope(catalogue),
-          snippet = TestComposition.searching.snippet.words
+          snippet = TestComposition.searching.snippet.words,
+          goals = searchGoals
         )
       ),
       corpus: Option[Root] = None,

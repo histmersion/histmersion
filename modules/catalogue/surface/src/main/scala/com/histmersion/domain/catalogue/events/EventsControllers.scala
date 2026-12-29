@@ -58,11 +58,30 @@ final class EventsControllers(
       EventsOperations.markdown(operation, input, answer)
 
   private[catalogue] def queryOf(input: EventsOperations.ListInput): Either[Problems, Event.Query] =
-    val (q, tags, places, from, to, limit, offset, title, text, kind, historicity, placeId, tier, context, area) =
+    val (
+      q,
+      tags,
+      places,
+      from,
+      to,
+      limit,
+      offset,
+      title,
+      text,
+      kind,
+      historicity,
+      placeId,
+      tier,
+      context,
+      area,
+      facets
+    ) =
       input
     for
       fromYear <- yearOf(from)
       toYear <- yearOf(to)
+      publishedFrom <- yearOf(facets.yearFrom)
+      publishedTo <- yearOf(facets.yearTo)
       asked = Event
         .Query(
           filter = Event.Query.Filter(
@@ -73,7 +92,13 @@ final class EventsControllers(
             to = toYear,
             title = title.map(t => Event.Query.Filter.Title.lifted(t.shown)),
             limit = Some(Event.Query.Filter.Limit.lifted(page(limits, limit.map(l => l.shown.toInt), limits.pageSize))),
-            offset = Some(Event.Query.Filter.Offset.lifted(offset.map(o => o.shown.toInt).getOrElse(0)))
+            offset = Some(Event.Query.Filter.Offset.lifted(offset.map(o => o.shown.toInt).getOrElse(0))),
+            authors = facets.author.map(Event.Query.Filter.Author.lift.carried(_)),
+            topics = facets.topic.map(Event.Query.Filter.Topic.lift.carried(_)),
+            statuses = facets.status.map(Event.Query.Filter.Status.lift.carried(_)),
+            published = Event.Query.Filter.Published(from = publishedFrom, to = publishedTo),
+            box = boxOf(facets),
+            goal = facets.goal.map(Event.Query.Filter.Goal.lift.carried(_))
           ),
           text = text.map(t => Event.Query.Text.lifted(t.shown)),
           kind = kind.map(k => Event.Query.Kind.lifted(k.shown)),
@@ -731,6 +756,19 @@ object EventsControllers:
       .filter(_ > 0)
       .getOrElse(Limits.PageSize.rawOf(defaultSize).max(1))
       .min(Limits.MaxPage.rawOf(limits.maxPage).max(1))
+
+  private def boxOf(facets: EventsOperations.SourceFacets): Option[Event.Query.Area] =
+    for
+      west <- facets.minLon
+      south <- facets.minLat
+      east <- facets.maxLon
+      north <- facets.maxLat
+    yield Event.Query.Area(
+      minLon = Place.Lon.lift.carried(west),
+      minLat = Place.Lat.lift.carried(south),
+      maxLon = Place.Lon.lift.carried(east),
+      maxLat = Place.Lat.lift.carried(north)
+    )
 
   private def yearOf(value: Option[WireYear]): Either[Problems, Option[Year]] =
     value match

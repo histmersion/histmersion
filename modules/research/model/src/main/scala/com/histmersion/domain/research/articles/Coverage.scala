@@ -111,6 +111,7 @@ object Coverage:
             years = Filter.Bounds.open,
             span = bounds,
             box = None,
+            goal = None,
             sort = Filter.Sort.Relevance
           )
         )
@@ -127,6 +128,7 @@ object Coverage:
       years = Filter.Bounds.open,
       span = Filter.Bounds.open,
       box = None,
+      goal = None,
       sort = Filter.Sort.Relevance
     )
 

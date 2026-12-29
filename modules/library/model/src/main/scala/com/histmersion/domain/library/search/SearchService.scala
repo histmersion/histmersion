@@ -13,6 +13,8 @@ import kernel.{Newtype, Words}
 import util.database.SharedState
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
+
 import java.util.concurrent.atomic.AtomicReference
 
 trait SearchService:
@@ -24,7 +26,7 @@ trait SearchService:
   def histogram(asked: Histogram.Asked, limits: Histogram.Limits): Either[Problems, Histogram]
 
 object SearchService:
-  final case class Site(places: PlaceScopeService, snippet: Search.SnippetWords)
+  final case class Site(places: PlaceScopeService, snippet: Search.SnippetWords, goals: Search.Goals)
 
   private trait Read:
     def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]]
@@ -47,7 +49,7 @@ object SearchService:
   private def histogrammed(
       asked: Histogram.Asked,
       limits: Histogram.Limits,
-      places: PlaceScopeService,
+      site: Site,
       read: Read
   ): Either[Problems, Histogram] =
     val (from, to) = Histogram.window(asked.filter.span, limits)
@@ -62,7 +64,7 @@ object SearchService:
         .bins(from = from, to = to, width = width, limits = limits)
         .left
         .map(refusal => NonEmptyVector.one(refusal))
-      scope <- scoped(places, normal, Naming.ByName)
+      scope <- scoped(site, normal, Naming.ByName)
       found <- if asked.grouping.barred then read.spans(normal, scope) else Right(Vector.empty)
       undated <- read.undated(asked.unit, normal.spanning(Filter.Bounds.open), scope)
       tree <-
@@ -115,7 +117,8 @@ object SearchService:
   private enum Naming derives CanEqual:
     case ByName, ByRegionOnly
 
-  private def scoped(places: PlaceScopeService, filter: Filter, naming: Naming): Either[Problems, Search.Scope] =
+  private def scoped(site: Site, filter: Filter, naming: Naming): Either[Problems, Search.Scope] =
+    val places = site.places
     val period = for
       lower <- filter.span.lower
       upper <- filter.span.upper
@@ -127,8 +130,10 @@ object SearchService:
       named <- naming match
         case Naming.ByName       => places.named(words.map(Place.Name.Value.lift.carried(_)))
         case Naming.ByRegionOnly => Right(Map.empty[Place.Name.Value, Vector[Place.Id]])
+      restricted <- site.goals.restriction(filter.goal)
     yield Search.Scope(
-      filter.places.flatMap { word =>
+      linked = restricted,
+      places = filter.places.flatMap { word =>
         val id = Place.Id.lift.carried(word)
         reached.within(id) match
           case Some(ids) =>
@@ -201,12 +206,12 @@ object SearchService:
     ): Either[Problems, Search.Scope] =
       remembered
         .chunksOf(words, generation)(transactor.read(repository.chunks(words)))
-        .map(best => Search.Scope(places = scope.places, chunks = Search.Chunks.Read(best)))
+        .map(best => scope.modify(_.chunks).setTo(Search.Chunks.Read(best)))
 
     def sources(asked: Filter, page: Paging): Either[Problems, Search.Found] =
       val normal = Filter.normalised(asked)
       for
-        named <- scoped(site.places, normal, Naming.ByName)
+        named <- scoped(site, normal, Naming.ByName)
         scope <- read(normal, named)
         rows <- transactor.read(repository.sources(normal, scope, page, site.snippet))
         placed <-
@@ -220,7 +225,7 @@ object SearchService:
     def selection(asked: Filter, most: Search.Selection.Most): Either[Problems, Search.Selection] =
       val normal = Filter.normalised(asked)
       for
-        named <- scoped(site.places, normal, Naming.ByName)
+        named <- scoped(site, normal, Naming.ByName)
         scope <- read(normal, named)
         found <- transactor.read(repository.selection(normal, scope, most))
       yield found
@@ -228,7 +233,7 @@ object SearchService:
     def membership(asked: Filter, citekeys: Set[Citekey]): Either[Problems, Search.Membership] =
       val normal = Filter.normalised(asked)
       for
-        named <- scoped(site.places, normal, Naming.ByName)
+        named <- scoped(site, normal, Naming.ByName)
         scope <- read(normal, named)
         found <- transactor.read(repository.membership(normal, scope, citekeys.toVector.sorted))
       yield found
@@ -236,7 +241,7 @@ object SearchService:
     def spots(asked: Filter, page: Paging): Either[Problems, Paging.Paged[Spot]] =
       val normal = Filter.normalised(asked)
       for
-        named <- scoped(site.places, normal, Naming.ByRegionOnly)
+        named <- scoped(site, normal, Naming.ByRegionOnly)
         scope <- read(normal, named)
         found <- transactor.read(repository.spots(normal, scope, page))
       yield found
@@ -244,7 +249,7 @@ object SearchService:
     def facets(asked: Facet.Asked): Either[Problems, Vector[Facet]] =
       val normal = Filter.normalised(asked.filter)
       for
-        named <- scoped(site.places, normal, Naming.ByName)
+        named <- scoped(site, normal, Naming.ByName)
         generation <- transactor.read(repository.generation)
         all <- remembered.facetsOf(Remembered.Facets(asked.field, normal, named, generation)) {
           for
@@ -265,7 +270,7 @@ object SearchService:
       histogrammed(
         asked,
         limits,
-        site.places,
+        site,
         new Read:
           def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]] =
             read(filter, scope).flatMap(chunked => transactor.read(repository.periods(asked.unit, filter, chunked)))
@@ -315,7 +320,7 @@ object SearchService:
       val library = state.get()
       val links = placed.get()
       for
-        scope <- scoped(site.places, normal, Naming.ByName)
+        scope <- scoped(site, normal, Naming.ByName)
         chosen = library.sources.values.toVector
           .map(source => Search.Row(source = source, text = text(library, source, normal)))
           .filter(row => selects(normal, scope, row, library, links))
@@ -351,7 +356,7 @@ object SearchService:
       val normal = Filter.normalised(asked)
       val library = state.get()
       val links = placed.get()
-      scoped(site.places, normal, Naming.ByName).map(scope =>
+      scoped(site, normal, Naming.ByName).map(scope =>
         library.sources.values.toVector
           .map(source => Search.Row(source = source, text = text(library, source, normal)))
           .filter(row => selects(normal, scope, row, library, links))
@@ -363,7 +368,7 @@ object SearchService:
       val narrowed = normal.sourceOnly
       val library = state.get()
       val links = placed.get().map(link => link.finding.id -> link.places).toMap
-      scoped(site.places, normal, Naming.ByRegionOnly).map { scope =>
+      scoped(site, normal, Naming.ByRegionOnly).map { scope =>
         val reach = scope.places.collect { case (word, Search.Reach.Within(_, ids)) => word -> ids.toSet }
         page.of(
           library.findings
@@ -386,7 +391,7 @@ object SearchService:
       val library = state.get()
       val links = placed.get()
       for
-        scope <- scoped(site.places, normal, Naming.ByName)
+        scope <- scoped(site, normal, Naming.ByName)
         chosen = library.sources.values.toVector
           .map(source => Search.Row(source = source, text = text(library, source, normal)))
           .filter(row => selects(normal, scope, row, library, links))
@@ -413,7 +418,7 @@ object SearchService:
       histogrammed(
         asked,
         limits,
-        site.places,
+        site,
         new Read:
           def spans(filter: Filter, scope: Search.Scope): Either[Problems, Vector[Histogram.Span]] =
             Right(treeRows(asked.unit, filter, scope, Tree.Places.Omitted).map(_.span))
@@ -605,7 +610,8 @@ object SearchService:
       filter.years.admits(source.year) &&
       (!filter.span.bounded || source.period.exists(filter.span.meets) ||
         findings.exists(_.period.exists(filter.span.meets))) &&
-      filter.box.forall(box => findings.exists(_.point.exists(box.holds)))
+      filter.box.forall(box => findings.exists(_.point.exists(box.holds))) &&
+      scope.linked.admits(source.citekey)
 
     private def atPlace(
         word: Filter.PlaceWord,

@@ -701,7 +701,25 @@ object Sidebar:
       None,
       None,
       None,
-      shown.boxed.flatMap(box => box.area)
+      shown.boxed.flatMap(box => box.area),
+      EventsOperations.SourceFacets(
+        author = shown.chips.collect { case Filter.Chip.Author(author) =>
+          EventsOperations.SourceFacets.Author.lift.rewrapped(author)
+        },
+        topic = shown.chips.collect { case Filter.Chip.Topic(topic) =>
+          EventsOperations.SourceFacets.Topic.lift.rewrapped(topic)
+        },
+        status = shown.chips.collect { case Filter.Chip.Status(status) =>
+          EventsOperations.SourceFacets.Status.lift.rewrapped(status)
+        },
+        yearFrom = shown.yearFrom,
+        yearTo = shown.yearTo,
+        minLon = None,
+        minLat = None,
+        maxLon = None,
+        maxLat = None,
+        goal = None
+      )
     )
 
   def picturesAsked(shown: Filter): PictureOperations.Filters =

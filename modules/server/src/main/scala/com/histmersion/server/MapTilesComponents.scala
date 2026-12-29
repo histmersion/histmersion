@@ -8,7 +8,6 @@ import domain.catalogue.maptiles.{MapTileService, MvtWriter, TileCoord, TileGrid
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
-import domain.library.search.PostgresEventSourceFilter
 import domain.media.assets.{MapRepo, MediaMapLayer, PictureMapProjection}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
@@ -24,7 +23,7 @@ object MapTilesComponents:
   private[server] def repository(transactor: Transactor & SharedTransactor, events: EventsConfig): TileRepo =
     TileRepo(
       TileRead(EventComponents.repository(events)),
-      PostgresEventSourceFilter(),
+      EventComponents.sources(transactor),
       Some(MediaMapLayer(transactor, MapRepo(), PictureMapProjection()))
     )
 

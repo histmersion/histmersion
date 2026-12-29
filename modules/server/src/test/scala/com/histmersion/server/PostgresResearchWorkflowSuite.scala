@@ -54,7 +54,8 @@ final class PostgresResearchWorkflowSuite
               repository = PostgresSearchRepository(),
               site = SearchService.Site(
                 places = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
-                snippet = TestComposition.searching.snippet.words
+                snippet = TestComposition.searching.snippet.words,
+                goals = _ => Right(Vector.empty)
               )
             ),
             approvals = ApprovalService(database.transactor, database.transactor, PostgresApprovalRepository(), clock),

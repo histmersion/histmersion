@@ -52,7 +52,8 @@ final class InMemoryResearchWorkflowSuite
           placed = memory.cell(Vector.empty),
           site = SearchService.Site(
             places = TestComposition.placeScope(memory.cell(CatalogueState.empty)),
-            snippet = TestComposition.searching.snippet.words
+            snippet = TestComposition.searching.snippet.words,
+            goals = _ => Right(Vector.empty)
           )
         ),
         approvals = ApprovalService.InMemory(memory, memory.cell(Vector.empty), clock),

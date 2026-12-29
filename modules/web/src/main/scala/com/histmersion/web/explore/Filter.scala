@@ -86,7 +86,8 @@ final case class Filter(
       sort = order.map(_.wire),
       limit = limit,
       offset = offset,
-      title = title
+      title = title,
+      goal = None
     )
 
   private def withChips(changed: Vector[Filter.Chip]): Filter = rebuilt(chips = changed.distinct)

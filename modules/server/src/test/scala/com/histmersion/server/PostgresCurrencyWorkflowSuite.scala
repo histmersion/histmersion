@@ -68,7 +68,11 @@ final class PostgresCurrencyWorkflowSuite extends CurrencyWorkflowContract, Arti
               database.transactor,
               PostgresSearchRepository(),
               SearchService
-                .Site(PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()), Search.SnippetWords(10))
+                .Site(
+                  places = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
+                  snippet = Search.SnippetWords(10),
+                  goals = _ => Right(Vector.empty)
+                )
             ),
             places = PlaceService(
               database.transactor,

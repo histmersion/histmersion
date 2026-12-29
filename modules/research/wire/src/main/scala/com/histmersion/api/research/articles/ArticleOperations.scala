@@ -495,7 +495,8 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
             sort = None,
             limit = tuple._1._3._3,
             offset = tuple._1._3._4,
-            title = tuple._1._3._5
+            title = tuple._1._3._5,
+            goal = None
           ),
           kind = tuple._1._3._6,
           text = tuple._2,

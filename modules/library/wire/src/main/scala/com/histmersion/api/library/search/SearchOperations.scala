@@ -118,7 +118,7 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
 
   private def asked: Input[Search.Asked] =
     Input
-      .triple(
+      .quadruple(
         Input.sextuple(
           Input.query(
             query[Option[Search.Words]]("q").description("Full text: words, phrases, -exclude and or within one chunk")
@@ -147,7 +147,8 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
           Input.query(query[Option[Search.Count]]("limit").description("Results per page, capped by configuration")),
           Input.query(query[Option[Search.Count]]("offset").description("Skip this many results")),
           Input.query(query[Option[Search.TitlePart]]("title").description("Title substring, ignoring case"))
-        )
+        ),
+        Input.query(query[Option[Search.Goal]]("goal").description("Only the sources linked to this goal (its slug)"))
       )
       .map(tuple =>
         Search.Asked(
@@ -168,13 +169,15 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
           sort = tuple._3._3,
           limit = tuple._3._4,
           offset = tuple._3._5,
-          title = tuple._3._6
+          title = tuple._3._6,
+          goal = tuple._4
         )
       )(asked =>
         (
           (asked.q, asked.tag, asked.author, asked.place, asked.topic, asked.status),
           (asked.yearFrom, asked.yearTo, asked.from, asked.to, asked.minLon, asked.minLat),
-          (asked.maxLon, asked.maxLat, asked.sort, asked.limit, asked.offset, asked.title)
+          (asked.maxLon, asked.maxLat, asked.sort, asked.limit, asked.offset, asked.title),
+          asked.goal
         )
       )
 
@@ -187,7 +190,8 @@ object SearchOperations extends Catalogue[SearchOperations], Rendered[SearchOper
             "relevance without opening it. Combine free text (`q`) with any filters: `tag` (ALL " +
             "must be present), `author`/`place` (any of), `topic` (all), `status`, publication years " +
             "(`yearFrom`/`yearTo`), deep-time overlap (`from`/`to`, signed years — BCE is negative, so " +
-            "1200 BCE is -1200) and a lon/lat box. A source matches a period/box/place through its own " +
+            "1200 BCE is -1200), a lon/lat box and `goal` (only the sources linked to that goal). " +
+            "A source matches a period/box/place through its own " +
             "metadata OR any of its findings. Use the `facets` tool FIRST to discover the tag/author/" +
             "place/topic vocabulary instead of guessing terms; a filter with an unknown tag returns " +
             "nothing. Page with `limit`/`offset`; `sort` is relevance|cited|period|year|oldest|title. " +

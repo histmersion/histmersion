@@ -25960,6 +25960,15 @@
             }
           },
           {
+            "description": "Only the sources linked to this goal (its slug)",
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Tree depth, 1-3 (default: configured)",
             "in": "query",
             "name": "depth",
@@ -29384,6 +29393,111 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "only events linked to sources by ANY of these authors (substring, repeatable)",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources on ALL of these topics (repeatable)",
+            "in": "query",
+            "name": "topic",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources of ANY of these statuses (repeatable)",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources published in or after this year",
+            "in": "query",
+            "name": "yearFrom",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only events linked to sources published in or before this year",
+            "in": "query",
+            "name": "yearTo",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only events linked to sources with a finding in this box: west longitude",
+            "in": "query",
+            "name": "minLon",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: south latitude",
+            "in": "query",
+            "name": "minLat",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: east longitude",
+            "in": "query",
+            "name": "maxLon",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: north latitude",
+            "in": "query",
+            "name": "maxLat",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "only events linked to this goal's linked sources",
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -29405,7 +29519,7 @@
                 }
               }
             },
-            "description": "Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter limit, Invalid value for: query parameter offset, Invalid value for: query parameter context"
+            "description": "Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter limit, Invalid value for: query parameter offset, Invalid value for: query parameter context, Invalid value for: query parameter yearFrom, Invalid value for: query parameter yearTo, Invalid value for: query parameter minLon, Invalid value for: query parameter minLat, Invalid value for: query parameter maxLon, Invalid value for: query parameter maxLat"
           },
           "default": {
             "content": {
@@ -29722,6 +29836,111 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "only events linked to sources by ANY of these authors (substring, repeatable)",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources on ALL of these topics (repeatable)",
+            "in": "query",
+            "name": "topic",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources of ANY of these statuses (repeatable)",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources published in or after this year",
+            "in": "query",
+            "name": "yearFrom",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only events linked to sources published in or before this year",
+            "in": "query",
+            "name": "yearTo",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only events linked to sources with a finding in this box: west longitude",
+            "in": "query",
+            "name": "minLon",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: south latitude",
+            "in": "query",
+            "name": "minLat",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: east longitude",
+            "in": "query",
+            "name": "maxLon",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: north latitude",
+            "in": "query",
+            "name": "maxLat",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "only events linked to this goal's linked sources",
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -29743,7 +29962,7 @@
                 }
               }
             },
-            "description": "Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter limit, Invalid value for: query parameter offset, Invalid value for: query parameter context"
+            "description": "Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter limit, Invalid value for: query parameter offset, Invalid value for: query parameter context, Invalid value for: query parameter yearFrom, Invalid value for: query parameter yearTo, Invalid value for: query parameter minLon, Invalid value for: query parameter minLat, Invalid value for: query parameter maxLon, Invalid value for: query parameter maxLat"
           },
           "default": {
             "content": {
@@ -29953,6 +30172,111 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "only events linked to sources by ANY of these authors (substring, repeatable)",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources on ALL of these topics (repeatable)",
+            "in": "query",
+            "name": "topic",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources of ANY of these statuses (repeatable)",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources published in or after this year",
+            "in": "query",
+            "name": "yearFrom",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only events linked to sources published in or before this year",
+            "in": "query",
+            "name": "yearTo",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only events linked to sources with a finding in this box: west longitude",
+            "in": "query",
+            "name": "minLon",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: south latitude",
+            "in": "query",
+            "name": "minLat",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: east longitude",
+            "in": "query",
+            "name": "maxLon",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: north latitude",
+            "in": "query",
+            "name": "maxLat",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "only events linked to this goal's linked sources",
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -29974,7 +30298,7 @@
                 }
               }
             },
-            "description": "Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter limit, Invalid value for: query parameter offset, Invalid value for: query parameter context"
+            "description": "Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter limit, Invalid value for: query parameter offset, Invalid value for: query parameter context, Invalid value for: query parameter yearFrom, Invalid value for: query parameter yearTo, Invalid value for: query parameter minLon, Invalid value for: query parameter minLat, Invalid value for: query parameter maxLon, Invalid value for: query parameter maxLat"
           },
           "default": {
             "content": {
@@ -30690,6 +31014,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Only the sources linked to this goal (its slug)",
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -30915,6 +31248,15 @@
             "description": "Title substring, ignoring case",
             "in": "query",
             "name": "title",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the sources linked to this goal (its slug)",
+            "in": "query",
+            "name": "goal",
             "required": false,
             "schema": {
               "type": "string"
@@ -31153,6 +31495,15 @@
             "description": "Title substring, ignoring case",
             "in": "query",
             "name": "title",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only the sources linked to this goal (its slug)",
+            "in": "query",
+            "name": "goal",
             "required": false,
             "schema": {
               "type": "string"
@@ -37529,6 +37880,15 @@
             }
           },
           {
+            "description": "Only the sources linked to this goal (its slug)",
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "description": "Include snippets, summaries and findings (default: true)",
             "in": "query",
             "name": "verbose",
@@ -38754,6 +39114,111 @@
             }
           },
           {
+            "description": "only events linked to sources by ANY of these authors (substring, repeatable)",
+            "in": "query",
+            "name": "author",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources on ALL of these topics (repeatable)",
+            "in": "query",
+            "name": "topic",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources of ANY of these statuses (repeatable)",
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "only events linked to sources published in or after this year",
+            "in": "query",
+            "name": "yearFrom",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only events linked to sources published in or before this year",
+            "in": "query",
+            "name": "yearTo",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "only events linked to sources with a finding in this box: west longitude",
+            "in": "query",
+            "name": "minLon",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: south latitude",
+            "in": "query",
+            "name": "minLat",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: east longitude",
+            "in": "query",
+            "name": "maxLon",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "the findings' box: north latitude",
+            "in": "query",
+            "name": "maxLat",
+            "required": false,
+            "schema": {
+              "format": "double",
+              "type": "number"
+            }
+          },
+          {
+            "description": "only events linked to this goal's linked sources",
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "siteType",
             "required": false,
@@ -38834,7 +39299,7 @@
                 }
               }
             },
-            "description": "Invalid value for: path parameter z, Invalid value for: path parameter x, Invalid value for: path parameter y, Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter limit, Invalid value for: query parameter offset, Invalid value for: query parameter context, Invalid value for: query parameter undated"
+            "description": "Invalid value for: path parameter z, Invalid value for: path parameter x, Invalid value for: path parameter y, Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter limit, Invalid value for: query parameter offset, Invalid value for: query parameter context, Invalid value for: query parameter yearFrom, Invalid value for: query parameter yearTo, Invalid value for: query parameter minLon, Invalid value for: query parameter minLat, Invalid value for: query parameter maxLon, Invalid value for: query parameter maxLat, Invalid value for: query parameter undated"
           },
           "default": {
             "content": {
