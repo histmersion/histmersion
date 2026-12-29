@@ -72,22 +72,24 @@ final class LibraryUiSuite extends FunSuite:
       open = _ => ()
     )
 
-  test("merge restores the saved session before planning and holds the plan during apply"):
+  test("merge restores the saved session, keeps each decision, then applies the plan after asking"):
     val calls = Vector.newBuilder[Call]
     val pending = new EventBus[Fetcher.Answer]
-    val saved = Merge.Session(
-      Bundle.Digest("bundle"),
-      MergeForm.empty,
-      Some(Bundle.Time.lift.rewrapped(source.updatedAt))
-    )
-    val plan = """{"bundleId":"00000000-0000-0000-0000-000000000001",
-      "from":{"id":"00000000-0000-0000-0000-000000000002","label":null},
-      "into":{"id":"00000000-0000-0000-0000-000000000003","label":null},
+    val saved =
+      Merge.Session(Bundle.Digest("bundle"), MergeView.empty, Some(Bundle.Time.lift.rewrapped(source.updatedAt)))
+    def plan(decision: String): String = s"""{"bundleId":"00000000-0000-0000-0000-000000000001",
+      "from":{"id":"00000000-0000-0000-0000-000000000002","label":"theirs"},
+      "into":{"id":"00000000-0000-0000-0000-000000000003","label":"mine"},
       "formatVersion":1,"schemaVersion":"1","asOf":null,"planHash":"hash",
-      "matches":{"sources":0,"byUid":0,"byLedger":0,"byStrongKey":0,"byScore":0,
+      "matches":{"sources":1,"byUid":0,"byLedger":0,"byStrongKey":1,"byScore":0,
         "undecided":0,"unmatched":0,"deletedHere":0},
-      "sources":[],"issues":[],"info":[],"problems":[],"resolutionErrors":[],
-      "resolved":0,"changes":0,"template":"resolve: []","ok":true}"""
+      "sources":[],"issues":[{"id":"i1","kind":"title-differs","severity":"blocking","entity":"source",
+        "title":"The titles differ","left":{"uid":"00000000-0000-0000-0000-000000000005","label":"smith2001","lines":[]},
+        "right":null,"why":[],"options":["keep-left","keep-right"],"suggested":null,"condition":null,
+        "decision":$decision,"decidedBy":null,"detail":null}],
+      "info":[],"problems":[],"resolutionErrors":[],
+      "resolved":0,"changes":1,"template":"resolve: []","ok":true}"""
+    val decided = Var(false)
     val transport = new Fetcher:
       def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
       def send(call: Call): EventStream[Fetcher.Answer] =
@@ -95,38 +97,48 @@ final class LibraryUiSuite extends FunSuite:
         if call.path == "/api/merge/apply" then pending.events
         else
           val answer = call.path match
-            case "/api/merge/sessions/bundle" => writeToString(saved)
-            case "/api/merge/plan"            => plan
-            case _                            => "[]"
+            case "/api/merge/sessions/bundle" =>
+              if call.method == Command.Method.Put then decided.set(true)
+              writeToString(saved)
+            case "/api/merge/plan" => plan(if decided.now() then "\"keep-left\"" else "null")
+            case _                 => "[]"
           EventStream.fromValue(Fetcher.Answer.Answered(200, answer))
     val held = Entitlements.of(Vector(Permission.Name("settings.read"), Permission.Name("settings.write")))
-    mounted(MergeForm(held, transport, UiConfig.Millis(60000)).element) { container =>
-      container.querySelector("input") match
+    mounted(MergeView(held, transport, UiConfig.Millis(60000), _ => ()).element) { container =>
+      container.querySelector("input[aria-label='Bundle digest']") match
         case input: HTMLInputElement => input.value = "bundle"; val _ = input.dispatchEvent(new Event("input"))
         case _                       => fail("No bundle input")
       val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
       assertEquals(calls.result().count(_.path == "/api/merge/plan"), 1)
-      button(container, "Save decisions").click()
-      val change = readFromString[Merge.Session.Change](calls.result().last.body.get)
+      assert(container.textContent.contains("1 of 1 to decide"), container.textContent)
+      container.querySelector("input[type='radio']") match
+        case radio: HTMLInputElement => radio.checked = true; val _ = radio.dispatchEvent(new Event("change"))
+        case _                       => fail("No decision")
+      val change = readFromString[Merge.Session.Change](
+        calls.result().filter(_.method == Command.Method.Put).last.body.get
+      )
       assert(change.expected.equals(saved.updatedAt))
-      button(container, "Apply this plan").click()
+      assertEquals(change.resolutions.resolve.map(_.decision), Vector(Merge.Text("keep-left")))
+      assert(container.textContent.contains("0 of 1 to decide"), container.textContent)
+      button(container, "apply the merge (1 change)").click()
+      button(container, "apply now").click()
       val asked = readFromString[Merge.Apply.Request](calls.result().last.body.get)
       assertEquals(asked.planHash, Merge.Hash("hash"))
-      assert(button(container, "Plan again").hasAttribute("disabled"))
-      assert(button(container, "Plan merge").hasAttribute("disabled"))
       pending.emit(
         Fetcher.Answer.Answered(
           200,
           """{"job":"00000000-0000-0000-0000-000000000004",
-        "state":"done","bundle":"bundle","planHash":"hash","elapsedMs":0,"result":null,"problems":null}"""
+        "state":"running","bundle":"bundle","planHash":"hash","elapsedMs":3000,"result":null,"problems":null}"""
         )
       )
-      assert(container.textContent.contains("Done:"))
-      assert(!button(container, "Plan again").hasAttribute("disabled"))
-      container.querySelector("input") match
-        case input: HTMLInputElement => input.value = "another bundle"; val _ = input.dispatchEvent(new Event("input"))
-        case _                       => fail("No bundle input")
-      assert(!container.textContent.contains("Apply this plan"))
+      assert(container.textContent.contains("Applying plan hash: 3 s so far"), container.textContent)
+    }
+
+  test("a merge reader without settings writes sees no decision controls"):
+    val transport = Fetcher.scripted(_ => Fetcher.Answer.Answered(200, "[]"))
+    val held = Entitlements.of(Vector(Permission.Name("settings.read")))
+    mounted(MergeView(held, transport, UiConfig.Millis(60000), _ => ()).element) { container =>
+      assertEquals(container.querySelectorAll("input[type='file']").length, 0)
     }
 
   test("a Library reader sees the source and page links without write controls"):
