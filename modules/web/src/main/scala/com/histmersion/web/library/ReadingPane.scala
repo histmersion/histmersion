@@ -34,6 +34,7 @@ final class ReadingPane(
     saved: Citekey => Unit = _ => ()
 ):
   private def open(key: WindowKey): Unit = personal.pin(key)
+  private val pages = PageWindow(transport, personal, named)
 
   def pane(key: WindowKey, held: Entitlements, row: Option[TableRow]): HtmlElement = key match
     case WindowKey.Source(citekey) =>
@@ -48,13 +49,9 @@ final class ReadingPane(
 
   def element(key: WindowKey, held: Entitlements): HtmlElement = key match
     case WindowKey.Source(citekey) =>
-      held
-        .allowed[Permission.LibraryRead]
-        .fold(Sidebar.refused)(source(citekey, held, _, ReadingPane.Place.Window, None))
+      held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(_ => pages.source(citekey, held))
     case WindowKey.Article(slug) =>
-      held
-        .allowed[Permission.ResearchRead]
-        .fold(Sidebar.refused)(article(slug, held, _, ReadingPane.Place.Window, None))
+      held.allowed[Permission.ResearchRead].fold(Sidebar.refused)(_ => pages.article(slug))
     case WindowKey.Graph(citekey)      => held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(graph(citekey, _))
     case WindowKey.EditSource(citekey) =>
       held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(editing(citekey, held, _))

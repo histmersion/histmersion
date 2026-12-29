@@ -9,6 +9,7 @@ import api.personal.{Bookmark, Note, PersonalOperations, ReadMark, ReadOpened, T
 import api.research.articles.Slug
 import kernel.Newtype
 import kernel.boundary.dom.DomValue
+import web.explore.Filter
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.Camera
@@ -38,6 +39,7 @@ final class MyLibrary(
     hash.update(state => at.fold(state)(camera => state.mapped(_.looking(camera))).choosing(tab))
     explore()
   def unchoose(): Unit = hash.update(_.catalogued(_.choosing(None)))
+  def refine(chip: Filter.Chip): Unit = hash.update(_.filtered(_.adding(chip)))
 
   private val drafts: Var[Map[MyLibrary.Draft, Note.Text]] = Var(Map.empty)
   private val changed: EventBus[Unit] = new EventBus[Unit]
