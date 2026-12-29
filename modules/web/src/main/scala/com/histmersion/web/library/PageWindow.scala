@@ -18,7 +18,12 @@ import org.scalajs.dom.{Element, EventTarget, MouseEvent}
 
 import scala.scalajs.js.URIUtils
 
-final class PageWindow(transport: Fetcher, personal: MyLibrary^, named: (WindowKey, WindowKey.Caption) => Unit):
+final class PageWindow(
+    transport: Fetcher,
+    personal: MyLibrary^,
+    named: (WindowKey, WindowKey.Caption) => Unit,
+    changed: EventStream[Citekey] = EventStream.empty
+):
   def source(citekey: Citekey, held: Entitlements): HtmlElement =
     window(
       WindowKey.Source(citekey),
@@ -51,12 +56,16 @@ final class PageWindow(transport: Fetcher, personal: MyLibrary^, named: (WindowK
 
   private def window(key: WindowKey, actions: Modifier[HtmlElement]): HtmlElement =
     val asked: Var[PageWindow.Query] = Var(Vector.empty)
+    val again: EventBus[Unit] = new EventBus[Unit]
     val markup: Var[Option[Html]] = Var(None)
     val failed: Var[Option[String]] = Var(None)
     div(
       Classes.of(Class.PageWindow),
       actions,
-      asked.signal.flatMapSwitch(query => PageWindow.call(key, query).fold(EventStream.empty)(transport.send)) --> {
+      changed.filter(citekey => key == WindowKey.Source(citekey)) --> (_ => again.emit(())),
+      EventStream
+        .merge(EventStream.fromValue(()), asked.signal.changes.mapToUnit, again.events)
+        .flatMapSwitch(_ => PageWindow.call(key, asked.now()).fold(EventStream.empty)(transport.send)) --> {
         case Fetcher.Answer.Answered(status, text) if status / 100 == 2 =>
           failed.set(None)
           markup.set(Some(Html.sanitised(text)))
@@ -81,10 +90,10 @@ final class PageWindow(transport: Fetcher, personal: MyLibrary^, named: (WindowK
           PageWindow.link(event).flatMap(PageWindow.followed).foreach { followed =>
             event.preventDefault()
             followed match
-              case PageWindow.Link.Anchor(id)                     => PageWindow.scrollTo(event.currentTarget, id)
-              case PageWindow.Link.Refine(chip)                   => personal.refine(chip)
+              case PageWindow.Link.Anchor(id)                           => PageWindow.scrollTo(event.currentTarget, id)
+              case PageWindow.Link.Refine(chip)                         => personal.refine(chip)
               case PageWindow.Link.Open(target, query) if target == key => asked.set(query)
-              case PageWindow.Link.Open(target, _)                => personal.pin(target)
+              case PageWindow.Link.Open(target, _)                      => personal.pin(target)
           }
         }
       )
