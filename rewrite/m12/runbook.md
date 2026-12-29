@@ -178,6 +178,18 @@ curl -fsS http://localhost:18800/api/health                  # repeat until 200;
 psql -d "$DB" -At -c "SELECT version, success FROM flyway_schema_history ORDER BY installed_rank" > "$EV/history.txt"
 ```
 
+**3.4a Opening the candidate from another device (Tailscale).** `candidate.sh start … --remote 100.64.0.1` also
+listens on this Mac's tailnet address (`HISTMERSION_BIND=127.0.0.1,<address>`; an address outside 100.64.0.0/10 and
+fd7a:115c:a1e0::/48 is refused) and appends to the candidate's own copy of the settings: `trusted-networks` loopback
+only, `authenticated-networks` the two tailnet ranges (every request from the tailnet needs the owner key, the public
+operations included), no proxy and no refused network, `hosts` the tailnet names (`cp-m4.mjk-empire`,
+`macbook-chili-piper.taila0b104.ts.net`; `--remote-name` replaces them) and the address, `origins` each of those on the
+candidate's port, and `public-url` `http://cp-m4.mjk-empire:<port>`. The owner opens that URL on the other device and
+pastes the candidate's key (`target/m12/<copy>/candidate/owner.key`) once. Nothing of Tailscale is touched: no
+`tailscale serve`, no setting changed; the live app keeps its own `:8443` serve URL. Owner access needs the key from
+every network, loopback included (next's rule); loopback alone may call the public operations (version, health, the
+page settings) without it, which the readiness probe uses.
+
 **3.5 The candidate's own MCP and CLI**, for agents running S1's checks (never the owner's `.mcp.json`):
 
 ```bash
@@ -296,6 +308,22 @@ bash "$CAND/installers/install-macos.sh" "$CAND" --no-start              # defau
                                                                          # prebuilt fallback; --jvm if S2 chose it
 ls -d "$HOME/Applications/Histmersion.old"                               # the old bundle, kept by the installer
 ```
+
+**Access settings in the plan.** Next keeps master's `auth.*` keys, but two meanings changed, and `plan` handles both
+(its report lists every line it adds):
+
+- Master admitted `server.public-url`'s host and page origin by itself; next admits only loopback and what `auth.hosts`
+  and `auth.origins` list. `plan` appends `histmersion.auth.hosts += "<public-url host>"` when it is missing, and
+  `histmersion.auth.origins += "<scheme>://<name>[:<port>]"` for the public-url host and every name in `auth.hosts`
+  (with the owner's settings: `https://macbook-chili-piper.taila0b104.ts.net:8443` and `https://cp-m4.mjk-empire:8443`),
+  so the page served by `tailscale serve` keeps sending changes and `cp-m4.mjk-empire` keeps working. The service's
+  `HISTMERSION_PUBLIC_URL`, when set, wins over the file.
+- Master let a request from `auth.trusted-networks` act as the owner without the key (`trusted-as`); next lets it in
+  only as anonymous (the public operations), and the key, or a browser session it opened, is needed for everything
+  else, from every network. The owner's settings trust the tailnet, so after the switch the owner's other devices ask
+  for the key once. `plan` reports this as `CHECK:` and does not change it: nothing is let in more than before; to have
+  the tailnet need the key for the public operations too, move its ranges to `auth.authenticated-networks`. `proxy-
+  networks` (loopback, for `tailscale serve`) carries over unchanged and is required by next when public-url is https.
 
 The owner's plugins must be in the next-built form S1 checked (plan §9, question 6). Check memory before a local
 relink (§2.1's `memory_pressure`). Master's plugin jars are not in next's plugin index (`index.tsv`; master kept
