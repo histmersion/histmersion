@@ -9,11 +9,13 @@ import api.library.acquisition.{AcquisitionOperations, Worklist}
 import api.library.ingest.{Ingest, IngestOperations}
 import api.library.sources.Source
 import kernel.boundary.dom.DomValue
+import api.library.search.Facet
+import web.explore.{Delay, Filter}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
-import web.widgets.Icon
+import web.widgets.{ChipInput, Icon}
 import web.windows.WindowKey
 
 import com.raquo.laminar.api.L.*
@@ -27,7 +29,8 @@ final class UploadForm(
     allowed: Allowed[Permission.LibraryWrite],
     held: Entitlements,
     transport: Fetcher,
-    open: WindowKey => Unit
+    open: WindowKey => Unit,
+    suggest: Delay
 ):
   private given Allowed[Permission.LibraryWrite] = allowed
   private val request: Request[
@@ -104,7 +107,26 @@ final class UploadForm(
     ),
     field(caption = "citekey", typed = citekey, hint = "e.g. anthony2007_horse"),
     field(caption = "title", typed = title, hint = "optional — read from the document otherwise"),
-    field(caption = "authors", typed = authors, hint = "add authors, separated by ;"),
+    held
+      .allowed[Permission.LibraryRead]
+      .fold(field(caption = "authors", typed = authors, hint = "add authors, separated by ;"))(reading =>
+        div(
+          Classes.of(Class.UploadField),
+          span("authors"),
+          ChipInput(
+            transport,
+            ChipInput.Look(
+              field = Facet.Field("authors"),
+              caption = "authors",
+              placeholder = "add an author…",
+              scope = Filter.none.asked(limit = None, offset = None)
+            ),
+            suggest,
+            authors.signal.map(typed => UploadForm.authors(typed).flatMap(ChipInput.Entry.typed)),
+            entries => authors.set(entries.map(ChipInput.written(_)).mkString("; "))
+          )(using reading).element
+        )
+      ),
     div(
       Classes.of(Class.UploadPair),
       field(caption = "year", typed = year, hint = "e.g. 2007"),

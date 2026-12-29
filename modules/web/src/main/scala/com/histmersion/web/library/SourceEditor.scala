@@ -7,12 +7,14 @@ import api.kernel.style.Class
 import api.kernel.time.Year
 import api.library.{Citekey, LibraryOperations}
 import api.library.sources.{Patch, Source}
+import api.library.search.Facet
+import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.DomValue
-import web.explore.Filter
+import web.explore.{Delay, Filter}
 import web.kernel.entitlement.Allowed
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
-import web.widgets.StatusBadge
+import web.widgets.{ChipInput, StatusBadge}
 import web.windows.WindowKey
 
 import com.raquo.laminar.api.L.*
@@ -35,6 +37,8 @@ final class SourceEditor(
   private val draft: Var[SourceEditor.Draft] = Var(SourceEditor.Draft.of(source))
   private val errors: Var[Vector[(SourceEditor.Field, String)]] = Var(Vector.empty)
   private val notice: Var[Option[String]] = Var(None)
+  private val config: Request[Unit, UiConfig] =
+    Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
 
   def element: HtmlElement = div(
     Classes.of(Class.ToolPane),
@@ -67,10 +71,11 @@ final class SourceEditor(
         " — only what you change is sent."
       ),
       field("title", SourceEditor.Field.Title, text(_.title, (d, v) => d.modify(_.title).setTo(v))),
-      field(
-        "authors",
+      chips(
         SourceEditor.Field.Authors,
-        lines(_.authors, (d, v) => d.modify(_.authors).setTo(v), "one author per line")
+        SourceEditor.Labelled(Facet.Field("authors"), caption = "authors", hint = "add an author…"),
+        _.authors,
+        (d, v) => d.modify(_.authors).setTo(v)
       ),
       div(
         Classes.of(Class.FormPair),
@@ -90,17 +95,24 @@ final class SourceEditor(
       ),
       field("venue", SourceEditor.Field.Venue, text(_.venue, (d, v) => d.modify(_.venue).setTo(v))),
       field("DOI", SourceEditor.Field.Doi, text(_.doi, (d, v) => d.modify(_.doi).setTo(v), "10.…")),
-      field(
-        "topics",
+      chips(
         SourceEditor.Field.Topics,
-        lines(_.topics, (d, v) => d.modify(_.topics).setTo(v), "one topic per line")
+        SourceEditor.Labelled(Facet.Field("topics"), caption = "topics", hint = "add a topic…"),
+        _.topics,
+        (d, v) => d.modify(_.topics).setTo(v)
       ),
-      field(
-        "regions",
+      chips(
         SourceEditor.Field.Regions,
-        lines(_.regions, (d, v) => d.modify(_.regions).setTo(v), "one region per line")
+        SourceEditor.Labelled(Facet.Field("places"), caption = "regions", hint = "add a region…"),
+        _.regions,
+        (d, v) => d.modify(_.regions).setTo(v)
       ),
-      field("tags", SourceEditor.Field.Tags, lines(_.tags, (d, v) => d.modify(_.tags).setTo(v), "one tag per line")),
+      chips(
+        SourceEditor.Field.Tags,
+        SourceEditor.Labelled(Facet.Field("tags"), caption = "tags", hint = "add a tag…"),
+        _.tags,
+        (d, v) => d.modify(_.tags).setTo(v)
+      ),
       div(
         Classes.of(Class.FormField),
         span(
@@ -151,7 +163,10 @@ final class SourceEditor(
         )
       )
     ),
-    onMountCallback(_ => caption(source))
+    onMountCallback { _ =>
+      caption(source)
+      config.run(())
+    }
   )
 
   private def showing(current: Source.Detail, said: Option[String]): Unit =
@@ -200,16 +215,35 @@ final class SourceEditor(
       controlled(value <-- draft.signal.map(get), onInput.mapToValue --> (raw => edit(set(_, raw))))
     )
 
-  private def lines(
+  private def chips(
+      which: SourceEditor.Field,
+      labelled: SourceEditor.Labelled,
       get: SourceEditor.Draft => String,
-      set: (SourceEditor.Draft, String) => SourceEditor.Draft,
-      hint: String
+      set: (SourceEditor.Draft, String) => SourceEditor.Draft
   ): HtmlElement =
-    textArea(
-      Classes.of(Class.Field),
-      rows := 3,
-      placeholder := hint,
-      controlled(value <-- draft.signal.map(get), onInput.mapToValue --> (raw => edit(set(_, raw))))
+    div(
+      Classes.of(Class.FormField),
+      span(Classes.of(Class.FieldLabel), labelled.caption),
+      child <-- config.state
+        .map(_.shown.map(settings => Delay.configured(settings.debounce.suggestMs)))
+        .distinct
+        .map {
+          case None        => p(Classes.of(Class.Muted), "Loading…")
+          case Some(delay) =>
+            ChipInput(
+              transport,
+              ChipInput.Look(
+                field = labelled.facet,
+                caption = labelled.caption,
+                placeholder = labelled.hint,
+                scope = Filter.none.asked(limit = None, offset = None)
+              ),
+              delay,
+              draft.signal.map(shown => SourceEditor.entries(get(shown))),
+              entries => edit(set(_, SourceEditor.joined(entries)))
+            )(using reading).element
+        },
+      refused(which)
     )
 
   private def area(get: SourceEditor.Draft => String, set: (SourceEditor.Draft, String) => SourceEditor.Draft) =
@@ -226,6 +260,11 @@ final class SourceEditor(
     )
 
 object SourceEditor:
+  final case class Labelled(facet: Facet.Field, caption: String, hint: String)
+
+  def entries(typed: String): Vector[ChipInput.Entry] = typed.split('\n').toVector.flatMap(ChipInput.Entry.typed)
+
+  def joined(entries: Vector[ChipInput.Entry]): String = entries.map(ChipInput.written(_)).mkString("\n")
   final case class Draft(
       title: String,
       authors: String,

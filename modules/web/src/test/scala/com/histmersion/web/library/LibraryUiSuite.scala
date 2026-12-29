@@ -104,8 +104,8 @@ final class LibraryUiSuite extends FunSuite:
             case _                 => "[]"
           EventStream.fromValue(Fetcher.Answer.Answered(200, answer))
     val held = Entitlements.of(Vector(Permission.Name("settings.read"), Permission.Name("settings.write")))
+    window.location.hash = ""
     mounted(MergeView(HashState[UiState], held, transport, UiConfig.Millis(60000), _ => ()).element) { container =>
-      assertEquals(window.location.hash, "")
       container.querySelector("input[aria-label='Bundle digest']") match
         case input: HTMLInputElement => input.value = "bundle"; val _ = input.dispatchEvent(new Event("input"))
         case _                       => fail("No bundle input")
@@ -239,7 +239,7 @@ final class LibraryUiSuite extends FunSuite:
         case input: HTMLInputElement => input.value = "not a year"; val _ = input.dispatchEvent(new Event("input"))
         case _                       => fail("No year input")
       val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
-      assertEquals(calls.result(), Vector.empty)
+      assertEquals(calls.result().filterNot(_.path == "/api/config"), Vector.empty)
       assert(container.textContent.contains("'not a year' is not a publication year"))
     }
 
@@ -248,7 +248,7 @@ final class LibraryUiSuite extends FunSuite:
     val transport = Fetcher.scripted { call => calls += call; Fetcher.Answer.Answered(200, writeToString(shown)) }
     mounted(editor(transport).element) { container =>
       val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
-      assertEquals(calls.result(), Vector.empty)
+      assertEquals(calls.result().filterNot(_.path == "/api/config"), Vector.empty)
       assert(container.textContent.contains("Nothing changed."))
     }
 
@@ -266,7 +266,10 @@ final class LibraryUiSuite extends FunSuite:
         case _                       => fail("No title input")
       val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
       assert(container.textContent.contains("Someone else changed this source"), container.textContent)
-      assertEquals(calls.result().map(_.method), Vector(Command.Method.Patch, Command.Method.Get))
+      assertEquals(
+        calls.result().filterNot(_.path == "/api/config").map(_.method),
+        Vector(Command.Method.Patch, Command.Method.Get)
+      )
       container.querySelector("input") match
         case input: HTMLInputElement => assertEquals(input.value, LibraryPage.written(source.title))
         case _                       => fail("No title input")

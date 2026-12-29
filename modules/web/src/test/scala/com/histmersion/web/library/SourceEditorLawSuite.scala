@@ -3,6 +3,7 @@ package web.library
 
 import api.kernel.time.Year
 import api.library.sources.{Patch, Source}
+import web.widgets.ChipInput
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.optics.syntax.*
@@ -57,6 +58,12 @@ final class SourceEditorLawSuite extends FunSuite:
   test("a summary cannot be cleared, the patch has no way to say so"):
     val cleared = SourceEditor.changes(source, untouched.modify(_.summary).setTo(""))
     assertEquals(cleared.left.toOption.map(_.map(_(0))), Some(Vector(SourceEditor.Field.Summary)))
+
+  test("chip entries and the draft's lines are the same list"):
+    val typed = "Smith\n\n  Jones \nSmith"
+    assertEquals(SourceEditor.entries(typed).map(ChipInput.written(_)), Vector("Smith", "Jones", "Smith"))
+    assertEquals(SourceEditor.joined(SourceEditor.entries(typed)), "Smith\nJones\nSmith")
+    assertEquals(SourceEditor.entries(""), Vector.empty)
 
   test("the typed year is echoed in era form"):
     assertEquals(SourceEditor.echo("-1300"), "= 1300 BCE")
