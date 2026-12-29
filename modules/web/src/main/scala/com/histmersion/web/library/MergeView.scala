@@ -1,6 +1,7 @@
 package com.histmersion
 package web.library
 
+import api.basemap.{Basemap, BasemapOperations}
 import api.data.exchange.{Bundle, BundleOperations, Merge, MergeHistory, MergeOperations}
 import api.jobs.JobInfo
 import api.kernel.operation.Permission
@@ -11,7 +12,7 @@ import api.library.Citekey
 import api.settings.instance.UiConfig
 import kernel.Newtype
 import kernel.boundary.dom.DomValue.writeProperty
-import web.explore.Delay
+import web.explore.{BaseStyle, Delay, ExplorePage}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
@@ -34,7 +35,7 @@ final class MergeView(
     hash: HashState[UiState],
     held: Entitlements,
     transport: Fetcher,
-    poll: UiConfig.Millis,
+    settings: UiConfig,
     open: WindowKey => Unit
 ):
   def element: HtmlElement = held.allowed[Permission.SettingsRead].fold(Sidebar.refused)(reading)
@@ -45,6 +46,9 @@ final class MergeView(
     val session = Request.of(MergeOperations, MergeOperations.Session, transport)
     val parsing = Request.of(MergeOperations, MergeOperations.Resolutions, transport)
     val writing = held.allowed[Permission.SettingsWrite].map(MergeView.Writing(_, allowed, transport))
+    val instance = held.allowed[Permission.InstanceRead]
+    val status = instance.map(Request.of(BasemapOperations, BasemapOperations.Status, transport)(using _))
+    val basemap: Var[Option[Basemap.Status]] = Var(None)
     val digest: Var[Option[Bundle.Digest]] = Var(None)
     val typed: Var[Option[Bundle.Digest]] = Var(None)
     val plan: Var[Option[Merge.Plan]] = Var(None)
@@ -175,7 +179,7 @@ final class MergeView(
             case Loaded.Unreachable(_) | Loaded.Garbled => failure.set(Some("the merge could not be followed"))
             case Loaded.Idle | Loaded.Loading(_)        => ()
           },
-          Delay.ticking(Delay.configured(poll)) --> (_ =>
+          Delay.ticking(Delay.configured(settings.jobPollMs)) --> (_ =>
             job.now().filter(_.state == Merge.Apply.State.Running).foreach(active => write.follow.run(active.job))
           )
         )
@@ -273,7 +277,11 @@ final class MergeView(
           )
         case (Some(shown), _) => body(shown)
       },
-      onMountCallback(_ => hash.now().bundle.foreach(opened))
+      status.fold(emptyNode)(request => request.state.map(_.shown) --> basemap.writer),
+      onMountCallback { _ =>
+        status.foreach(_.run(()))
+        hash.now().bundle.foreach(opened)
+      }
     )
 
     def body(shown: Merge.Plan): HtmlElement =
@@ -545,6 +553,22 @@ final class MergeView(
       val spans = place.leftSpan.toVector ++ place.rightSpan.toVector
       div(
         Classes.of(Class.MergePlace),
+        Option.when(place.leftGeometry.isDefined || place.rightGeometry.isDefined)(
+          div(
+            child.maybe <-- basemap.signal.map(
+              _.map(status =>
+                MergeMap(
+                  BaseStyle(settings, status),
+                  hash.now().map,
+                  ExplorePage.start(hash.now().map, settings)
+                ).element(
+                  here = place.leftGeometry.map(LibraryPage.written(_)),
+                  bundle = place.rightGeometry.map(LibraryPage.written(_))
+                )
+              )
+            )
+          )
+        ),
         div(
           Classes.of(Class.MergeLegend),
           span(Classes.of(Class.MergeSwatch, Class.MergeLeft)),

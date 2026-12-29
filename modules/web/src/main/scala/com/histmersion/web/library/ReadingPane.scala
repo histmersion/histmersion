@@ -431,7 +431,7 @@ object ReadingPane:
   private[library] def limit[A](token: Token)(using dom: DomValue[A]): Option[A] =
     dom.read(window.getComputedStyle(document.documentElement).getPropertyValue(s"--${token.name}").trim).toOption
 
-  private def pixels(token: Token): Double =
+  private[library] def pixels(token: Token): Double =
     summon[DomValue[FindingsView.Measure]]
       .read(
         window.getComputedStyle(document.documentElement).getPropertyValue(s"--${token.name}").trim.stripSuffix("px")

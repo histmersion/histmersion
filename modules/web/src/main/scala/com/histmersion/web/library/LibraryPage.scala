@@ -76,7 +76,7 @@ final class LibraryPage(
         .fold(Sidebar.refused)(allowed =>
           UploadForm(allowed, held, transport, open, Delay.configured(settings.debounce.suggestMs)).element
         )
-    case LibrarySection.Merge => MergeView(hash, held, transport, settings.jobPollMs, open).element
+    case LibrarySection.Merge                             => MergeView(hash, held, transport, settings, open).element
     case LibrarySection.Sources | LibrarySection.Articles => div()
 
   def top(held: Entitlements, settings: UiConfig): HtmlElement =

@@ -10,7 +10,7 @@ import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
 import web.explore.Delay.settled
 import web.kernel.entitlement.{Allowed, Entitlements}
-import web.kernel.map.{Camera, Latitude, Longitude, MapColour, MapSurface, Position, SystemMotion, Tile, Zoom}
+import web.kernel.map.{Camera, Latitude, Longitude, MapColour, MapSurface, Position, SystemMotion, Zoom}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
@@ -20,9 +20,7 @@ import web.widgets.Icon
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
-import org.scalajs.dom.{window, HTMLElement, Node}
-
-import scala.scalajs.js.JavaScriptException
+import org.scalajs.dom.{HTMLElement, Node}
 
 final class ExplorePage(
     hash: HashState[UiState],
@@ -160,10 +158,11 @@ object ExplorePage:
     private val boundaries = hash.current.map(_.layers.overlaid(PointLayers.Overlay.Boundaries)).distinct
     private val points = PointPanel(hash, transport, surface, ui, entitlements, hovered, open)
     private val menu = MapMenu(hash, transport, surface, ui, hovered)
-    private val local = StylePlan.local(basemap)
-    private val downloaded = StylePlan.downloaded(basemap)
-    private val configured = MapTone.configured(written(ui.tilesTone))
-    private val origin = StylePlan.Origin(window.location.origin)
+    private val style = BaseStyle(ui, basemap)
+    private val local = style.local
+    private val downloaded = style.downloaded
+    private val configured = style.configured
+    private val origin = style.origin
     private val choice: Signal[Choice] = hash.current.map(state => Choice.of(state.map, local)).distinct
     private val foot = MapFoot(
       surface.signal
@@ -174,8 +173,7 @@ object ExplorePage:
       choice.map(_.base.online.isDefined).distinct,
       go
     )
-    private val deepest: Zoom =
-      Zoom.of(Tile.Level.lift.carried(ui.tilesMaxZoom).deeper(Tile.Level.lift.carried(basemap.mapMaxZoom)))
+    private val deepest: Zoom = style.deepest
 
     def element: HtmlElement =
       div(
@@ -230,7 +228,7 @@ object ExplorePage:
           )
         },
         surface.signal.combineWith(choice) --> { (held, chosen) =>
-          held.foreach(mounted => restyle(mounted, chosen))
+          held.foreach(mounted => style.restyle(mounted, chosen))
         },
         surface.signal.combineWith(choice, regionsData.signal, period, boundaries) --> {
           (held, chosen, data, _, shown) =>
@@ -268,47 +266,6 @@ object ExplorePage:
           if shown then geo.run(span.asked(states))
         }
       )
-
-    private def restyle(mounted: MapSurface, chosen: Choice): Unit =
-      chosen.base.vector match
-        case Some(style) =>
-          val plan = StylePlan(
-            origin = origin,
-            downloaded = downloaded,
-            names = chosen.names,
-            seaDepth = chosen.seaDepth,
-            nameKey = chosen.language.nameKey,
-            contours = contours(mounted, chosen)
-          )
-          mounted.restyle(MapSurface.Look.Fetched(style.address), document => plan.resolved(document))
-        case None =>
-          val template = chosen.base.online match
-            case Some(BaseMap.OnlineTiles.Muted)             => written(ui.tilesMuted)
-            case Some(BaseMap.OnlineTiles.Configured) | None => written(ui.tiles)
-          val deepestOnline = Tile.Level.lift.carried(ui.tilesMaxZoom).depth
-          val darkened = chosen.base.darkened(configured)
-          val background = MapColour.of(Token.Surface, mounted.container).paint
-          val here = origin
-          mounted.restyle(
-            MapSurface.Look.Fetched(BaseMap.VectorStyle.Readable.address),
-            document =>
-              StylePlan.online(
-                template = template,
-                deepest = deepestOnline,
-                darkened = darkened,
-                background = background,
-                fonts = document.field("font-faces"),
-                origin = here
-              )
-          )
-
-    private def contours(mounted: MapSurface, chosen: Choice): Option[String] =
-      if chosen.contours == MapPrefs.Shown.Hidden then None
-      else
-        StylePlan.terrain(downloaded, origin).flatMap { terrain =>
-          try Some(mounted.contours(terrain.address, Tile.Level.at(terrain.deepest)))
-          catch case _: JavaScriptException => None
-        }
 
     private def overlay(mounted: MapSurface, chosen: Choice, json: String): Unit =
       val ramp = Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
