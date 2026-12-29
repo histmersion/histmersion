@@ -27,17 +27,27 @@ final case class SchedulerInfo(
     waitingTotal: SchedulerInfo.Count,
     draining: SchedulerInfo.Flag,
     settings: Vector[SchedulerInfo.Text],
-    changes: Vector[SchedulerInfo.Text]
+    changes: Vector[SchedulerInfo.Text],
+    strategies: Vector[SchedulerInfo.Offered],
+    pools: Vector[SchedulerInfo.PoolUse],
+    forPerson: SchedulerInfo.Count
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object SchedulerInfo:
+  @encodedName("SchedulerStrategy")
+  final case class Offered(name: Strategy, describe: Text) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  @encodedName("SchedulerPoolUse")
+  final case class PoolUse(pool: Text, used: Count, cap: Option[Count]) derives KindlingsJsonValueCodec, KindlingsSchema
+
   type Strategy = Strategy.T
   object Strategy extends Newtype[String, Pure]
   type Text = Text.T
   object Text extends Newtype[String, Pure]
   type Count = Count.T
-  object Count extends Newtype[Int, Pure]
+  object Count extends Newtype[Int, Pure]:
+    private[scheduler] def tallied[A](values: Vector[A]): Count = carry(values.size)
   type Flag = Flag.T
   object Flag extends Newtype[Boolean, Pure]:
     private[scheduler] def on(flag: Flag): Boolean = unwrap(flag)
@@ -108,7 +118,12 @@ object SchedulerInfo:
         KindlingsSchema
 
   @encodedName("SchedulerStalls")
-  final case class Stalls(days: Days, at: Text, stalls: Vector[Stall]) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class Stalls(days: Days, at: Text, stalls: Vector[Stall], byReason: Vector[ReasonCount])
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  @encodedName("StallReasonCount")
+  final case class ReasonCount(code: Code, count: Count) derives KindlingsJsonValueCodec, KindlingsSchema
 
   @encodedName("FocusLine")
   final case class Focused(goal: WireGoal.Slug, stage: Code, why: Text, pinned: Flag, priority: Level)
@@ -143,7 +158,24 @@ object SchedulerInfo:
             s"${job.recent.shown} recent, ${job.waiting.shown} waiting"
         ) ++ Option.when(info.started.nonEmpty)("started:").toVector ++ info.started.map(line) ++
         Option.when(info.waiting.nonEmpty)(s"waiting (${info.waitingTotal.shown}):").toVector ++
-        info.waiting.map(line) ++ info.settings.map(setting => s"- ${setting.shown}")
+        info.waiting.map(line) ++ info.settings.map(setting => s"- ${setting.shown}") ++
+        Option
+          .when(info.pools.nonEmpty)(
+            "plan pools: " + info.pools
+              .map(use => s"${use.pool.shown} ${use.used.shown}${use.cap.fold("")(cap => s" of ${cap.shown}")}")
+              .mkString(", ")
+          )
+          .toVector ++
+        Option
+          .when(info.forPerson != Count(0))(
+            s"${info.forPerson.shown} waiting for a person's approval of a plan or filter: they hold no place"
+          )
+          .toVector ++
+        Option.when(info.strategies.nonEmpty)("strategies:").toVector ++
+        info.strategies.map(offered =>
+          s"- `${offered.name.shown}`${if offered.name == info.strategy then " (in effect)" else ""}: " +
+            offered.describe.shown
+        )
     )
 
   private def line(found: Line): String =
@@ -161,14 +193,27 @@ object SchedulerInfo:
       )
 
   object Stalls:
+    def counted(stalls: Vector[Stall]): Vector[ReasonCount] =
+      stalls
+        .map(_.code)
+        .distinct
+        .map(code => ReasonCount(code, Count.tallied(stalls.filter(_.code == code))))
+        .sortWith((a, b) =>
+          Ordering[Count].gt(a.count, b.count) || (a.count == b.count && Ordering[Code].lt(a.code, b.code))
+        )
+
     def markdown(stalls: Stalls): Markdown =
       if stalls.stalls.isEmpty then Markdown.lines(Vector(s"no goal stalled for ${stalls.days.shown} days"))
       else
         Markdown.lines(
-          stalls.stalls.map(stall =>
-            s"- ${stall.goal.shown}: idle ${stall.idleDays.shown} days: ${stall.code.shown}: ${stall.why.shown} " +
-              s"(unblock: ${stall.unblock.shown})"
-          )
+          Vector(
+            s"${stalls.stalls.size} stalled: " +
+              stalls.byReason.map(found => s"${found.code.shown} ${found.count.shown}").mkString(" · ")
+          ) ++
+            stalls.stalls.map(stall =>
+              s"- ${stall.goal.shown}: idle ${stall.idleDays.shown} days: ${stall.code.shown}: ${stall.why.shown} " +
+                s"(unblock: ${stall.unblock.shown})"
+            )
         )
 
   object Focus:

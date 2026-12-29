@@ -58,6 +58,7 @@ final class SchedulerView(router: Router[Route], transport: Fetcher, settings: U
   private def status(info: SchedulerInfo): HtmlElement =
     div(
       info.changes.map(change => p(Classes.of(Class.Muted), SchedulerView.written(change))),
+      p(Classes.of(Class.Muted), SchedulerView.strategyLine(info)),
       h3("Started"),
       lines(info.started, "Nothing was started on the last pass."),
       h3(s"Waiting (${SchedulerView.written(info.waitingTotal)})"),
@@ -147,7 +148,20 @@ object SchedulerView:
   def headline(info: SchedulerInfo): String =
     s"${written(info.occupied)} of ${written(info.maxRuns)} places in use · ${written(info.waitingTotal)} waiting · " +
       s"strategy ${written(info.strategy)}" +
+      (if info.pools.isEmpty then ""
+       else
+         " · " + info.pools
+           .map(use => s"${written(use.pool)} ${written(use.used)}${use.cap.fold("")(cap => s"/${written(cap)}")}")
+           .mkString(", ")) +
+      (if written(info.forPerson) == "0" then "" else s" · ${written(info.forPerson)} wait for a person") +
       (if info.draining == SchedulerInfo.Flag(literal = true) then " · finishing: nothing new starts" else "")
+
+  def strategyLine(info: SchedulerInfo): String =
+    info.strategies
+      .map(offered =>
+        s"${written(offered.name)}${if offered.name == info.strategy then " (in effect)" else ""}: ${written(offered.describe)}"
+      )
+      .mkString(" · ")
 
   def focusLine(focus: SchedulerInfo.Focus): String =
     if focus.active.isEmpty && focus.queued.isEmpty then "No goal is in focus."
@@ -162,4 +176,7 @@ object SchedulerView:
     ).flatten.mkString(" · ")
 
   def stallsLine(found: SchedulerInfo.Stalls): String =
-    if found.stalls.isEmpty then s"No goal stalled for ${written(found.days)} days." else ""
+    if found.stalls.isEmpty then s"No goal stalled for ${written(found.days)} days."
+    else
+      s"${found.stalls.size} stalled: " +
+        found.byReason.map(reason => s"${written(reason.code)} ${written(reason.count)}").mkString(" · ")

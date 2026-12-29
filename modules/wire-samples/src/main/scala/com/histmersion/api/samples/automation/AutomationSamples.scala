@@ -264,7 +264,14 @@ object AutomationSamples:
       waitingTotal = SchedulerInfo.Count(3),
       draining = SchedulerInfo.Flag(literal = false),
       settings = Vector.empty,
-      changes = Vector.empty
+      changes = Vector.empty,
+      strategies = Vector(
+        SchedulerInfo.Offered(SchedulerInfo.Strategy("fair"), SchedulerInfo.Text("each job type its share"))
+      ),
+      pools = Vector(
+        SchedulerInfo.PoolUse(SchedulerInfo.Text("claude-plan"), SchedulerInfo.Count(1), Some(SchedulerInfo.Count(2)))
+      ),
+      forPerson = SchedulerInfo.Count(1)
     )
 
   def goal: Goal =

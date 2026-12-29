@@ -18601,6 +18601,27 @@
         "title": "SchedulerLine",
         "type": "object"
       },
+      "SchedulerPoolUse": {
+        "properties": {
+          "cap": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pool": {
+            "type": "string"
+          },
+          "used": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pool",
+          "used"
+        ],
+        "title": "SchedulerPoolUse",
+        "type": "object"
+      },
       "SchedulerSet": {
         "properties": {
           "by": {
@@ -18650,6 +18671,12 @@
           "at": {
             "type": "string"
           },
+          "byReason": {
+            "items": {
+              "$ref": "#/components/schemas/StallReasonCount"
+            },
+            "type": "array"
+          },
           "days": {
             "format": "int32",
             "type": "integer"
@@ -18664,7 +18691,8 @@
         "required": [
           "days",
           "at",
-          "stalls"
+          "stalls",
+          "byReason"
         ],
         "title": "SchedulerStalls",
         "type": "object"
@@ -18683,6 +18711,10 @@
           "draining": {
             "type": "boolean"
           },
+          "forPerson": {
+            "format": "int32",
+            "type": "integer"
+          },
           "from": {
             "type": "string"
           },
@@ -18697,6 +18729,12 @@
             "format": "int32",
             "type": "integer"
           },
+          "pools": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulerPoolUse"
+            },
+            "type": "array"
+          },
           "settings": {
             "items": {
               "type": "string"
@@ -18706,6 +18744,12 @@
           "started": {
             "items": {
               "$ref": "#/components/schemas/SchedulerLine"
+            },
+            "type": "array"
+          },
+          "strategies": {
+            "items": {
+              "$ref": "#/components/schemas/SchedulerStrategy"
             },
             "type": "array"
           },
@@ -18741,9 +18785,28 @@
           "waitingTotal",
           "draining",
           "settings",
-          "changes"
+          "changes",
+          "strategies",
+          "pools",
+          "forPerson"
         ],
         "title": "SchedulerStatus",
+        "type": "object"
+      },
+      "SchedulerStrategy": {
+        "properties": {
+          "describe": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "describe"
+        ],
+        "title": "SchedulerStrategy",
         "type": "object"
       },
       "SchedulerWhy": {
@@ -19677,6 +19740,23 @@
         ],
         "title": "Staleness",
         "type": "string"
+      },
+      "StallReasonCount": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code",
+          "count"
+        ],
+        "title": "StallReasonCount",
+        "type": "object"
       },
       "Standing": {
         "enum": [
