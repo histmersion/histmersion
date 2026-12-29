@@ -1,0 +1,3 @@
+com.histmersion.plugins.vaults.KeePassXc$Plugin
+com.histmersion.plugins.vaults.OnePassword$Plugin
+com.histmersion.plugins.vaults.Bitwarden$Plugin
