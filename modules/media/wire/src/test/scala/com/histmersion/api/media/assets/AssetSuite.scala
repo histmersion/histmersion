@@ -42,7 +42,9 @@ final class AssetSuite extends FunSuite:
     assert(detail.contains("Credit: Museum credit"), detail)
     val page = Picture.Page(Picture.Count(1), Vector(picture), Picture.Offset(0), None)
     val listing =
-      PictureOperations.markdown(PictureOperations.List, ((None, None, None, None, None), (None, None)), page).shown
+      PictureOperations
+        .markdown(PictureOperations.List, ((None, None, None, None, None, None), (None, None)), page)
+        .shown
     assert(listing.contains("00000000-0000-0000-0000-000000000001"), listing)
     assert(listing.contains("CC0"), listing)
     assert(listing.contains("Museum credit"), listing)
