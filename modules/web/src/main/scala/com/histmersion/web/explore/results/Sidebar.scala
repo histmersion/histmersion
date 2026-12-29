@@ -128,7 +128,7 @@ final class Sidebar(
   private def counter[I, O](
       tab: Sidebar.Tab,
       request: Request[I, O],
-      asked: Filter => I,
+      asked: Filter => Option[I],
       total: O => String
   ): HtmlElement =
     div(
@@ -137,7 +137,10 @@ final class Sidebar(
         case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => counts.update(_ - tab)
         case Loaded.Idle | Loaded.Loading(_)                           => ()
       },
-      filter.map(asked).distinct --> (input => request.run(input))
+      filter.map(asked).distinct --> {
+        case Some(input) => request.run(input)
+        case None        => counts.update(_.updated(tab, "0"))
+      }
     )
 
   private def counting: HtmlElement =
@@ -155,7 +158,7 @@ final class Sidebar(
     counter(
       Sidebar.Tab.Sources,
       Request.of(SearchOperations, SearchOperations.Sources, transport),
-      shown => (shown.asked(limit = Some(Search.Count(1)), offset = None), None),
+      shown => Some((shown.asked(limit = Some(Search.Count(1)), offset = None), None)),
       found => Sidebar.written(found.total)
     )
 
@@ -165,11 +168,13 @@ final class Sidebar(
       Sidebar.Tab.Articles,
       Request.of(ArticleOperations, ArticleOperations.ListArticles, transport),
       shown =>
-        Listing.Asked(
-          sources = shown.asked(limit = Some(Search.Count(1)), offset = None),
-          kind = None,
-          text = None,
-          goal = None
+        Some(
+          Listing.Asked(
+            sources = shown.asked(limit = Some(Search.Count(1)), offset = None),
+            kind = None,
+            text = None,
+            goal = None
+          )
         ),
       listed => Sidebar.written(listed.total)
     )
@@ -179,7 +184,7 @@ final class Sidebar(
     counter(
       Sidebar.Tab.Events,
       Request.of(EventsOperations, EventsOperations.Events, transport),
-      shown => Sidebar.eventsAsked(shown, limit = Some(EventsOperations.Limit(1)), offset = None),
+      shown => Some(Sidebar.eventsAsked(shown, limit = Some(EventsOperations.Limit(1)), offset = None)),
       page => Sidebar.written(page.total)
     )
 
@@ -189,11 +194,9 @@ final class Sidebar(
       Sidebar.Tab.Places,
       Request.of(PlacesOperations, PlacesOperations.Search, transport),
       shown =>
-        (
-          Sidebar.placesQuery(shown, config.placeSearchLetters),
-          None,
-          Some(PlacesOperations.Limit.lift.rewrapped(config.pageSize))
-        ),
+        Sidebar
+          .placesQuery(shown, config.placeSearchLetters)
+          .map(query => (Some(query), None, Some(PlacesOperations.Limit.lift.rewrapped(config.pageSize)))),
       hits => hits.size.toString
     )
 
@@ -202,7 +205,7 @@ final class Sidebar(
     counter(
       Sidebar.Tab.Pictures,
       Request.of(PictureOperations, PictureOperations.List, transport),
-      shown => (Sidebar.picturesAsked(shown), (Some(Picture.Limit(1)), None)),
+      shown => Some((Sidebar.picturesAsked(shown), (Some(Picture.Limit(1)), None))),
       page => Sidebar.written(page.total)
     )
 
