@@ -63,7 +63,7 @@ final case class Access(
   private def placed(request: Access.Request): Either[Access.Problem, Access.Standing] =
     standing(request).flatMap { client =>
       if request.host.isEmpty then Left(Access.Problem.MissingHost)
-      else if !request.host.exists(host => host.loopbackHost || hosts.exists(_.sameName(host))) then
+      else if !request.host.exists(host => host.loopbackHost || hosts.exists(_.sameHost(host))) then
         Left(Access.Problem.UnknownHost)
       else if request.change == Access.Change.Writes &&
         !request.origin.forall(origin => origin.loopbackOrigin || origins.exists(_.sameName(origin)))
@@ -158,6 +158,9 @@ object Access:
           case _ => None
 
       private[settings] def sameName(other: Written): Boolean = normalised(written) == normalised(other)
+
+      private[settings] def sameHost(other: Written): Boolean =
+        withoutPort(normalised(written)).stripSuffix(".") == withoutPort(normalised(other)).stripSuffix(".")
 
       private[settings] def sameKey(expected: Written): Boolean =
         unwrap(expected).nonEmpty &&
