@@ -128,7 +128,7 @@ private[places] object PlaceQueries:
       ReadTx
   ): Either[Problems, Option[Place.Entry]] =
     val head =
-      sql"""WITH g AS (
+      sql"""WITH g AS MATERIALIZED (
               SELECT COALESCE(p.geom, (
                 SELECT ST_Union(c.geom) FROM place_relations r JOIN places c ON c.id = r.child_id
                 WHERE r.parent_id = p.id AND c.geom IS NOT NULL
