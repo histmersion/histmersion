@@ -29,6 +29,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.merge-history.queue-label-chars",
     "histmersion.merge.minhash-seed",
     "histmersion.limits.job-list",
+    "histmersion.limits.activity-list",
     "histmersion.limits.coverage-reason-chars",
     "histmersion.limits.article-versions",
     "histmersion.limits.article-summary-chars",

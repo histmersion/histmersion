@@ -170,6 +170,7 @@ final class McpSuite extends FunSuite:
         "decide_approval",
         "approval_digest",
         "decide_approvals",
+        "activity",
         "agent_models",
         "set_agent_models",
         "agent_doctor",

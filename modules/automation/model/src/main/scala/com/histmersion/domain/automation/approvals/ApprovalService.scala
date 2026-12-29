@@ -41,6 +41,22 @@ object ApprovalService:
   type Note = Note.T
   object Note extends Newtype[String, Pure]:
     def cleaned(note: Note): Option[Note] = Option.when(unwrap(note).trim.nonEmpty)(carry(unwrap(note).trim))
+    private[approvals] def byAutopilot(note: Note): Boolean = unwrap(note).startsWith("autopilot:")
+
+  enum Decider(val wire: Decider.Wire) derives CanEqual:
+    case Person extends Decider(Decider.Wire("person"))
+    case Auto extends Decider(Decider.Wire("auto"))
+    case Autopilot extends Decider(Decider.Wire("autopilot"))
+
+  object Decider:
+    type Wire = Wire.T
+    object Wire extends Newtype[String, Pure]
+
+    def of(record: Record): Option[Decider] =
+      if record.state == DecisionState.Open then None
+      else if record.note.exists(Note.byAutopilot) then Some(Autopilot)
+      else if record.note.isEmpty && Result.actor(record.result) == OpenWork.Actor.Agents then Some(Auto)
+      else Some(Person)
   type Result = Result.T
   object Result extends Newtype[String, Pure]:
     private[approvals] def automatic(result: Result): Result =

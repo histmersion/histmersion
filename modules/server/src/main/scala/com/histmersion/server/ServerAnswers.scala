@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.kernel.problem.Problem as WireProblem
+import domain.automation.activity.ActivityControllers
 import domain.automation.agents.{
   AgentGateway,
   AgentStateControllers,
@@ -124,6 +125,7 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 final class ServerAnswers extends Answers:
   def wire(problem: Problem): WireProblem = problem match
     case problem: ApprovalControllers.Problem => ApprovalControllers.wire(problem)
+    case problem: ActivityControllers.Refused => ActivityControllers.wire(problem)
     case problem: ApprovalService.Refused     =>
       val (kind, message) = problem match
         case ApprovalService.Refused.Missing(id) => (WireProblem.Case("Missing"), s"no approval ${id.shown}")

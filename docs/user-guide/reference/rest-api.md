@@ -691,6 +691,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>retractions</code> | <code>GET</code> | <code>/api/acquire/retractions</code> | <code>library.read</code> | the local Retraction Watch mirror: its rows and its refresh |
 | <code>update&#95;retractions</code> | <code>POST</code> | <code>/api/acquire/retractions</code> | <code>library.write</code> | start refreshing the local Retraction Watch mirror |
 | <code>wikirefs</code> | <code>GET</code> | <code>/api/acquire/wikirefs</code> | <code>library.read</code> | the DOIs and arXiv ids a Wikipedia article cites, and which the corpus holds |
+| <code>activity</code> | <code>GET</code> | <code>/api/activity</code> | <code>research.read</code> | runs, jobs, worklog notes and decisions as one list, newest first, a page at a time |
 | <code>agent&#95;state&#95;list</code> | <code>GET</code> | <code>/api/agent-state</code> | <code>research.read</code> | the agents' state: a key-value store of JSON documents that survives across sessions, every key in byte order |
 | <code>delete&#95;agent&#95;state</code> | <code>DELETE</code> | <code>/api/agent-state/{key}</code> | <code>research.write</code> | delete one entry of the agents' state |
 | <code>agent&#95;state</code> | <code>GET</code> | <code>/api/agent-state/{key}</code> | <code>research.read</code> | one entry of the agents' state: its JSON document and when it was last set |

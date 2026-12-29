@@ -1,6 +1,7 @@
 package com.histmersion
 package server
 
+import api.automation.activity.ActivityOperations
 import api.automation.agents.{AgentOperations, AgentStateOperations, RunOperations}
 import api.automation.approvals.ApprovalOperations
 import api.automation.autopilot.AutopilotOperations
@@ -118,6 +119,7 @@ import config.research.{
 import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
+import domain.automation.activity.{ActivityControllers, ActivityHandlers, Timeline}
 import domain.automation.agents.{
   AgentDefinition,
   AgentGateway,
@@ -603,6 +605,7 @@ final class Composition(
     private val clock: Clock,
     val listLimit: Live[Paging.Size],
     val jobLimits: Job.Limits,
+    val activityLimits: Timeline.Limits,
     val noteLength: Live[Note.Length],
     val mcpLimits: Live[Mcp.Limits],
     val sources: SourceService,
@@ -964,6 +967,7 @@ final class Composition(
       registry.commands[SchedulerOperations](SchedulerOperations) ++
       registry.commands[AutopilotOperations](AutopilotOperations) ++
       registry.commands[ApprovalOperations](ApprovalOperations) ++
+      registry.commands[ActivityOperations](ActivityOperations) ++
       registry.commands[AgentOperations](AgentOperations) ++
       registry.commands[ModelOperations](ModelOperations) ++
       registry.commands[LibraryOperations](
@@ -1017,6 +1021,7 @@ final class Composition(
       SchedulerOperations.requirements ++
       AutopilotOperations.requirements ++
       ApprovalOperations.requirements ++
+      ActivityOperations.requirements ++
       AgentOperations.requirements ++
       ModelOperations.requirements ++
       QuotaGuardOperations.requirements ++
@@ -1521,6 +1526,9 @@ final class Composition(
     clock
   )
   lazy val approvalHandlers: ApprovalHandlers = ApprovalHandlers(approvalControllers, authorizer)
+  lazy val activityControllers: ActivityControllers =
+    ActivityControllers(jobs, runStorage.map(_.runs), queues, approvals, activityLimits, clock)
+  lazy val activityHandlers: ActivityHandlers = ActivityHandlers(activityControllers, authorizer)
   lazy val queueControllers: QueueControllers =
     QueueControllers(
       queues,
@@ -2480,6 +2488,7 @@ final class Composition(
       registry.references(SchedulerOperations) ++
       registry.references(AutopilotOperations) ++
       registry.references(ApprovalOperations) ++
+      registry.references(ActivityOperations) ++
       registry.references(AgentOperations) ++
       registry.references(ModelOperations) ++
       registry.references(QuotaGuardOperations) ++
@@ -2540,6 +2549,7 @@ final class Composition(
       admitted[SchedulerOperations](SchedulerOperations, schedulerHandlers) ++
       admitted[AutopilotOperations](AutopilotOperations, autopilotHandlers) ++
       admitted[ApprovalOperations](ApprovalOperations, approvalHandlers) ++
+      admitted[ActivityOperations](ActivityOperations, activityHandlers) ++
       admitted[AgentOperations](AgentOperations, agentHandlers) ++
       admitted[ModelOperations](ModelOperations, modelHandlers) ++
       Vector(registry.gatedRest(QuotaGuardOperations, QuotaGuardOperations.Claude, quotaGuard)) ++
@@ -2600,6 +2610,7 @@ final class Composition(
       registry.tools[SchedulerOperations](SchedulerOperations, Tool.Rendering.of(SchedulerOperations)) ++
       registry.tools[AutopilotOperations](AutopilotOperations, Tool.Rendering.of(AutopilotOperations)) ++
       registry.tools[ApprovalOperations](ApprovalOperations, Tool.Rendering.of(ApprovalOperations)) ++
+      registry.tools[ActivityOperations](ActivityOperations, Tool.Rendering.of(ActivityOperations)) ++
       registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
       registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations)) ++
       registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++

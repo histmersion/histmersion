@@ -138,6 +138,7 @@ object McpContractSuite:
     onlyMaster ++ onlyNext ++ both
 
   def differs: Map[String, String] = Map(
+    "activity: only next offers it" -> "G8 restores master's merged activity feed, absent from this frozen M2 excerpt",
     "approval_digest: only next offers it" -> "M9 S8 exposes the approval digest through the shared controller",
     "decide_approval: only next offers it" -> "M9 S8 exposes the final approval decision through the shared controller",
     "decide_approvals: only next offers it" -> "M9 S8 exposes bounded bulk decisions through the shared controller",
