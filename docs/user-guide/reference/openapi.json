@@ -13021,6 +13021,16 @@
             },
             "type": "array"
           },
+          "maxConcurrentRuns": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pipelines": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "roles": {
             "items": {
               "$ref": "#/components/schemas/ModelRoleChain"
@@ -13030,7 +13040,8 @@
         },
         "required": [
           "roles",
-          "allowances"
+          "allowances",
+          "pipelines"
         ],
         "title": "ModelsInfo",
         "type": "object"
@@ -15935,6 +15946,12 @@
             },
             "type": "array"
           },
+          "metered": {
+            "items": {
+              "$ref": "#/components/schemas/ModelAllowanceStatus"
+            },
+            "type": "array"
+          },
           "plans": {
             "items": {
               "$ref": "#/components/schemas/PlanPoolStatus"
@@ -15944,7 +15961,8 @@
         },
         "required": [
           "plans",
-          "fallthrough"
+          "fallthrough",
+          "metered"
         ],
         "title": "QuotaInfo",
         "type": "object"

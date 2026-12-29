@@ -4,6 +4,8 @@ package domain.automation.models
 import api.automation.models.{ModelsInfo, QuotaInfo}
 import api.kernel.contribution.PluginStanding
 import domain.automation.agents.AgentRole
+import domain.automation.scheduler.Pass
+import domain.automation.workflows.WorkflowDefinition
 import domain.kernel.contribution.PluginContribution
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
@@ -72,7 +74,20 @@ final class ModelControllersSuite extends FunSuite:
         saved.saved.flatMap(settings => Spending.of(budgets, PlanPool.Logins.plans, settings, defaults))
     val refresh = PlanRefresh(pools, PlanRefresh.Reader.none, Live.fixed(plans), clock)
     val picker = ModelPicker(Ready(), spending, Admissions.of(Vector.empty, Vector.empty), refresh, clock)
-    ModelControllers(saved, Live.fixed(defaults), picker, pools, refresh, Live.fixed(plans), clock, installedButGone)
+    ModelControllers(
+      saved,
+      Live.fixed(defaults),
+      picker,
+      pools,
+      refresh,
+      Live.fixed(plans),
+      clock,
+      installedButGone,
+      ModelControllers.Engine(
+        Vector(WorkflowDefinition.Id("review-article"), WorkflowDefinition.Id("enrich-source")),
+        Some(Pass.Places(3))
+      )
+    )
 
   private def installedButGone: PluginContribution.Directory = contribution =>
     if contribution.id == PluginContribution.Id("zq-gone") then PluginContribution.Standing.NotInstalled
@@ -91,6 +106,23 @@ final class ModelControllersSuite extends FunSuite:
     )
     assertEquals(extractor.active, Some(ModelsInfo.Model("claude-code:sonnet")))
     assertEquals(extractor.fallthrough, ModelsInfo.Fallthrough.Refused)
+
+  test("models: the engine's pipelines in name order and its runs at once, as master's models read listed them"):
+    val shown = controllers.models.fold(problems => fail(problems.toString), identity)
+    assertEquals(shown.pipelines, Vector(ModelsInfo.Pipeline("enrich-source"), ModelsInfo.Pipeline("review-article")))
+    assertEquals(shown.maxConcurrentRuns, Some(ModelsInfo.Runs(3)))
+    assert(
+      ModelsInfo.markdown(shown).shown.startsWith("pipelines: enrich-source, review-article; at most 3 runs at once"),
+      ModelsInfo.markdown(shown).shown
+    )
+
+  test("quota lists the metered allowances beside the plan pools, the same ones the models read shows"):
+    val models = controllers
+    val shown = models.models.fold(problems => fail(problems.toString), identity)
+    val quota = models.quota.fold(problems => fail(problems.toString), identity)
+    assertEquals(quota.metered, shown.allowances)
+    assert(ModelsInfo.markdown(shown).shown.nonEmpty)
+    assert(QuotaInfo.markdown(quota).shown.contains("### Metered allowances"), QuotaInfo.markdown(quota).shown)
 
   test("a chain saved over config decides, reset goes back, and an unreadable model or role is refused"):
     val models = controllers
