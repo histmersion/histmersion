@@ -92,7 +92,9 @@ key in the log (and makes a reload change nothing). So does a key under `histmer
 setting (a typo such as `agents.step.max-token`, or a block named `database` instead of `db`): the log names
 it, and the server does not start until it is corrected, so a typo never leaves a setting at its default
 unnoticed. The same holds for a plugin's block: a key its plugin does not know leaves that plugin off, failed,
-with the key named. A key outside `histmersion { … }` is logged as a warning and ignored. There is no
+with the key named. The settings a plugin declares (its own defaults, `plugins.<id>.*`) are not in the tables
+below: `GET /api/settings` and the web page's Plugins section list every found plugin's, user plugins included,
+read from the plugins the server holds at the moment. A key outside `histmersion { … }` is logged as a warning and ignored. There is no
 default database: the server does not start until `db.url` is set (in the file or `HISTMERSION_DB_URL`).
 `histmersion about` (and the web UI's About window) says which file the running server read and lists ignored keys;
 `histmersion config path` prints the location on this machine and checks the file. The CLI reads the

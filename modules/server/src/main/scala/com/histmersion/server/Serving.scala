@@ -1410,7 +1410,8 @@ object Serving:
                                       ),
                                     identity
                                   )
-                            val settings = LayeredSettings(layers, catalogue, stored)
+                            val settings =
+                              LayeredSettings(layers, catalogue, stored, DeclaredPluginSettings(plugins, loader))
                             val underService =
                               environment.get("XPC_SERVICE_NAME").exists(_.contains("histmersion")) ||
                                 environment.contains("INVOCATION_ID")

@@ -37,6 +37,20 @@ final class ReferenceConf private (text: String):
 object ReferenceConf:
   def of(text: String): ReferenceConf = ReferenceConf(text)
 
+  def declared(defaults: Config): Vector[Setting] =
+    val resolved = defaults.resolve(ConfigResolveOptions.noSystem.setAllowUnresolved(true))
+    val docs = ReferenceDocs.of("")
+    leaves(defaults.root, Vector.empty).collect { case Node(path, value, Shape.Leaf) =>
+      setting(path, value, resolved, docs)
+    }
+
+  private def leaves(block: ConfigObject, prefix: Vector[String]): Vector[Node] =
+    block.keySet.asScala.toVector.sorted.flatMap { key =>
+      block.get(key) match
+        case child: ConfigObject => leaves(child, prefix :+ key)
+        case value               => Vector(Node(prefix :+ key, value, Shape.Leaf))
+    }
+
   def bundled(loader: ClassLoader): ReferenceConf =
     val stream = loader.getResourceAsStream("reference.conf")
     try ReferenceConf(String(stream.readAllBytes(), "UTF-8"))

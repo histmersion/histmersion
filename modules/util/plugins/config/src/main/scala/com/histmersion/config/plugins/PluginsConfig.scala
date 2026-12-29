@@ -168,6 +168,11 @@ object PluginsConfig:
   private def listed[A](declared: Config, key: String)(using reader: ConfigReader[Vector[A]]): Option[Vector[A]] =
     if !declared.hasPath(key) then Some(Vector.empty) else reader.from(declared.getValue(key)).toOption
 
+  def declared(plugin: Plugin.Info.Id, loader: ClassLoader): Option[Config] =
+    val id = ConfigWriter[Plugin.Info.Id].to(plugin).unwrapped.toString
+    try defaults(loader, id).map(_.atPath(ConfigUtil.joinPath("histmersion", "plugins", id)))
+    catch case _: ConfigException => None
+
   private def defaults(loader: ClassLoader, id: String): Option[Config] =
     resource(loader, s"META-INF/histmersion/plugins/$id.conf")
 

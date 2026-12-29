@@ -558,7 +558,14 @@ final case class TestComposition(
     val storageBudgets = StorageBudgetsConfig
       .read(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
       .fold(problem => throw AssertionError(problem.toString), identity)
-    val settings = runtimeSettings.getOrElse(LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file))
+    val settings = runtimeSettings.getOrElse(
+      LayeredSettings(
+        layers,
+        ReferenceConf.of(reference).catalogue,
+        file,
+        DeclaredPluginSettings(plugins, getClass.getClassLoader)
+      )
+    )
     val jobs = jobService.getOrElse(
       JobService.InMemory(
         transactions.cell(Map.empty[Id[Job], Job]),
