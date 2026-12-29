@@ -246,6 +246,12 @@ final class AccessSuite extends FunSuite:
     assertEquals(hosted(Access.Written("Archive.Example.")), Right(Access.Admission.Anonymous))
     assertEquals(hosted(Access.Written("rebound.example")), Left(Access.Problem.UnknownHost))
 
+  test("a listed host is named with whatever port the request came to, as behind tailscale serve on :8443"):
+    assertEquals(hosted(Access.Written("archive.example:8443")), Right(Access.Admission.Anonymous))
+    assertEquals(hosted(Access.Written("ARCHIVE.example.:18844")), Right(Access.Admission.Anonymous))
+    assertEquals(hosted(Access.Written("rebound.example:8443")), Left(Access.Problem.UnknownHost))
+    assertEquals(hosted(Access.Written("archive.example.rebound.example:8443")), Left(Access.Problem.UnknownHost))
+
   test("a change from a foreign page is refused, a read from it is not"):
     val local = Access.Written("127.0.0.1")
     val evil = Some(Access.Written("https://evil.example"))
