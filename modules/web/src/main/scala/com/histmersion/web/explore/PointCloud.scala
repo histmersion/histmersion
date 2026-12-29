@@ -29,13 +29,22 @@ final case class PointCloud(members: Vector[MapPoints], centre: ScreenPoint) der
         val target = centre.shifted(offset)
         Vector(
           PointCloud.leg(view, from = centre, to = target),
-          PointCloud.filled(PointCloud.marker(point, view, target, radius), palette.single(point))
+          PointCloud.outlined(
+            PointCloud.filled(PointCloud.marker(point, view, target, radius), palette.single(point)),
+            Vector(point)
+          )
         )
       }
     else
       members match
-        case Vector(one) => Vector(PointCloud.filled(PointCloud.marker(one, view, centre, radius), palette.single(one)))
-        case _           =>
+        case Vector(one) =>
+          Vector(
+            PointCloud.outlined(
+              PointCloud.filled(PointCloud.marker(one, view, centre, radius), palette.single(one)),
+              members
+            )
+          )
+        case _ =>
           val kinds = members.map(_.kind).distinct
           val dates = members.flatMap(point =>
             Vector("periodStart", "periodEnd", "notBefore", "notAfter", "lo", "hi").flatMap(name =>
@@ -55,19 +64,24 @@ final case class PointCloud(members: Vector[MapPoints], centre: ScreenPoint) der
           )
           val bubble = PointCloud.bubbleRadius(radius, count)
           val properties = point.feature.field("properties").updated("bubble", JsValue.Flag(flag = true))
-          val drawn = PointCloud.shape(point, view, centre, bubble).updated("properties", properties)
+          val drawn =
+            PointCloud.outlined(
+              PointCloud.shape(point, view, centre, bubble).updated("properties", properties),
+              members
+            )
           palette.ends(members) match
-            case (oldest, newest) if oldest == newest                      => Vector(PointCloud.filled(drawn, oldest))
-            case (oldest, newest) if point.kind == PointLayers.Kind.Events =>
-              Vector(PointCloud.filled(drawn, PointCloud.Band.blend(oldest = oldest, newest = newest, share = 0.5)))
-            case (oldest, newest) =>
+            case (oldest, newest) if oldest == newest => Vector(PointCloud.filled(drawn, oldest))
+            case (oldest, newest)                     =>
               val shared = properties.updated("n", JsValue.Absent).updated("band", JsValue.Flag(flag = true))
+              val form =
+                if point.kind == PointLayers.Kind.Events then PointCloud.Band.Form.Square
+                else PointCloud.Band.Form.Round
               PointCloud.filled(
-                drawn.updated("properties", properties.updated("ring", JsValue.Flag(flag = true))),
+                drawn.updated("properties", drawn.field("properties").updated("ring", JsValue.Flag(flag = true))),
                 oldest
               ) +:
                 PointCloud.Band
-                  .across(bubble, oldest = oldest, newest = newest)
+                  .across(bubble, oldest = oldest, newest = newest, form = form)
                   .map(band => band.feature(view, centre, bubble, shared))
 
 object PointCloud:
@@ -173,18 +187,24 @@ object PointCloud:
       "features" -> JsValue.Listed(clouds.flatMap(_.features(view, radius, expanded, palette)))
     )
 
-  final case class Band(near: Double, far: Double, colour: PeriodRamp.Colour) derives CanEqual:
+  final case class Band(near: Double, far: Double, colour: PeriodRamp.Colour, form: Band.Form = Band.Form.Round)
+      derives CanEqual:
     def offsets(radius: Viewport.Pixels): Vector[(Double, Double)] =
       val r = radius.inPixels.max(1.0)
-      val diagonal = Pi / 4
-      val wide = acos((near / r).max(-1.0).min(1.0))
-      val narrow = acos((far / r).max(-1.0).min(1.0))
-      def arc(from: Double, to: Double): Vector[(Double, Double)] =
-        (0 to Band.steps).toVector.map { step =>
-          val angle = from + (to - from) * step / Band.steps
-          (r * cos(angle), r * sin(angle))
-        }
-      arc(diagonal + narrow, diagonal + wide) ++ arc(diagonal - wide, diagonal - narrow)
+      form match
+        case Band.Form.Round =>
+          val diagonal = Pi / 4
+          val wide = acos((near / r).max(-1.0).min(1.0))
+          val narrow = acos((far / r).max(-1.0).min(1.0))
+          def arc(from: Double, to: Double): Vector[(Double, Double)] =
+            (0 to Band.steps).toVector.map { step =>
+              val angle = from + (to - from) * step / Band.steps
+              (r * cos(angle), r * sin(angle))
+            }
+          arc(diagonal + narrow, diagonal + wide) ++ arc(diagonal - wide, diagonal - narrow)
+        case Band.Form.Square =>
+          val square = Vector((-r, -r), (r, -r), (r, r), (-r, r))
+          Band.clipped(Band.clipped(square, along => along - near), along => far - along)
 
     def feature(view: Viewport, centre: ScreenPoint, radius: Viewport.Pixels, properties: JsValue): JsValue =
       val ring =
@@ -202,17 +222,42 @@ object PointCloud:
     val count: Int = 8
     val steps: Int = 6
 
-    def across(radius: Viewport.Pixels, oldest: PeriodRamp.Colour, newest: PeriodRamp.Colour): Vector[Band] =
+    enum Form derives CanEqual:
+      case Round, Square
+
+    def across(
+        radius: Viewport.Pixels,
+        oldest: PeriodRamp.Colour,
+        newest: PeriodRamp.Colour,
+        form: Form = Form.Round
+    ): Vector[Band] =
       val r = radius.inPixels.max(1.0)
-      val width = 2 * r / count
+      val reach = form match
+        case Form.Round  => r
+        case Form.Square => r * sqrt(2.0)
+      val width = 2 * reach / count
       (0 until count).toVector.map { index =>
-        val near = -r + width * index
+        val near = -reach + width * index
         val far = near + width
         Band(
           near = near,
           far = far,
-          colour = blend(oldest = oldest, newest = newest, share = 0.5 + (near + far) / 2 / (2 * sqrt(2.0) * r))
+          colour = blend(oldest = oldest, newest = newest, share = 0.5 + (near + far) / 2 / (2 * sqrt(2.0) * r)),
+          form = form
         )
+      }
+
+    def clipped(polygon: Vector[(Double, Double)], inside: Double => Double): Vector[(Double, Double)] =
+      def side(point: (Double, Double)): Double = inside((point._1 + point._2) / sqrt(2.0))
+      polygon.indices.toVector.flatMap { index =>
+        val current = polygon(index)
+        val next = polygon((index + 1) % polygon.size)
+        val (here, there) = (side(current), side(next))
+        val crossing = Option.when((here >= 0) != (there >= 0)) {
+          val t = here / (here - there)
+          (current._1 + t * (next._1 - current._1), current._2 + t * (next._2 - current._2))
+        }
+        (if here >= 0 then Vector(current) else Vector.empty) ++ crossing.toVector
       }
 
     def blend(oldest: PeriodRamp.Colour, newest: PeriodRamp.Colour, share: Double): PeriodRamp.Colour =
@@ -223,6 +268,17 @@ object PointCloud:
 
   private def filled(feature: JsValue, colour: PeriodRamp.Colour): JsValue =
     feature.updated("properties", feature.field("properties").updated("fill", JsValue.Text(colour.css)))
+
+  def unstated(points: Vector[MapPoints]): Boolean =
+    val findings = points.filter(_.kind == PointLayers.Kind.Findings)
+    findings.nonEmpty && Certainty.worst(findings.map(point => Certainty.read(point.properties))) == Certainty.Unstated
+
+  private def outlined(feature: JsValue, points: Vector[MapPoints]): JsValue =
+    if unstated(points) then
+      feature.updated("properties", feature.field("properties").updated("unstated", JsValue.Flag(flag = true)))
+    else feature
+
+  val dashed: MapSurface.LayerId = MapSurface.LayerId("hm-points-outline-dashed")
 
   def layers(ink: MapColour, halo: MapColour, paint: Paint): Vector[JsValue] =
     Vector(
@@ -244,7 +300,11 @@ object PointCloud:
         "id" -> JsValue.Text(outline.name),
         "source" -> JsValue.Text(source.name),
         "type" -> JsValue.Text("line"),
-        "filter" -> JsValue.listed(JsValue.Text("!"), JsValue.listed(JsValue.Text("has"), JsValue.Text("band"))),
+        "filter" -> JsValue.listed(
+          JsValue.Text("all"),
+          JsValue.listed(JsValue.Text("!"), JsValue.listed(JsValue.Text("has"), JsValue.Text("band"))),
+          JsValue.listed(JsValue.Text("!"), JsValue.listed(JsValue.Text("has"), JsValue.Text("unstated")))
+        ),
         "paint" -> JsValue.record(
           "line-color" -> JsValue.listed(
             JsValue.Text("case"),
@@ -253,6 +313,17 @@ object PointCloud:
             halo.paint
           ),
           "line-width" -> paint.lineWidth.number
+        )
+      ),
+      JsValue.record(
+        "id" -> JsValue.Text(dashed.name),
+        "source" -> JsValue.Text(source.name),
+        "type" -> JsValue.Text("line"),
+        "filter" -> JsValue.listed(JsValue.Text("has"), JsValue.Text("unstated")),
+        "paint" -> JsValue.record(
+          "line-color" -> halo.paint,
+          "line-width" -> paint.lineWidth.number,
+          "line-dasharray" -> JsValue.listed(JsValue.Number(2), JsValue.Number(2))
         )
       ),
       JsValue.record(
