@@ -15,6 +15,7 @@ import kernel.boundary.dom.DomValue
 import web.explore.Rows
 import web.explore.Rows.*
 import web.explore.results.Sidebar
+import web.shell.Preview
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.{Latitude, Longitude, Position}
 import web.kernel.markup.Classes
@@ -70,13 +71,14 @@ final class ReadingPane(
       byline: Option[MyLibrary.Byline],
       view: FindingsView
   ): HtmlElement =
-    val tab = key match
-      case WindowKey.Article(_) => Sidebar.Tab.Articles
-      case WindowKey.Source(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload |
-          WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
-          WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
-          WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
-        Sidebar.Tab.Sources
+    val presented = key match
+      case WindowKey.Article(slug)   => Some(Preview.Item.Article(slug))
+      case WindowKey.Source(citekey) => Some(Preview.Item.Source(citekey))
+      case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
+          WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
+          WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
+          WindowKey.Run(_) | WindowKey.Manager(_) =>
+        None
     val more: Vector[HtmlElement] = key match
       case WindowKey.Source(citekey) if place == ReadingPane.Place.Window =>
         Vector(
@@ -124,7 +126,7 @@ final class ReadingPane(
           onClick --> { event =>
             if LibraryLists.plain(event) then
               event.preventDefault()
-              personal.showMap(tab, FindingsView.camera(view, ReadingPane.screen))
+              personal.showMap(presented, FindingsView.camera(view, ReadingPane.screen))
           }
         ),
         a(
