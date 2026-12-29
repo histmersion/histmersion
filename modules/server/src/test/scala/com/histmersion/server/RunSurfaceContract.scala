@@ -430,8 +430,14 @@ abstract class RunSurfaceContract extends RunControlContract:
       )
       assert(RunInfo.status(compared).shown.contains("| model | — | {\"answer\": 1} |"))
       assertEquals(
-        value(controller.status(RunInfo.StatusQuery(Some(firstId), Vector.empty, None, None, None, None))).outputs,
+        value(
+          controller.status(RunInfo.StatusQuery(Some(firstId), Some(Vector.empty), None, None, None, None))
+        ).outputs,
         None
+      )
+      assertEquals(
+        controller.status(RunInfo.StatusQuery(Some(firstId), None, None, None, None, None)).map(_.runs),
+        controller.status(RunInfo.StatusQuery(Some(firstId), Some(Vector.empty), None, None, None, None)).map(_.runs)
       )
       assert(controller.compare(Vector(firstId, firstId)).isLeft)
       val other = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("other"))))

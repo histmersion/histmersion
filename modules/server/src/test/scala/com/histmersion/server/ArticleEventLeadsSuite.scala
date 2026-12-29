@@ -6,7 +6,7 @@ import util.database.{Database, Instance, TestDatabase}
 import util.database.Sql.written
 
 import com.augustnagro.magnum.sql
-import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import munit.FunSuite
@@ -98,6 +98,10 @@ final class ArticleEventLeadsSuite extends FunSuite:
       assertEquals(read, 200, coverage)
       assertEquals(leads(coverage), Vector("zl_eruption" -> 2L, "zl_quake" -> 2L))
       assert(coverage.contains("VEI 7"), coverage)
+      val (got, shown) = send(Method.GET, "/api/articles/zl_ash", "")
+      assertEquals(got, 200, shown)
+      val nested = readFromString[Json](shown).asObject.flatMap(_("coverage")).getOrElse(fail(s"no coverage in $shown"))
+      assertEquals(leads(writeToString(nested)), leads(coverage))
       val later = """{"filter":{"tags":["zl-tag"],"from":-1000,"to":-900}}"""
       val (patched, patchAnswer) = send(Method.PATCH, "/api/articles/zl_ash", later)
       assertEquals(patched, 200, patchAnswer)

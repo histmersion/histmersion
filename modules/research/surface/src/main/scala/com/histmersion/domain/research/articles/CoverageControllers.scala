@@ -28,10 +28,16 @@ final class CoverageControllers(articles: ArticleService, coverage: CoverageServ
       found <- stored.toRight[Problems](NonEmptyVector.one(Article.Problem.Missing(slug)))
       covered <- coverage.of(found)
       shown <- covered.toRight[Problems](NonEmptyVector.one(Coverage.Problem.Unrecorded(found.slug)))
-      leads <- nearby.events(Coverage.Nearby.asked(shown, found.body))
-    yield wire(shown).modify(_.eventLeads).setTo(leads.map(lead))
+      led <- led(shown, found.body, nearby)
+    yield led
 
 object CoverageControllers:
+  def wire(coverage: Coverage, leads: Vector[Event.Lead.Nearby]): Wire =
+    wire(coverage).modify(_.eventLeads).setTo(leads.map(lead))
+
+  def led(coverage: Coverage, body: Article.Body, nearby: Coverage.Nearby): Either[Problems, Wire] =
+    nearby.events(Coverage.Nearby.asked(coverage, body)).map(wire(coverage, _))
+
   private def lead(found: Event.Lead.Nearby): Wire.Lead =
     Wire.Lead(
       eventId = Wire.Lead.Event.lift.carried(found.eventId),

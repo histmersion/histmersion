@@ -18280,9 +18280,6 @@
             "type": "string"
           }
         },
-        "required": [
-          "compare"
-        ],
         "title": "RunStatusQuery",
         "type": "object"
       },

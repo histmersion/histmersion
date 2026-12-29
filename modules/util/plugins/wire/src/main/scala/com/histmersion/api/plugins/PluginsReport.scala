@@ -53,10 +53,11 @@ object PluginsReport:
         case Kind.Gazetteer  => "gazetteer-source"
         case Kind.Refiner    => "site-type-refiner"
         case Kind.Media      => "media-collection"
+        case Kind.Ai         => "ai-provider"
       carry(s"$prefix:${id.shown}")
 
   enum Kind:
-    case Vault, Fetcher, Collection, Catalogue, Gazetteer, Refiner, Media
+    case Vault, Fetcher, Collection, Catalogue, Gazetteer, Refiner, Media, Ai
 
   enum Where derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema:
     @named("plugins-order") case Order

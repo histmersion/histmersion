@@ -22,8 +22,8 @@ package cli {
 
     def selected(arguments: Vector[String]): Boolean =
       arguments.take(2) match
-        case Vector("plugin", "new" | "repo" | "kinds") => true
-        case _                                          => false
+        case Vector("plugin", "new" | "repo" | "kinds" | "api-jar") => true
+        case _                                                      => false
 
     def run(arguments: Vector[String], install: String, home: String, loader: ClassLoader): Either[String, String] =
       for
@@ -40,9 +40,11 @@ package cli {
               .map(
                 _.text.linesIterator.map(_.takeWhile(_ != '\t')).mkString("", "\n", "\n")
               )
-          case "repo" :: Nil           => Right(s"$install/maven\n")
-          case "repo" :: "--m2" :: Nil => copied(install = install, destination = s"$home/.m2/repository")
-          case "new" :: id :: rest     =>
+          case "api-jar" :: Nil                => apiJar(templates, install = install, suffix = ".jar")
+          case "api-jar" :: "--sources" :: Nil => apiJar(templates, install = install, suffix = "-sources.jar")
+          case "repo" :: Nil                   => Right(s"$install/maven\n")
+          case "repo" :: "--m2" :: Nil         => copied(install = install, destination = s"$home/.m2/repository")
+          case "new" :: id :: rest             =>
             options(rest, Map.empty).flatMap { options =>
               val kind = options.getOrElse("kind", "source-fetcher")
               val directory = options.getOrElse("dir", id)
@@ -69,9 +71,18 @@ package cli {
             }
           case _ =>
             Left(
-              "usage: plugin kinds | plugin repo [--m2] | plugin new <id> [--kind kind] [--dir directory] [--package package]"
+              "usage: plugin kinds | plugin repo [--m2] | plugin api-jar [--sources] | " +
+                "plugin new <id> [--kind kind] [--dir directory] [--package package]"
             )
       yield answer
+
+    private def apiJar(templates: Files, install: String, suffix: String): Either[String, String] =
+      for
+        versions <- templates.read(Key("build.txt")).left.map(_ => "missing plugin build versions")
+        version <- versions.text.linesIterator.toVector.lift(1).toRight("missing API version")
+      yield
+        val artifact = "histmersion-plugin-api_3"
+        s"$install/maven/com/histmersion/$artifact/$version/$artifact-$version$suffix\n"
 
     def generated(templates: Files, id: String, kind: String, pkg: String): Either[String, Vector[(String, String)]] =
       for

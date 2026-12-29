@@ -233,7 +233,8 @@ Reads need research-read and writes research-write permission. `goals plan`, `sc
 
 On the `next` server, `histmersion queue list|add|done|rm` are the work lists' operations:
 `queue list tasks` shows the open items (`--all` every item and the prose blocks; the log is paged with
-`--limit` and `--before <older>`, `--goal <slug>` the
+`--limit` and `--before <older>`, and so are the tasks list and `acquire list` when either is given, newest
+first; `--goal <slug>` the
 items serving a goal, `--job <id>` those a run or job wrote or ticked off); `queue add tasks --text …`
 takes `--topic`, `--status`, `--reason`, `--goal` and `--job` (a log item given no topic joins today's
 entry); `queue done <id>` changes an item of any list (`--status done|open|note`, `--text`, `--topic`,
@@ -281,6 +282,24 @@ event labels and descriptions, `--title <text>` for labels, and `--tag` or `--pl
 for the linked sources. `--from` and `--to` accept either order. The related commands
 are `events show <id>`, `events geo`, `events leads`, `events corrections` and
 `events catalogues`; each supports `--json`.
+
+### Plugins on this machine
+
+These `plugin` commands act on the Histmersion installed on the machine the CLI runs on, never through a
+server, so they are not in the tables below (`histmersion plugins` and `plugin approve <id>` are the server's).
+
+| usage | what it does |
+|---|---|
+| `histmersion plugin add <jar\|https-url\|group:artifact:version> [--yes] [--rebuild] [--repo <url\|dir>]...` | copies a plugin jar (and its POM) into the data directory's plugins folder and resolves its dependencies; `--rebuild` relinks the server after |
+| `histmersion plugin rm <id\|file> [--rebuild]` | removes an installed plugin |
+| `histmersion plugin list` | the installed plugins, their versions, SPI and what each provides |
+| `histmersion plugin status` | whether the running binary holds the installed plugins, or needs a rebuild |
+| `histmersion plugin rebuild [--jvm] [--check] [--no-restart] [--unsigned] [--ignore-memory]` | relinks the server binary with the installed plugins (`--jvm` runs them on the JVM instead, `--check` only says what a rebuild would do) |
+| `histmersion plugin rollback [--no-restart]` | goes back to the binary before the last rebuild |
+| `histmersion plugin kinds` | the kinds of plugin `plugin new` can generate |
+| `histmersion plugin new <id> [--kind kind] [--dir directory] [--package package]` | writes a scala-cli plugin project of that kind, its tests and its grants |
+| `histmersion plugin repo [--m2]` | the install's Maven repository a plugin compiles against; `--m2` copies it into `~/.m2/repository` |
+| `histmersion plugin api-jar [--sources]` | the path of the plugin API jar in that repository; `--sources`: of its sources jar, with the Scaladoc |
 
 The tables below come from the server's declared operation catalogues and the CLI's usage renderer.
 Regenerate all reference blocks with `bash tools/gen-reference-docs.sh`; use `--check` to reject stale pages.

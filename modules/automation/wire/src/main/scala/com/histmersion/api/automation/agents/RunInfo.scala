@@ -303,7 +303,7 @@ object RunInfo:
     @encodedName("RunStatusQuery")
     final case class StatusQuery(
         id: Option[Id],
-        compare: Vector[Id],
+        compare: Option[Vector[Id]],
         status: Option[Status],
         pipeline: Option[Pipeline],
         goal: Option[Goal],

@@ -154,23 +154,22 @@ final class RunControllers(
       .map(_.transformInto[RunInfo.Compared])
 
   def status(asked: RunInfo.StatusQuery): Either[Problems, RunInfo.StatusReply] =
-    if asked.compare.nonEmpty then compare(asked.compare)
-    else
-      asked.id match
-        case Some(id) => show(id).map(value => RunInfo.StatusReply(Vector(value), None, None))
-        case None     =>
-          listed(
-            asked.filter
-              .getOrElse(RunInfo.ListQuery.empty)
-              .modify(_.status)
-              .using(current => asked.status.map(Vector(_)).orElse(current))
-              .modify(_.pipeline)
-              .using(current => asked.pipeline.map(Vector(_)).orElse(current))
-              .modify(_.goal)
-              .using(current => asked.goal.orElse(current))
-          ).map(values =>
-            RunInfo.StatusReply(values.runs.map(value => RunInfo.Detail(value, Vector.empty)), Some(values.page), None)
-          )
+    (asked.compare.filter(_.nonEmpty), asked.id) match
+      case (Some(runs), _)  => compare(runs)
+      case (None, Some(id)) => show(id).map(value => RunInfo.StatusReply(Vector(value), None, None))
+      case (None, None)     =>
+        listed(
+          asked.filter
+            .getOrElse(RunInfo.ListQuery.empty)
+            .modify(_.status)
+            .using(current => asked.status.map(Vector(_)).orElse(current))
+            .modify(_.pipeline)
+            .using(current => asked.pipeline.map(Vector(_)).orElse(current))
+            .modify(_.goal)
+            .using(current => asked.goal.orElse(current))
+        ).map(values =>
+          RunInfo.StatusReply(values.runs.map(value => RunInfo.Detail(value, Vector.empty)), Some(values.page), None)
+        )
 
   def control(id: RunInfo.Id, action: Engine.Action, asked: RunInfo.Resume)(using Creator): Either[Problems, RunInfo] =
     for
