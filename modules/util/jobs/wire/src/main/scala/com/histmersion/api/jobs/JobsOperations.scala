@@ -78,7 +78,15 @@ object JobsOperations extends Catalogue[JobsOperations], Rendered[JobsOperations
     }
     val head = if rows.isEmpty then Vector("_No jobs._") else rows
     val more = answer.next.map(cursor => s"_older jobs: before=${cursor.shown}_").toVector
-    Markdown.lines(head ++ (if more.isEmpty then Vector.empty else "" +: more))
+    val counted = Option
+      .when(answer.kinds.nonEmpty)(
+        answer.kinds.map(found => s"${found.kind.shown} ${found.count.shown}").mkString(" · ")
+      )
+      .toVector
+    Markdown.lines(
+      (if counted.isEmpty then Vector.empty else counted :+ "") ++ head ++ (if more.isEmpty then Vector.empty
+                                                                            else "" +: more)
+    )
 
   private def infoCodec: KindlingsJsonValueCodec[JobInfo] = summon[KindlingsJsonValueCodec[JobInfo]]
   private def infoShape: KindlingsSchema[JobInfo] = summon[KindlingsSchema[JobInfo]]

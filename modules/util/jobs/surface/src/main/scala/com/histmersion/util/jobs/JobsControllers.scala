@@ -20,7 +20,10 @@ import scala.util.Try
 final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^, limits: Job.Limits) extends SharedCapability:
   def page(asked: JobPage.Asked)(using granted: Granted.SettingsRead): Either[Problems, JobPage] =
     val _ = granted
-    JobsControllers.query(asked, limits).flatMap(jobs.page).map(JobsControllers.page)
+    for
+      found <- JobsControllers.query(asked, limits).flatMap(jobs.page)
+      counted <- jobs.kinds
+    yield JobsControllers.page(found, counted)
 
   def show(id: JobInfo.Id): Either[Problems, JobInfo] =
     jobs.findWritten(Job.Written.lifted(id.shown)).flatMap(JobsControllers.checked).map(JobsControllers.info)
@@ -55,10 +58,16 @@ object JobsControllers:
       before = before
     )
 
-  def page(found: Job.Page): JobPage =
+  def page(found: Job.Page, counted: Vector[Job.KindCount]): JobPage =
     JobPage(
       jobs = found.jobs.map(info),
-      next = found.next.map(cursor => JobPage.Cursor.lift.carried(Job.CursorText.of(cursor)))
+      next = found.next.map(cursor => JobPage.Cursor.lift.carried(Job.CursorText.of(cursor))),
+      kinds = counted.map(tally =>
+        JobPage.KindCount(
+          JobInfo.Kind.lift.carried(Wire.lifted(tally.kind.shown)),
+          JobPage.Count.lift.rewrapped(tally.count)
+        )
+      )
     )
 
   private def checked(job: Job): Either[Problems, Job] =

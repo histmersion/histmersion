@@ -381,6 +381,25 @@ abstract class JobServiceContract extends FunSuite:
       assertEquals(listed(Some(Job.Kind("nothing")), None), Right(Set.empty[Id[Job]]))
     }
 
+  test("the kind counts tally every job by its kind, agent runs included, in kind order, on both stores"):
+    service { jobs =>
+      assertEquals(jobs.kinds, Right(Vector.empty))
+      val _ = created(jobs)
+      val _ = walked(jobs, Stage.Done)
+      val _ = jobs.create(Job.Kind("ingest"), scheduler, detail = None).getOrElse(fail("no ingest job"))
+      val _ = jobs.create(Job.Kind.agentRuns, scheduler, detail = None).getOrElse(fail("no agent run"))
+      assertEquals(
+        jobs.kinds,
+        Right(
+          Vector(
+            Job.KindCount(Job.Kind.agentRuns, Job.Count(1)),
+            Job.KindCount(Job.Kind("ingest"), Job.Count(1)),
+            Job.KindCount(ocr, Job.Count(2))
+          )
+        )
+      )
+    }
+
   test("cooperative stops preserve progress and cancellation records its reason on both stores"):
     service { jobs =>
       for stop <- Job.Stop.values do

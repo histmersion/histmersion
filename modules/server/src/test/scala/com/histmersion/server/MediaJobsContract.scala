@@ -189,6 +189,7 @@ object MediaJobsContract extends Assertions:
         find,
         finished,
         interrupted,
+        kinds,
         output,
         page,
         pending,

@@ -98,6 +98,12 @@ final class PostgresJobRepository extends Job.Repository:
       .rows
       .map(_.flatMap((status, count) => StoredStage.read(status).map(stored => stored.stage -> count)))
 
+  def kinds(using ReadTx): Either[Problems, Vector[Job.KindCount]] =
+    sql"""SELECT kind, count(*)::int FROM jobs GROUP BY kind ORDER BY kind COLLATE "C""""
+      .query[(Job.Kind, Job.Count)]
+      .rows
+      .map(_.map((kind, count) => Job.KindCount(kind, count)))
+
   def page(query: Job.Query)(using ReadTx): Either[Problems, Vector[Job]] =
     val kind = query.kind.fold(sql"")(wanted => sql" AND kind = $wanted")
     val stage = query.stage.fold(sql"")(wanted => sql" AND status = ${wire(wanted)}")

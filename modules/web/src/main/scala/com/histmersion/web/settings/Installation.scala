@@ -185,6 +185,14 @@ object Installation:
       a(Classes.of(Class.Btn), href := call.path, "Download")
     }
 
+  def leaseLine(lease: Option[AboutView.About.AgentLease]): String =
+    lease.fold("Agent lease: none (no server runs agents on this database)") { held =>
+      s"Agent lease: held by ${Sidebar.written(held.owner)}" +
+        (if held.thisServer == AboutView.About.Flag(literal = true) then " (this server)" else "") +
+        (if held.expired == AboutView.About.Flag(literal = true) then s", expired at ${Sidebar.written(held.until)}"
+         else s" until ${Sidebar.written(held.until)}")
+    }
+
   def pluginState(plugin: PluginsReport.Entry): String = plugin.state match
     case PluginsReport.State.Registered => "Working"
     case PluginsReport.State.Disabled   => "Turned off"
@@ -228,6 +236,7 @@ object Installation:
         Classes.of(Class.Status),
         s"Jobs: ${Sidebar.written(about.jobs.queued)} queued · ${Sidebar.written(about.jobs.running)} running · ${Sidebar.written(about.jobs.failed)} failed"
       ),
+      p(Classes.of(Class.Status), Installation.leaseLine(about.agentLease)),
       about.problems.map(problem => p(Classes.of(Class.Status, Class.StatusFailed), Sidebar.written(problem))),
       storageFacts(about.storage)
     )
