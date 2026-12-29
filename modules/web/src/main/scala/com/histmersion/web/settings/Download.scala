@@ -16,6 +16,7 @@ import com.raquo.laminar.api.L.*
 
 enum Download derives CanEqual:
   case Map(layer: Basemap.LayerWire)
+  case Area(bbox: Basemap.Status.Bbox)
   case Bundled
   case Places(source: Gazetteer.Source)
   case Periods
@@ -25,6 +26,7 @@ enum Download derives CanEqual:
 
   def label: String = this match
     case Map(layer)         => s"Map: ${Sidebar.written(layer)}"
+    case Area(_)            => "The background map"
     case Bundled            => "Boundaries and period presets"
     case Places(source)     => s"Places: ${Sidebar.written(source)}"
     case Periods            => "PeriodO periods"
@@ -33,7 +35,7 @@ enum Download derives CanEqual:
     case Pictures(provider) => s"Pictures: ${Sidebar.written(provider)}"
 
   def permitted(held: Entitlements): Boolean = this match
-    case Map(_)                                              => held.allowed[Permission.SettingsWrite].isDefined
+    case Map(_) | Area(_)                                    => held.allowed[Permission.SettingsWrite].isDefined
     case Bundled | Places(_) | Periods | Presets | Events(_) => held.allowed[Permission.CatalogueWrite].isDefined
     case Pictures(_)                                         => held.allowed[Permission.MediaWrite].isDefined
 
@@ -51,6 +53,25 @@ enum Download derives CanEqual:
               maxZoom = None,
               terrainMaxZoom = None,
               None,
+              Basemap.DryRun.Apply,
+              Basemap.KeepAll.Trim,
+              None
+            ),
+            downloads,
+            mode
+          )
+        }
+      case Area(bbox) =>
+        held.allowed[Permission.SettingsWrite].fold[HtmlElement](span()) { allowed =>
+          given Allowed[Permission.SettingsWrite] = allowed
+          Download.start(
+            label,
+            Request.of(BasemapOperations, BasemapOperations.Fetch, transport),
+            Basemap.FetchQuery(
+              Basemap.LayerWire("all"),
+              maxZoom = None,
+              terrainMaxZoom = None,
+              Some(bbox),
               Basemap.DryRun.Apply,
               Basemap.KeepAll.Trim,
               None

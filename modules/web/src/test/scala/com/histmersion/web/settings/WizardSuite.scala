@@ -12,7 +12,7 @@ import web.kernel.request.{Call, Fetcher}
 import web.setup.Wizard
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.raquo.laminar.api.L.{render, EventBus, EventStream}
+import com.raquo.laminar.api.L.{render, EventBus, EventStream, Signal}
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalajs.dom.{document, Element, HTMLButtonElement, HTMLInputElement}
@@ -89,7 +89,8 @@ final class WizardSuite extends FunSuite:
   private def mounted(transport: Fetcher)(run: Element => Unit): Unit =
     val container = document.createElement("div")
     val _ = document.body.appendChild(container)
-    val root = render(container, Wizard(transport, Downloads(transport), _ => ()).element(held, config))
+    val root =
+      render(container, Wizard(transport, Downloads(transport), _ => (), Signal.fromValue(None)).element(held, config))
     try run(container)
     finally
       val _ = root.unmount()
@@ -108,7 +109,7 @@ final class WizardSuite extends FunSuite:
     val labels = container.querySelectorAll("label")
     val label = Vector
       .tabulate(labels.length)(labels(_))
-      .find(_.textContent.contains("Boundaries and period presets"))
+      .find(_.textContent.contains("Historical boundaries, regions and named periods"))
       .getOrElse(fail("no bundled data choice"))
     label.querySelector("input") match
       case check: HTMLInputElement => check
@@ -183,10 +184,9 @@ final class WizardSuite extends FunSuite:
       button(container, "Finish and start the downloads").click()
       assertEquals(calls.filter(_.method == Command.Method.Post).map(_.path).toVector, Vector("/api/settings"))
       savedAnswer.emit(Fetcher.Answer.Answered(200, writeToString(saved)))
-      assertEquals(
-        calls.filter(_.method == Command.Method.Post).map(_.path).toVector,
-        Vector("/api/settings", "/api/init?fetch=true")
-      )
+      val posted = calls.filter(_.method == Command.Method.Post).map(_.path).toVector
+      assertEquals(posted.head, "/api/settings")
+      assert(posted.contains("/api/init?fetch=true"), posted.toString)
       assert(calls.exists(_.path == "/api/jobs/test-download"))
       assert(container.textContent.contains("test-download"))
     }

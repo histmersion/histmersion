@@ -107,6 +107,7 @@ final class Shell(
       Classes.of(Class.Shell),
       Classes.bound(width.map(_.classes)),
       Classes.when(router.current.map(route => !Shell.navigated(route)).distinct, Class.IsNavless),
+      Classes.when(router.current.map(_ == Route.Setup).distinct, Class.IsSetup),
       windowEvents(_.onResize) --> (_ => screen.set(PageWidth.Screen.measured())),
       session.state --> sessionSeen.writer,
       version.state --> Observer.empty,
@@ -315,7 +316,7 @@ final class Shell(
 
 object Shell:
   def navigated(route: Route): Boolean =
-    route.tab.exists(tab => tab != Route.Tab.Library && tab.sections.nonEmpty)
+    route != Route.Setup && route.tab.exists(tab => tab != Route.Tab.Library && tab.sections.nonEmpty)
 
   def groupBefore(route: Route): Option[String] = route match
     case Route.Settings(section) =>
