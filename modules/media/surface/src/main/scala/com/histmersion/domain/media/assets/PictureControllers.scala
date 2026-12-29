@@ -19,7 +19,7 @@ final class PictureControllers(reads: ReadService, pictures: PictureService, lim
   import PictureControllers.*
 
   def list(filters: PictureOperations.Filters, page: PictureOperations.Page): Either[Problems, Picture.Page] =
-    val (provider, licence, place, event, text) = filters
+    val (provider, licence, place, event, text, title) = filters
     val (limit, offset) = page
     for
       from <- offset.fold[Either[Problems, Paging.Offset]](Right(Paging.Offset(0)))(asked =>
@@ -31,7 +31,8 @@ final class PictureControllers(reads: ReadService, pictures: PictureService, lim
           licence = licence.flatMap(value => MediaItem.Facet.Key.asked(MediaItem.Facet.Key.lift.carried(value))),
           place = place.flatMap(value => PictureTarget.Id.asked(PictureTarget.Id.lift.carried(value))),
           event = event.flatMap(value => PictureTarget.Id.asked(PictureTarget.Id.lift.carried(value))),
-          text = text.flatMap(value => MediaItem.Text.asked(MediaItem.Text.lift.carried(value)))
+          text = text.flatMap(value => MediaItem.Text.asked(MediaItem.Text.lift.carried(value))),
+          title = title.flatMap(value => MediaItem.Title.asked(MediaItem.Title.lift.carried(value)))
         ),
         Paging(size = size(limit, limits.list), from = from)
       )

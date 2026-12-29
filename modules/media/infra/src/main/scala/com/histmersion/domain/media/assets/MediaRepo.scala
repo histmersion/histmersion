@@ -36,12 +36,14 @@ final private[histmersion] class MediaRepo extends ReadService.Repository:
 
   private def selected(query: MediaItem.Query): Frag =
     val text = query.text.flatMap(Like.of(_)).map(_.pattern)
+    val title = query.title.flatMap(Like.of(_)).map(_.pattern)
     sql"""${filtered(provider = query.provider, licence = query.licence)}
       AND (${query.place}::text IS NULL OR EXISTS (SELECT 1 FROM media_links m WHERE m.asset_uid = a.uid
            AND m.target_type = 'place' AND m.target_id = ${query.place}::text))
       AND (${query.event}::text IS NULL OR EXISTS (SELECT 1 FROM media_links m WHERE m.asset_uid = a.uid
            AND m.target_type = 'event' AND m.target_id = ${query.event}::text))
-      AND ($text::text IS NULL OR a.name ILIKE $text::text OR a.credit ILIKE $text::text OR a.provider_key ILIKE $text::text)"""
+      AND ($text::text IS NULL OR a.name ILIKE $text::text OR a.credit ILIKE $text::text OR a.provider_key ILIKE $text::text)
+      AND ($title::text IS NULL OR coalesce(a.caption, a.name) ILIKE $title::text)"""
 
   private def targets(uids: Vector[Id[Asset]])(using ReadTx): Either[Problems, Vector[DisplayedPicture]] =
     if uids.isEmpty then Right(Vector.empty)
