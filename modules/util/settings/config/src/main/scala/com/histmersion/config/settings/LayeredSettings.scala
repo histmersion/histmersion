@@ -13,8 +13,11 @@ import java.util.concurrent.locks.ReentrantLock
 
 import scala.annotation.tailrec
 
-final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: SettingsFile) extends SettingsSource:
+final class LayeredSettings(initial: Layers, base: Catalogue, stored: SettingsFile, plugins: Catalogue.Plugins)
+    extends SettingsSource:
   private val current = AtomicReference(initial)
+
+  def catalogue: Catalogue = base.including(plugins.declared)
   private val writing = ReentrantLock()
 
   def file: Page.File = current.get.file
@@ -79,6 +82,12 @@ final class LayeredSettings(initial: Layers, val catalogue: Catalogue, stored: S
     )
 
 object LayeredSettings:
+  def apply(initial: Layers, catalogue: Catalogue, stored: SettingsFile): LayeredSettings =
+    new LayeredSettings(initial, catalogue, stored, Catalogue.Plugins.none)
+
+  def apply(initial: Layers, catalogue: Catalogue, stored: SettingsFile, plugins: Catalogue.Plugins): LayeredSettings =
+    new LayeredSettings(initial, catalogue, stored, plugins)
+
   def included(
       written: Option[Page.File.Text],
       stored: SettingsFile.Reading

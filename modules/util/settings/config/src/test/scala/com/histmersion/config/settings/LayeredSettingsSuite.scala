@@ -5,9 +5,10 @@ import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import kernel.boundary.config.NewtypeConfig.given
 import util.database.SharedState
-import util.settings.{Page, Reload, Reloader, Restarter, Setting, SettingsFile, SettingsService}
+import util.settings.{Catalogue, Page, Reload, Reloader, Restarter, Setting, SettingsFile, SettingsService}
 
 import munit.FunSuite
+import org.ekrich.config.ConfigFactory
 
 final class LayeredSettingsSuite extends FunSuite:
   private def service(settings: LayeredSettings): SettingsService =
@@ -81,6 +82,74 @@ final class LayeredSettingsSuite extends FunSuite:
         .flatMap(_.lock),
       Some(Setting.Lock.Included(Setting.Lock.File("ui.conf")))
     )
+
+  test("a plugin's declared settings are listed under plugins, with their defaults, its secrets hidden"):
+    val found = ReferenceConf.declared(
+      ConfigFactory
+        .parseString("enabled = false\nlimit = 5\napi-key = null\nlibrary { path = \"~/Calibre\" }")
+        .atPath("histmersion.plugins.zq-tool")
+    )
+    val plugins = new Catalogue.Plugins:
+      def declared: Vector[Setting] = found
+    val layers = Layers
+      .of(
+        reference,
+        user = Layers.UserFile(path = None, text = Some("histmersion.plugins.zq-tool.limit = 7")),
+        environment = Map.empty
+      )
+      .fold(problem => fail(problem.toString), identity)
+    val page = service(
+      LayeredSettings(layers, ReferenceConf.of(reference).catalogue, SettingsFile.InMemory(SharedState(None)), plugins)
+    )
+      .page(Some(ReferenceConf.read[Setting.Key]("histmersion.plugins")))(using
+        Granted.SettingsRead(Principal.Anonymous)
+      )
+      .fold(problems => fail(problems.toString), identity)
+    val readings = page.sections.flatMap(_.readings)
+    assertEquals(page.sections.map(_.id), Vector(ReferenceConf.read[Setting.Section]("plugins")))
+    assertEquals(
+      readings.map(reading => (reading.setting.key, reading.setting.kind, reading.setting.default)),
+      Vector(
+        (ReferenceConf.read[Setting.Key]("histmersion.plugins.zq-tool.api-key"), Setting.Kind.Text, None),
+        (
+          ReferenceConf.read[Setting.Key]("histmersion.plugins.zq-tool.enabled"),
+          Setting.Kind.Flag,
+          Some(ReferenceConf.read[Setting.Value]("false"))
+        ),
+        (
+          ReferenceConf.read[Setting.Key]("histmersion.plugins.zq-tool.library.path"),
+          Setting.Kind.Text,
+          Some(ReferenceConf.read[Setting.Value]("\"~/Calibre\""))
+        ),
+        (
+          ReferenceConf.read[Setting.Key]("histmersion.plugins.zq-tool.limit"),
+          Setting.Kind.Number,
+          Some(ReferenceConf.read[Setting.Value]("5"))
+        )
+      )
+    )
+    assertEquals(
+      readings
+        .find(_.setting.key == ReferenceConf.read[Setting.Key]("histmersion.plugins.zq-tool.api-key"))
+        .flatMap(_.setting.credential),
+      Some(Setting.Credential.Reference)
+    )
+    assertEquals(
+      readings
+        .find(_.setting.key == ReferenceConf.read[Setting.Key]("histmersion.plugins.zq-tool.limit"))
+        .map(reading => (reading.inFile, reading.source)),
+      Some((Some(ReferenceConf.read[Setting.Value]("7")), Setting.Source.File))
+    )
+
+  test("declared plugin settings join the catalogue once, and never shadow or add a key outside plugins"):
+    val base = ReferenceConf.of(reference).catalogue
+    val declared =
+      ReferenceConf.declared(ConfigFactory.parseString("enabled = true").atPath("histmersion.plugins.zq-a"))
+    val stray = ReferenceConf.declared(ConfigFactory.parseString("title = \"x\"").atPath("histmersion.ui"))
+    val joined = base.including(declared ++ declared ++ stray)
+    assertEquals(joined.settings.size, base.settings.size + 1)
+    assertEquals(joined.including(declared), joined)
+    assertEquals(base.including(Vector.empty), base)
 
   private def reference: String =
     """histmersion {

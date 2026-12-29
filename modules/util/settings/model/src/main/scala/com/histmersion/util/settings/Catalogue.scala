@@ -12,7 +12,26 @@ final case class Catalogue(settings: Vector[Setting], docs: Map[Setting.Section,
 
   def setting(key: Setting.Key): Option[Setting] = find(key).orElse(Catalogue.opened(key))
 
+  def including(declared: Vector[Setting]): Catalogue =
+    val known = settings.map(_.key).toSet
+    Catalogue(
+      settings ++ declared
+        .filter(setting =>
+          !known
+            .contains(setting.key) && setting.key.under(Setting.Key("histmersion.plugins")) == Setting.Placement.Inside
+        )
+        .distinctBy(_.key),
+      docs
+    )
+
 object Catalogue:
+  trait Plugins:
+    def declared: Vector[Setting]
+
+  object Plugins:
+    def none: Plugins = new Plugins:
+      def declared: Vector[Setting] = Vector.empty
+
   def openBlocks: Vector[Setting.Key] = Vector(
     Setting.Key("histmersion.agents.providers.claude-code.env"),
     Setting.Key("histmersion.plugins"),
