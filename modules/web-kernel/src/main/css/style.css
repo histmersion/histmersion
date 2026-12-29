@@ -2356,6 +2356,65 @@ a.chip:hover {
   left: 10px;
 }
 
+.map-foot {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 3;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  max-width: 300px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-raised) 92%, transparent);
+  box-shadow: 0 4px 16px var(--shadow);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+}
+.explore-grid .map-foot {
+  left: calc(var(--filters-w) + 10px);
+}
+.explore-grid:has(.fbar.is-folded) .map-foot {
+  left: calc(var(--filters-folded-w, 48px) + 10px);
+}
+.is-narrow .explore-grid .map-foot {
+  left: 10px;
+  max-width: 220px;
+  font-size: var(--fs-xs);
+}
+.map-foot:not(.is-open) {
+  padding: 0;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.map-foot:not(.is-open) > .map-foot-body,
+.map-foot.is-hidden,
+.map-credits-keep.is-hidden {
+  display: none;
+}
+.map-foot-toggle {
+  flex: none;
+}
+.map-credits {
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+}
+.map-credits a,
+.map-credits-keep a {
+  color: inherit;
+}
+.map-credits-keep {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--surface-raised) 85%, transparent);
+  color: var(--ink-soft);
+  font-size: var(--fs-xs);
+}
+
 .map-zoom {
   display: flex;
   flex-direction: column;
