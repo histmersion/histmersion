@@ -1,6 +1,7 @@
 import argparse
 import hashlib
 import importlib.util
+import ipaddress
 import json
 import os
 from pathlib import Path
@@ -27,6 +28,8 @@ RESTORE_RESERVE = 40 * 1024 ** 3
 RESERVE = 10 * 1024 ** 3
 MEMORY_RESERVE = 25
 STORES = ('uploads', 'agents', 'gazetteer', 'bundles')
+TAILNET = (ipaddress.ip_network('100.64.0.0/10'), ipaddress.ip_network('fd7a:115c:a1e0::/48'))
+REMOTE_NAMES = ('cp-m4.mjk-empire', 'macbook-chili-piper.taila0b104.ts.net')
 PASSED_PREFIXES = ('HISTMERSION_PLUGIN_SECRET_',)
 PASSED_NAMES = frozenset({'HISTMERSION_JVM_OPTS'})
 ROLLBACK = ('data-check', 'rollback-writes', 'old-reads', 'old-data-check',
@@ -470,9 +473,18 @@ def candidate_options(argv):
     parser.add_argument('--agents', action='store_true',
                         help='the checks profile with agents on (a scripted provider only: the environment has no '
                              'provider CLI, login or key)')
+    parser.add_argument('--remote', metavar='TAILNET_ADDRESS',
+                        help='also listen on this Mac\'s tailnet address, for the owner on another device: every '
+                             'request from the tailnet needs the owner key; Tailscale itself is not touched')
+    parser.add_argument('--remote-name', action='append', default=[],
+                        help='a name the tailnet gives this Mac (repeatable; default: ' + ', '.join(REMOTE_NAMES) +
+                             ')')
     parser.add_argument('--pg-bin', type=Path)
     parser.add_argument('--timeout', type=int, default=3600)
     args = parser.parse_args(argv)
+    if args.remote is not None:
+        args.remote = tailnet_address(args.remote)
+    args.remote_name = args.remote_name or list(REMOTE_NAMES)
     args.database = database_name(args.name)
     args.scratch = confined(ROOT / 'target' / 'm12' / args.database, ROOT / 'target')
     args.inputs = args.scratch
@@ -515,6 +527,35 @@ def candidate_options(argv):
         if args.agents and args.profile != 'checks':
             raise ValueError('--agents belongs to the checks profile; the session profile keeps agents off')
     return args
+
+
+def tailnet_address(value):
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        raise ValueError('--remote takes this Mac\'s tailnet address, not ' + value) from None
+    if not any(address in network for network in TAILNET):
+        raise ValueError('--remote ' + value + ' is outside the tailnet (' + ', '.join(map(str, TAILNET)) +
+                         '): a candidate listens on loopback and the tailnet only')
+    return str(address)
+
+
+def remote_settings(address, names, port):
+    hosts = list(dict.fromkeys([*names, address if ':' not in address else '[' + address + ']']))
+    origins = ['http://' + host + ':' + str(port) for host in hosts]
+    url = origins[0]
+    environment = {'HISTMERSION_BIND': '127.0.0.1,' + address, 'HISTMERSION_PUBLIC_URL': url}
+    listed = lambda values: '[' + ', '.join('"' + value + '"' for value in values) + ']'
+    config = '\n'.join([
+        'histmersion.auth.trusted-networks = ["127.0.0.0/8", "::1/128"]',
+        'histmersion.auth.authenticated-networks = ' + listed(map(str, TAILNET)),
+        'histmersion.auth.refused-networks = []',
+        'histmersion.auth.proxy-networks = []',
+        'histmersion.auth.hosts = ' + listed(hosts),
+        'histmersion.auth.origins = ' + listed(origins),
+        'histmersion.server.public-url = "' + url + '"',
+    ]) + '\n'
+    return environment, config, url
 
 
 def passed_environment(path):
@@ -603,6 +644,11 @@ class Candidate(Rehearsal):
         env.update(self.args.passed)
         if self.args.config is not None:
             shutil.copyfile(self.args.config, env['HISTMERSION_CONFIG'])
+        if self.args.remote is not None:
+            remote, settings, _ = remote_settings(self.args.remote, self.args.remote_name, port)
+            env.update(remote)
+            with open(env['HISTMERSION_CONFIG'], 'a') as config:
+                config.write('\n' + settings)
         return env
 
     def cloned(self):
@@ -674,6 +720,9 @@ class Candidate(Rehearsal):
         self.record('start:' + str(port))
         print('candidate on http://localhost:' + str(port) + ' (pid ' + str(pid) + '); MCP config in ' +
               str(self.args.scratch / 'mcp'))
+        if self.args.remote is not None:
+            print('from the tailnet: ' + remote_settings(self.args.remote, self.args.remote_name, port)[2] +
+                  ' (the owner key is asked for on every request from there)')
 
     def stop_server(self):
         state = self.state()
