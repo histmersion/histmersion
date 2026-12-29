@@ -21,13 +21,13 @@ import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
-import web.layout.{Drawer, MobileChrome, PageWidth, Sheet}
+import web.layout.{Drawer, MobileChrome, Sheet}
 import web.shell.{Preview, Route}
-import web.widgets.Icon
+import web.widgets.{Icon, StatusBadge}
 import web.windows.{Px, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
-import org.scalajs.dom.{document, window, HTMLElement, KeyboardEvent, PointerEvent}
+import org.scalajs.dom.{document, window, Element, HTMLElement, KeyboardEvent, MouseEvent, PointerEvent}
 
 import java.util.Locale
 
@@ -37,7 +37,6 @@ final class Sidebar(
     held: Entitlements,
     transport: Fetcher,
     config: UiConfig,
-    width: Signal[PageWidth],
     go: Route => Unit
 ):
   import Sidebar.given
@@ -58,7 +57,6 @@ final class Sidebar(
   private val pulling: Var[Option[Px]] = Var(None)
   private val gesture: Var[Option[Sidebar.Drag]] = Var(None)
   private val grouping: Var[Option[Grouping]] = Var(None)
-  private val chosen: Var[Option[Citekey]] = Var(None)
   private val opened: Var[Set[Vector[Histogram.Node.Key]]] = Var(Set.empty)
 
   private def limit: Option[Search.Count] = Some(Search.Count.lift.rewrapped(config.pageSize))
@@ -101,7 +99,7 @@ final class Sidebar(
         role := "tablist",
         div(Classes.of(Class.BtnGroup), Sidebar.Tab.values.toVector.map(tabButton))
       ),
-      div(Classes.of(Class.ResultsList), Classes.when(listing, Class.IsHidden), child <-- tab.map(content))
+      div(Classes.of(Class.ResultsBody), Classes.when(listing, Class.IsHidden), child <-- tab.map(content))
     )
 
   private def detail(item: Preview.Item): HtmlElement =
@@ -433,42 +431,59 @@ final class Sidebar(
   private def sourceRow(hit: Search.Hit): HtmlElement =
     val listed = hit.source
     val citekey = listed.citekey
+    val item = Preview.Item.Source(citekey)
+    val why = hit.why.map(Sidebar.written(_)).filterNot(Sidebar.aboutPeriod)
+    val matches = hit.matched.take(Sidebar.matchesShown)
     articleTag(
-      Classes.of(Class.Hit),
-      Classes.when(chosen.signal.map(_.contains(citekey)), Class.IsOn),
+      Classes.of(Class.Hit, Class.HasActions),
       role := "listitem",
-      aria.expanded <-- chosen.signal.map(_.contains(citekey)),
       tabIndex := 0,
-      Sidebar.activating.compose(_.sample(width)) --> (laidOut => detail(citekey, laidOut)),
-      div(
-        Classes.of(Class.HitHead),
-        span(Classes.of(Class.Citekey), Sidebar.written(citekey)),
-        span(Classes.of(Class.Muted), listed.year.fold("")(_.reckoned))
+      Sidebar.activating --> (_ => present(item)),
+      onClick.filter(event => !Sidebar.inControl(event)) --> (_ => present(item)),
+      a(
+        Classes.of(Class.Citekey),
+        href := item.address,
+        Sidebar.idLabel(listed),
+        onClick.filter(Route.plain).preventDefault.stopPropagation --> (_ => open(WindowKey.Source(citekey)))
       ),
-      div(Classes.of(Class.HitTitle), Sidebar.written(listed.title)),
-      p(Classes.of(Class.HitMeta), Sidebar.byline(listed)),
+      a(
+        Classes.of(Class.HitTitle),
+        href := item.address,
+        Sidebar.written(listed.title),
+        onClick.filter(Route.plain).preventDefault.stopPropagation --> (_ => present(item))
+      ),
+      p(Classes.of(Class.HitMeta), Sidebar.meta(listed)),
       listed.snippet.fold(emptyNode)(snippet => p(Classes.of(Class.HitSnippet), Sidebar.written(snippet))),
+      if why.isEmpty then emptyNode else ul(Classes.of(Class.HitWhy), why.map(reason => li(reason))),
+      if matches.isEmpty then emptyNode
+      else
+        div(
+          Classes.of(Class.HitMatches),
+          span(Classes.of(Class.Muted), "matches:"),
+          ul(
+            matches.map(Sidebar.matched) ++
+              Option
+                .when(hit.matched.size > matches.size)(
+                  li(Classes.of(Class.Muted), s"+${hit.matched.size - matches.size} more")
+                )
+                .toVector
+          )
+        )
+      ,
       div(
-        Classes.of(Class.HitDetail),
-        ul(Classes.of(Class.HitWhy), hit.why.map(reason => li(Sidebar.written(reason)))),
-        ul(hit.matched.map(Sidebar.matched))
-      ),
-      div(
-        Classes.of(Class.BtnGroup),
+        Classes.of(Class.RowActions),
         button(
           typ := "button",
-          Classes.of(Class.Btn),
-          aria.expanded <-- chosen.signal.map(_.contains(citekey)),
-          "Details",
-          onClick(_.sample(width)) --> (laidOut => detail(citekey, laidOut))
-        ),
-        button(typ := "button", Classes.of(Class.Btn), "Open", onClick --> (_ => open(WindowKey.Source(citekey))))
+          Classes.of(Class.Btn, Class.BtnBare, Class.BtnIcon, Class.BtnSm),
+          title := "Open in a window",
+          aria.label := s"Open ${Sidebar.written(listed.title)} in a window",
+          Icon.NewTab.element,
+          onClick.stopPropagation --> (_ => open(WindowKey.Source(citekey)))
+        )
       )
     )
 
-  private def detail(citekey: Citekey, laidOut: PageWidth): Unit =
-    chosen.update(current => if current.contains(citekey) then None else Some(citekey))
-    if laidOut.narrow then hash.update(_.sheeted(_.raised))
+  private def present(item: Preview.Item): Unit = hash.update(_.presenting(item))
 
   private def tree(by: Grouping)(using Allowed[Permission.LibraryRead]): HtmlElement =
     val request = Request.of(SearchOperations, SearchOperations.Timeline, transport)
@@ -875,6 +890,24 @@ object Sidebar:
   def byline(listed: Search.Listed): String =
     val authors = listed.authors.map(author => written(author)).mkString(", ")
     Vector(authors, Year.span(start = listed.periodStart, end = listed.periodEnd)).filter(_.nonEmpty).mkString(" · ")
+
+  def idLabel(listed: Search.Listed): String =
+    listed.doi.map(doi => written(doi).trim).filter(_.nonEmpty).getOrElse(written(listed.citekey))
+
+  def meta(listed: Search.Listed): String =
+    Vector(
+      listed.year.fold("")(year => written(year)),
+      StatusBadge.wire(listed.status),
+      Year.span(start = listed.periodStart, end = listed.periodEnd)
+    ).filter(_.nonEmpty).mkString(" · ")
+
+  def aboutPeriod(reason: String): Boolean = reason.trim.toLowerCase(Locale.ROOT).startsWith("period")
+
+  def matchesShown: Int = 2
+
+  def inControl(event: MouseEvent): Boolean = event.target match
+    case element: Element => Option(element.closest("a, button, input, select, textarea")).isDefined
+    case _                => false
 
   def matched(found: Search.Match): HtmlElement =
     val where = Vector(
