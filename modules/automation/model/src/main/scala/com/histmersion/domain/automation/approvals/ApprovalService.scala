@@ -25,6 +25,7 @@ trait ApprovalService:
   ): Either[Problems, ApprovalService.Record]
   def found(id: Approval.Id): Either[Problems, ApprovalService.Record]
   def snapshot: Either[Problems, Vector[ApprovalService.Record]]
+  def pending(since: ApprovalService.At): Either[Problems, Vector[ApprovalService.Record]]
   def tally: Either[Problems, ApprovalService.Tally]
   def forRun(run: AgentRun.Id): Either[Problems, Vector[ApprovalService.Record]]
   def forStep(run: AgentRun.Id, seq: Checkpoint.Seq): Either[Problems, Option[ApprovalService.Record]]
@@ -190,6 +191,7 @@ object ApprovalService:
     def found(id: Approval.Id)(using ReadTx): Either[Problems, Record]
     def locked(id: Approval.Id)(using WriteTx): Either[Problems, Record]
     def snapshot(using ReadTx): Either[Problems, Vector[Record]]
+    def pending(since: At)(using ReadTx): Either[Problems, Vector[Record]]
     def tally(using ReadTx): Either[Problems, Tally]
     def forRun(run: AgentRun.Id)(using ReadTx): Either[Problems, Vector[Record]]
     def forStep(run: AgentRun.Id, seq: Checkpoint.Seq)(using ReadTx): Either[Problems, Option[Record]]
@@ -231,6 +233,7 @@ object ApprovalService:
     ): Either[Problems, Record] = shared.atomically(ApprovalService.propose(this, proposed, policy, effects))
     def found(id: Approval.Id): Either[Problems, Record] = transactor.read(repository.found(id))
     def snapshot: Either[Problems, Vector[Record]] = transactor.read(repository.snapshot)
+    def pending(since: At): Either[Problems, Vector[Record]] = transactor.read(repository.pending(since))
     def tally: Either[Problems, Tally] = transactor.read(repository.tally)
     def forRun(run: AgentRun.Id): Either[Problems, Vector[Record]] = transactor.read(repository.forRun(run))
     def forStep(run: AgentRun.Id, seq: Checkpoint.Seq): Either[Problems, Option[Record]] =
@@ -297,6 +300,8 @@ object ApprovalService:
     def found(id: Approval.Id): Either[Problems, Record] =
       state.get().find(_.id == id).toRight(NonEmptyVector.one(Refused.Missing(id)))
     def snapshot: Either[Problems, Vector[Record]] = Right(ordered(state.get()))
+    def pending(since: At): Either[Problems, Vector[Record]] =
+      Right(ordered(state.get().filter(row => ApprovalService.pending(row, since))))
     def tally: Either[Problems, Tally] = Right(Tally.of(state.get()))
     def forRun(run: AgentRun.Id): Either[Problems, Vector[Record]] =
       Right(ordered(state.get().filter(_.proposed.run.contains(run))).reverse)
@@ -359,6 +364,9 @@ object ApprovalService:
       .getOrElse(Subject("")) == asked.target.getOrElse(Subject(""))
   def ordered(rows: Vector[Record]): Vector[Record] =
     rows.sortBy(row => (row.created, row.id))(using summon[Ordering[(At, Approval.Id)]].reverse)
+
+  private def pending(row: Record, since: At): Boolean =
+    row.state == DecisionState.Open || row.decided.exists(at => summon[Ordering[At]].gteq(at, since))
 
   private def effect(record: Record, decision: Decision, effects: Effects)(using
       Granted[Permission.ResearchWrite]
