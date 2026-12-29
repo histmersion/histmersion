@@ -7,7 +7,7 @@ import api.library.Citekey
 import api.personal.Target
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.DomValue
-import web.explore.{Explore, Filter}
+import web.explore.{Delay, Explore, Filter}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.Entitlements
 import web.kernel.markup.Classes
@@ -73,7 +73,9 @@ final class LibraryPage(
     case LibrarySection.Upload =>
       held
         .allowed[Permission.LibraryWrite]
-        .fold(Sidebar.refused)(allowed => UploadForm(allowed, held, transport, open).element)
+        .fold(Sidebar.refused)(allowed =>
+          UploadForm(allowed, held, transport, open, Delay.configured(settings.debounce.suggestMs)).element
+        )
     case LibrarySection.Merge => MergeView(hash, held, transport, settings.jobPollMs, open).element
     case LibrarySection.Sources | LibrarySection.Articles => div()
 
