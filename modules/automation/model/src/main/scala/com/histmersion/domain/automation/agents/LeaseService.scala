@@ -18,6 +18,8 @@ trait LeaseService:
 object LeaseService:
   trait Repository:
     def locked(name: Lease.Name)(using WriteTx): Either[Problems, Option[Lease]]
+    def renewable(name: Lease.Name)(using WriteTx): Either[Problems, Option[Lease]]
+    def renewed(lease: Lease)(using WriteTx): Either[Problems, Lease]
     def shared(name: Lease.Name)(using WriteTx): Either[Problems, Option[Lease]]
     def holder(name: Lease.Name)(using ReadTx): Either[Problems, Option[Lease]]
     def stored(lease: Lease)(using WriteTx): Either[Problems, Lease]
@@ -40,11 +42,17 @@ object LeaseService:
   ) extends LeaseService:
     def claim(name: Lease.Name, owner: Lease.Owner, ttl: Lease.Ttl): Either[Problems, Lease.Standing] =
       transactor.write(
-        repository.locked(name).flatMap { current =>
+        repository.renewable(name).flatMap { current =>
           Lease.claimed(current, name, owner, clock.instant(), ttl) match
-            case Lease.Standing.Renewed(lease)    => repository.stored(lease).map(Lease.Standing.Renewed(_))
-            case Lease.Standing.Taken(lease)      => repository.stored(lease).map(Lease.Standing.Taken(_))
+            case Lease.Standing.Renewed(lease)    => repository.renewed(lease).map(Lease.Standing.Renewed(_))
             case Lease.Standing.Elsewhere(holder) => Right(Lease.Standing.Elsewhere(holder))
+            case Lease.Standing.Taken(_)          =>
+              repository.locked(name).flatMap { latest =>
+                Lease.claimed(latest, name, owner, clock.instant(), ttl) match
+                  case Lease.Standing.Renewed(lease)    => repository.stored(lease).map(Lease.Standing.Renewed(_))
+                  case Lease.Standing.Taken(lease)      => repository.stored(lease).map(Lease.Standing.Taken(_))
+                  case Lease.Standing.Elsewhere(holder) => Right(Lease.Standing.Elsewhere(holder))
+              }
         }
       )
 

@@ -50,7 +50,7 @@ object Lease:
     private def claimed(): Either[Problems, Change] =
       val stopped = if stopping.get() then stop() else Right(())
       stopped.flatMap { _ =>
-        leases.claim(Name.agents, currentOwner.get(), ttl.current) match
+        RunSupervisor.contained(leases.claim(Name.agents, currentOwner.get(), ttl.current)) match
           case Left(problems)               => stop().flatMap(_ => Left(problems))
           case Right(Standing.Elsewhere(_)) =>
             val change = if current.get().isDefined then Change.Lost else Change.Waiting
