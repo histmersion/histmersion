@@ -20,6 +20,7 @@ import web.research.Research
 import web.shell.{ResearchSection, Route}
 
 import com.raquo.laminar.api.L.*
+import hearth.kindlings.jsoniterjson.Json
 import io.github.iltotore.iron.constraint.any.Pure
 
 import java.time.{Duration, Instant}
@@ -41,6 +42,7 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
       )
       val state = Var(Approval.Word.open)
       val kind = Var(Option.empty[Approval.Word])
+      val decider = Var(Option.empty[Approval.Word])
       val subject = Var("")
       val picked = Var(Set.empty[Approval.Id])
       def first(): Unit =
@@ -51,7 +53,8 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
             kind = kind.now(),
             settings,
             before = None,
-            subject = DecisionsView.subjectOf(subject.now())
+            subject = DecisionsView.subjectOf(subject.now()),
+            decidedBy = decider.now()
           )
         )
         digest.run(())
@@ -107,6 +110,25 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
                 )
               )
             ),
+          span(Classes.of(Class.Muted), "decided by"),
+          children <-- facets
+            .map(_.fold(Vector.empty[Approval.Facet])(_.decidedBy))
+            .combineWith(decider.signal)
+            .map((offered, chosen) =>
+              offered.map(facet =>
+                button(
+                  typ := "button",
+                  Classes.of(Class.Fchip),
+                  Classes.when(decider.signal.map(_.contains(facet.value)), Class.IsOn),
+                  aria.pressed := chosen.contains(facet.value).toString,
+                  title := DecisionsView.decidedByMeaning(facet.value),
+                  s"${DecisionsView.written(facet.value)} ${DecisionsView.written(facet.count)}",
+                  onClick --> { _ =>
+                    decider.set(if chosen.contains(facet.value) then None else Some(facet.value)); first()
+                  }
+                )
+              )
+            ),
           input(
             typ := "search",
             Classes.of(Class.Field),
@@ -156,7 +178,8 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
                 kind = kind.now(),
                 settings,
                 before = Some(cursor),
-                subject = DecisionsView.subjectOf(subject.now())
+                subject = DecisionsView.subjectOf(subject.now()),
+                decidedBy = decider.now()
               )
             )
           )
@@ -324,13 +347,13 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
       div(
         Classes.of(Class.JobMain),
         div(Classes.of(Class.JobSubject, Class.ApprovalChange), change(approval)),
-        approval.evidence
-          .map(DecisionsView.written(_))
-          .filter(_.nonEmpty)
+        DecisionsView
+          .shownEvidence(approval)
           .fold(emptyNode)(text => p(Classes.of(Class.ApprovalEvidence), text)),
         DecisionsView
           .creatorLine(approval)
           .fold(emptyNode)(text => p(Classes.of(Class.ItemProvenance, Class.Muted), text)),
+        proposal(approval),
         approval.quote
           .map(DecisionsView.written(_))
           .filter(_.nonEmpty)
@@ -368,9 +391,99 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
       )
     )
 
+  private def sourceLink(citekey: String): HtmlElement =
+    a(href := s"/source/${encodeURIComponent(citekey)}", citekey)
+
+  private def proposal(approval: Approval): Node =
+    val fields = DecisionsView.fields(approval.proposal)
+    DecisionsView.written(approval.kind) match
+      case "goal-plan"       => planBlock(fields)
+      case "article-publish" => draftBlock(fields)
+      case _                 => emptyNode
+
+  private def planBlock(plan: Map[String, Json]): HtmlElement =
+    val subGoals = DecisionsView.objects(plan, "subGoals")
+    val queries = DecisionsView.lines(plan, "queries")
+    val works = DecisionsView.objects(plan, "works")
+    val dropped = DecisionsView.lines(plan, "dropped")
+    div(
+      Classes.of(Class.ApprovalPlan),
+      DecisionsView.text(plan, "rationale").filter(_.nonEmpty).map(text => p(Classes.of(Class.ApprovalEvidence), text)),
+      if subGoals.isEmpty then emptyNode
+      else
+        div(
+          h5("Sub-goals"),
+          ul(
+            subGoals.map(sub =>
+              li(
+                code(DecisionsView.text(sub, "slug").fold("?")(identity)),
+                s" — ${DecisionsView.text(sub, "title").fold("?")(identity)}",
+                DecisionsView
+                  .text(sub, "notes")
+                  .filter(_.nonEmpty)
+                  .map(notes => span(Classes.of(Class.Muted), s": $notes"))
+              )
+            )
+          )
+        )
+      ,
+      if queries.isEmpty then emptyNode else div(h5("Search queries"), ul(queries.map(query => li(query)))),
+      if works.isEmpty then emptyNode
+      else
+        div(
+          h5("Works"),
+          ul(works.map { work =>
+            val doi = DecisionsView.text(work, "doi")
+            li(
+              DecisionsView.text(work, "title").orElse(doi).fold("?")(identity),
+              s" (${DecisionsView.text(work, "year").fold("n.d.")(identity)}) ",
+              doi.map(found => a(href := s"${DecisionsView.written(settings.doiResolver)}$found", found)),
+              if DecisionsView.flag(work, "inCorpus") then
+                span(" — in the corpus as ", DecisionsView.text(work, "citekey").fold(span("?"))(sourceLink))
+              else
+                span(
+                  Classes.of(Class.Muted),
+                  if DecisionsView.flag(work, "isOa") then " — to acquire (open access)" else " — to acquire"
+                )
+              ,
+              DecisionsView.text(work, "why").filter(_.nonEmpty).map(why => div(Classes.of(Class.Muted), why))
+            )
+          })
+        )
+      ,
+      if dropped.isEmpty then emptyNode
+      else
+        detailsTag(
+          summaryTag(s"dropped by code (${dropped.size})"),
+          ul(dropped.map(text => li(Classes.of(Class.Muted), text)))
+        )
+    )
+
+  private def draftBlock(draft: Map[String, Json]): HtmlElement =
+    val problems = DecisionsView.lines(draft, "problems")
+    val notUsed = DecisionsView.lines(draft, "notUsed")
+    div(
+      Classes.of(Class.ApprovalDraft),
+      p(Classes.of(Class.Muted), DecisionsView.draftLine(draft)),
+      p(
+        if problems.isEmpty then Classes.of(Class.FormOk) else Classes.of(Class.RunPaused),
+        DecisionsView.selfCheck(problems.size)
+      ),
+      if problems.isEmpty then emptyNode else ul(problems.map(problem => li(problem))),
+      if notUsed.isEmpty then emptyNode
+      else
+        detailsTag(
+          summaryTag(s"not used (${notUsed.size})"),
+          ul(notUsed.map(text => li(Classes.of(Class.Muted), text)))
+        )
+      ,
+      DecisionsView
+        .text(draft, "text")
+        .map(text => detailsTag(summaryTag("the text"), pre(Classes.of(Class.TraceBody, Class.DraftText), text)))
+    )
+
   private def change(approval: Approval): HtmlElement =
-    def source(key: Approval.Word): HtmlElement =
-      a(href := s"/source/${encodeURIComponent(DecisionsView.written(key))}", DecisionsView.written(key))
+    def source(key: Approval.Word): HtmlElement = sourceLink(DecisionsView.written(key))
     DecisionsView.written(approval.kind) match
       case "edge" =>
         span(
@@ -386,7 +499,10 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
           strong(approval.status.fold("?")(DecisionsView.written(_)))
         )
       case "article-publish" =>
-        span("publish the article ", strong(approval.subject.fold("?")(DecisionsView.written(_))))
+        val subject = approval.subject.fold("?")(DecisionsView.written(_))
+        if DecisionsView.text(DecisionsView.fields(approval.proposal), "mode").contains("create") then
+          span("publish the new article ", strong(subject))
+        else span("append a section to ", a(href := s"/article/${encodeURIComponent(subject)}", subject))
       case "goal-plan" =>
         span(
           "Plan for the goal ",
@@ -492,6 +608,69 @@ object DecisionsView:
     case Quick, Noted
 
   def written[A](value: A)(using dom: DomValue[A]): String = dom.write(value)
+
+  def fields(json: Json): Map[String, Json] = json match
+    case Json.Obj(found)                                                    => found.fields.toMap
+    case Json.Arr(_) | Json.Str(_) | Json.Num(_) | Json.Bool(_) | Json.Null => Map.empty
+
+  def line(json: Json): Option[String] = json match
+    case Json.Str(text)   => Some(text)
+    case Json.Num(number) => number.toBigDecimal.map(_.bigDecimal.stripTrailingZeros.toPlainString)
+    case Json.Bool(flag)  => Some(flag.toString)
+    case Json.Obj(found)  =>
+      val named = found.fields.toMap
+      Vector("reason", "text", "why", "title")
+        .flatMap(name => named.get(name).flatMap(line))
+        .headOption
+        .map(text => named.get("citekey").flatMap(line).fold(text)(citekey => s"$citekey: $text"))
+    case Json.Arr(_) | Json.Null => None
+
+  def text(found: Map[String, Json], name: String): Option[String] = found.get(name).flatMap(line)
+
+  def lines(found: Map[String, Json], name: String): Vector[String] = found.get(name) match
+    case Some(Json.Arr(values)) => values.flatMap(line)
+    case _                      => Vector.empty
+
+  def objects(found: Map[String, Json], name: String): Vector[Map[String, Json]] = found.get(name) match
+    case Some(Json.Arr(values)) => values.map(fields).filter(_.nonEmpty)
+    case _                      => Vector.empty
+
+  def flag(found: Map[String, Json], name: String): Boolean = found.get(name).contains(Json.Bool(true))
+
+  def shownEvidence(approval: Approval): Option[String] =
+    val proposed = fields(approval.proposal)
+    val rationale = text(proposed, "rationale")
+    approval.evidence
+      .map(written(_))
+      .filter(_.nonEmpty)
+      .filterNot(evidence => written(approval.kind) == "goal-plan" && rationale.contains(evidence))
+      .orElse(Option.when(written(approval.kind) == "article-publish")(text(proposed, "summary")).flatten)
+      .filter(_.nonEmpty)
+
+  def selfCheck(problems: Int): String =
+    if problems == 0 then "The code self-check found nothing."
+    else
+      s"The code self-check still found $problems problem${
+          if problems == 1 then "" else "s"
+        } after the writer's last attempt:"
+
+  def draftLine(draft: Map[String, Json]): String =
+    val cited = draft.get("cited") match
+      case Some(Json.Arr(values)) => values.size
+      case _                      => 0
+    Vector(
+      text(draft, "kind"),
+      text(draft, "title").map(title => s"\"$title\""),
+      text(draft, "section").map(section => s"under $section"),
+      Some(s"cites $cited source${if cited == 1 then "" else "s"}"),
+      text(draft, "filter")
+    ).flatten.mkString(" · ")
+
+  def decidedByMeaning(by: Approval.Word): String = written(by) match
+    case "person"    => "Decided by a person: every decision that is not the autopilot's or an automatic one."
+    case "autopilot" => "Decided by the autopilot's code checks, within the day's cap, with no person involved."
+    case "auto"      => "Applied the moment it was proposed: its kind is set to be approved automatically."
+    case other       => other
 
   def states: Vector[Approval.Word] =
     Vector(
@@ -622,14 +801,15 @@ object DecisionsView:
       kind: Option[Approval.Word],
       settings: UiConfig,
       before: Option[Approval.Id],
-      subject: Option[Approval.Word]
+      subject: Option[Approval.Word],
+      decidedBy: Option[Approval.Word] = None
   ): Approval.Query =
     Approval.Query(
       state = Some(state),
       kind = kind,
       subject = subject,
       goal = None,
-      decidedBy = None,
+      decidedBy = decidedBy,
       limit = Some(Approval.Count.lift.rewrapped(settings.pageSize)),
       before = before,
       upTo = None

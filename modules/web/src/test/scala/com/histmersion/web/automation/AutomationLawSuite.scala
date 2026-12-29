@@ -14,6 +14,9 @@ import web.kernel.route.{Addressed, Hashed}
 import web.shell.Route
 import web.windows.{UiState, WindowKey}
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
@@ -232,6 +235,37 @@ final class AutomationLawSuite extends FunSuite:
     holds(Prop.forAll(Gen.choose(0L, 1000000L)) { cents =>
       val shown = RunPage.usd(BigDecimal(cents, 2).toString)
       shown.split('.').lift(1).exists(_.length == 4)
+    })
+
+  test("a proposal is read as master shows a plan and a draft, whatever extra fields it carries"):
+    val draft = DecisionsView.fields(
+      readFromString[Json](
+        """{"kind":"concept","title":"T","section":"## S","cited":["a","b"],"filter":"search {q}",
+          |"problems":["too long"],"notUsed":["x: off topic",{"citekey":"y","reason":"no claim"}],
+          |"text":"## Body","extra":{"deep":[1,2]}}""".stripMargin
+      )(using JsonCodec.jsonValueCodec)
+    )
+    assertEquals(DecisionsView.draftLine(draft), "concept · \"T\" · under ## S · cites 2 sources · search {q}")
+    assertEquals(DecisionsView.lines(draft, "problems"), Vector("too long"))
+    assertEquals(DecisionsView.lines(draft, "notUsed"), Vector("x: off topic", "y: no claim"))
+    assertEquals(DecisionsView.text(draft, "text"), Some("## Body"))
+    assertEquals(DecisionsView.text(draft, "missing"), None)
+    val plan = DecisionsView.fields(
+      readFromString[Json](
+        """{"works":[{"doi":"10.1/x","year":2017,"inCorpus":true,"isOa":false}],"queries":["q"],"subGoals":[]}"""
+      )(using JsonCodec.jsonValueCodec)
+    )
+    val work = DecisionsView.objects(plan, "works").head
+    assertEquals(DecisionsView.text(work, "year"), Some("2017"))
+    assert(DecisionsView.flag(work, "inCorpus") && !DecisionsView.flag(work, "isOa"))
+    assertEquals(DecisionsView.objects(plan, "subGoals"), Vector.empty)
+    assertEquals(DecisionsView.fields(readFromString[Json]("[1]")(using JsonCodec.jsonValueCodec)), Map.empty)
+    assertEquals(DecisionsView.selfCheck(0), "The code self-check found nothing.")
+    assert(DecisionsView.selfCheck(1).contains("1 problem after"))
+    assert(DecisionsView.selfCheck(3).contains("3 problems after"))
+    holds(Prop.forAll(Gen.listOf(Gen.alphaNumStr)) { texts =>
+      val array = Json.Arr(texts.toVector.map(Json.Str(_)))
+      DecisionsView.lines(Map("items" -> array), "items") == texts.toVector
     })
 
   test("a manager page names its manager, counts and settings in master's words"):
