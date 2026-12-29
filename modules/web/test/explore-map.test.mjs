@@ -34,13 +34,18 @@ test("the map and its layers fold into one panel that Escape closes, with the wa
   await withMap("/explore", async (page) => {
     const toggle = page.getByRole("button", { name: /^Layers · / });
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-    assert.equal(await page.getByLabel("Base map").isVisible(), false, "folded away at first");
-    assert.match(await toggle.textContent(), /Layers · 1 of 4 on/);
+    const base = page.getByRole("combobox", { name: "base map" });
+    assert.equal(await base.isVisible(), false, "folded away at first");
+    assert.match(await toggle.textContent(), /Layers · 1 of 6 on/);
     await toggle.click();
-    await page.getByLabel("Base map").waitFor();
-    await page.getByRole("button", { name: "● Sites", exact: true }).click();
-    await page.waitForFunction(() => /Layers · 2 of 4 on/.test(document.querySelector(".map-fold-toggle").textContent));
-    await page.getByLabel("Base map").focus();
+    await base.waitFor();
+    await page.getByRole("button", { name: "Sites", exact: true }).click();
+    await page.waitForFunction(() => /Layers · 2 of 6 on/.test(document.querySelector(".map-fold-toggle").textContent));
+    await page.getByRole("button", { name: "map options" }).click();
+    await page.getByRole("dialog", { name: "map options" }).getByRole("combobox", { name: "map motion" }).waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("dialog", { name: "map options" }).isVisible(), false, "Escape closes the options first");
+    await base.focus();
     await page.keyboard.press("Escape");
     assert.equal(await toggle.getAttribute("aria-expanded"), "false");
     assert.equal(await page.evaluate(() => document.activeElement.classList.contains("map-fold-toggle")), true,
@@ -52,7 +57,7 @@ test("the map and its layers fold into one panel that Escape closes, with the wa
 });
 
 test("the map's context menu bookmarks the place or the view, writes a note shown as a marker, and locks the map", { timeout: 60000 }, async () => {
-  await withMap("/explore#q=walls", async (page, server) => {
+  await withMap("/explore#q=walls&layer.notes=shown", async (page, server) => {
     const map = page.locator(".map-surface");
     await page.locator(".map-surface[data-map-idle]").waitFor();
     const box = await map.boundingBox();

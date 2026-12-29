@@ -20,7 +20,7 @@ import web.widgets.Icon
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
-import org.scalajs.dom.{window, HTMLElement}
+import org.scalajs.dom.{window, HTMLElement, Node}
 
 import scala.scalajs.js.JavaScriptException
 
@@ -76,7 +76,24 @@ object ExplorePage:
 
   def foldId: String = "map-fold-body"
 
-  def layersLine(on: Int): String = s"Layers · $on of ${PointLayers.Kind.values.length} on"
+  def layersLine(on: Int): String = s"Layers · $on of ${PointLayers.total} on"
+
+  def noFeatures: String = """{"type":"FeatureCollection","features":[]}"""
+
+  def optionsId: String = "map-options"
+
+  def baseHelp: String =
+    "Readable and Physical are drawn from this server's own data (today's landscape); the online maps are OpenStreetMap's tiles"
+
+  def motionNote: String = "Animations are off because your system asks for reduced motion."
+
+  def contoursWhy(base: BaseMap, relief: Boolean, fetch: String): Option[String] =
+    if base != BaseMap.Physical then Some("Physical draws contours")
+    else if !relief then Some(s"no relief downloaded — `$fetch --layer terrain`")
+    else None
+
+  def seaDepthWhy(base: BaseMap): Option[String] =
+    Option.when(base.vector.isEmpty)("Readable and Physical draw the sea's depth")
 
   def waiting(ui: Loaded[UiConfig], basemap: Loaded[Basemap.Status]): String =
     (ui, basemap) match
@@ -140,6 +157,7 @@ object ExplorePage:
     private val chosenShape: Var[Option[PlaceShape]] = Var(None)
     private def regions: Regions = hash.now().filter.span(ui.time)
     private val period = hash.current.map(_.filter.span(ui.time)).distinctBy(span => (span.from, span.to))
+    private val boundaries = hash.current.map(_.layers.overlaid(PointLayers.Overlay.Boundaries)).distinct
     private val points = PointPanel(hash, transport, surface, ui, entitlements, hovered, open)
     private val menu = MapMenu(hash, transport, surface, ui, hovered)
     private val local = StylePlan.local(basemap)
@@ -203,11 +221,12 @@ object ExplorePage:
         surface.signal.combineWith(choice) --> { (held, chosen) =>
           held.foreach(mounted => restyle(mounted, chosen))
         },
-        surface.signal.combineWith(choice, regionsData.signal, period) --> { (held, chosen, data, _) =>
-          for
-            mounted <- held
-            json <- data
-          do overlay(mounted, chosen, json)
+        surface.signal.combineWith(choice, regionsData.signal, period, boundaries) --> {
+          (held, chosen, data, _, shown) =>
+            for
+              mounted <- held
+              json <- if shown then data else Some(ExplorePage.noFeatures)
+            do overlay(mounted, chosen, json)
         },
         surface.signal.flatMapSwitch(
           _.fold(EventStream.empty)(mounted => mounted.moved.filter(_ => !mounted.viewport.bounds.collapsed))
@@ -234,7 +253,9 @@ object ExplorePage:
           regionHovered.set(hover.flatMap(HoverCard.of(_, regions)))
         },
         geo.state.map(_.shown.map(json => written(json))) --> regionsData.writer,
-        period --> (span => geo.run(span.asked))
+        period.combineWith(boundaries, hash.current.map(_.layers.states).distinct) --> { (span, shown, states) =>
+          if shown then geo.run(span.asked(states))
+        }
       )
 
     private def restyle(mounted: MapSurface, chosen: Choice): Unit =
@@ -336,7 +357,8 @@ object ExplorePage:
 
     private def fold: HtmlElement =
       val open: Var[Boolean] = Var(false)
-      val layersOn = hash.current.map(state => PointLayers.Kind.values.count(state.layers.visible)).distinct
+      val options: Var[Boolean] = Var(false)
+      val layersOn = hash.current.map(_.layers.on).distinct
       div(
         Classes.of(Class.MapFold),
         Classes.when(open.signal, Class.IsOpen),
@@ -352,102 +374,228 @@ object ExplorePage:
         div(
           Classes.of(Class.MapFoldBody),
           idAttr := ExplorePage.foldId,
-          role := "group",
-          aria.label := "Map and layers",
-          tools,
-          points.tools,
-          a(
-            Classes.of(Class.Btn, Class.HelpLink),
-            Route.followed(Route.Settings(SettingsSection.Data), go),
-            "Map settings and downloads"
+          role := "dialog",
+          aria.label := "Map layers",
+          div(
+            Classes.of(Class.LayersHead),
+            h2(Classes.of(Class.LayersTitle), "Layers"),
+            button(
+              typ := "button",
+              Classes.of(Class.Btn, Class.BtnBare, Class.BtnIcon),
+              aria.label := "close the layers",
+              "✕",
+              onClick --> (_ => open.set(false))
+            )
+          ),
+          points.toggles,
+          div(
+            Classes.of(Class.LayersBase),
+            h3(Classes.of(Class.LayersSubtitle), "Background map"),
+            baseControls(options),
+            a(
+              Classes.of(Class.LayersSettings),
+              Route.followed(Route.Settings(SettingsSection.Data), go),
+              "Map settings and downloads"
+            )
           )
         ),
         inContext(box =>
-          onKeyDown.filter(_.key == "Escape").compose(_.filter(_ => open.now())) --> { _ =>
-            open.set(false)
-            Option(box.ref.querySelector(s".${Class.MapFoldToggle.name}")).foreach {
-              case toggle: HTMLElement => toggle.focus()
-              case _                   => ()
+          Seq(
+            onKeyDown.filter(_.key == "Escape").compose(_.filter(_ => open.now())) --> { _ =>
+              if options.now() then options.set(false)
+              else
+                open.set(false)
+                Option(box.ref.querySelector(s".${Class.MapFoldToggle.name}")).foreach {
+                  case toggle: HTMLElement => toggle.focus()
+                  case _                   => ()
+                }
+            },
+            documentEvents(_.onPointerDown) --> { event =>
+              event.target match
+                case target: Node if open.now() && !box.ref.contains(target) => open.set(false)
+                case _                                                       => ()
             }
-          }
+          )
         )
       )
 
-    private def tools: HtmlElement =
-      val online = choice.map(_.base.vector.isEmpty)
+    private def baseControls(open: Var[Boolean]): HtmlElement =
       div(
-        Classes.of(Class.Toolbar),
-        div(
-          Classes.of(Class.BtnGroup),
-          select(
-            Classes.of(Class.Field),
-            aria.label := "Base map",
-            BaseMap.values.toVector.map(base =>
-              option(value := base.wire, base.label, selected <-- choice.map(_.base == base))
-            ),
-            onChange.mapToValue --> (wire => BaseMap.read(wire).foreach(base => change(_.showingBase(base))))
-          )
+        Classes.of(Class.BtnGroup),
+        role := "group",
+        aria.label := "base map",
+        select(
+          Classes.of(Class.Field),
+          aria.label := "base map",
+          title := ExplorePage.baseHelp,
+          BaseMap.values.toVector.map(base =>
+            option(value := base.wire, base.label, selected <-- choice.map(_.base == base))
+          ),
+          onChange.mapToValue --> (wire => BaseMap.read(wire).foreach(base => change(_.showingBase(base))))
         ),
         div(
-          Classes.of(Class.BtnGroup),
+          Classes.of(Class.MapOptionsAnchor),
           button(
             typ := "button",
-            Classes.of(Class.Btn, Class.BtnToggle),
-            Classes.when(choice.map(_.names == MapPrefs.Shown.Visible), Class.IsCurrent),
-            "Place names",
-            onClick --> (_ => change(prefs => prefs.showingNames(Shown.flipped(prefs.names))))
+            Classes.of(Class.Btn, Class.BtnToggle, Class.BtnIcon),
+            Classes.when(open.signal, Class.IsCurrent),
+            aria.label := "map options",
+            aria.hasPopup := true,
+            aria.controls := ExplorePage.optionsId,
+            aria.expanded <-- open.signal,
+            title <-- choice.map(chosen =>
+              if chosen.base.vector.isDefined then
+                "Map options: names, their language, contours, the sea's depth; map motion"
+              else "Map options: map motion"
+            ),
+            Icon.MapContours.element,
+            onClick --> (_ => open.update(!_))
           ),
-          button(
-            typ := "button",
-            Classes.of(Class.Btn, Class.BtnToggle),
-            Classes.when(online, Class.IsHidden),
-            Classes.when(choice.map(_.seaDepth == MapPrefs.Shown.Visible), Class.IsCurrent),
-            "Sea depth",
-            onClick --> (_ =>
-              change(prefs =>
-                Choice
-                  .of(prefs, local)
-                  .base
-                  .vector
-                  .fold(prefs)(style => prefs.showingSeaDepth(style, Shown.flipped(prefs.seaDepth(style))))
+          mapOptions(open)
+        )
+      )
+
+    private def mapOptions(open: Var[Boolean]): HtmlElement =
+      val onVector = choice.map(_.base.vector.isDefined)
+      val contoursWhy = choice.map(chosen =>
+        ExplorePage.contoursWhy(
+          chosen.base,
+          StylePlan.terrain(downloaded, origin).isDefined,
+          written(basemap.fetchCommand)
+        )
+      )
+      val depthWhy = choice.map(chosen => ExplorePage.seaDepthWhy(chosen.base))
+      div(
+        Classes.of(Class.MapOptions),
+        Classes.when(open.signal.map(!_), Class.IsHidden),
+        idAttr := ExplorePage.optionsId,
+        role := "dialog",
+        aria.label := "map options",
+        div(
+          Classes.when(onVector.map(!_), Class.IsHidden),
+          div(
+            Classes.of(Class.MapOption),
+            label(
+              input(
+                typ := "checkbox",
+                controlled(
+                  checked <-- choice.map(_.names == MapPrefs.Shown.Visible),
+                  onClick.mapToChecked --> (on =>
+                    change(_.showingNames(if on then MapPrefs.Shown.Visible else MapPrefs.Shown.Hidden))
+                  )
+                )
+              ),
+              span("Names")
+            )
+          ),
+          div(
+            Classes.of(Class.MapOption, Class.MapOptionRow),
+            label(
+              span("Language"),
+              select(
+                Classes.of(Class.Field),
+                aria.label := "names' language",
+                disabled <-- choice.map(_.names == MapPrefs.Shown.Hidden),
+                MapPrefs.Language.offered.map((language, name) =>
+                  option(value := language.wire, name, selected <-- choice.map(_.language == language))
+                ),
+                onChange.mapToValue --> (wire => change(_.speaking(MapPrefs.Language.read(wire))))
               )
             )
           ),
-          button(
-            typ := "button",
-            Classes.of(Class.Btn, Class.BtnToggle),
-            Classes.when(choice.map(_.base != BaseMap.Physical), Class.IsHidden),
-            Classes.when(choice.map(_.contours == MapPrefs.Shown.Visible), Class.IsCurrent),
-            "Contours",
-            onClick --> (_ => change(prefs => prefs.showingContours(Shown.flipped(prefs.contours))))
+          div(
+            Classes.of(Class.MapOption),
+            Classes.when(contoursWhy.map(_.isDefined), Class.IsDisabled),
+            label(
+              input(
+                typ := "checkbox",
+                disabled <-- contoursWhy.map(_.isDefined),
+                controlled(
+                  checked <-- choice
+                    .combineWith(contoursWhy)
+                    .map((chosen, why) => why.isEmpty && chosen.contours == MapPrefs.Shown.Visible),
+                  onClick.mapToChecked --> (on =>
+                    change(_.showingContours(if on then MapPrefs.Shown.Visible else MapPrefs.Shown.Hidden))
+                  )
+                )
+              ),
+              span("Contour lines")
+            ),
+            child <-- contoursWhy.map(_.fold(emptyNode)(why => div(Classes.of(Class.MapOptionWhy), why)))
+          ),
+          div(
+            Classes.of(Class.MapOption),
+            Classes.when(depthWhy.map(_.isDefined), Class.IsDisabled),
+            label(
+              input(
+                typ := "checkbox",
+                disabled <-- depthWhy.map(_.isDefined),
+                controlled(
+                  checked <-- choice
+                    .combineWith(depthWhy)
+                    .map((chosen, why) => why.isEmpty && chosen.seaDepth == MapPrefs.Shown.Visible),
+                  onClick.mapToChecked --> (on =>
+                    change(prefs =>
+                      Choice
+                        .of(prefs, local)
+                        .base
+                        .vector
+                        .fold(prefs)(style =>
+                          prefs.showingSeaDepth(style, if on then MapPrefs.Shown.Visible else MapPrefs.Shown.Hidden)
+                        )
+                    )
+                  )
+                )
+              ),
+              span("Sea depth")
+            ),
+            child <-- depthWhy.map(_.fold(emptyNode)(why => div(Classes.of(Class.MapOptionWhy), why)))
           )
         ),
         div(
-          Classes.of(Class.BtnGroup),
-          select(
-            Classes.of(Class.Field),
-            Classes.when(online, Class.IsHidden),
-            aria.label := "Names in",
-            MapPrefs.Language.offered.map((language, label) =>
-              option(value := language.wire, label, selected <-- choice.map(_.language == language))
-            ),
-            onChange.mapToValue --> (wire => change(_.speaking(MapPrefs.Language.read(wire))))
+          Classes.of(Class.MapOption),
+          Classes.when(onVector, Class.IsHidden),
+          div(
+            Classes.of(Class.MapOptionWhy),
+            "Names, contours and the sea's depth are options of Readable and Physical."
+          )
+        ),
+        div(
+          Classes.of(Class.MapOption, Class.MapOptionRow),
+          label(
+            span("Map motion"),
+            select(
+              Classes.of(Class.Field),
+              aria.label := "map motion",
+              MapMotion.values.toVector.map(motion =>
+                option(value := motion.wire, motion.label, selected <-- hash.current.map(_.map.motion == motion))
+              ),
+              onChange.mapToValue --> (wire => MapMotion.read(wire).foreach(motion => change(_.moving(motion))))
+            )
           ),
-          select(
-            Classes.of(Class.Field),
-            aria.label := "Map motion",
-            MapMotion.values.toVector.map(motion =>
-              option(value := motion.wire, motion.label, selected <-- hash.current.map(_.map.motion == motion))
-            ),
-            onChange.mapToValue --> (wire => MapMotion.read(wire).foreach(motion => change(_.moving(motion))))
+          child <-- hash.current
+            .map(_.map.motion)
+            .combineWith(system)
+            .map((motion, held) => motion.heldBySystem(held))
+            .distinct
+            .map(held =>
+              if held then div(Classes.of(Class.MapOptionWhy), role := "note", ExplorePage.motionNote) else emptyNode
+            )
+        ),
+        div(
+          Classes.of(Class.MapOptionRow, Class.MapOptionsActions),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm),
+            "Reset",
+            disabled <-- hash.current.map(_.map.optionsDefault),
+            onClick --> (_ => change(_.optionsReset))
           ),
-          span(
-            Classes.of(Class.Status),
-            Classes.when(
-              hash.current.map(_.map.motion).combineWith(system).map((motion, held) => !motion.heldBySystem(held)),
-              Class.IsHidden
-            ),
-            "Held still: the system asks for reduced motion."
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm),
+            "Close",
+            onClick --> (_ => open.set(false))
           )
         )
       )
@@ -455,9 +603,5 @@ object ExplorePage:
     private def change(update: MapPrefs => MapPrefs): Unit = hash.update(_.mapped(update))
 
   object Shown:
-    def flipped(shown: MapPrefs.Shown): MapPrefs.Shown = shown match
-      case MapPrefs.Shown.Visible => MapPrefs.Shown.Hidden
-      case MapPrefs.Shown.Hidden  => MapPrefs.Shown.Visible
-
     def missing(prefs: MapPrefs, local: BaseMap.Downloaded): Boolean =
       prefs.base.exists(_.vector.nonEmpty) && local == BaseMap.Downloaded.Absent

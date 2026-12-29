@@ -17,6 +17,7 @@ import web.kernel.map.{Camera, JsValue, MapColour, MapSurface, Viewport, Zoom}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
+import web.widgets.Icon
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -55,64 +56,110 @@ final class PointPanel(
 
   private def span: Regions = hash.now().filter.span(ui.time)
 
-  def tools: HtmlElement =
+  def toggles: HtmlElement =
     div(
-      Classes.of(Class.Toolbar),
-      PointLayers.Kind.values.toVector.map { kind =>
-        div(
-          Classes.of(Class.BtnGroup),
-          button(
-            Classes.of(Class.Btn, Class.BtnToggle),
-            typ := "button",
-            s"${kind.shape} ${kind.label}",
-            Classes.when(layers.map(_.visible(kind)), Class.IsOn),
-            aria.pressed <-- layers.map(_.visible(kind).toString),
-            onClick --> (_ => hash.update(_.layered(_.toggle(kind))))
-          ),
-          PointLayers.Field.values.toVector.filter(_.kind == kind).map { field =>
-            select(
-              Classes.of(Class.Field),
-              aria.label := field.label,
-              option(value := "", "All"),
-              children <-- available.signal.combineWith(layers, mediaFacets.signal).map { (points, chosen, facets) =>
-                val seen = points
-                  .filter(_.kind == kind)
-                  .flatMap(_.properties.field(field.property).asText)
-                  .flatMap(PointLayers.Word.read)
-                val offered = field match
-                  case PointLayers.Field.Provider =>
-                    facets.toVector
-                      .flatMap(_.providers)
-                      .map(_.key)
-                      .map(summon[DomValue[Picture.Filter]].write)
-                      .flatMap(PointLayers.Word.read)
-                  case PointLayers.Field.License =>
-                    facets.toVector
-                      .flatMap(_.licences)
-                      .map(_.key)
-                      .map(summon[DomValue[Picture.Filter]].write)
-                      .flatMap(PointLayers.Word.read)
-                  case PointLayers.Field.SourceKind =>
-                    Spot.Kind.values.toVector
-                      .flatMap(kind => PointLayers.Word.read(kind.toString.toLowerCase(Locale.ROOT)))
-                  case PointLayers.Field.MediaKind =>
-                    Asset.Kind.values.toVector
-                      .flatMap(kind => PointLayers.Word.read(kind.toString.toLowerCase(Locale.ROOT)))
-                  case PointLayers.Field.EventKind => Vector(PointLayers.Word("natural"), PointLayers.Word("human"))
-                  case PointLayers.Field.EventTier =>
-                    Vector(PointLayers.Word("attested"), PointLayers.Word("catalogue"))
-                  case PointLayers.Field.SiteType => SiteKind.values.toVector.map(_.word)
-                (seen ++ offered ++ chosen.filters.get(field)).distinct
-                  .sortBy(_.text)
-                  .map(word => option(value := word.text, PointPanel.optionLabel(field, word)))
-              },
-              value <-- layers.map(_.filters.get(field).fold("")(_.text)),
-              onChange.mapToValue --> (text => hash.update(_.layered(_.selecting(field, PointLayers.Word.read(text)))))
-            )
-          },
-          if kind.undatable then undatedChoice(kind) else emptyNode
+      Classes.of(Class.LayerToggles),
+      kindGroup(PointLayers.Kind.Findings),
+      overlayGroup(PointLayers.Overlay.Boundaries, Icon.Region, Some(statesChoice)),
+      kindGroup(PointLayers.Kind.Sites),
+      kindGroup(PointLayers.Kind.Pictures),
+      kindGroup(PointLayers.Kind.Events),
+      overlayGroup(PointLayers.Overlay.Notes, Icon.Note, None)
+    )
+
+  private def toggle(icon: Icon, name: String, on: Signal[Boolean], flip: () => Unit): HtmlElement =
+    button(
+      typ := "button",
+      Classes.of(Class.Btn, Class.BtnToggle),
+      Classes.when(on, Class.IsCurrent),
+      aria.pressed <-- on.map(_.toString),
+      title := name,
+      icon.element,
+      name,
+      onClick --> (_ => flip())
+    )
+
+  private def overlayGroup(overlay: PointLayers.Overlay, icon: Icon, options: Option[HtmlElement]): HtmlElement =
+    val on = layers.map(_.overlaid(overlay)).distinct
+    div(
+      Classes.of(Class.LayerGroup),
+      role := "group",
+      aria.label := overlay.label,
+      toggle(icon, overlay.label, on, () => hash.update(_.layered(_.toggleOverlay(overlay)))),
+      options.fold(emptyNode)(shown =>
+        div(Classes.of(Class.LayerOptions), Classes.when(on.map(!_), Class.IsHidden), shown)
+      )
+    )
+
+  private def statesChoice: HtmlElement =
+    label(
+      Classes.of(Class.LayerField),
+      "States shown",
+      select(
+        Classes.of(Class.Field),
+        title := PointLayers.statesHelp,
+        PointLayers.States.values.toVector.map(states =>
+          option(value := states.wire, states.label, selected <-- layers.map(_.states == states))
+        ),
+        onChange.mapToValue --> (wire =>
+          PointLayers.States.read(wire).foreach(states => hash.update(_.layered(_.picking(states))))
         )
-      }
+      )
+    )
+
+  private def kindGroup(kind: PointLayers.Kind): HtmlElement =
+    val on = layers.map(_.visible(kind)).distinct
+    div(
+      Classes.of(Class.LayerGroup),
+      role := "group",
+      aria.label := PointPanel.layerLabel(kind),
+      toggle(PointPanel.layerIcon(kind), PointPanel.layerLabel(kind), on, () => hash.update(_.layered(_.toggle(kind)))),
+      div(
+        Classes.of(Class.LayerOptions),
+        Classes.when(on.map(!_), Class.IsHidden),
+        PointLayers.Field.values.toVector.filter(_.kind == kind).map { field =>
+          select(
+            Classes.of(Class.Field),
+            aria.label := field.label,
+            option(value := "", s"${field.label.toLowerCase(Locale.ROOT)}: all"),
+            children <-- available.signal.combineWith(layers, mediaFacets.signal).map { (points, chosen, facets) =>
+              val seen = points
+                .filter(_.kind == kind)
+                .flatMap(_.properties.field(field.property).asText)
+                .flatMap(PointLayers.Word.read)
+              val offered = field match
+                case PointLayers.Field.Provider =>
+                  facets.toVector
+                    .flatMap(_.providers)
+                    .map(_.key)
+                    .map(summon[DomValue[Picture.Filter]].write)
+                    .flatMap(PointLayers.Word.read)
+                case PointLayers.Field.License =>
+                  facets.toVector
+                    .flatMap(_.licences)
+                    .map(_.key)
+                    .map(summon[DomValue[Picture.Filter]].write)
+                    .flatMap(PointLayers.Word.read)
+                case PointLayers.Field.SourceKind =>
+                  Spot.Kind.values.toVector
+                    .flatMap(kind => PointLayers.Word.read(kind.toString.toLowerCase(Locale.ROOT)))
+                case PointLayers.Field.MediaKind =>
+                  Asset.Kind.values.toVector
+                    .flatMap(kind => PointLayers.Word.read(kind.toString.toLowerCase(Locale.ROOT)))
+                case PointLayers.Field.EventKind => Vector(PointLayers.Word("natural"), PointLayers.Word("human"))
+                case PointLayers.Field.EventTier =>
+                  Vector(PointLayers.Word("attested"), PointLayers.Word("catalogue"))
+                case PointLayers.Field.SiteType => SiteKind.values.toVector.map(_.word)
+              (seen ++ offered ++ chosen.filters.get(field)).distinct
+                .sortBy(_.text)
+                .map(word => option(value := word.text, PointPanel.optionLabel(field, word)))
+            },
+            value <-- layers.map(_.filters.get(field).fold("")(_.text)),
+            onChange.mapToValue --> (text => hash.update(_.layered(_.selecting(field, PointLayers.Word.read(text)))))
+          )
+        },
+        if kind.undatable then undatedChoice(kind) else emptyNode
+      )
     )
 
   private def undatedChoice(kind: PointLayers.Kind): HtmlElement =
@@ -425,6 +472,18 @@ object PointPanel:
       .map(Viewport.Pixels.of)
 
   def countsOnly: EventsOperations.Limit = EventsOperations.Limit(1)
+
+  def layerLabel(kind: PointLayers.Kind): String = kind match
+    case PointLayers.Kind.Findings => "Sources"
+    case PointLayers.Kind.Sites    => "Sites"
+    case PointLayers.Kind.Events   => "Events"
+    case PointLayers.Kind.Pictures => "Media"
+
+  def layerIcon(kind: PointLayers.Kind): Icon = kind match
+    case PointLayers.Kind.Findings => Icon.PointFinding
+    case PointLayers.Kind.Sites    => Icon.PointSite
+    case PointLayers.Kind.Events   => Icon.PointEvent
+    case PointLayers.Kind.Pictures => Icon.PointMedia
 
   def periodOnlyDated: String = "A chosen period shows only what is dated within it."
 

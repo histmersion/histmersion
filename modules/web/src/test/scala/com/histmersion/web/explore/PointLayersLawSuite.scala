@@ -19,11 +19,33 @@ final class PointLayersLawSuite extends FunSuite:
       Gen.zip(Gen.oneOf(PointLayers.Field.values.toVector), Gen.oneOf("photo", "paper", "café & 海", "a=b,c"))
     )
     undated <- Gen.someOf(PointLayers.Kind.values.toVector.filter(_.undatable))
+    overlays <- Gen.someOf(PointLayers.Overlay.values.toVector)
+    states <- Gen.oneOf(PointLayers.States.values.toVector)
   yield PointLayers(
     hidden = hidden.toSet,
     filters = filters.flatMap((field, word) => PointLayers.Word.read(word).map(field -> _)),
-    undated = undated.toSet
+    undated = undated.toSet,
+    overlays = overlays.toSet,
+    states = states
   )
+
+  test("the boundaries and my notes toggle like the point layers, start off, and count among the layers on"):
+    holds(Prop.forAll(state, Gen.oneOf(PointLayers.Overlay.values.toVector)) { (layers, overlay) =>
+      val flipped = layers.toggleOverlay(overlay)
+      flipped.toggleOverlay(overlay) == layers && flipped.overlaid(overlay) != layers.overlaid(overlay) &&
+      flipped.hidden == layers.hidden && flipped.states == layers.states &&
+      (flipped.on - layers.on).abs == 1 && flipped.on <= PointLayers.total
+    })
+    assertEquals(PointLayers.defaults.on, 1)
+    assertEquals(PointLayers.total, 6)
+    assert(PointLayers.Overlay.values.forall(overlay => !PointLayers.defaults.overlaid(overlay)))
+
+  test("the states the boundaries show read back from their wire word and ask the server for it"):
+    PointLayers.States.values.foreach { states =>
+      assertEquals(PointLayers.States.read(states.wire), Some(states))
+      assertEquals(states.pick.toString, states.wire)
+    }
+    assertEquals(PointLayers.States.read("sometime"), None)
 
   test("layer preferences round-trip through the address, with deterministic writing"):
     holds(Prop.forAll(state) { layers =>
