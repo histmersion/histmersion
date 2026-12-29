@@ -1032,6 +1032,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>queue&#95;import</code> | the CLI reaches the queue files as a whole directory, as on master: export writes the meta folder and queue import &lt;dir&gt; reads it back; master exposes no MCP tool |
 | <code>quick&#95;search</code> | the page's search box asks it; an agent and the command line search with search |
 | <code>resolve</code> | the page's identifier links ask it; agents read a source or an article by its own tool |
+| <code>run&#95;counts</code> | the CLI's agent runs command lists the runs with their counts |
 | <code>run&#95;status</code> | the CLI has dedicated runs, show and compare commands |
 | <code>source&#95;articles</code> | the reading pane lists a source's citing articles; get&#95;source's view lists them for agents |
 | <code>ui&#95;counters</code> | the web page's header polls the boards' badges; master offered them to no agent and no command |

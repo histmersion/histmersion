@@ -185,6 +185,7 @@ object McpContractSuite:
     "collection_gaps: only next offers it" -> "A3 exposes classified collection gaps",
     "collection_sync: only next offers it" -> "A3 exposes collection sync preview and apply",
     "calibre_gaps: only next offers it" -> "A3 exports unlinked records for the client-side provider",
+    "run_counts: only next offers it" -> "rehearsal F12: the page header counts the moving runs without listing them",
     "calibre_meta: only next offers it" -> "A3 exports one source's collection metadata",
     "calibre_pushed: only next offers it" -> "A3 records a client-side provider's returned id",
     "archive_search: only next offers it" -> "A3 exposes archive.org search through its typed descriptor",

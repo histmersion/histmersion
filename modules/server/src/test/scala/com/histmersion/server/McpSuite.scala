@@ -139,6 +139,7 @@ final class McpSuite extends FunSuite:
         "delete_agent_state",
         "start_run",
         "run_status",
+        "run_counts",
         "managers",
         "manager_create",
         "enqueue",

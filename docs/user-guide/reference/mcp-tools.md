@@ -29,6 +29,8 @@ by its provider and remains separate from those filters and facets.
 With `id` it shows one run and all attempts and ordered traces; with two or more distinct `compare` ids it compares
 runs of one pipeline on one target; otherwise it lists newest runs. It prints Markdown, including usage, costs,
 warnings and stored error entries. Refusals set MCP's error flag, and the ordinary MCP result limit applies.
+`run_counts` (`research.read`, REST `GET /api/agents/run-counts`) takes optional `status` values and answers the
+total and the count per state without reading the runs; with no status it counts every state.
 Pause, resume and cancel are available through the REST and CLI run controls, as in master.
 The MCP catalogue lists `start_run`, then `run_status`, after the agent-state tools and before `agent_models`.
 Both remain listed when execution is disabled; `start_run` then explains that the server does not hold the agents lease.
@@ -373,6 +375,7 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>repair&#95;acquire</code> | <code>library.write</code> | <code>body&#42;</code> | move the open acquisition items a watcher's sweep created for legal open-access works into that watcher's ingest backlog, remove the ones the corpus holds meanwhile, keep the rest (a person's, a plan's and a currency check's items are never touched); dryRun lists what it would do |
 | <code>research&#95;state</code> | <code>library.read</code> | <code>goal</code>, <code>kind</code>, <code>who</code> | The research state: every open item and who acts next. Waiting for the owner, grouped by what to do (decide, download in the browser, borrow, buy or borrow, add an identifier, look at a stuck provider, resume a paused run, do a task); what the agents will handle, grouped by when (now, today, later). Filters: who (owner &#124; agents), goal (a goal's slug), kind (decision &#124; acquisition &#124; task &#124; run) |
 | <code>retractions</code> | <code>library.read</code> |  | the local Retraction Watch mirror: its rows and its refresh |
+| <code>run&#95;counts</code> | <code>research.read</code> | <code>status</code> | Count durable runs in the given states (every state when none is given) without reading the runs themselves. |
 | <code>run&#95;status</code> | <code>research.read</code> | <code>body&#42;</code> | Read one durable run by id, compare runs by compare, or list newest runs using status, pipeline and goal. Checkpoints, usage, costs, warnings and ordered traces are included. |
 | <code>scheduler</code> | <code>research.read</code> | <code>limit</code> | the central scheduler: its strategy, the places in use, the job types, what the last pass started and the waiting items with why each waits (a dry pass when no real one ran yet), the first limit of them |
 | <code>scheduler&#95;strategy</code> | <code>research.write</code> | <code>body&#42;</code> | switch the scheduler's strategy live (goal-first or type-balanced; default goes back to the configured one); kept in the database with who and when |
