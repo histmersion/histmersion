@@ -21,6 +21,7 @@ import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf, SystemRolesConfig, Ui}
 import config.storage.StorageConfig
+import domain.automation.activity.Timeline
 import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolResultCap}
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.approvals.{ApprovalService, StoredProposals}
@@ -837,6 +838,7 @@ final case class TestComposition(
       clock = compositionClock,
       listLimit = livePageSize.getOrElse(Live.fixed(Paging.Size(200))),
       jobLimits = Job.Limits(standard = Job.Limit(50), most = Job.Limit(500)),
+      activityLimits = Timeline.Limits(standard = Timeline.Limit(30), most = Timeline.Limit(500)),
       liveEvents = liveEvents,
       noteLength = Live.fixed(Note.Length(50000)),
       mcpLimits = Live.fixed(mcpLimits),

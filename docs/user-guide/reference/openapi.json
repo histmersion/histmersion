@@ -184,6 +184,125 @@
         "title": "Action",
         "type": "string"
       },
+      "ActivityCounts": {
+        "properties": {
+          "problemsWeek": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "running": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "running",
+          "problemsWeek"
+        ],
+        "title": "ActivityCounts",
+        "type": "object"
+      },
+      "ActivityEntry": {
+        "properties": {
+          "approval": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "article": {
+            "type": "string"
+          },
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "type": "string"
+          },
+          "citekey": {
+            "type": "string"
+          },
+          "endedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "job": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ActivityKind"
+          },
+          "queueItem": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "queueList": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "targetKind": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "at"
+        ],
+        "title": "ActivityEntry",
+        "type": "object"
+      },
+      "ActivityKind": {
+        "enum": [
+          "run",
+          "job",
+          "log",
+          "decision"
+        ],
+        "title": "ActivityKind",
+        "type": "string"
+      },
+      "ActivityPage": {
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ActivityCounts"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityEntry"
+            },
+            "type": "array"
+          },
+          "next": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "counts"
+        ],
+        "title": "ActivityPage",
+        "type": "object"
+      },
       "Actor": {
         "enum": [
           "Client",
@@ -22940,6 +23059,91 @@
               }
             },
             "description": "Invalid value for: query parameter url"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/activity": {
+      "get": {
+        "operationId": "getApiActivity",
+        "parameters": [
+          {
+            "description": "all (the default), running, agents, jobs, yours or problems",
+            "in": "query",
+            "name": "show",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "from: an ISO instant, a date, or 7d / 12h / 30m ago",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "one research goal's slug: its runs, notes and decisions",
+            "in": "query",
+            "name": "goal",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "entries per page (default 30)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "the next older page: the cursor the last page gave",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: query parameter limit"
           },
           "default": {
             "content": {

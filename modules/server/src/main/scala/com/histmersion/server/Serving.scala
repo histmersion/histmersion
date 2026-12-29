@@ -48,6 +48,7 @@ import config.settings.{
   SystemRolesConfig,
   Ui
 }
+import domain.automation.activity.Timeline
 import domain.automation.agents.{
   AgentDefinition,
   AgentStateService,
@@ -800,6 +801,14 @@ object Serving:
         .left
         .map(_.toString)
       jobMost <- ConfigReader[Job.Limit]
+        .from(layers.resolved.getValue("histmersion.limits.max-page"))
+        .left
+        .map(_.toString)
+      activityPage <- ConfigReader[Timeline.Limit]
+        .from(layers.resolved.getValue("histmersion.limits.activity-list"))
+        .left
+        .map(_.toString)
+      activityMost <- ConfigReader[Timeline.Limit]
         .from(layers.resolved.getValue("histmersion.limits.max-page"))
         .left
         .map(_.toString)
@@ -1871,6 +1880,7 @@ object Serving:
                               ),
                               listLimit = listLimit,
                               jobLimits = Job.Limits(standard = jobPage, most = jobMost),
+                              activityLimits = Timeline.Limits(standard = activityPage, most = activityMost),
                               placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
                               mediaImportTargets = ImportCatalogue(
                                 opened.transactor,

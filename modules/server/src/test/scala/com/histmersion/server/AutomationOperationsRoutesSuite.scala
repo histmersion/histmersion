@@ -121,6 +121,30 @@ final class AutomationOperationsRoutesSuite extends FunSuite:
       assertEquals(items(answered(server.get("/api/queue/tasks")), "items"), Vector.empty)
     }
 
+  test("the activity feed answers over REST with a worklog note filed under a goal, and refuses what it cannot read"):
+    served { server =>
+      val added = answered(server.post("/api/queue/log")("""{"text":"Fixture note","goal":"zzm9_capture"}"""))
+      val page = answered(server.get("/api/activity?goal=zzm9_capture&limit=5"))
+      val entries = items(page, "entries")
+      assertEquals(entries.map(text(_, "kind")), Vector("log"))
+      assertEquals(entries.map(text(_, "text")), Vector("Fixture note"))
+      assertEquals(entries.map(at(_, "queueItem")), Vector(at(added, "id")))
+      assertEquals(at(page, "next"), Json.Null)
+      assertEquals(items(answered(server.get("/api/activity?show=yours")), "entries"), Vector.empty)
+      refused(
+        server.get("/api/activity?show=everything"),
+        status = 400,
+        problem = "activity/UnknownShow",
+        saying = "unknown activity view: everything"
+      )
+      refused(
+        server.get("/api/activity?before=nonsense"),
+        status = 400,
+        problem = "activity/UnreadableCursor",
+        saying = "before takes the cursor"
+      )
+    }
+
   test("an agent-state document is stored as normalised JSON, read back, refused when not JSON and deleted once"):
     served { server =>
       def absent(key: String): Unit = refused(
