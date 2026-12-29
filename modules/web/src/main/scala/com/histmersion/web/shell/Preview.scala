@@ -79,6 +79,8 @@ final class Preview(transport: Fetcher, settings: UiConfig, pause: Preview.Pause
       child <-- shown.map(_.flatMap(_._2.text).fold(emptyNode)(text => p(Classes.of(Class.PreviewText), text)))
     )
 
+  def closing[A](moves: EventStream[A]): Modifier[HtmlElement] = moves --> (_ => dismiss())
+
   private def dismiss(): Unit =
     pinned.set(false)
     wanted.set(None)
