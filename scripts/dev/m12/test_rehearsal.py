@@ -17,6 +17,36 @@ runner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(runner)
 
 
+class Remote(unittest.TestCase):
+    def test_only_a_tailnet_address_is_listened_on(self):
+        self.assertEqual(runner.tailnet_address('100.64.0.1'), '100.64.0.1')
+        self.assertEqual(runner.tailnet_address('fd7a:115c:a1e0::1'), 'fd7a:115c:a1e0::1')
+        for outside in ('0.0.0.0', '192.168.1.20', '127.0.0.1', '::', 'cp-m4.mjk-empire', '100.128.0.1'):
+            with self.subTest(outside=outside), self.assertRaises(ValueError):
+                runner.tailnet_address(outside)
+
+    def test_the_tailnet_needs_the_key_and_the_names_and_their_pages_are_admitted(self):
+        environment, config, url = runner.remote_settings('100.64.0.1', list(runner.REMOTE_NAMES), 61896)
+        self.assertEqual(environment, {'HISTMERSION_BIND': '127.0.0.1,100.64.0.1',
+                                       'HISTMERSION_PUBLIC_URL': 'http://cp-m4.mjk-empire:61896'})
+        self.assertEqual(url, 'http://cp-m4.mjk-empire:61896')
+        lines = config.splitlines()
+        self.assertIn('histmersion.auth.trusted-networks = ["127.0.0.0/8", "::1/128"]', lines)
+        self.assertIn('histmersion.auth.authenticated-networks = ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]', lines)
+        self.assertIn('histmersion.auth.proxy-networks = []', lines)
+        self.assertIn('histmersion.auth.hosts = ["cp-m4.mjk-empire", "macbook-chili-piper.taila0b104.ts.net", '
+                      '"100.64.0.1"]', lines)
+        self.assertIn('histmersion.auth.origins = ["http://cp-m4.mjk-empire:61896", '
+                      '"http://macbook-chili-piper.taila0b104.ts.net:61896", "http://100.64.0.1:61896"]', lines)
+        self.assertNotIn('100.64.0.0/10', next(line for line in lines if 'trusted-networks' in line))
+        _, bracketed, _ = runner.remote_settings('fd7a:115c:a1e0::1', ['cp-m4.mjk-empire'], 18800)
+        self.assertIn('"http://[fd7a:115c:a1e0::1]:18800"', bracketed)
+
+    def test_remote_is_refused_before_anything_starts_when_the_address_is_not_the_tailnet(self):
+        with self.assertRaisesRegex(ValueError, 'outside the tailnet'):
+            runner.candidate_options(['stop', '--name', 'x_test', '--remote', '0.0.0.0'])
+
+
 class Guards(unittest.TestCase):
     def test_database_names(self):
         for value in ('live', 'x_test;drop database x', 'x_test?host=live',
