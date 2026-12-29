@@ -122,8 +122,9 @@
   --library-editor-h: 12rem;
   --unread-dot: 0.45rem;
   --item-menu-layer: 90;
-  --menu-x: 0;
-  --menu-y: 0;
+  --fit-padding: 40;
+  --fit-max-zoom: 9;
+  --fit-chrome: 180;
   --reading-findings: 3;
   --reading-opening: 600;
   --settings-measure: 58rem;

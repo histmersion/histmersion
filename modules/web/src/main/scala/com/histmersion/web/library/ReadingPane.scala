@@ -16,6 +16,7 @@ import web.explore.Rows
 import web.explore.Rows.*
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
+import web.kernel.map.{Latitude, Longitude, Position}
 import web.kernel.markup.Classes
 import web.kernel.request.{Call, Fetcher, Loaded, Request}
 import web.widgets.{Icon, StatusBadge}
@@ -69,8 +70,16 @@ final class ReadingPane(
       page: String,
       held: Entitlements,
       place: ReadingPane.Place,
-      byline: Option[MyLibrary.Byline]
+      byline: Option[MyLibrary.Byline],
+      view: FindingsView
   ): HtmlElement =
+    val tab = key match
+      case WindowKey.Article(_) => Sidebar.Tab.Articles
+      case WindowKey.Source(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload |
+          WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
+          WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
+          WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+        Sidebar.Tab.Sources
     val more: Vector[HtmlElement] = key match
       case WindowKey.Source(citekey) if place == ReadingPane.Place.Window =>
         Vector(
@@ -118,7 +127,7 @@ final class ReadingPane(
           onClick --> { event =>
             if LibraryLists.plain(event) then
               event.preventDefault()
-              personal.showMap()
+              personal.showMap(tab, FindingsView.camera(view, ReadingPane.screen))
           }
         ),
         a(
@@ -208,7 +217,8 @@ final class ReadingPane(
               page,
               held,
               place,
-              MyLibrary.present[MyLibrary.Byline](byline)
+              MyLibrary.present[MyLibrary.Byline](byline),
+              ReadingPane.view(shown.findings)
             ),
             div(
               Classes.of(Class.ReadingBody),
@@ -333,7 +343,7 @@ final class ReadingPane(
             onMountCallback(_ => named(WindowKey.Article(slug), WindowKey.Caption.lift.rewrapped(row.title))),
             personal.menu
               .on(s"Actions: ${LibraryPage.written(row.title)}", MyLibrary.Item(item, page, title, None)),
-            actions(WindowKey.Article(slug), item, title, page, held, place, None),
+            actions(WindowKey.Article(slug), item, title, page, held, place, None, FindingsView(Vector.empty)),
             div(
               Classes.of(Class.ReadingBody),
               head(ReadingHead.of(row)),
@@ -411,12 +421,39 @@ object ReadingPane:
   private[library] def limit[A](token: Token)(using dom: DomValue[A]): Option[A] =
     dom.read(window.getComputedStyle(document.documentElement).getPropertyValue(s"--${token.name}").trim).toOption
 
+  private def pixels(token: Token): Double =
+    summon[DomValue[FindingsView.Measure]]
+      .read(
+        window.getComputedStyle(document.documentElement).getPropertyValue(s"--${token.name}").trim.stripSuffix("px")
+      )
+      .toOption
+      .fold(0.0)(FindingsView.Measure.value)
+
   type Opening = Opening.T
   object Opening extends Newtype[Int, Pure]:
     def size(limit: Opening): Int = unwrap(limit)
 
   def path(citekey: Citekey): String = s"/source/${Call.component(LibraryPage.written(citekey))}"
   def articlePath(slug: Slug): String = s"/article/${Call.component(LibraryPage.written(slug))}"
+
+  def view(findings: Vector[Finding]): FindingsView =
+    FindingsView(
+      findings.flatMap(finding =>
+        finding.lat
+          .zip(finding.lon)
+          .map((latitude, longitude) =>
+            Position(Latitude.lift.rewrapped(latitude), Longitude.lift.rewrapped(longitude))
+          )
+      )
+    )
+
+  private def screen: FindingsView.Screen =
+    FindingsView.Screen(
+      width = window.innerWidth - pixels(Token.FiltersW) - pixels(Token.SidebarW),
+      height = window.innerHeight - pixels(Token.FitChrome),
+      padding = pixels(Token.FitPadding),
+      deepest = pixels(Token.FitMaxZoom)
+    )
 
   def counted(link: String, text: String, count: Option[Int]): HtmlElement =
     if count.exists(_ > 0) then a(href := link, text) else span(Classes.of(Class.ReadingNone), text)
