@@ -32,6 +32,8 @@ final class Explore(
 
   val filtersFolded: Var[Boolean] = Var(false)
 
+  private val savedViews: SavedViews = SavedViews(hash, transport)
+
   def filters(
       held: Entitlements,
       settings: UiConfig,
@@ -77,7 +79,8 @@ final class Explore(
       ),
       chrome.holding(
         Drawer.Filters,
-        FiltersPanel(held, transport, settings, draft, filtersFolded).element(top = emptyMod, foot = emptyMod)
+        FiltersPanel(held, transport, settings, draft, filtersFolded)
+          .element(top = emptyMod, foot = savedViews.element(held))
       ),
       map.element(Val(held)),
       Sidebar(hash, open, held, transport, settings, width, go).element,
