@@ -15,7 +15,13 @@ const listed = (url) => {
 const answers = {
   "/api/agents/runs": listed,
   [`/api/agents/runs/${runId}`]: { ...detail, steps: [] },
-  "/api/agents/autopilot": sample("automation/autopilot"),
+  "/api/agents/autopilot": {
+    ...sample("automation/autopilot"),
+    goals: [{
+      slug: "bronze-age", title: "The Bronze Age", stage: "seeding", parent: null, managers: [], sources: 3,
+      articles: 1, openApprovals: 1, lastActivity: null, doneLastWeek: 0, open: 3, etaDays: null,
+    }],
+  },
   "/api/agents/approvals": sample("automation/approvals"),
   "/api/agents/approvals/digest": sample("automation/approvals-digest"),
   "/api/agents/managers": sample("automation/managers"),
@@ -43,9 +49,12 @@ const withPage = async (path, run) => {
 
 test("Research › Overview shows the agents' state, the oldest decisions, the goals' progress and the top bar's pills", { timeout: 60000 }, async () => {
   await withPage("/research/overview", async (page) => {
-    await page.getByText("The agents are working").waitFor();
+    await page.getByRole("heading", { name: "Research", exact: true }).waitFor();
+    await page.getByText("Research agents are working").waitFor();
     await page.getByText("1 running now · 3 waiting their turn").waitFor();
-    assert.equal(await page.locator(".decision-row").count(), 2);
+    await page.locator(".research-decisions .decision-row").first().waitFor();
+    assert.equal(await page.locator(".research-decisions .decision-row").count(), 2);
+    await page.locator(".goal-progress", { hasText: "Blocked: waits for your decision" }).waitFor();
     await page.locator(".goal-progress").waitFor({ timeout: 5000 }).catch(async () => {
       assert.fail(await page.locator(".research-overview").innerText());
     });
@@ -56,7 +65,8 @@ test("Research › Overview shows the agents' state, the oldest decisions, the g
     await page.locator(".pill", { hasText: "Agents working · 1 running" }).waitFor();
     await page.locator(".pill", { hasText: "2 decisions wait" }).click();
     await page.waitForURL(/\/research\/decisions$/);
-    await page.getByText("2 decisions wait for you.").waitFor();
+    await page.getByRole("heading", { name: "Needs your decision" }).waitFor();
+    await page.getByText("Waiting for a person: 2 approvals").waitFor();
   });
 });
 
