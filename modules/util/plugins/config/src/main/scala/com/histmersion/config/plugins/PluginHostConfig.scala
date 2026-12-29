@@ -15,7 +15,8 @@ import java.time.Duration
 final case class PluginHostConfig(
     callSeconds: PluginHostConfig.CallSeconds,
     tools: Option[PluginHostConfig.Tools],
-    runtimes: Option[PluginHostConfig.Runtimes]
+    runtimes: Option[PluginHostConfig.Runtimes],
+    launches: Option[PluginHostConfig.Launches]
 ) derives ConfigReader:
   def bounds: Map[Tool, Run.Limits] = tools.fold(Map.empty[Tool, Run.Limits]) { tools =>
     Map(Tool("calibredb") -> tools.calibredb.limits, Tool("sqlite3") -> tools.sqlite3.limits)
@@ -33,6 +34,14 @@ object PluginHostConfig:
       drain: Run.Grace,
       grace: Run.Grace,
       inherit: Vector[Run.Variable]
+  ) derives ConfigReader
+
+  final case class Launches(
+      time: Run.Time,
+      output: Run.Output,
+      diagnostics: Run.Output,
+      drain: Run.Grace,
+      grace: Run.Grace
   ) derives ConfigReader
 
   type CallSeconds = CallSeconds.T

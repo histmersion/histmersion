@@ -143,6 +143,46 @@ final class PluginHostSuite extends FunSuite:
       Some(Vector("Threw"))
     )
 
+  test("every reference naming a vault is asked in one call, once all plugins registered"):
+    val journal = ProviderCalled.Journal.Kept()
+    val (guarded, plugins) = host(journal)
+    val set = plugins.generation(
+      guarded.discover(getClass.getClassLoader),
+      everything(
+        ProbeConfiguration.Written.on(
+          Settings
+            .Key("api-key") -> PluginSet.Reference.Vault(Registry.Id("zq-vault"), SecretVault.Reference("second")),
+          Settings
+            .Key("vault-key") -> PluginSet.Reference.Vault(Registry.Id("zq-vault"), SecretVault.Reference("entry"))
+        )
+      ),
+      PluginSet.empty,
+      PluginSet.Rebuild.Everything
+    )
+    assert(holds(set, Credential.Setting("api-key"), SecretVault.Revealed("zq-second")))
+    assert(holds(set, Credential.Setting("vault-key"), SecretVault.Revealed("zq-from-vault")))
+    assertEquals(journal.all.count(_.operation == ProviderCalled.Operation.resolve), 1)
+
+  test("a vault asked for several references answers each, a missing one alone failing its plugin"):
+    val (guarded, plugins) = host(ProviderCalled.Journal.none)
+    val set = plugins.generation(
+      guarded.discover(getClass.getClassLoader),
+      everything(
+        ProbeConfiguration.Written.on(
+          Settings.Key("api-key") -> PluginSet.Reference.Vault(Registry.Id("zq-vault"), SecretVault.Reference("gone")),
+          Settings
+            .Key("vault-key") -> PluginSet.Reference.Vault(Registry.Id("zq-vault"), SecretVault.Reference("entry"))
+        )
+      ),
+      PluginSet.empty,
+      PluginSet.Rebuild.Everything
+    )
+    assertEquals(
+      set.status(keyed),
+      Some(PluginSet.Status.Failed(NonEmptyVector.one(PluginCall.Problem.Failed(vaultPlugin, Plugin.Failure.NotFound))))
+    )
+    assertEquals(set.status(vaultPlugin), Some(PluginSet.Status.Registered))
+
   test("a credential naming no registered vault fails its plugin; a disabled plugin is not called"):
     val journal = ProviderCalled.Journal.Kept()
     val (guarded, plugins) = host(journal)

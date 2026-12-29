@@ -50,6 +50,7 @@ import util.plugins.guard.{
   GrantedAiHttp,
   GrantedAiRun,
   GrantedHttp,
+  GrantedProcesses,
   Guarded,
   HeldHomes,
   HostDownload,
@@ -103,6 +104,20 @@ final class PluginHarness private (
     set.vaults.find(_.id == vault) match
       case Some(contribution) => guarded.resolve(contribution, reference).map(Secret(_))
       case None               => Left(NonEmptyVector.one(TestkitProblem.NoVault(vault)))
+
+  /** Every reference asked of the secret vault the plugin registered as `vault` at once, as the server asks a vault
+    * once per generation for all the references that name it; one answer per reference, in the order asked.
+    */
+  def resolveAll(
+      vault: Registry.Id,
+      references: Vector[SecretVault.Reference]
+  ): Either[Problems, Vector[(SecretVault.Reference, Either[Problems, Secret[SecretVault.Revealed]])]] =
+    set.vaults.find(_.id == vault) match
+      case Some(contribution) =>
+        Right(
+          guarded.resolveAll(contribution, references).map((reference, answer) => reference -> answer.map(Secret(_)))
+        )
+      case None => Left(NonEmptyVector.one(TestkitProblem.NoVault(vault)))
 
   /** One fetch of `work` by the source fetcher the plugin registered as `fetcher`, through the host's guard as the
     * server's acquisition chain makes it; its log lines join [[log]].
@@ -410,7 +425,8 @@ object PluginHarness:
     * supply controlled budgets; an absent upstream refuses every reservation, as on the host. `pacing` is the clock
     * behind the plugins' `Plugin.Context.pacing`: virtual by default, starting at zero, so a paced plugin's test never
     * sleeps; a test that records from a live upstream passes `HostPacing.Clock.live` to keep the upstream's crawl
-    * delay.
+    * delay. `launches` bounds what a plugin's own command settings start (`Processes.launch`, the server's
+    * `histmersion.plugin-host.launches`); without it every launch is `Broken(Ungranted)`, as on a host that sets none.
     */
   final case class Site(
       environment: Map[String, String],
@@ -421,7 +437,8 @@ object PluginHarness:
       largest: CopyLimit,
       budgets: UpstreamBudget.Lender = UpstreamBudget.Lender.withheld,
       processes: Processes = Processes.launching(Map.empty),
-      pacing: HostPacing.Clock = HostPacing.Virtual(0L)
+      pacing: HostPacing.Clock = HostPacing.Virtual(0L),
+      launches: Option[GrantedProcesses.Bounds] = None
   )
 
   final private class Paced(clock: HostPacing.Clock) extends HostPacing.Clock:
@@ -466,7 +483,8 @@ object PluginHarness:
         wire.outbound,
         site.processes,
         IdSource.counting(site.clock.instant()),
-        Some(paced)
+        Some(paced),
+        site.launches
       )
       set = host.generation(discovered, configuration, PluginSet.empty, PluginSet.Rebuild.Everything)
       answer = use(

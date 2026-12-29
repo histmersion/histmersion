@@ -7,10 +7,11 @@ import domain.kernel.entity.IdSource
 import domain.kernel.problem.Problems
 import util.http.Http
 import util.plugins.{PluginHost, PluginSet, ProviderCalled}
-import util.plugins.guard.{Guarded, PluginLog}
+import util.plugins.guard.{GrantedProcesses, Guarded, PluginLog}
 import util.process.Processes
 import util.runtime.{Graph, Hot, Live, Plan}
 
+import io.scalaland.chimney.dsl.*
 import org.ekrich.config.Config
 import scribe.Logger
 
@@ -47,7 +48,14 @@ final class PluginBoot(
   ): PluginSet =
     val guarded = guard
     val host =
-      PluginHost(guarded, PluginLog(_, PluginBoot.Logged), outbound, Processes.launching(settings.bounds), names)
+      PluginHost(
+        guarded,
+        PluginLog(_, PluginBoot.Logged),
+        outbound,
+        Processes.launching(settings.bounds),
+        names,
+        launches = settings.launches.map(_.transformInto[GrantedProcesses.Bounds])
+      )
     val set = host.generation(found, PluginsConfig.of(resolved, environment), previous, rebuild)
     Logger.root.info(s"plugins: ${set.registered.size.toString} registered of ${set.plugins.size.toString} found")
     set.plugins.foreach(entry =>
