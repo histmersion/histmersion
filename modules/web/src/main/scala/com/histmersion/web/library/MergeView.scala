@@ -16,8 +16,9 @@ import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
+import web.kernel.route.HashState
 import web.widgets.Icon
-import web.windows.WindowKey
+import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
 import io.github.iltotore.iron.constraint.any.Pure
@@ -29,7 +30,13 @@ import java.util.Locale
 import scala.math.max
 import scala.scalajs.js.Array as JsArray
 
-final class MergeView(held: Entitlements, transport: Fetcher, poll: UiConfig.Millis, open: WindowKey => Unit):
+final class MergeView(
+    hash: HashState[UiState],
+    held: Entitlements,
+    transport: Fetcher,
+    poll: UiConfig.Millis,
+    open: WindowKey => Unit
+):
   def element: HtmlElement = held.allowed[Permission.SettingsRead].fold(Sidebar.refused)(reading)
 
   private def reading(allowed: Allowed[Permission.SettingsRead]): HtmlElement =
@@ -65,6 +72,7 @@ final class MergeView(held: Entitlements, transport: Fetcher, poll: UiConfig.Mil
       confirm.set(false)
       failure.set(None)
       message.set(None)
+      if !hash.now().bundle.contains(bundle) then hash.update(_.merging(Some(bundle)))
       session.run(bundle)
     def kept(next: Merge.Resolution): Unit =
       decisions.set(next)
@@ -264,7 +272,8 @@ final class MergeView(held: Entitlements, transport: Fetcher, poll: UiConfig.Mil
             "): its plan lists every question the merge raises, at once."
           )
         case (Some(shown), _) => body(shown)
-      }
+      },
+      onMountCallback(_ => hash.now().bundle.foreach(opened))
     )
 
     def body(shown: Merge.Plan): HtmlElement =
