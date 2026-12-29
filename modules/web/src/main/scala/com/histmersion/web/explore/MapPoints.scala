@@ -64,6 +64,7 @@ object MapPoints:
         "claim" -> text(spot.claim),
         "periodStart" -> date(spot.periodStart),
         "periodEnd" -> date(spot.periodEnd),
+        "confidence" -> spot.confidence.fold(JsValue.Absent)(level => JsValue.Text(Certainty.wire(level))),
         "sourceKind" -> JsValue.Text(spot.sourceKind.fold("unknown")(_.toString.toLowerCase(Locale.ROOT)))
       )
     )
@@ -191,7 +192,8 @@ object MapPoints:
   ): Vector[MapPoints] =
     points
       .filter(point =>
-        (point.dated(span) || (layers.undatedShown(point.kind, view) && undated(point.properties))) &&
+        (point.dated(span) || (view == PointLayers.View.Timeless && point.kind == PointLayers.Kind.Findings) ||
+          (layers.undatedShown(point.kind, view) && undated(point.properties))) &&
           layers.accepts(point.kind, point.properties)
       )
       .distinctBy(_.key)
