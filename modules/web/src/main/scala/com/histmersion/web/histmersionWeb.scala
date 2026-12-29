@@ -12,6 +12,8 @@ import web.windows.UiState
 import com.raquo.laminar.api.L.{render, renderOnDomContentLoaded}
 import org.scalajs.dom.{document, DocumentReadyState}
 
+import java.time.Clock
+
 @main def histmersionWeb(): Unit =
   val build = PageBuild.of(
     Option(document.querySelector("script[src*='main.js']")).flatMap(script => Option(script.getAttribute("src")))
@@ -23,7 +25,7 @@ import org.scalajs.dom.{document, DocumentReadyState}
   Option(document.querySelector("#app")) match
     case None      => ReadingPage.install(transport, mark => mark.scrollIntoView())
     case Some(app) =>
-      val shell = Shell(Router[Route], HashState[UiState], transport, build, SystemMotion.watched)
+      val shell = Shell(Router[Route], HashState[UiState], transport, build, SystemMotion.watched, Clock.systemUTC())
       if document.readyState == DocumentReadyState.loading then renderOnDomContentLoaded(app, shell.element)
       else
         val _ = render(app, shell.element)

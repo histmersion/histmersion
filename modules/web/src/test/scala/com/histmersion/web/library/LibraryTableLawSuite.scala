@@ -85,7 +85,6 @@ final class LibraryTableLawSuite extends FunSuite:
     assertEquals(ShelfRow.excerpt("\n## A heading\nmore", limit = 160), "A heading")
     assertEquals(ShelfRow.excerpt("abcdef", limit = 3), "abc…")
     assertEquals(ShelfRow.excerpt("   ", limit = 3), "")
-    assertEquals(ShelfRow.day("2026-12-28T02:57:40Z"), "2026-12-28")
 
   test("only sources and articles can be unread on a shelf"):
     Target.Kind.values.foreach { kind =>

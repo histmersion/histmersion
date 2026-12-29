@@ -58,7 +58,7 @@ final class AddSources(go: Route => Unit):
     div(
       Classes.of(Class.AddSourcesPage),
       a(
-        Classes.of(Class.Btn, Class.AddBack),
+        Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm, Class.AddBack),
         href := AddSources.path(LibrarySection.Sources),
         "← Back to the library",
         onClick --> { event =>

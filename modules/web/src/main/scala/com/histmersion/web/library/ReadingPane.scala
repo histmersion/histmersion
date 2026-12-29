@@ -99,7 +99,7 @@ final class ReadingPane(
         case ReadingPane.Place.Pane =>
           button(
             typ := "button",
-            Classes.of(Class.Btn, Class.ReadingBack),
+            Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm, Class.ReadingBack),
             "← Back to list",
             onClick --> (_ => personal.unchoose())
           )
@@ -108,7 +108,7 @@ final class ReadingPane(
       div(
         Classes.of(Class.BtnGroup, Class.ReadingActs),
         a(
-          Classes.of(Class.Btn),
+          Classes.of(Class.Btn, Class.BtnSm),
           href := "/explore",
           Icon.FoldedMap.element,
           "Show on the map",
@@ -119,7 +119,7 @@ final class ReadingPane(
           }
         ),
         a(
-          Classes.of(Class.Btn),
+          Classes.of(Class.Btn, Class.BtnSm),
           href := page,
           target := "_blank",
           rel := "noopener",
@@ -130,7 +130,7 @@ final class ReadingPane(
           case ReadingPane.Place.Pane =>
             button(
               typ := "button",
-              Classes.of(Class.Btn),
+              Classes.of(Class.Btn, Class.BtnSm),
               "Pin as window",
               title := "Keep it open in a window over the other pages",
               onClick --> (_ => open(key))

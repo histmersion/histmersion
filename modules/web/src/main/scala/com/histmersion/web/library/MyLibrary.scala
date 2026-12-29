@@ -21,9 +21,17 @@ import com.raquo.laminar.api.L.*
 import io.github.iltotore.iron.constraint.any.Pure
 import org.scalajs.dom.{window, Node}
 
+import java.time.Clock
+
 import scala.scalajs.js.JavaScriptException
 
-final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore: () => Unit, transport: Fetcher):
+final class MyLibrary(
+    hash: HashState[UiState],
+    open: WindowKey => Unit,
+    explore: () => Unit,
+    transport: Fetcher,
+    clock: Clock
+):
   def pin(key: WindowKey): Unit = open(key)
   def showMap(): Unit = explore()
   def unchoose(): Unit = hash.update(_.catalogued(_.choosing(None)))
@@ -319,7 +327,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
               div(
                 Classes.of(Class.BtnGroup),
                 button(
-                  Classes.of(Class.Btn),
+                  Classes.of(Class.Btn, Class.BtnSm),
                   Classes.when(Val(bookmark.isDefined), Class.IsOn),
                   aria.pressed := bookmark.isDefined.toString,
                   Icon.Bookmark.element,
@@ -330,7 +338,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
                 ),
                 target.id.map(id =>
                   button(
-                    Classes.of(Class.Btn),
+                    Classes.of(Class.Btn, Class.BtnSm),
                     Classes.when(Val(isRead), Class.IsOn),
                     aria.pressed := isRead.toString,
                     Icon.Read.element,
@@ -371,7 +379,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
             children <-- rows.combineWith(marks.signal).map { (listed, _) =>
               listed.map(bookmark =>
                 shelfRow(
-                  ShelfRow.of(bookmark, unread = isUnread(bookmark.target)),
+                  ShelfRow.of(bookmark, unread = isUnread(bookmark.target), now = clock.instant()),
                   held.allowed[Permission.PersonalWrite].fold(emptyNode)(allowed => bookmarkControls(bookmark, allowed))
                 )
               )
@@ -390,7 +398,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
             children <-- rows.combineWith(marks.signal).map { (listed, _) =>
               listed.map(note =>
                 shelfRow(
-                  ShelfRow.of(note, unread = isUnread(note.target)),
+                  ShelfRow.of(note, unread = isUnread(note.target), now = clock.instant()),
                   held.allowed[Permission.PersonalWrite].fold(emptyNode)(allowed => noteControls(note, allowed))
                 )
               )
@@ -406,7 +414,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
             shelf,
             request,
             rows.map(listed => s"${ListRange.grouped(listed.size)} recently opened"),
-            children <-- rows.map(_.map(mark => shelfRow(ShelfRow.of(mark), emptyNode))),
+            children <-- rows.map(_.map(mark => shelfRow(ShelfRow.of(mark, clock.instant()), emptyNode))),
             rows.map(_.isEmpty),
             pager = emptyNode,
             run = () => request.run((None, Some(ReadMark.Show.Opened), None))
@@ -435,7 +443,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
               page --> current.set,
               button(
                 typ := "button",
-                Classes.of(Class.Btn),
+                Classes.of(Class.Btn, Class.BtnSm),
                 "‹ Previous",
                 disabled <-- cursor.signal.map(_.previous.isEmpty),
                 onClick --> { _ =>
@@ -446,7 +454,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
               ),
               button(
                 typ := "button",
-                Classes.of(Class.Btn),
+                Classes.of(Class.Btn, Class.BtnSm),
                 "Next ›",
                 disabled <-- page.map(_.flatMap(MyLibrary.next).isEmpty),
                 onClick --> { _ =>
@@ -480,6 +488,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
   ): HtmlElement =
     div(
       Classes.of(Class.ShelfList),
+      onMouseOver.stopPropagation --> (_ => ()),
       dataAttr("shelf") := shelf.key,
       div(
         Classes.of(Class.LibraryToolbar, Class.Toolbar),
@@ -632,7 +641,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
       add.state --> saved,
       edit.state --> saved,
       button(
-        Classes.of(Class.Btn),
+        Classes.of(Class.Btn, Class.BtnSm),
         Option.when(note.isEmpty)(Icon.Note.element),
         if note.isDefined then "Change" else "Add note",
         onClick --> { _ =>
