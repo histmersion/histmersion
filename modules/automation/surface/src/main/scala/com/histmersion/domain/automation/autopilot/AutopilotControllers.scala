@@ -4,7 +4,7 @@ package domain.automation.autopilot
 import api.automation.autopilot.AutopilotInfo
 import domain.automation.approvals.{ApprovalService, DecisionState}
 import domain.automation.managers.{Manager, ManagerService}
-import domain.automation.subjects.Approval
+import domain.automation.subjects.{Approval, Autopilot}
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import kernel.Newtype
 import kernel.boundary.text.Show.shown
@@ -24,6 +24,7 @@ final class AutopilotControllers(
     approvals: ApprovalService,
     goals: CheckedDecisions.Goals,
     progress: AutopilotProgress.Goals,
+    ingests: AutopilotControllers.Ingests,
     settings: Live[AutopilotControllers.Settings],
     clock: Clock,
     transaction: SharedTransactor & Savepoints
@@ -38,13 +39,15 @@ final class AutopilotControllers(
       facts <- progress.facts
       listed <- managers.listed
       paced <- managers.pace(AutopilotProgress.since(Manager.Time.at(clock)))
+      ingested <- ingests.today
     yield info(
       record,
       records,
       unfinished,
       settings.current,
       Moments.dayStart(clock),
-      AutopilotProgress.rows(facts, listed, paced, records).map(goalProgress)
+      AutopilotProgress.rows(facts, listed, paced, records).map(goalProgress),
+      ingested
     )
 
   def chosen(asked: AutopilotInfo.Choice): Either[Problems, AutopilotInfo] =
@@ -87,6 +90,17 @@ final class AutopilotControllers(
     )
 
 object AutopilotControllers:
+  final case class Ingested(today: Autopilot.Count, cap: Autopilot.Count, backlog: Autopilot.Count)
+
+  trait Ingests:
+    def today: Either[Problems, Ingested]
+
+  object Ingests:
+    def none: Ingests = new Ingests:
+      def today: Either[Problems, Ingested] = Right(
+        Ingested(Autopilot.Count(0), Autopilot.Count(0), Autopilot.Count(0))
+      )
+
   final case class Settings(rules: CheckedDecisions.Rules, digestHour: AutopilotPolicy.Hour) derives CanEqual
 
   enum Refused extends Problem derives CanEqual:
@@ -122,7 +136,8 @@ object AutopilotControllers:
       unfinished: AutopilotPolicy.Count,
       settings: Settings,
       since: Moments.T,
-      goals: Vector[AutopilotInfo.GoalProgress]
+      goals: Vector[AutopilotInfo.GoalProgress],
+      ingested: Ingested
   ): AutopilotInfo =
     val rules = settings.rules
     AutopilotInfo(
@@ -149,7 +164,12 @@ object AutopilotControllers:
         most = rules.unfinished
       ),
       digestHour = Words.hour(settings.digestHour),
-      goals = goals
+      goals = goals,
+      ingests = AutopilotInfo.Ingests(
+        today = AutopilotInfo.Count.lift.rewrapped(ingested.today),
+        cap = AutopilotInfo.Count.lift.rewrapped(ingested.cap),
+        backlog = AutopilotInfo.Count.lift.rewrapped(ingested.backlog)
+      )
     )
 
   private def goalProgress(row: AutopilotProgress.Row): AutopilotInfo.GoalProgress =

@@ -1671,6 +1671,29 @@
         "title": "AutopilotGoalProgress",
         "type": "object"
       },
+      "AutopilotIngests": {
+        "properties": {
+          "backlog": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "cap": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "today": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "today",
+          "cap",
+          "backlog"
+        ],
+        "title": "AutopilotIngests",
+        "type": "object"
+      },
       "AutopilotManagerBrief": {
         "properties": {
           "id": {
@@ -1745,6 +1768,9 @@
             },
             "type": "array"
           },
+          "ingests": {
+            "$ref": "#/components/schemas/AutopilotIngests"
+          },
           "mode": {
             "type": "string"
           },
@@ -1762,7 +1788,8 @@
           "decisions",
           "goalPlans",
           "digestHour",
-          "goals"
+          "goals",
+          "ingests"
         ],
         "title": "AutopilotStatus",
         "type": "object"

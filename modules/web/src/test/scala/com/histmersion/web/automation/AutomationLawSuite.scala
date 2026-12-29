@@ -37,6 +37,23 @@ final class AutomationLawSuite extends FunSuite:
 
   private val uuid = Gen.uuid.map(found => read[RunInfo.Id](found.toString))
 
+  test("the agents card says today's ingests, the shared cap only when there is one, and the waiting backlog"):
+    holds(Prop.forAll(Gen.choose(0, 500), Gen.choose(0, 500), Gen.choose(0, 500)) { (today, cap, backlog) =>
+      val line = OverviewView.ingestsLine(
+        AutopilotInfo.Ingests(
+          read[AutopilotInfo.Count](today.toString),
+          read[AutopilotInfo.Count](cap.toString),
+          read[AutopilotInfo.Count](backlog.toString)
+        )
+      )
+      line.startsWith(s"ingests today $today") && line.contains(s" of $cap") == (cap > 0) &&
+      line.contains(s"$backlog waiting") == (backlog > 0)
+    })
+    assertEquals(
+      OverviewView.ingestsLine(AutomationSamples.autopilot.ingests),
+      "ingests today 3 of 20 · 12 waiting to be ingested"
+    )
+
   test("run filters round-trip in the shared hash beside the open windows and the log filters"):
     val hashed = summon[Hashed[UiState]]
     holds(Prop.forAll(selection, uuid) { (chosen, id) =>

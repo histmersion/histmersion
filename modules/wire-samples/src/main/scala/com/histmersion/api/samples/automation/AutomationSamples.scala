@@ -140,7 +140,8 @@ object AutomationSamples:
       decisions = Vector.empty,
       goalPlans = AutopilotInfo.Text("manual"),
       digestHour = AutopilotInfo.Count(8),
-      goals = Vector.empty
+      goals = Vector.empty,
+      ingests = AutopilotInfo.Ingests(AutopilotInfo.Count(3), AutopilotInfo.Count(20), AutopilotInfo.Count(12))
     )
 
   def autopilotIn(mode: AutopilotInfo.Mode): AutopilotInfo = autopilot.modify(_.mode).setTo(mode)
