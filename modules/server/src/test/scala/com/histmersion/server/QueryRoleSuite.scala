@@ -58,7 +58,7 @@ final class QueryRoleSuite extends FunSuite:
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val _ = database.transactor
-          .write(Right(sql"DROP TABLE public.log_counts".update.written))
+          .write(Right(sql"ALTER SCHEMA public RENAME TO public_moved".update.written))
           .getOrElse(fail("the fixture did not apply"))
         refused(database)
       }
