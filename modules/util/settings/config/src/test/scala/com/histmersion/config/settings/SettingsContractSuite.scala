@@ -68,6 +68,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.cli.plugins.command-output-bytes",
     "histmersion.cli.plugins.command-grace-millis",
     "histmersion.places.search-candidates",
+    "histmersion.places.shape-cache-bytes",
     "histmersion.periods.min-year",
     "histmersion.periods.max-year",
     "histmersion.agents.system-roles.managers.permissions",

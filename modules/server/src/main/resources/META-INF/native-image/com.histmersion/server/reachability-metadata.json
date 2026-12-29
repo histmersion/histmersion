@@ -4037,6 +4037,9 @@
       "glob": "db/migration/V122__research_ledger_open_majors.sql"
     },
     {
+      "glob": "db/migration/V123__catalogue_relations_map_changed.sql"
+    },
+    {
       "glob": "db/migration/index.txt"
     },
     {

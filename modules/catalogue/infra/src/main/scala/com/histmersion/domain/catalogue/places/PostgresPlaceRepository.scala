@@ -13,8 +13,11 @@ import util.database.Sql.{rows, written}
 
 import com.augustnagro.magnum.{sql, Frag}
 
-final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm, exchange: Option[Carried.Site] = None)
-    extends PlaceService.Repository:
+final class PostgresPlaceRepository(
+    tolerance: GazetteerService.ToleranceKm,
+    exchange: Option[Carried.Site] = None,
+    shapes: ShapeCache = ShapeCache.off
+) extends PlaceService.Repository:
   private def stamped[A](body: => Either[Problems, A])(using WriteTx): Either[Problems, A] = body.map { value =>
     exchange.foreach { site =>
       val at = Bundle.Time.now(site.clock)
@@ -40,7 +43,7 @@ final class PostgresPlaceRepository(tolerance: GazetteerService.ToleranceKm, exc
   def get(id: Place.Id, asOf: Option[Year], modernFrom: Year)(using
       ReadTx
   ): Either[Problems, Option[Place.Entry]] =
-    PlaceQueries.get(id, asOf, modernFrom)
+    PlaceQueries.get(id, asOf, modernFrom, shapes)
 
   def counts(id: Place.Id)(using ReadTx): Either[Problems, Place.Entry.Counts] =
     PlaceQueries.counts(id)

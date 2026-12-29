@@ -124,24 +124,63 @@ private[places] object PlaceQueries:
       findings = Place.Hit.Findings.lifted(row.findings)
     )
 
-  def get(id: Place.Id, asOf: Option[Year], modernFrom: Year)(using
+  private def unionKey(id: Place.Id, asOf: Option[Year])(using ReadTx): Either[Problems, Option[ShapeCache.Key]] =
+    sql"SELECT geom IS NULL FROM places WHERE id = $id".query[Boolean].rows.flatMap { found =>
+      if !found.contains(true) then Right(None)
+      else
+        sql"SELECT coalesce(sum(weight), 0)::bigint FROM map_changes WHERE grp = 'places'"
+          .query[ShapeCache.Version]
+          .rows
+          .map(_.headOption.map(version => ShapeCache.Key(id, asOf, version)))
+    }
+
+  def get(id: Place.Id, asOf: Option[Year], modernFrom: Year, shapes: ShapeCache)(using
       ReadTx
   ): Either[Problems, Option[Place.Entry]] =
+    unionKey(id, asOf).flatMap { key =>
+      val cached = key.flatMap(shapes.get)
+      entry(id, asOf, modernFrom, cached).map { found =>
+        key
+          .filter(_ => cached.isEmpty)
+          .foreach(chosen =>
+            found.foreach(entry => shapes.put(chosen, ShapeCache.Shape(entry.geometry, entry.hasBoundary)))
+          )
+        found
+      }
+    }
+
+  private def entry(id: Place.Id, asOf: Option[Year], modernFrom: Year, cached: Option[ShapeCache.Shape])(using
+      ReadTx
+  ): Either[Problems, Option[Place.Entry]] =
+    val (shaped, geometry, bounded, from) = cached match
+      case Some(shape) =>
+        (
+          sql"",
+          sql"${shape.geometry}::text",
+          sql"${shape.bounded == Place.HasBoundary.Bounded}",
+          sql"FROM places p WHERE p.id = $id"
+        )
+      case None =>
+        (
+          sql"""WITH g AS MATERIALIZED (
+                  SELECT COALESCE(p.geom, (
+                    SELECT ST_Union(c.geom) FROM place_relations r JOIN places c ON c.id = r.child_id
+                    WHERE r.parent_id = p.id AND c.geom IS NOT NULL
+                      AND ($asOf::bigint IS NULL OR r.period @> $asOf::bigint))) AS shape
+                  FROM places p WHERE p.id = $id) """,
+          sql"ST_AsGeoJSON(g.shape)",
+          sql"coalesce(ST_Dimension(g.shape) = 2, false)",
+          sql"FROM places p, g WHERE p.id = $id"
+        )
     val head =
-      sql"""WITH g AS MATERIALIZED (
-              SELECT COALESCE(p.geom, (
-                SELECT ST_Union(c.geom) FROM place_relations r JOIN places c ON c.id = r.child_id
-                WHERE r.parent_id = p.id AND c.geom IS NOT NULL
-                  AND ($asOf::bigint IS NULL OR r.period @> $asOf::bigint))) AS shape
-              FROM places p WHERE p.id = $id)
-            SELECT $summaryCols,
-                   ST_AsGeoJSON(g.shape),
+      sql"""${shaped}SELECT $summaryCols,
+                   $geometry,
                    (SELECT count(*)::int FROM finding_places fp WHERE fp.place_id = p.id),
-                   coalesce(ST_Dimension(g.shape) = 2, false),
+                   $bounded,
                    ${timeBasisSql(sql"p")}, p.location_precision,
                    p.creator::text,
                    to_char(p.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')
-            FROM places p, g WHERE p.id = $id"""
+            $from"""
         .query[EntryHeadRow.Tuple]
         .rows
         .map(_.map(EntryHeadRow.fromTuple))

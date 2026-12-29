@@ -153,7 +153,8 @@ import domain.catalogue.places.{
   PostgresPlaceRepository,
   PostgresPlaceScopeRepository,
   PostgresPlaceSourceReferrer,
-  Referrers
+  Referrers,
+  ShapeCache
 }
 import domain.catalogue.places.{PictureEquivalentsService, PostgresPictureEquivalents}
 import domain.catalogue.places.refinement.{PostgresRepository as RefinementRepository, Service as RefinementService}
@@ -1835,7 +1836,8 @@ object Serving:
                               places = PlaceService(
                                 transactor,
                                 PostgresPlaceRepository(
-                                  placesConf.pointToleranceKm.transformInto[GazetteerService.ToleranceKm]
+                                  placesConf.pointToleranceKm.transformInto[GazetteerService.ToleranceKm],
+                                  shapes = ShapeCache(ShapeCache.Bytes.lift.carried(placesConf.shapeCacheBytes))
                                 ),
                                 PlaceService.Site(
                                   modernFrom = placesConf.modernFrom,
