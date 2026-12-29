@@ -108,6 +108,15 @@ final class ResearchViewSuite extends FunSuite:
       case Some(button: HTMLElement) => button.click()
       case _                         => fail(s"no button $label in ${container.textContent}")
 
+  private def buttonLabels(container: Element): Vector[String] =
+    val buttons = container.querySelectorAll("button")
+    Vector.tabulate(buttons.length)(buttons(_).textContent)
+
+  private def tick(container: Element, label: String): Unit =
+    container.querySelector(s"input[aria-label='$label']") match
+      case box: HTMLInputElement => box.click()
+      case _                     => fail(s"no tick box $label")
+
   private def enter(container: Element, label: String, text: String): Unit =
     container.querySelector(s"input[aria-label='$label']") match
       case field: HTMLInputElement =>
@@ -163,11 +172,7 @@ final class ResearchViewSuite extends FunSuite:
       asked += call
       Fetcher.Answer.Answered(200, writeToString(listing(Vector(item(1)))))
     mounted("", (hash, links) => queuePage(hash, links, reader, answer), answer) { (container, hash) =>
-      container.querySelector("input[type=checkbox]") match
-        case box: HTMLInputElement =>
-          box.checked = true
-          val _ = box.dispatchEvent(new Event("input"))
-        case _ => fail("no show done box")
+      click(container, "show done")
       assert(hash.now().lists.done.contains(ListState.Kind.Tasks))
       val before = asked.size
       container.querySelector("input[type=search]") match
@@ -189,8 +194,8 @@ final class ResearchViewSuite extends FunSuite:
         val status = if asked.exists(_.method == Command.Method.Patch) then "done" else "open"
         Fetcher.Answer.Answered(200, writeToString(listing(Vector(item(1, status)))))
     mounted("tasksDone=1", (hash, links) => queuePage(hash, links, writer, answer), answer) { (container, _) =>
-      click(container, "Mark done")
-      assert(container.textContent.contains("Reopen"))
+      tick(container, "Mark done")
+      assert(container.querySelector("input[aria-label='Reopen']") != null)
       assert(
         asked.exists(call =>
           call.method == Command.Method.Patch && call.path == "/api/queue/items/1" &&
@@ -282,7 +287,7 @@ final class ResearchViewSuite extends FunSuite:
       answer
     ) { (container, _) =>
       assert(container.textContent.contains("No legal copy found"))
-      assert(container.textContent.contains("2 checks"))
+      assert(container.querySelector("[title='checked 2 time(s)']") != null)
       assert(container.querySelector("a[href^='/research/goals/bronze']") != null)
     }
 
@@ -343,8 +348,9 @@ final class ResearchViewSuite extends FunSuite:
     mounted("", (_, links) => links.lists(ListState.Kind.Log, writer), answer) { (container, _) =>
       assert(asked.exists(_.path == "/api/queue/log?all=true"))
       assert(container.querySelector("input[type=checkbox]") == null)
-      assert(!container.textContent.contains("Mark done"))
-      assert(!container.textContent.contains("Edit item"))
+      assert(container.querySelector("input[aria-label='Mark done']") == null)
+      assert(!buttonLabels(container).contains("edit"))
+      click(container, "add entry")
       enter(container, label = "New item text", text = "Read the source")
       click(container, "Add item")
       assert(
@@ -373,7 +379,9 @@ final class ResearchViewSuite extends FunSuite:
           writeToString(Worklist.Listed(Worklist.Name("acquire"), Vector(acquired), Vector.empty, Vector.empty))
         )
     mounted("", (_, links) => links.lists(ListState.Kind.Acquire, held), answer) { (container, _) =>
-      assert(!container.textContent.contains("Edit item"))
+      assert(!buttonLabels(container).contains("edit"))
+      assert(container.querySelector("input[aria-label='Mark done']") == null)
+      click(container, "add item")
       enter(container, label = "New item text", text = "A wanted source")
       click(container, "Add item")
       assert(
@@ -464,12 +472,12 @@ final class ResearchViewSuite extends FunSuite:
       Fetcher.Answer.Answered(200, writeToString(listing(Vector(item(1)))))
     mounted("", (hash, links) => queuePage(hash, links, writer, answer), answer) { (container, _) =>
       def deletes: Int = asked.count(_.method == Command.Method.Delete)
-      click(container, "Delete item")
-      assert(container.textContent.contains("Delete this item? It cannot be brought back here."))
+      click(container, "delete")
+      assert(container.textContent.contains("Delete this item?"))
       click(container, "Keep it")
       assertEquals(deletes, 0)
-      click(container, "Delete item")
-      click(container, "Delete item")
+      click(container, "delete")
+      click(container, "delete")
       assertEquals(deletes, 1)
     }
 

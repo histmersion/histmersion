@@ -118,6 +118,7 @@ final class Lists(
     val visible = Var(ListPage.first(Vector.empty[Lists.Row], size))
     val older: Var[Option[QueueItem.Id]] = Var(None)
     val replacing: Var[Lists.Refresh] = Var(Lists.Refresh.Replace)
+    val addingOpen = Var(false)
     def reset(rows: Vector[Lists.Row], shown: ListState): Unit =
       val filtered = Lists.filtered(Lists.ordered(kind, rows), shown)
       val page = ListPage.first(filtered, size)
@@ -153,26 +154,34 @@ final class Lists(
         case ListState.Kind.Tasks | ListState.Kind.Acquire => h1(Classes.of(Class.PageTitle), kind.label)
       ,
       div(
-        Classes.of(Class.Toolbar),
-        Research.button("Refresh", () => load()),
+        Classes.of(Class.Toolbar, Class.QueueBar),
         if kind == ListState.Kind.Log then emptyNode
         else
-          label(
-            inputTag(
-              typ := "checkbox",
-              Classes.of(Class.Field),
-              controlled(
-                checked <-- state.map(shown => shown.done.contains(kind)),
-                onInput.mapToChecked --> (show => hash.update(_.listing(_.including(kind, show))))
-              )
-            ),
-            " Show done"
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnToggle),
+            Classes.when(state.map(_.done.contains(kind)), Class.IsCurrent),
+            aria.pressed <-- state.map(_.done.contains(kind).toString),
+            title := "Show the items already done as well",
+            "show done",
+            onClick --> (_ => hash.update(shown => shown.listing(_.including(kind, !shown.lists.done.contains(kind)))))
           )
         ,
+        if writable(kind) then
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnToggle),
+            Classes.when(addingOpen.signal, Class.IsCurrent),
+            aria.pressed <-- addingOpen.signal.map(_.toString),
+            if kind == ListState.Kind.Log then "add entry" else "add item",
+            onClick --> (_ => addingOpen.update(!_))
+          )
+        else emptyNode,
+        span(Classes.of(Class.Muted), child.text <-- allRows.signal.map(found => Lists.summary(kind, found))),
         query.field(label = "Filter list", hint = "Filter list"),
         goal.field(label = "Filter by goal", hint = "Goal slug")
       ),
-      adding(() => load()),
+      child <-- addingOpen.signal.map(open => if open then div(adding(() => load())) else emptyNode),
       Research.status(request, (_: O) => ""),
       request.state --> {
         case Loaded.Ready(answer) =>
@@ -196,15 +205,13 @@ final class Lists(
       state.map(shown => (shown.done, shown.goal, shown.target)).distinct --> (_ => load()),
       state.map(_.query).distinct.changes --> (_ => reset(allRows.now(), hash.now().lists)),
       ticks --> (_ => poll()),
-      p(
-        Classes.of(Class.Muted),
-        child.text <-- visible.signal.map(page =>
-          if page.shown.isEmpty then "Nothing in this list."
-          else s"${page.shown.size} shown · ${page.remaining.size} more"
-        )
-      ),
+      child <-- visible.signal
+        .map(_.shown.isEmpty)
+        .distinct
+        .map(empty => if empty then p(Classes.of(Class.Muted), "Nothing in this list.") else emptyNode),
       div(
         role := "list",
+        Classes.of(Class.QueueGroups),
         children <-- visible.signal.map(_.shown).split(_.item.id) { (_, _, updated) =>
           div(child <-- updated.map(row => itemRow(kind, row, () => load())))
         }
@@ -238,32 +245,108 @@ final class Lists(
       Classes.when(state.map(_.target.contains(item.id)), Class.QueueTarget),
       if Research.written(item.status) == "done" then Classes.of(Class.QueueDone) else emptyMod,
       if row.group == Lists.Group.First then
-        h3(
-          Classes.of(Class.QueueGroup),
-          item.topic.fold(if kind == ListState.Kind.Log then "Undated" else "Uncategorised")(Research.written(_))
+        val (title, path) = Lists.heading(kind, item.topic)
+        div(
+          Classes.of(Class.QueueGroupHead),
+          if path.isEmpty then emptyNode else div(Classes.of(Class.Muted, Class.GroupPath), path.mkString(" › ")),
+          h3(Classes.of(Class.QueueGroup), title)
         )
       else emptyNode,
-      div(Classes.of(Class.QueueText), Lists.text(item.text, links, settings.doiResolver)),
-      item.reason.map(reason => p(Classes.of(Class.Muted), Research.written(reason))),
-      row.check.map(check =>
-        p(Classes.of(Class.Muted), Research.written(check.reason), " · ", Research.written(check.checks), " checks")
-      ),
       div(
-        Classes.of(Class.ResearchLinks),
-        row.goals.map(goal => links.goalLink(Goal.Slug.lift.rewrapped(goal.slug), Research.written(goal.title)))
+        Classes.of(Class.QueueItemLine),
+        if kind == ListState.Kind.Log then emptyNode
+        else
+          held
+            .allowed[Permission.ResearchWrite]
+            .fold(
+              inputTag(typ := "checkbox", Classes.of(Class.ItemCheck), disabled := true, checked := Lists.done(item))
+            )(write => tick(item, write, refresh))
+        ,
+        div(
+          Classes.of(Class.ItemBody),
+          title := item.creator.fold("")(creator => creator.line(item.createdAt.map(Research.written(_)))),
+          div(Classes.of(Class.QueueText), Lists.text(item.text, links, settings.doiResolver)),
+          item.reason.map(reason => div(Classes.of(Class.Muted, Class.ItemReason), Research.written(reason))),
+          item.doneAt
+            .filter(_ => Lists.done(item))
+            .map(at => div(Classes.of(Class.Muted, Class.ItemReason), s"done ${Research.written(at).take(10)}")),
+          row.check
+            .filter(_ => !Lists.done(item))
+            .map(check =>
+              div(
+                Classes.of(Class.Muted, Class.ItemReason),
+                title := s"checked ${Research.written(check.checks)} time(s)",
+                Research.written(check.reason)
+              )
+            ),
+          if row.goals.isEmpty then emptyNode
+          else
+            div(
+              Classes.of(Class.Muted, Class.ItemGoals),
+              if row.goals.size == 1 then "Goal: " else "Goals: ",
+              row.goals.zipWithIndex.flatMap((goal, index) =>
+                Option.when(index > 0)(span(", ")).toVector :+
+                  links.goalLink(Goal.Slug.lift.rewrapped(goal.slug), Research.written(goal.title))
+              )
+            )
+          ,
+          if item.createdBy.isEmpty && item.closedBy.isEmpty then emptyNode
+          else
+            div(
+              Classes.of(Class.Muted, Class.ItemProvenance),
+              item.createdBy.map(job => Lists.jobLink(links, job, "Written by agent work or job ")),
+              if item.createdBy.isDefined && item.closedBy.isDefined then span(" · ") else emptyNode,
+              item.closedBy.map(job => Lists.jobLink(links, job, "ticked off by agent work or job "))
+            )
+          ,
+          if kind == ListState.Kind.Log then emptyNode
+          else
+            held
+              .allowed[Permission.ResearchWrite]
+              .fold(emptyNode)(write => actions(item, write, refresh))
+        )
       ),
-      item.createdBy.map(job => Lists.jobLink(links, job, "Written by job ")),
-      item.closedBy.map(job => Lists.jobLink(links, job, "Completed by job ")),
-      item.creator.map(creator => p(Classes.of(Class.Muted), creator.line(item.createdAt.map(Research.written(_))))),
-      item.doneAt.map(at => p(Classes.of(Class.Muted), "Done ", Research.written(at))),
-      links.listLink(kind, Some(item.id), s"#${Research.written(item.id)}"),
-      if kind == ListState.Kind.Log then emptyNode
-      else
-        held
-          .allowed[Permission.ResearchWrite]
-          .fold(emptyNode)(write => actions(item, write, refresh))
-      ,
       onMountCallback(ctx => if hash.now().lists.target.contains(item.id) then ctx.thisNode.ref.focus())
+    )
+
+  private def writable(kind: ListState.Kind): Boolean = kind match
+    case ListState.Kind.Acquire                    => held.allowed[Permission.LibraryWrite].isDefined
+    case ListState.Kind.Tasks | ListState.Kind.Log => held.allowed[Permission.ResearchWrite].isDefined
+
+  private def tick(item: QueueItem, allowed: Allowed[Permission.ResearchWrite], refresh: () => Unit): HtmlElement =
+    given Allowed[Permission.ResearchWrite] = allowed
+    val patch = Request.of(QueueOperations, QueueOperations.PatchItem, transport)
+    val done = Lists.done(item)
+    span(
+      Classes.of(Class.ItemCheckWrap),
+      inputTag(
+        typ := "checkbox",
+        Classes.of(Class.ItemCheck),
+        aria.label := (if done then "Reopen" else "Mark done"),
+        checked := done,
+        disabled <-- patch.state.map(Sidebar.busy),
+        onClick --> (_ =>
+          patch.run(
+            (
+              item.id,
+              QueueItem.Patch(
+                Some(if done then QueueItem.Status("open") else QueueItem.Status("done")),
+                None,
+                None,
+                None,
+                None,
+                None,
+                None
+              )
+            )
+          )
+        )
+      ),
+      Research.after(patch, (_: QueueItem) => refresh()),
+      child <-- patch.state
+        .map(Lists.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), reason)))
     )
 
   private def actions(item: QueueItem, allowed: Allowed[Permission.ResearchWrite], refresh: () => Unit): HtmlElement =
@@ -274,56 +357,70 @@ final class Lists(
     val topic = Var(item.topic.getOrElse(QueueItem.Topic("")))
     val reason = Var(item.reason.getOrElse(QueueItem.Reason("")))
     val goal = Var(item.goal.getOrElse(QueueItem.Goal("")))
-    val done = Research.written(item.status) == "done"
+    val editing = Var(false)
     div(
-      div(
-        Classes.of(Class.Toolbar),
-        Research.button(
-          if done then "Reopen" else "Mark done",
-          () =>
-            patch.run(
-              (
-                item.id,
-                QueueItem.Patch(
-                  Some(if done then QueueItem.Status("open") else QueueItem.Status("done")),
-                  None,
-                  None,
-                  None,
-                  None,
-                  None,
-                  None
-                )
-              )
+      child <-- editing.signal.map(open =>
+        if !open then
+          div(
+            Classes.of(Class.BtnGroup, Class.ItemActions),
+            button(
+              typ := "button",
+              Classes.of(Class.Btn, Class.BtnSm),
+              "edit",
+              onClick --> (_ => editing.set(true))
+            ),
+            Confirmation(
+              action = "delete",
+              question = "Delete this item?",
+              act = () => delete.run(item.id)
+            ).element
+          )
+        else
+          div(
+            Classes.of(Class.ResearchForm),
+            Research.field(text, "Item text"),
+            Research.field(topic, "Item topic"),
+            Research.field(reason, "Item reason"),
+            Research.field(goal, "Item goal"),
+            div(
+              Classes.of(Class.BtnGroup),
+              Research.button(
+                "save",
+                () =>
+                  patch.run(
+                    (
+                      item.id,
+                      QueueItem
+                        .Patch(
+                          None,
+                          Some(text.now()),
+                          Some(topic.now()),
+                          Some(reason.now()),
+                          Some(goal.now()),
+                          None,
+                          None
+                        )
+                    )
+                  )
+              ),
+              Research.button("cancel", () => editing.set(false))
             )
-        )
+          )
       ),
-      detailsTag(
-        summaryTag("Edit item"),
-        Classes.of(Class.ResearchForm),
-        Research.field(text, "Item text"),
-        Research.field(topic, "Item topic"),
-        Research.field(reason, "Item reason"),
-        Research.field(goal, "Item goal"),
-        Research.button(
-          "Save item",
-          () =>
-            patch.run(
-              (
-                item.id,
-                QueueItem
-                  .Patch(None, Some(text.now()), Some(topic.now()), Some(reason.now()), Some(goal.now()), None, None)
-              )
-            )
-        ),
-        Confirmation(
-          action = "Delete item",
-          question = "Delete this item? It cannot be brought back here.",
-          act = () => delete.run(item.id)
-        ).element
+      child <-- patch.state
+        .map(Lists.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => p(Classes.of(Class.Status, Class.StatusFailed), reason))),
+      child <-- delete.state
+        .map(Lists.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => p(Classes.of(Class.Status, Class.StatusFailed), reason))),
+      Research.after(
+        patch,
+        (_: QueueItem) =>
+          editing.set(false)
+          refresh()
       ),
-      Research.status(patch, (_: QueueItem) => "Item saved."),
-      Research.after(patch, (_: QueueItem) => refresh()),
-      Research.status(delete, (_: QueueItem) => "Item deleted."),
       Research.after(delete, (_: QueueItem) => refresh())
     )
 
@@ -385,9 +482,8 @@ final class Lists(
     val topic = Var(QueueItem.Topic(""))
     val reason = Var(QueueItem.Reason(""))
     val goal = Var(hash.now().lists.goal.map(QueueItem.Goal.lift.rewrapped(_)).getOrElse(QueueItem.Goal("")))
-    detailsTag(
-      summaryTag("Add item"),
-      Classes.of(Class.ResearchForm),
+    div(
+      Classes.of(Class.ResearchForm, Class.QueueAdd),
       Research.field(text, "New item text"),
       Research.field(topic, "New item topic"),
       Research.field(reason, "New item reason"),
@@ -409,6 +505,39 @@ object Lists:
     case Replace, Merge
 
   def merged(newer: Vector[Row], shown: Vector[Row]): Vector[Row] = (newer ++ shown).distinctBy(_.item.id)
+
+  def done(item: QueueItem): Boolean = Research.written(item.status) == "done"
+
+  def refused[O](state: Loaded[O]): Option[String] = state match
+    case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => Some(Sidebar.line[O](_ => "")(state))
+    case Loaded.Idle | Loaded.Loading(_) | Loaded.Ready(_)         => None
+
+  def summary(kind: ListState.Kind, rows: Vector[Row]): String =
+    val shown = rows.filterNot(row => Research.written(row.item.status) == "note").distinctBy(_.item.id)
+    kind match
+      case ListState.Kind.Log =>
+        val days = shown.map(_.item.topic).distinct.size
+        s"${shown.size} entr${if shown.size == 1 then "y" else "ies"} · $days day${if days == 1 then "" else "s"}"
+      case ListState.Kind.Tasks | ListState.Kind.Acquire =>
+        val finished = shown.count(row => done(row.item))
+        val noun = if kind == ListState.Kind.Acquire then "to get" else "open"
+        s"${shown.size - finished} $noun" + (if finished > 0 then s" · $finished done" else "")
+
+  def heading(kind: ListState.Kind, topic: Option[QueueItem.Topic]): (String, Vector[String]) =
+    val parts = topic
+      .map(Research.written(_))
+      .toVector
+      .flatMap(_.split(" > ").toVector)
+      .map(_.trim.stripPrefix("**").stripSuffix("**").trim)
+      .filter(_.nonEmpty)
+      .map(words)
+    parts.lastOption.fold((if kind == ListState.Kind.Log then "Undated" else "Uncategorised", Vector.empty[String]))(
+      last => (last, parts.dropRight(1))
+    )
+
+  def words(heading: String): String =
+    val spaced = heading.replace('_', ' ').replaceAll("\\s+", " ").trim
+    spaced.headOption.fold(spaced)(first => s"${first.toUpper}${spaced.drop(1)}")
 
   def jobLink(links: Research, job: QueueItem.Job, caption: String): HtmlElement =
     val text = Research.written(job)

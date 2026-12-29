@@ -133,6 +133,30 @@ final class ResearchLawSuite extends FunSuite:
       Lists.Group.Following
     )
 
+  test("a list's group heading and summary read as master's"):
+    assertEquals(
+      Lists.heading(ListState.Kind.Tasks, Some(QueueItem.Topic("**Queue** > proto_indo_european"))),
+      ("Proto indo european", Vector("Queue"))
+    )
+    assertEquals(Lists.heading(ListState.Kind.Tasks, None), ("Uncategorised", Vector.empty))
+    assertEquals(Lists.heading(ListState.Kind.Log, None), ("Undated", Vector.empty))
+    val rows = Vector(
+      listed(1, topic = Some("a")),
+      listed(2, topic = Some("a")),
+      listed(3, topic = Some("b")),
+      listed(3, topic = Some("b"))
+    )
+    assertEquals(Lists.summary(ListState.Kind.Tasks, rows), "3 open")
+    assertEquals(Lists.summary(ListState.Kind.Acquire, rows), "3 to get")
+    assertEquals(Lists.summary(ListState.Kind.Log, rows), "3 entries · 2 days")
+    holds(Prop.forAll(Gen.listOf(Gen.oneOf("a_b", "**X** > y_z", "", "plain words"))) { topics =>
+      topics.forall(topic =>
+        val (title, path) =
+          Lists.heading(ListState.Kind.Tasks, summon[DomValue[QueueItem.Topic]].read(topic).toOption)
+        !title.contains('_') && path.forall(part => !part.contains("**"))
+      )
+    })
+
   test("list order is total and stable under input permutations, ties and repeated identifiers"):
     holds(Prop.forAll(Gen.listOf(Gen.option(Gen.oneOf("2026-12-19", "2026-12-20", "Bronze Age")))) { topics =>
       val rows = topics.zipWithIndex.map((topic, id) => listed(id, topic = topic)).toVector
