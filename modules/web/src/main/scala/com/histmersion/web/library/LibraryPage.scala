@@ -19,16 +19,19 @@ import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
 
+import java.time.Clock
+
 final class LibraryPage(
     hash: HashState[UiState],
     open: WindowKey => Unit,
     go: Route => Unit,
     transport: Fetcher,
-    named: (WindowKey, WindowKey.Caption) => Unit
+    named: (WindowKey, WindowKey.Caption) => Unit,
+    clock: Clock
 ):
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
-  private val personal = MyLibrary(hash, open, () => go(Route.Explore), transport)
+  private val personal = MyLibrary(hash, open, () => go(Route.Explore), transport, clock)
   private val changed: EventBus[Citekey] = new EventBus[Citekey]
   private val reading = ReadingPane(transport, personal, named, changed.events, changed.emit)
   private val adding = AddSources(go)

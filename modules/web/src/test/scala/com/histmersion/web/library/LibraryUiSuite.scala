@@ -19,6 +19,8 @@ import com.raquo.laminar.api.L.{div, render, EventBus, EventStream, HtmlElement,
 import munit.FunSuite
 import org.scalajs.dom.{document, Element, Event, HTMLElement, HTMLInputElement, HTMLTextAreaElement}
 
+import java.time.{Clock, Instant, ZoneOffset}
+
 final class LibraryUiSuite extends FunSuite:
   private val key = Citekey("smith2001")
   private val shown = readFromString[Source.Shown](
@@ -50,7 +52,14 @@ final class LibraryUiSuite extends FunSuite:
       }
       .getOrElse(fail(s"No button '$text': ${container.textContent}"))
 
-  private def personal(transport: Fetcher): MyLibrary = MyLibrary(HashState[UiState], _ => (), () => (), transport)
+  private def personal(transport: Fetcher): MyLibrary =
+    MyLibrary(
+      HashState[UiState],
+      _ => (),
+      () => (),
+      transport,
+      Clock.fixed(Instant.parse("2026-12-29T12:00:00Z"), ZoneOffset.UTC)
+    )
 
   test("merge restores the saved session before planning and holds the plan during apply"):
     val calls = Vector.newBuilder[Call]

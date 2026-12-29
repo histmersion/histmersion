@@ -170,7 +170,7 @@ final class LibraryLists(
           aria.label := "Pages",
           button(
             typ := "button",
-            Classes.of(Class.Btn),
+            Classes.of(Class.Btn, Class.BtnSm),
             "‹ Previous",
             disabled <-- cursor.signal.map(_.previous.isEmpty),
             onClick --> { _ =>
@@ -181,7 +181,7 @@ final class LibraryLists(
           ),
           button(
             typ := "button",
-            Classes.of(Class.Btn),
+            Classes.of(Class.Btn, Class.BtnSm),
             "Next ›",
             disabled <-- answer.signal.map(_.flatMap(shape.next).isEmpty),
             onClick --> { _ =>
@@ -206,6 +206,7 @@ final class LibraryLists(
       },
       div(
         Classes.of(Class.LibraryTableWrap),
+        onMouseOver.stopPropagation --> (_ => ()),
         onKeyDown --> { event =>
           LibraryPage.keyed(event.key).filter(_ => !LibraryLists.editing(event.target)).foreach { step =>
             event.preventDefault()

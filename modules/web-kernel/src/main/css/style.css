@@ -577,7 +577,7 @@
 }
 
 .lib-period {
-  color: var(--status-waiting);
+  color: var(--time);
   font-weight: var(--fw-strong);
   font-size: var(--fs-sm);
   white-space: nowrap;
@@ -710,7 +710,7 @@
 
 .reading-finding {
   padding: 2px 0 2px 10px;
-  border-left: 3px solid var(--status-waiting);
+  border-left: 3px solid var(--time);
   font-size: var(--fs-md);
 }
 

@@ -6,6 +6,7 @@ import api.kernel.time.Year
 import api.library.search.Spot
 import api.library.sources.Source
 import api.research.articles.{Article, Listing}
+import web.time.DateText.given
 
 final case class ReadingHead(
     what: String,
@@ -58,7 +59,7 @@ object ReadingHead:
       period = Year.span(start = source.periodStart, end = source.periodEnd),
       regions = source.regions.map(region => TableRow.labelled(LibraryPage.written(region))).mkString(" · "),
       summary = present(source.summary.map(LibraryPage.written(_))),
-      created = Some(source.creator.line(None))
+      created = Some(source.creator.line(Some(LibraryPage.written(source.createdAt))))
     )
 
   def of(row: Listing.Row): ReadingHead =

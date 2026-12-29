@@ -3,7 +3,12 @@ package web.library
 
 import api.kernel.time.Year
 import api.personal.{Bookmark, Note, ReadMark, Target, UnreadPage}
+import kernel.Newtype
+import web.time.Ago
 
+import io.github.iltotore.iron.constraint.any.Pure
+
+import java.time.Instant
 import java.util.Locale
 
 final case class ShelfRow(
@@ -33,7 +38,10 @@ object ShelfRow:
         Target.Kind.Point | Target.Kind.Period =>
       false
 
-  def day(instant: String): String = instant.takeWhile(_ != 'T')
+  type Moment = Moment.T
+  object Moment extends Newtype[Instant, Pure]:
+    def ago(moment: Moment, now: Instant): String = Ago.between(past = unwrap(moment), now = now).phrase
+    def instant(moment: Moment): Instant = unwrap(moment)
 
   def excerpt(text: String, limit: Int): String =
     text.linesIterator
@@ -42,7 +50,7 @@ object ShelfRow:
       .map(_.replaceAll("""^#+\s*""", ""))
       .fold("")(line => if line.length <= limit then line else line.take(limit).trim + "…")
 
-  def of(bookmark: Bookmark, unread: Boolean): ShelfRow =
+  def of(bookmark: Bookmark, unread: Boolean, now: Instant): ShelfRow =
     val title = LibraryPage.written(bookmark.title)
     val name = bookmark.label.fold(title)(LibraryPage.written(_))
     ShelfRow(
@@ -50,28 +58,28 @@ object ShelfRow:
       name = name,
       kind = kindLabel(bookmark.target.kind),
       line = if name != title then title else "",
-      when = s"saved ${day(LibraryPage.written(bookmark.createdAt))}",
+      when = Moment.ago(Moment.lift.rewrapped(bookmark.createdAt), now),
       unread = readable(bookmark.target.kind) && unread
     )
 
-  def of(note: Note, unread: Boolean): ShelfRow =
+  def of(note: Note, unread: Boolean, now: Instant): ShelfRow =
     ShelfRow(
       target = note.target,
       name = LibraryPage.written(note.title),
       kind = s"Note on a ${kindLabel(note.target.kind).toLowerCase(Locale.ROOT)}",
       line = excerpt(LibraryPage.written(note.text), limit = 160),
-      when = s"changed ${day(LibraryPage.written(note.updatedAt))}",
+      when = Moment.ago(Moment.lift.rewrapped(note.updatedAt), now),
       unread = readable(note.target.kind) && unread
     )
 
-  def of(mark: ReadMark): ShelfRow =
+  def of(mark: ReadMark, now: Instant): ShelfRow =
     val read = mark.read == ReadMark.Read(literal = true)
     ShelfRow(
       target = MyLibrary.target(mark.kind, mark.id),
       name = LibraryPage.written(mark.title),
       kind = kindLabel(mark.kind),
       line = if read then "Read" else "Not read yet",
-      when = mark.openedAt.fold("")(opened => s"opened ${day(LibraryPage.written(opened))}"),
+      when = mark.openedAt.fold("")(opened => s"opened ${Moment.ago(Moment.lift.rewrapped(opened), now)}"),
       unread = !read
     )
 
@@ -90,4 +98,8 @@ object ShelfRow:
     )
 
   def recent(marks: Vector[ReadMark]): Vector[ReadMark] =
-    marks.filter(_.openedAt.isDefined).sortBy(_.openedAt.fold("")(LibraryPage.written(_))).reverse
+    marks
+      .flatMap(mark => mark.openedAt.map(opened => (Moment.instant(Moment.lift.rewrapped(opened)), mark)))
+      .sortBy(_._1)
+      .reverse
+      .map(_._2)

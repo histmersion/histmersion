@@ -27,12 +27,15 @@ import web.windows.{Desk, UiState, WindowKey}
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.window
 
+import java.time.Clock
+
 final class Shell(
     router: Router[Route],
     hash: HashState[UiState],
     direct: Fetcher,
     build: PageBuild,
-    motion: Signal[SystemMotion]
+    motion: Signal[SystemMotion],
+    clock: Clock
 ):
   private val reach: Reachability.Watched = Reachability.watched(direct)
 
@@ -67,7 +70,7 @@ final class Shell(
   private val explore: Explore = Explore(hash, desk.open, transport, exploreMap, chrome, router.go)
 
   private val library: LibraryPage =
-    LibraryPage(hash, desk.open, route => router.go(route), transport, desk.retitle)
+    LibraryPage(hash, desk.open, route => router.go(route), transport, desk.retitle, clock)
 
   private val settings: Preferences = Preferences(transport, desk.open, router.go)
 
