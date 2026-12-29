@@ -72,12 +72,12 @@ object Coverage:
         KindlingsSchema:
     def line: FilterLine =
       def listed(values: Vector[String]): String = values.map(quoted).mkString("[", ", ", "]")
-      val parts = query.map(asked => s"query: ${quoted(asked.shown)}").toVector ++
-        Option.when(topics.nonEmpty)(s"topics: ${listed(topics.map(_.shown))}") ++
-        Option.when(tags.nonEmpty)(s"tags: ${listed(tags.map(_.shown))}") ++
+      val parts = query.map(asked => s"q: ${quoted(asked.shown)}").toVector ++
+        Option.when(topics.nonEmpty)(s"topic: ${listed(topics.map(_.shown))}") ++
+        Option.when(tags.nonEmpty)(s"tag: ${listed(tags.map(_.shown))}") ++
         Option.when(status.nonEmpty)(s"status: ${listed(status.map(_.shown))}") ++
-        Option.when(places.nonEmpty)(s"places: ${listed(places.map(_.shown))}") ++
-        Option.when(authors.nonEmpty)(s"authors: ${listed(authors.map(_.shown))}") ++
+        Option.when(places.nonEmpty)(s"place: ${listed(places.map(_.shown))}") ++
+        Option.when(authors.nonEmpty)(s"author: ${listed(authors.map(_.shown))}") ++
         from.map(year => s"from: ${year.shown}") ++ to.map(year => s"to: ${year.shown}")
       FilterLine.written(s"search {${parts.mkString(", ")}}")
 

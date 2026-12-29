@@ -370,9 +370,9 @@ object CompiledArticles:
     private[CompiledArticles] def line(filter: Option[Article.Filter]): CompileEvidence.Line =
       val parts = filter.toVector.flatMap(chosen =>
         Vector(
-          chosen.query.map(query => s"query: \"${raw(query)}\""),
-          Option.when(chosen.topics.nonEmpty)(s"topics:[${chosen.topics.map(raw(_)).mkString(", ")}]"),
-          Option.when(chosen.tags.nonEmpty)(s"tags:[${chosen.tags.map(raw(_)).mkString(", ")}]")
+          chosen.query.map(query => s"q: \"${raw(query)}\""),
+          Option.when(chosen.topics.nonEmpty)(s"topic: [${chosen.topics.map(raw(_)).mkString(", ")}]"),
+          Option.when(chosen.tags.nonEmpty)(s"tag: [${chosen.tags.map(raw(_)).mkString(", ")}]")
         ).flatten
       )
       CompileEvidence.Line.lift.carried(carry(s"search {${parts.mkString(", ")}}"))
