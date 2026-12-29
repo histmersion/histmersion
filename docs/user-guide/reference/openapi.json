@@ -17822,6 +17822,26 @@
         "title": "RunContext",
         "type": "object"
       },
+      "RunCounts": {
+        "properties": {
+          "states": {
+            "items": {
+              "$ref": "#/components/schemas/RunStateCount"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "states"
+        ],
+        "title": "RunCounts",
+        "type": "object"
+      },
       "RunDetail": {
         "properties": {
           "run": {
@@ -25227,6 +25247,46 @@
               }
             },
             "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/run-counts": {
+      "get": {
+        "operationId": "getApiAgentsRun-counts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunCounts"
+                }
+              }
+            },
+            "description": ""
           },
           "default": {
             "content": {

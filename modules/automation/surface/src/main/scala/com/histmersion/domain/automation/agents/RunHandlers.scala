@@ -40,6 +40,8 @@ final class RunHandlers[C^](controllers: Option[RunControllers^{C}], authorizer:
         authorizer.lend(Grant.ResearchRead, caller.principal)(available.flatMap(_.compare(input.toVector))).flatten
       case RunOperations.Status =>
         authorizer.lend(Grant.ResearchRead, caller.principal)(available.flatMap(_.status(input))).flatten
+      case RunOperations.Counts =>
+        authorizer.lend(Grant.ResearchRead, caller.principal)(available.flatMap(_.counts(input.toVector))).flatten
       case RunOperations.Pause =>
         authorizer
           .lend(Grant.ResearchWrite, caller.principal) {

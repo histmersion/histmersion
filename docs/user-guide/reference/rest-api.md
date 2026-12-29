@@ -20,6 +20,7 @@ On `next`, the durable run operations share one controller with MCP and the CLI:
 | POST | `/api/agents/runs/{id}/resume` | `{budgetUsd?,budgetTokens?}` → queue a paused run, keeping completed checkpoints |
 | POST | `/api/agents/runs/{id}/cancel` | cancel a queued or paused run, or stop a running run's authority and owned work |
 | POST | `/api/agents/run-status` | `{id?,compare:[],status?,pipeline?,goal?,filter?}` → `{runs: RunDetail[],page?}`; the combined MCP read |
+| GET | `/api/agents/run-counts` | optional repeated `status` (every state when none) → `{total,states:[{status,count}]}`; counts without reading the runs (the page header's "running" pill) |
 
 A step's `promptHash` identifies the exact system instructions it used, as SHA-256 over their UTF-8 bytes.
 It lets you compare instructions across attempts and runs; validation feedback in the user prompt does not
@@ -735,6 +736,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>set&#95;agent&#95;fallthrough</code> | <code>PUT</code> | <code>/api/agents/quota/fallthrough/{role}</code> | <code>settings.write</code> | let a role's chain fall from a plan below its floor to a paid key, or stop it there; saved over config |
 | <code>refresh&#95;agent&#95;quota</code> | <code>POST</code> | <code>/api/agents/quota/refresh</code> | <code>settings.write</code> | take a fresh reading of one plan pool, or of both |
 | <code>set&#95;agent&#95;quota</code> | <code>PUT</code> | <code>/api/agents/quota/{pool}</code> | <code>settings.write</code> | hold or release a plan pool (a held pool is used by no run), and save its floors over config (window=percent, …; empty drops the saved floors) |
+| <code>run&#95;counts</code> | <code>GET</code> | <code>/api/agents/run-counts</code> | <code>research.read</code> | Count durable runs in the given states (every state when none is given) without reading the runs themselves. |
 | <code>run&#95;status</code> | <code>POST</code> | <code>/api/agents/run-status</code> | <code>research.read</code> | Read one durable run by id, compare runs by compare, or list newest runs using status, pipeline and goal. Checkpoints, usage, costs, warnings and ordered traces are included. |
 | <code>agent&#95;runs</code> | <code>GET</code> | <code>/api/agents/runs</code> | <code>research.read</code> | List durable runs newest first, filtered by status, pipeline, manager, goal, model, provider, origin, time and target text; returns bounded keyset pages and counts under every filter but each count's own dimension. |
 | <code>start&#95;run</code> | <code>POST</code> | <code>/api/agents/runs</code> | <code>research.write</code> | Queue a registered server pipeline and return its durable run id immediately. Params is a JSON document as text. Unknown pipelines are refused. |

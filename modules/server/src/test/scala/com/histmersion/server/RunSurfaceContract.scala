@@ -291,6 +291,40 @@ abstract class RunSurfaceContract extends RunControlContract:
       assertEquals(fixture.calls.get(), Vector.empty)
     }
 
+  test("run counts agree with the listing's state counts without reading the runs"):
+    withJournal { (runs, leases, journal, clock) =>
+      val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("surface-counts:1"), Lease.Ttl(300L)))
+      val fixture = RunSupervisorFixture(runs, leases, journal, clock)
+      val controller = RunControllers(
+        runs,
+        journal,
+        fixture.engine,
+        Held(lease),
+        defaults,
+        Live.fixed(Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(10000))),
+        reading,
+        clock
+      )
+      val first = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("one"))))
+      val _ = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("two"))))
+      val _ = value(runs.start(lease, RunSupervisorFixture.request(RunJobs.Target("three"))))
+      val _ = value(runs.transition(lease, first.row.id, expected = RunState.Queued, to = RunState.Running))
+      val moving = Vector(RunInfo.Status("queued"), RunInfo.Status("running"))
+      val counted = value(controller.counts(moving))
+      assertEquals(counted.total, RunInfo.Count(3))
+      assertEquals(
+        counted.states,
+        Vector(
+          RunInfo.StateCount(RunInfo.Status("queued"), RunInfo.Count(2)),
+          RunInfo.StateCount(RunInfo.Status("running"), RunInfo.Count(1))
+        )
+      )
+      val listed = value(controller.listed(RunInfo.ListQuery.empty.modify(_.status).setTo(Some(moving))))
+      assertEquals(listed.page.total, counted.total)
+      assertEquals(value(controller.counts(Vector.empty)).total, RunInfo.Count(3))
+      assert(controller.counts(Vector(RunInfo.Status("sleeping"))).isLeft)
+    }
+
   test("run detail and comparison retain every failed and successful attempt, model, usage and ordered tool trace"):
     withJournal { (runs, leases, journal, clock) =>
       val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("surface-detail:1"), Lease.Ttl(300L)))
@@ -463,7 +497,7 @@ abstract class RunSurfaceContract extends RunControlContract:
       )
       val endpoints = composition.registry.rest(RunOperations, RunHandlers(Some(controller), composition.authorizer))
       val tools = composition.registry.tools(RunOperations, Tool.Rendering.of(RunOperations))
-      assertEquals(tools.size, 2)
+      assertEquals(tools.size, 3)
       val mcp = composition.registry.mcp(
         tools,
         endpoints,

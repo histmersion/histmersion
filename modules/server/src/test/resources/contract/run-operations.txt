@@ -7,3 +7,4 @@ agent_resume POST /api/agents/runs/{id}/resume research.write Rest,Cli
 agent_cancel POST /api/agents/runs/{id}/cancel research.write Rest,Cli
 run_status POST /api/agents/run-status research.read Rest,Mcp
 agent_status GET /api/agents/runs/{id}/status research.read Rest,Cli
+run_counts GET /api/agents/run-counts research.read Rest,Mcp
