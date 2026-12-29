@@ -100,6 +100,47 @@ final class DraftLawSuite extends FunSuite:
     val listed = SettingsSection.values.toVector.flatMap(Sections.in(page, _)).flatMap(_.fields).map(_.key)
     assertEquals(listed, Vector(described.key))
 
+  test("the plugins section shows one card per plugin, its switch first, and every plugin field once"):
+    def plugin(key: Field.Key, kind: Field.Kind): Field = Field(
+      key = key,
+      section = Field.Section("plugins"),
+      kind = kind,
+      doc = Field.Doc(""),
+      default = None,
+      value = None,
+      effective = None,
+      source = Field.Source.Default,
+      envVar = None,
+      restart = None,
+      credential = None,
+      locked = None,
+      resolved = None
+    )
+    val fields = Vector(
+      plugin(Field.Key("histmersion.plugins.calibre.library"), Field.Kind.Text),
+      plugin(Field.Key("histmersion.plugins.calibre.enabled"), Field.Kind.Flag),
+      plugin(Field.Key("histmersion.plugins.oabooks.enabled"), Field.Kind.Flag)
+    )
+    val page = Page(
+      None,
+      Page.Exists(literal = false),
+      Page.Version("version"),
+      Vector(Page.Section(Field.Section("plugins"), Field.Doc("Plugins"), fields)),
+      Vector.empty,
+      Page.Restartable(literal = false),
+      Page.SetupDue(literal = true)
+    )
+    val cards = Sections.in(page, SettingsSection.Plugins)
+    assertEquals(cards.map(_.id), Vector(Field.Section("calibre"), Field.Section("oabooks")))
+    assertEquals(
+      cards.head.fields.map(_.key),
+      Vector(Field.Key("histmersion.plugins.calibre.enabled"), Field.Key("histmersion.plugins.calibre.library"))
+    )
+    assertEquals(
+      SettingsSection.values.toVector.flatMap(Sections.in(page, _)).flatMap(_.fields).map(_.key).sortBy(_.toString),
+      fields.map(_.key).sortBy(_.toString)
+    )
+
   test("resetting a file override sends an unset, and returning to it removes the change"):
     val described = Field(
       Field.Key("histmersion.ui.title"),
