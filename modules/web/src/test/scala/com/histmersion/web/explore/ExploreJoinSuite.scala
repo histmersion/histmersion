@@ -30,22 +30,21 @@ final class ExploreJoinSuite extends FunSuite:
       Regions(Year(-1L), Year(1L))
     )
 
-  test("the map's findings are one bounded request for the view, whatever the filter's own box and scope"):
+  test("everywhere, the map asks for the server's page of findings; on the map, a bounded request for the view"):
     val view = Filter.Box(Finding.Degrees(20.0), Finding.Degrees(30.0), Finding.Degrees(40.0), Finding.Degrees(45.0))
     val elsewhere =
       Filter.Box(Finding.Degrees(-80.0), Finding.Degrees(-10.0), Finding.Degrees(-60.0), Finding.Degrees(5.0))
     val most = Search.Count(2000)
     val anywhere = Filter.none.searching(Filter.words("bronze")).framed(Some(elsewhere))
-    Vector(anywhere, anywhere.scoped(Filter.Scope.InView)).foreach { shown =>
-      val asked = PointPanel.spotsAsked(shown, view, time, most).filter
-      assertEquals(
-        (asked.minLon, asked.minLat, asked.maxLon, asked.maxLat),
-        (Some(view.west), Some(view.south), Some(view.east), Some(view.north))
-      )
-      assertEquals((asked.limit, asked.offset), (Some(most), None))
-      assertEquals((asked.from, asked.to), (None, None))
-      assertEquals(asked.q, Filter.words("bronze"))
-    }
+    val everywhere = PointPanel.spotsAsked(anywhere, view, time, most).filter
+    assertEquals((everywhere.minLon, everywhere.maxLat, everywhere.limit), (None, None, None))
+    assertEquals((everywhere.from, everywhere.to, everywhere.q), (None, None, Filter.words("bronze")))
+    val inView = PointPanel.spotsAsked(anywhere.scoped(Filter.Scope.InView), view, time, most).filter
+    assertEquals(
+      (inView.minLon, inView.minLat, inView.maxLon, inView.maxLat),
+      (Some(view.west), Some(view.south), Some(view.east), Some(view.north))
+    )
+    assertEquals((inView.limit, inView.offset), (Some(most), None))
 
   test("the map's findings follow the period only once one is chosen, as master's map does"):
     val view = Filter.Box(Finding.Degrees(20.0), Finding.Degrees(30.0), Finding.Degrees(40.0), Finding.Degrees(45.0))

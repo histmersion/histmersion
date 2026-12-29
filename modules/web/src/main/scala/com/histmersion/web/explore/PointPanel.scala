@@ -135,7 +135,7 @@ final class PointPanel(
 
   def element: HtmlElement =
     div(
-      MapKey.element(layers, drawn.signal),
+      MapKey.element(layers, period, view),
       proxies,
       child <-- popup.signal.map(_.fold(emptyNode)(point => popupView(point))),
       child <-- entitlements.map(_.allowed[Permission.LibraryRead]).distinctBy(_.isDefined).map {
@@ -437,12 +437,12 @@ object PointPanel:
   def spotsAsked(shown: Filter, view: Filter.Box, time: UiConfig.Time, most: Search.Count): Spot.Asked =
     val span = shown.span(time)
     val chosen = PointLayers.View.of(shown) == PointLayers.View.Period
+    val onTheMap = shown.scope == Filter.Scope.InView
     Spot.Asked(
       shown
         .during(start = Option.when(chosen)(span.from), end = Option.when(chosen)(span.to))
-        .framed(Some(view))
-        .scoped(Filter.Scope.InView)
-        .asked(limit = Some(most), offset = None),
+        .framed(Option.when(onTheMap)(view))
+        .asked(limit = Option.when(onTheMap)(most), offset = None),
       None
     )
 
