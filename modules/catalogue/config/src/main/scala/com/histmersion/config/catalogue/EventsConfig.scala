@@ -19,6 +19,7 @@ final case class EventsConfig(
     defaultLimit: EventsConfig.DefaultLimit,
     correctionsLimit: EventsConfig.CorrectionsLimit,
     fullSetMax: EventsConfig.FullSetMax,
+    citingArticles: EventsConfig.CitingArticles,
     rederiveBatch: EventsConfig.RederiveBatch,
     gvp: EventsConfig.Gvp,
     noaa: EventsConfig.Noaa,
@@ -209,5 +210,7 @@ object EventsConfig:
   object CorrectionsLimit extends Newtype[Int, Pure]
   type FullSetMax = FullSetMax.T
   object FullSetMax extends Newtype[Int, Pure]
+  type CitingArticles = CitingArticles.T
+  object CitingArticles extends Newtype[Int, Pure]
   type RederiveBatch = RederiveBatch.T
   object RederiveBatch extends Newtype[Int, Pure]

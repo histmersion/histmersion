@@ -2,7 +2,7 @@ package com.histmersion
 package server
 
 import domain.catalogue.checks.CatalogueChecks
-import domain.catalogue.events.{EventsControllers, GeometryCodec}
+import domain.catalogue.events.{Event, EventsControllers, GeometryCodec}
 import domain.catalogue.gazetteer.{FindingCheckService, PostgresFindingCheckRepository, PostgresGazetteerRepository}
 import domain.catalogue.places.{
   PlaceCheckService,
@@ -234,7 +234,8 @@ final class CatalogueLintSuite extends FunSuite:
           PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
           TestComposition.eventsLimits,
           GeometryCodec(),
-          TestComposition.catalogueStanding
+          TestComposition.catalogueStanding,
+          Event.ArticleRef.Citing.none
         )
         given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
         val items = controllers.conflicts().fold(problems => fail(problems.toString), identity)

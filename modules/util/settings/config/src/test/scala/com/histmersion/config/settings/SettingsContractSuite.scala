@@ -50,6 +50,7 @@ final class SettingsContractSuite extends FunSuite:
     "histmersion.media.card-pictures",
     "histmersion.events.corrections-limit",
     "histmersion.events.full-set-max",
+    "histmersion.events.citing-articles",
     "histmersion.events.catalogues",
     "histmersion.acquire.landing.max-head-bytes",
     "histmersion.acquire.download.max-bytes",

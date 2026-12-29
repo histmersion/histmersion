@@ -413,6 +413,7 @@ import domain.research.articles.{
   DeleteControllers,
   DraftControllers,
   DraftService,
+  EventCitations,
   ExportControllers,
   FormattingControllers,
   FormattingService,
@@ -1151,10 +1152,11 @@ final class Composition(
     val running = liveEvents
     val scope = placeScope
     val standing = CatalogueStanding(contributions, jobs, RegisteredCatalogues.described(plugins, pluginGuard))
-    val fixed = EventsControllers(events, scope, eventsLimits, GeometryCodec(), standing)
+    val citing = EventCitations(articles)
+    val fixed = EventsControllers(events, scope, eventsLimits, GeometryCodec(), standing, citing)
     new Live[EventsControllers]:
       def current: EventsControllers = running match
-        case Some(live) => live.current.controllers(scope, standing)
+        case Some(live) => live.current.controllers(scope, standing, citing)
         case None       => fixed
   def eventsControllers: EventsControllers = eventControllers.current
 

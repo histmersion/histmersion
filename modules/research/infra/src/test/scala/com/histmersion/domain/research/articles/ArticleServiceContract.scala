@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.research.articles
 
+import domain.catalogue.events.Event
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
@@ -166,6 +167,21 @@ abstract class ArticleServiceContract extends FunSuite:
         Right(Vector(Article.Backlink(Slug("index"), Article.Title("An index"))))
       )
       assertEquals(service.backlinks(Article.Target("unknown"), Article.Link.Kind.Source), Right(Vector.empty))
+    }
+
+  test("an event's citing articles are its sources' source backlinks, one per article, by slug"):
+    withService(ResearchFixture.kept) { service =>
+      val walls = Event.Citekey("alpha1990_walls")
+      assertEquals(
+        EventCitations(service).citing(Vector(walls, Event.Citekey("zqunknown2020_none"), walls)),
+        Right(
+          Vector(
+            Event.ArticleRef(Event.ArticleRef.Slug("index"), Event.ArticleRef.Title("An index"), walls),
+            Event.ArticleRef(Event.ArticleRef.Slug("walls"), Event.ArticleRef.Title("The walls"), walls)
+          )
+        )
+      )
+      assertEquals(EventCitations(service).citing(Vector.empty), Right(Vector.empty))
     }
 
   test("source backlinks follow the twin's title order where collations differ: case, accents, punctuation, non-BMP"):

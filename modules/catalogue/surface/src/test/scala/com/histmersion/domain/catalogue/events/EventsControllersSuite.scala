@@ -14,6 +14,7 @@ import kernel.boundary.text.Show.shown
 import util.database.SharedState
 import util.identity.Ids
 import util.jobs.{Job, JobService}
+import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
@@ -57,7 +58,10 @@ final class EventsControllersSuite extends FunSuite:
     def point(at: Place.Point) =
       Event.Geometry.lifted(s"point ${Place.Lat.rawOf(at.lat)} ${Place.Lon.rawOf(at.lon)}")
 
-  private def controllers(state: SharedState[CatalogueState]): EventsControllers =
+  private def controllers(
+      state: SharedState[CatalogueState],
+      citing: Event.ArticleRef.Citing = Event.ArticleRef.Citing.none
+  ): EventsControllers =
     EventsControllers(
       events = EventService.InMemory(
         state,
@@ -78,6 +82,7 @@ final class EventsControllersSuite extends FunSuite:
         correctionsPageSize = EventsControllers.Limits.PageSize(50),
         maxPage = EventsControllers.Limits.MaxPage(500),
         fullSetMax = EventsControllers.Limits.FullSetMax(500),
+        citingArticles = EventsControllers.Limits.CitingArticles(1),
         mapLimit = EventsControllers.Limits.MapLimit(50),
         outlineTolerance = EventsControllers.Limits.OutlineTolerance(0.01),
         leadsKm = EventsControllers.Limits.LeadsKm(300.0),
@@ -98,7 +103,8 @@ final class EventsControllersSuite extends FunSuite:
           Ids(Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC), Random(31))
         ),
         CatalogueStanding.Registered.none
-      )
+      ),
+      citing = citing
     )
 
   private def patch: WireEvent.Patch = WireEvent.Patch(
@@ -165,6 +171,39 @@ final class EventsControllersSuite extends FunSuite:
       listed(input(limit = Some(EventsOperations.Limit(1)), offset = Some(EventsOperations.Offset(1)))),
       Right(Vector(WireEvent.Id("b")))
     )
+
+  test("an event answers with the articles citing its sources, as the research port gives them"):
+    val state = SharedState(CatalogueState(events = Map(Event.Id("a") -> event(Event.Id("a")))))
+    val citing: Event.ArticleRef.Citing = _ =>
+      Right(
+        Vector(
+          Event.ArticleRef(
+            slug = Event.ArticleRef.Slug("sea-peoples"),
+            title = Event.ArticleRef.Title("The Sea Peoples"),
+            citekey = Event.Citekey("zq1990_raids")
+          ),
+          Event.ArticleRef(
+            slug = Event.ArticleRef.Slug("walls"),
+            title = Event.ArticleRef.Title("The walls, past the setting's cap"),
+            citekey = Event.Citekey("zq1990_raids")
+          )
+        )
+      )
+    given Granted.CatalogueRead = Granted.CatalogueRead(Principal.Local)
+    assertEquals(
+      controllers(state, citing).show(WireEvent.Id("a")).map(_.articles),
+      Right(
+        Vector(
+          WireEvent.Article(
+            slug = WireEvent.ArticleSlug("sea-peoples"),
+            title = WireEvent.ArticleTitle("The Sea Peoples"),
+            citekey = WireEvent.Citekey("zq1990_raids")
+          )
+        )
+      )
+    )
+    val refused: Event.ArticleRef.Citing = _ => Left(NonEmptyVector.one(Event.Problem.Missing(Event.Id("a"))))
+    assert(controllers(state, refused).show(WireEvent.Id("a")).isLeft)
 
   test("corrections default to the unagreed and narrow to the asked status"):
     def correction(id: Event.Correction.Id, status: Event.Correction.Status): Event.Correction =

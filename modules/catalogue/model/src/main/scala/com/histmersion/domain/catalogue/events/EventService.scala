@@ -886,7 +886,6 @@ object EventService:
                   .filter(_.status == Event.Candidate.Status.Proposed)
                   .sortBy(c => (-Event.Candidate.Score.rawOf(c.score), c.citekey)),
                 lead = EventLeads.of(leadFacts(event, shape, proximity.leadsKm, proximity.leadsYears)),
-                articles = Vector.empty,
                 media = Vector.empty
               )
             )

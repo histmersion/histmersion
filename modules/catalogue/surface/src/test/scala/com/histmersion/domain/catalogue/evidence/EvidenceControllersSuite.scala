@@ -38,6 +38,7 @@ final class EvidenceControllersSuite extends FunSuite:
     correctionsPageSize = EventsControllers.Limits.PageSize(50),
     maxPage = EventsControllers.Limits.MaxPage(500),
     fullSetMax = EventsControllers.Limits.FullSetMax(500),
+    citingArticles = EventsControllers.Limits.CitingArticles(10),
     mapLimit = EventsControllers.Limits.MapLimit(50),
     outlineTolerance = EventsControllers.Limits.OutlineTolerance(0.01),
     leadsKm = EventsControllers.Limits.LeadsKm(300.0),
@@ -77,7 +78,8 @@ final class EvidenceControllersSuite extends FunSuite:
           Ids(Clock.fixed(Instant.EPOCH, ZoneOffset.UTC), Random(37))
         ),
         CatalogueStanding.Registered.none
-      )
+      ),
+      citing = Event.ArticleRef.Citing.none
     )
     EvidenceControllers(
       attestations = AttestationService.InMemory(state),

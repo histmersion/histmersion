@@ -1270,9 +1270,23 @@ object Event:
       findings: Vector[Event.FindingRef],
       candidates: Vector[Event.Candidate],
       lead: Option[Event.Lead],
-      articles: Vector[String],
       media: Vector[String]
   )
+
+  final case class ArticleRef(slug: ArticleRef.Slug, title: ArticleRef.Title, citekey: Citekey)
+
+  object ArticleRef:
+    type Slug = Slug.T
+    object Slug extends Newtype[String, Pure]
+
+    type Title = Title.T
+    object Title extends Newtype[String, Pure]
+
+    trait Citing:
+      def citing(citekeys: Vector[Citekey]): Either[Problems, Vector[ArticleRef]]
+
+    object Citing:
+      def none: Citing = _ => Right(Vector.empty)
 
   final case class CatalogueRef(
       provider: Event.Catalogue,

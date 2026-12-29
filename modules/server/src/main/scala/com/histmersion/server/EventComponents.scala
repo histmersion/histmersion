@@ -35,8 +35,12 @@ final case class EventComponents(
     paging: LibraryConfig,
     jobs: EventJobs.Settings
 ):
-  def controllers(scope: PlaceScopeService, standing: CatalogueStanding): EventsControllers =
-    EventsControllers(service, scope, limits, GeometryCodec(), standing)
+  def controllers(
+      scope: PlaceScopeService,
+      standing: CatalogueStanding,
+      citing: Event.ArticleRef.Citing
+  ): EventsControllers =
+    EventsControllers(service, scope, limits, GeometryCodec(), standing, citing)
 
   def limits: EventsControllers.Limits =
     EventsControllers.Limits(
@@ -44,6 +48,7 @@ final case class EventComponents(
       correctionsPageSize = EventsControllers.Limits.PageSize.lift.carried(settings.correctionsLimit),
       maxPage = EventsControllers.Limits.MaxPage.lift.carried(paging.maxPage),
       fullSetMax = EventsControllers.Limits.FullSetMax.lift.carried(settings.fullSetMax),
+      citingArticles = EventsControllers.Limits.CitingArticles.lift.carried(settings.citingArticles),
       mapLimit = EventsControllers.Limits.MapLimit.lift.carried(map.mapLimit),
       outlineTolerance = EventsControllers.Limits.OutlineTolerance.lift.carried(map.outlineToleranceDeg),
       leadsKm = EventsControllers.Limits.LeadsKm.lift.carried(settings.leads.km),
