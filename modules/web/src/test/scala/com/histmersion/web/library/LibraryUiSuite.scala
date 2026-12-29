@@ -129,7 +129,7 @@ final class LibraryUiSuite extends FunSuite:
       )
     }
     val held = Entitlements.of(Vector(Permission.Name("library.read")))
-    mounted(ReadingPane(transport, personal(transport)).element(WindowKey.Source(key), held)) { container =>
+    mounted(ReadingPane(transport, personal(transport)).pane(WindowKey.Source(key), held, None)) { container =>
       assert(container.textContent.contains("The book"))
       assert(container.textContent.contains("The summary"))
       assert(!container.textContent.contains("Edit source"))
@@ -181,7 +181,7 @@ final class LibraryUiSuite extends FunSuite:
     val changed = new EventBus[Citekey]
     val held = Entitlements.of(Vector(Permission.Name("library.read"), Permission.Name("library.write")))
     val pane = ReadingPane(transport, personal(transport), changed = changed.events, saved = changed.emit)
-    mounted(div(pane.element(WindowKey.Source(key), held), pane.element(WindowKey.EditSource(key), held))) {
+    mounted(div(pane.pane(WindowKey.Source(key), held, None), pane.element(WindowKey.EditSource(key), held))) {
       container =>
         def reads: Int = calls
           .result()
