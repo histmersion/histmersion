@@ -4,12 +4,14 @@ package web.kernel.map
 import com.raquo.laminar.api.L.{EventBus, EventStream, Var}
 import org.scalajs.dom.{document, window, CanvasRenderingContext2D, HTMLCanvasElement, HTMLElement}
 
+import java.util.concurrent.atomic.AtomicBoolean
+
 import scala.compiletime.asMatchable
-import scala.scalajs.js.{undefined, Any as JsAny, Array as JsArray, JavaScriptException, JSON}
+import scala.scalajs.js.{Any as JsAny, Array as JsArray, JavaScriptException, JSON}
 
 final class MapSurface private (private val gl: GlMap):
   private val overlays: Var[Vector[MapSurface.Overlay]] = Var(Vector.empty)
-  private val styleReady: Var[Boolean] = Var(false)
+  private val styleReady: AtomicBoolean = AtomicBoolean(false)
   private val glyphSet: Var[Vector[(MapSurface.Glyph, MapColour)]] = Var(Vector.empty)
   private val cameras: EventBus[Camera] = EventBus()
   private val contourAddresses: Var[Map[String, String]] = Var(Map.empty)
@@ -32,7 +34,7 @@ final class MapSurface private (private val gl: GlMap):
     if !vectors.now().contains(next) then
       vectors.now().find(_.id == id).foreach(clearVector)
       vectors.update(held => held.filterNot(_.id == id) :+ next)
-      if styleReady.now() then drawVector(next)
+      if styleReady.get() then drawVector(next)
 
   def clear(id: MapSurface.SourceId): Unit =
     vectors.now().filter(_.id == id).foreach(clearVector)
@@ -40,7 +42,7 @@ final class MapSurface private (private val gl: GlMap):
 
   def rendered(layers: Vector[MapSurface.LayerId]): Vector[JsValue] =
     val present = layers.filter(layer => gl.getLayer(layer.name).isDefined)
-    if !styleReady.now() || present.isEmpty then Vector.empty
+    if !styleReady.get() || present.isEmpty then Vector.empty
     else
       JsValue
         .features(
@@ -62,14 +64,7 @@ final class MapSurface private (private val gl: GlMap):
   def container: HTMLElement = gl.getContainer()
 
   def jump(to: Camera, motion: MapSurface.Motion): Unit =
-    val target = new GlCamera:
-      val center = JsArray(to.centre.longitude.inDegrees, to.centre.latitude.inDegrees)
-      val zoom = to.zoom.inLevels
-      val duration = motion match
-        case MapSurface.Motion.Animated => undefined
-        case MapSurface.Motion.Still    => 0.0
-      val essential = true
-    val _ = gl.easeTo(target)
+    val _ = gl.easeTo(MapSurface.easing(to, motion).toJs)
 
   def restyle(style: MapSurface.Look, transform: JsValue -> JsValue): Unit =
     styleReady.set(false)
@@ -84,7 +79,7 @@ final class MapSurface private (private val gl: GlMap):
   def overlay(id: MapSurface.SourceId, data: JsAny, layers: Vector[JsValue]): Unit =
     val placed = MapSurface.Overlay(id, data, layers)
     overlays.update(held => held.filterNot(_.id == id) :+ placed)
-    if styleReady.now() then draw(placed)
+    if styleReady.get() then draw(placed)
 
   def overlayJson(id: MapSurface.SourceId, json: String, layers: Vector[JsValue]): Unit =
     val data: JsAny =
@@ -172,7 +167,7 @@ final class MapSurface private (private val gl: GlMap):
   def glyphs(drawn: Vector[MapSurface.Glyph], ink: MapColour): Unit =
     val fresh = drawn.filterNot(glyph => glyphSet.now().exists(_._1 == glyph))
     glyphSet.update(_ ++ fresh.map(glyph => (glyph, ink)))
-    if styleReady.now() then fresh.foreach(glyph => drawGlyph(glyph, ink))
+    if styleReady.get() then fresh.foreach(glyph => drawGlyph(glyph, ink))
 
   private def drawGlyph(glyph: MapSurface.Glyph, ink: MapColour): Unit =
     if !gl.hasImage(glyph.name) then
@@ -208,7 +203,7 @@ final class MapSurface private (private val gl: GlMap):
     vectors.now().foreach(drawVector)
 
   private def clearVector(overlay: MapSurface.VectorOverlay): Unit =
-    if styleReady.now() then
+    if styleReady.get() then
       overlay.layers.reverse.foreach(layer =>
         layer.field("id").asText.foreach { id =>
           if gl.getLayer(id).isDefined then
@@ -241,6 +236,19 @@ final class MapSurface private (private val gl: GlMap):
 
 object MapSurface:
   final case class Glyph(name: String, paths: Vector[String]) derives CanEqual
+
+  def easing(to: Camera, motion: Motion): JsValue =
+    JsValue.record(
+      "center" -> JsValue.listed(
+        JsValue.Number(to.centre.longitude.inDegrees),
+        JsValue.Number(to.centre.latitude.inDegrees)
+      ),
+      "zoom" -> JsValue.Number(to.zoom.inLevels),
+      "duration" -> (motion match
+        case Motion.Animated => JsValue.Absent
+        case Motion.Still    => JsValue.Number(0.0)),
+      "essential" -> JsValue.Flag(flag = true)
+    )
 
   def glyphSide: Double = 13.0
 
