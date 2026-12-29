@@ -69,7 +69,17 @@ final class DataPage(transport: Fetcher):
           case Some(Right(line)) => p(Classes.of(Class.SettingsSavedLine), role := "status", line)
         },
         DataPage.card("Downloading now", downloading(jobs.signal, held, refresh)),
-        DataPage.card("Maps", maps(held, starter)),
+        DataPage.card(
+          "Maps",
+          div(
+            maps(held, starter),
+            detailsTag(
+              Classes.of(Class.DataMore),
+              summaryTag("Choose the area, the depth and detailed relief"),
+              MapRegions(transport).element(held, config)
+            )
+          )
+        ),
         DataPage.card("Places, periods and events", places(held, starter, about.state)),
         DataPage.card("Pictures of places and objects", pictures(held, starter)),
         Delay.ticking(Delay.configured(config.jobPollMs)) --> (_ => if jobs.now().nonEmpty then refresh()),

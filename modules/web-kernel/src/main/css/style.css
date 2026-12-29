@@ -5146,6 +5146,40 @@ a.chip:hover {
 .about-rows dt.about-nested::before {
   content: "↳ ";
 }
+.about-state {
+  font-weight: var(--fw-strong);
+}
+.data-more {
+  padding: var(--space-5) 0;
+}
+.data-more > summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: var(--fw-strong);
+  font-size: var(--fs-sm);
+}
+.map-regions {
+  margin-top: var(--space-5);
+  font-size: var(--fs-sm);
+}
+.map-regions-form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 560px;
+  margin-top: var(--space-3);
+}
+.map-regions-form .field {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+}
+.map-regions-downloaded .btn {
+  margin-left: var(--space-3);
+}
+.map-region-layer {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
 .link-hits {
   list-style: none;
   margin: 0;
