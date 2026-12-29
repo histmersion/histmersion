@@ -18,7 +18,7 @@ import web.windows.{Px, UiState, WindowKey}
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.{div, render, EventBus, EventStream, HtmlElement, Var}
 import munit.FunSuite
-import org.scalajs.dom.{document, Element, Event, HTMLElement, HTMLInputElement, HTMLTextAreaElement}
+import org.scalajs.dom.{document, window, Element, Event, HTMLElement, HTMLInputElement, HTMLTextAreaElement}
 
 import java.time.{Clock, Instant, ZoneOffset}
 
@@ -104,7 +104,8 @@ final class LibraryUiSuite extends FunSuite:
             case _                 => "[]"
           EventStream.fromValue(Fetcher.Answer.Answered(200, answer))
     val held = Entitlements.of(Vector(Permission.Name("settings.read"), Permission.Name("settings.write")))
-    mounted(MergeView(held, transport, UiConfig.Millis(60000), _ => ()).element) { container =>
+    mounted(MergeView(HashState[UiState], held, transport, UiConfig.Millis(60000), _ => ()).element) { container =>
+      assertEquals(window.location.hash, "")
       container.querySelector("input[aria-label='Bundle digest']") match
         case input: HTMLInputElement => input.value = "bundle"; val _ = input.dispatchEvent(new Event("input"))
         case _                       => fail("No bundle input")
@@ -132,14 +133,27 @@ final class LibraryUiSuite extends FunSuite:
         )
       )
       assert(container.textContent.contains("Applying plan hash: 3 s so far"), container.textContent)
+      assert(window.location.hash.contains("bundle=bundle"), window.location.hash)
     }
+    window.location.hash = ""
 
   test("a merge reader without settings writes sees no decision controls"):
     val transport = Fetcher.scripted(_ => Fetcher.Answer.Answered(200, "[]"))
     val held = Entitlements.of(Vector(Permission.Name("settings.read")))
-    mounted(MergeView(held, transport, UiConfig.Millis(60000), _ => ()).element) { container =>
+    mounted(MergeView(HashState[UiState], held, transport, UiConfig.Millis(60000), _ => ()).element) { container =>
       assertEquals(container.querySelectorAll("input[type='file']").length, 0)
     }
+
+  test("a merge review named in the address opens again after a reload"):
+    val calls = Vector.newBuilder[Call]
+    val transport = Fetcher.scripted { call => calls += call; Fetcher.Answer.Answered(404, "{}") }
+    val held = Entitlements.of(Vector(Permission.Name("settings.read")))
+    window.location.hash = "#bundle=kept"
+    try
+      mounted(MergeView(HashState[UiState], held, transport, UiConfig.Millis(60000), _ => ()).element) { _ =>
+        assert(calls.result().exists(_.path == "/api/merge/sessions/kept"), calls.result().map(_.path).toString)
+      }
+    finally window.location.hash = ""
 
   test("a Library reader sees the source and page links without write controls"):
     val calls = Vector.newBuilder[Call]
