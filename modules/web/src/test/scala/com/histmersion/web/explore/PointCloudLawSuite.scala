@@ -3,7 +3,7 @@ package web.explore
 
 import api.kernel.style.Token
 import kernel.boundary.dom.DomValue.writeProperty
-import web.kernel.map.{Camera, JsValue, Position, Viewport, Zoom}
+import web.kernel.map.{Camera, JsValue, MapColour, Position, Viewport, Zoom}
 
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
@@ -131,6 +131,38 @@ final class PointCloudLawSuite extends FunSuite:
     assertEquals(greys, greys.sorted)
     assert(greys.head > 0 && greys.last < 200)
 
+  test("an event-only bubble spanning the ramp is its square over diagonal gradient bands that tile it"):
+    val r = Viewport.Pixels.of(10)
+    val bands = PointCloud.Band.across(
+      r,
+      oldest = PeriodRamp.Colour.of(PeriodRamp.Stop(red = 0, green = 0, blue = 0)),
+      newest = PeriodRamp.Colour.of(PeriodRamp.Stop(red = 200, green = 200, blue = 200)),
+      form = PointCloud.Band.Form.Square
+    )
+    val area = bands.map { band =>
+      val corners = band.offsets(r)
+      corners.foreach { (x, y) =>
+        assert(abs(x) <= 10 + 1e-9 && abs(y) <= 10 + 1e-9)
+        val along = (x + y) / sqrt(2.0)
+        assert(along >= band.near - 1e-9 && along <= band.far + 1e-9)
+      }
+      corners.indices
+        .map { index =>
+          val (x1, y1) = corners(index)
+          val (x2, y2) = corners((index + 1) % corners.size)
+          x1 * y2 - x2 * y1
+        }
+        .sum
+        .abs / 2
+    }
+    assert(abs(area.sum - 400.0) < 1e-6, area.toString)
+    val greys = bands.flatMap(band => PeriodRamp.Stop.read(band.colour.css).map(_.red))
+    assertEquals(greys, greys.sorted)
+    val spanning = Vector(dated(0, (-100, -100)), dated(1, (100, 100)))
+      .map(original => MapPoints(PointLayers.Kind.Events, original.at, original.properties))
+    val features = PointCloud.grouped(spanning, view, radius).head.features(view, radius, Set.empty, palette)
+    assertEquals(features.count(_.field("properties").field("band") != JsValue.Absent), PointCloud.Band.count)
+
   test("an event-only cluster keeps the event square"):
     val eventPoints =
       Vector.tabulate(3)(point).map(original => MapPoints(PointLayers.Kind.Events, original.at, original.properties))
@@ -169,6 +201,28 @@ final class PointCloudLawSuite extends FunSuite:
         .elements
     val longitudes = ring.flatMap(_.elements.headOption.flatMap(_.asNumber))
     assert(longitudes.max - longitudes.min < 1)
+
+  test("a finding of unstated certainty, or a cluster holding one, is outlined dashed, as master draws it"):
+    def flagged(points: Vector[MapPoints]): Vector[Boolean] =
+      PointCloud
+        .grouped(points, view, radius)
+        .head
+        .features(view, radius, Set.empty, palette)
+        .map(_.field("properties").field("unstated") == JsValue.Flag(flag = true))
+    assertEquals(flagged(Vector(point(1))), Vector(true))
+    assertEquals(flagged(Vector(dated(1, (-1200.0, -1100.0)))), Vector(false))
+    assertEquals(flagged(Vector(dated(1, (-1200.0, -1200.0)), point(2))).headOption, Some(true))
+    val event = MapPoints(PointLayers.Kind.Events, point(3).at, point(3).properties)
+    assert(!PointCloud.unstated(Vector(event)))
+    val flatPaint = PointCloud.Paint(
+      opacity = PointCloud.Paint.Scalar(1.0),
+      lineWidth = PointCloud.Paint.Scalar(1.0),
+      countSize = PointCloud.Paint.Scalar(10.0)
+    )
+    val ids = PointCloud
+      .layers(ink = MapColour("black"), halo = MapColour("white"), paint = flatPaint)
+      .flatMap(_.field("id").asText)
+    assert(ids.contains(PointCloud.dashed.name), ids.toString)
 
   test("point opacity, outlines and count size come from typed CSS properties"):
     val element = document.createElement("div") match

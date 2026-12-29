@@ -903,7 +903,7 @@ object Sidebar:
       shown.to,
       limit,
       offset,
-      None,
+      shown.title.map(title => EventsOperations.Title.lift.rewrapped(title)),
       None,
       None,
       None,

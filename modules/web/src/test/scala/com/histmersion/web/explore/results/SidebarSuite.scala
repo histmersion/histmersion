@@ -78,6 +78,9 @@ final class SidebarSuite extends FunSuite:
     assertEquals((asked._4, asked._5), (Some(Year(-1300L)), Some(Year(-1100L))))
     assertEquals(asked._15, Some(EventsOperations.Area("30,31,36,37.5")))
     assertEquals(Sidebar.eventsAsked(shown.scoped(Filter.Scope.Anywhere), limit = None, offset = None)._15, None)
+    assertEquals(asked._8, None)
+    val titled = shown.titled(Some(Search.TitlePart("bronze")))
+    assertEquals(Sidebar.eventsAsked(titled, limit = None, offset = None)._8, Some(EventsOperations.Title("bronze")))
 
   test("the results tab is read from its key and falls back to Sources"):
     assertEquals(Sidebar.Tab.values.toVector.flatMap(tab => Sidebar.Tab.keyed(tab.key)), Sidebar.Tab.values.toVector)
