@@ -64,6 +64,7 @@ object Worklist:
   type At = At.T
   object At extends Newtype[Instant, Pure]:
     def seconds(at: At): At = carry(unwrap(at).truncatedTo(ChronoUnit.SECONDS))
+    def dayAfter(at: At): At = carry(unwrap(at).plus(1L, ChronoUnit.DAYS))
   type Goal = Goal.T
   object Goal extends Newtype[String, Pure]
   type Job = Job.T

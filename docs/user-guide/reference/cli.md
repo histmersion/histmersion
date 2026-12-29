@@ -567,7 +567,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion session</code> | <code>instance.read</code> | who the request acts as and which permissions it holds |
 | <code>histmersion source &lt;citekey&gt; &#91;--body &lt;value&gt;&#93;</code> | <code>library.read</code> | one source with its findings, by citekey or a former citekey |
 | <code>histmersion source aliases</code> | <code>library.read</code> | the former citekeys and the sources they name now |
-| <code>histmersion state &#91;--who &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93;</code> | <code>library.read</code> | The research state: every open acquisition and who acts next |
+| <code>histmersion state &#91;--who &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93;</code> | <code>library.read</code> | The research state: every open item and who acts next. Waiting for the owner, grouped by what to do (decide, download in the browser, borrow, buy or borrow, add an identifier, look at a stuck provider, resume a paused run, do a task); what the agents will handle, grouped by when (now, today, later). Filters: who (owner &#124; agents), goal (a goal's slug), kind (decision &#124; acquisition &#124; task &#124; run) |
 | <code>histmersion ui config</code> | <code>instance.read</code> | what the web page is drawn with: tiles, limits, delays, the time range, the map |
 | <code>histmersion version</code> | <code>instance.read</code> | the server's name and version |
 

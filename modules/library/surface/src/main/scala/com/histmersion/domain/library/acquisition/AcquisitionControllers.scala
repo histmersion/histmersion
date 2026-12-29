@@ -346,7 +346,7 @@ object AcquisitionControllers:
     WireProblem.Case.lift.carried(why.kind),
     WireProblem.Text.lift.carried(why.text)
   )
-  private def wireVerdict(verdict: Verdict): WireResearch.Verdict = verdict match
+  private[acquisition] def wireVerdict(verdict: Verdict): WireResearch.Verdict = verdict match
     case Verdict.Unchecked(due)     => WireResearch.Verdict.Unchecked(WireWorklist.At.lift.carried(due))
     case Verdict.Converting(source) =>
       WireResearch.Verdict.Converting(source.map(WireResearch.Provider.lift.carried(_)))
