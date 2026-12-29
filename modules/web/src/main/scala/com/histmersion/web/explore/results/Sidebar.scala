@@ -15,7 +15,8 @@ import api.research.articles.{ArticleOperations, Listing, Slug}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
-import web.explore.Filter
+import web.explore.{Delay, Filter}
+import web.explore.Delay.settled
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
@@ -70,12 +71,139 @@ final class Sidebar(
       ),
       handle,
       resizer,
+      counting,
+      div(
+        Classes.of(Class.ResultsHead),
+        div(
+          Classes.of(Class.BtnGroup),
+          role := "group",
+          aria.label := "Where",
+          scopeButton(Filter.Scope.InView, name = "On the map", hint = "Only what lies in the map's view"),
+          scopeButton(Filter.Scope.Anywhere, name = "Everywhere", hint = "Wherever it is")
+        ),
+        label(
+          Classes.of(Class.ResultsSort),
+          Classes.when(tab.map(_ != Sidebar.Tab.Sources), Class.IsHidden),
+          span(Classes.of(Class.Muted), "Sort by"),
+          sortChoice
+        )
+      ),
+      titleFilter,
       div(
         Classes.of(Class.Toolbar, Class.ResultsTabs),
         role := "tablist",
         div(Classes.of(Class.BtnGroup), Sidebar.Tab.values.toVector.map(tabButton))
       ),
       child <-- tab.map(content)
+    )
+
+  private def scopeButton(scope: Filter.Scope, name: String, hint: String): HtmlElement =
+    val on = filter.map(_.scope == scope)
+    button(
+      typ := "button",
+      Classes.of(Class.Btn, Class.BtnToggle, Class.BtnSm),
+      Classes.when(on, Class.IsCurrent),
+      aria.pressed <-- on.map(_.toString),
+      title := hint,
+      name,
+      onClick --> (_ => refine(_.scoped(scope)))
+    )
+
+  private def titleFilter: HtmlElement =
+    val typed: EventBus[String] = EventBus()
+    input(
+      typ := "search",
+      Classes.of(Class.Field, Class.ResultsTitle),
+      placeholder := "filter by title…",
+      aria.label := "filter by title",
+      value <-- hash.current.map(_.filter.title.fold("")(Sidebar.written)).distinct,
+      onInput.mapToValue --> typed.writer,
+      typed.events.settled(Delay.configured(config.debounce.searchMs)) --> (text =>
+        refine(_.titled(Sidebar.titlePart(text)))
+      )
+    )
+
+  private val counts: Var[Map[Sidebar.Tab, String]] = Var(Map.empty)
+
+  private def counter[I, O](
+      tab: Sidebar.Tab,
+      request: Request[I, O],
+      asked: Filter => I,
+      total: O => String
+  ): HtmlElement =
+    div(
+      request.state --> {
+        case Loaded.Ready(found)                                       => counts.update(_.updated(tab, total(found)))
+        case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => counts.update(_ - tab)
+        case Loaded.Idle | Loaded.Loading(_)                           => ()
+      },
+      filter.map(asked).distinct --> (input => request.run(input))
+    )
+
+  private def counting: HtmlElement =
+    div(
+      Classes.of(Class.IsHidden),
+      held.allowed[Permission.LibraryRead].fold(emptyNode)(sourcesCounted),
+      held.allowed[Permission.ResearchRead].fold(emptyNode)(articlesCounted),
+      held.allowed[Permission.CatalogueRead].fold(emptyNode)(eventsCounted),
+      held.allowed[Permission.CatalogueRead].fold(emptyNode)(placesCounted),
+      held.allowed[Permission.MediaRead].fold(emptyNode)(picturesCounted)
+    )
+
+  private def sourcesCounted(allowed: Allowed[Permission.LibraryRead]): HtmlElement =
+    given Allowed[Permission.LibraryRead] = allowed
+    counter(
+      Sidebar.Tab.Sources,
+      Request.of(SearchOperations, SearchOperations.Sources, transport),
+      shown => (shown.asked(limit = Some(Search.Count(1)), offset = None), None),
+      found => Sidebar.written(found.total)
+    )
+
+  private def articlesCounted(allowed: Allowed[Permission.ResearchRead]): HtmlElement =
+    given Allowed[Permission.ResearchRead] = allowed
+    counter(
+      Sidebar.Tab.Articles,
+      Request.of(ArticleOperations, ArticleOperations.ListArticles, transport),
+      shown =>
+        Listing.Asked(
+          sources = shown.asked(limit = Some(Search.Count(1)), offset = None),
+          kind = None,
+          text = None,
+          goal = None
+        ),
+      listed => Sidebar.written(listed.total)
+    )
+
+  private def eventsCounted(allowed: Allowed[Permission.CatalogueRead]): HtmlElement =
+    given Allowed[Permission.CatalogueRead] = allowed
+    counter(
+      Sidebar.Tab.Events,
+      Request.of(EventsOperations, EventsOperations.Events, transport),
+      shown => Sidebar.eventsAsked(shown, limit = Some(EventsOperations.Limit(1)), offset = None),
+      page => Sidebar.written(page.total)
+    )
+
+  private def placesCounted(allowed: Allowed[Permission.CatalogueRead]): HtmlElement =
+    given Allowed[Permission.CatalogueRead] = allowed
+    counter(
+      Sidebar.Tab.Places,
+      Request.of(PlacesOperations, PlacesOperations.Search, transport),
+      shown =>
+        (
+          Sidebar.placesQuery(shown, config.placeSearchLetters),
+          None,
+          Some(PlacesOperations.Limit.lift.rewrapped(config.pageSize))
+        ),
+      hits => hits.size.toString
+    )
+
+  private def picturesCounted(allowed: Allowed[Permission.MediaRead]): HtmlElement =
+    given Allowed[Permission.MediaRead] = allowed
+    counter(
+      Sidebar.Tab.Pictures,
+      Request.of(PictureOperations, PictureOperations.List, transport),
+      shown => (Sidebar.picturesAsked(shown), (Some(Picture.Limit(1)), None)),
+      page => Sidebar.written(page.total)
     )
 
   private def tabButton(each: Sidebar.Tab): HtmlElement =
@@ -86,6 +214,10 @@ final class Sidebar(
       Classes.when(tab.map(_ == each), Class.IsCurrent),
       aria.selected <-- tab.map(_ == each),
       each.label,
+      child <-- counts.signal
+        .map(_.get(each))
+        .distinct
+        .map(_.fold(emptyNode)(n => span(Classes.of(Class.TabCount), n))),
       onClick --> (_ => choose(each))
     )
 
@@ -199,8 +331,7 @@ final class Sidebar(
           Classes.of(Class.BtnGroup),
           groupButton(None, "List"),
           Grouping.values.toVector.map(by => groupButton(Some(by), by.label))
-        ),
-        sortChoice
+        )
       ),
       child <-- grouping.signal.map {
         case Some(by) => tree(by)
@@ -221,10 +352,9 @@ final class Sidebar(
     select(
       Classes.of(Class.Field),
       aria.label := "Sort the sources",
-      option(value := "", "Default order"),
       Filter.Order.values.toVector.map(order => option(value := order.word, order.label)),
       controlled(
-        value <-- filter.map(_.order.fold("")(_.word)),
+        value <-- filter.map(_.order.getOrElse(Filter.Order.Relevance).word),
         onChange.mapToValue --> (word => refine(_.sorted(Filter.Order.worded(word))))
       )
     )
@@ -614,6 +744,9 @@ object Sidebar:
     )
 
   def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
+
+  def titlePart(text: String): Option[Search.TitlePart] =
+    Option.when(text.trim.nonEmpty)(summon[DomValue[Search.TitlePart]].read(text.trim).toOption).flatten
 
   def activates(key: String): Boolean = key == "Enter" || key == " "
 

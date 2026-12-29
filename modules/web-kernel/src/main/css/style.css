@@ -2678,6 +2678,30 @@ a.chip:hover {
 .sidebar-resize:focus-visible {
   background: var(--accent-soft);
 }
+.results-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--gap-group);
+  padding: var(--gap-inline) var(--gap-inline) 0;
+}
+
+.results-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gap-inline);
+  font-size: var(--fs-sm);
+}
+
+.results-sort.is-hidden {
+  visibility: hidden;
+}
+
+.results-title {
+  margin: var(--gap-inline) var(--gap-inline) 0;
+  width: calc(100% - 2 * var(--gap-inline));
+}
+
 .results-tabs {
   position: sticky;
   top: 0;
@@ -2685,6 +2709,12 @@ a.chip:hover {
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   overflow-x: auto;
+}
+
+.tab-count {
+  margin-left: 0.35em;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
 }
 .results {
   display: flex;
