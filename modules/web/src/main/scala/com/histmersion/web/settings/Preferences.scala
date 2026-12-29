@@ -24,7 +24,7 @@ final class Preferences(
   private val installation: Installation^{open} = Installation(transport, open)
   private val downloads: Downloads = Downloads(transport)
   private val data: DataPage = DataPage(transport)
-  private val wizard: Wizard^{go} = Wizard(transport, downloads, go)
+  private val wizard: Wizard^{go} = Wizard(transport, downloads, go, hash.current.map(_.map.camera))
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
 

@@ -44,6 +44,10 @@ final case class StartPlace(mode: StartPlace.Mode, at: Position, zoom: Zoom, lab
   def choosing(chosen: StartPlace.Mode): StartPlace = StartPlace(chosen, at, zoom, label)
 
 object StartPlace:
+  enum Legend(val classes: Vector[Class]) derives CanEqual:
+    case Hidden extends Legend(Vector(Class.SrOnly))
+    case Shown extends Legend(Vector.empty)
+
   enum Mode(val wire: String, val label: String) derives CanEqual:
     case Last extends Mode("last", "Where I last left it")
     case Place extends Mode("place", "At a place I choose")
@@ -128,7 +132,7 @@ object StartPlace:
         choice.set(read)
       }),
       Settings.head("Where the map opens", Some("For everyone who opens Histmersion from this server.")),
-      div(Classes.of(Class.SettingsCardBody), chooser(choice, camera, held, transport)),
+      div(Classes.of(Class.SettingsCardBody), chooser(choice, camera, held, transport, Legend.Hidden)),
       div(
         Classes.of(Class.SettingsSave),
         held
@@ -189,11 +193,12 @@ object StartPlace:
       choice: Var[StartPlace],
       camera: Signal[Option[Camera]],
       held: Entitlements,
-      transport: Fetcher
+      transport: Fetcher,
+      shown: Legend
   ): HtmlElement =
     fieldSet(
       Classes.of(Class.StartPlace),
-      legend(Classes.of(Class.SrOnly), "Where should the map open?"),
+      legend(Classes.of(shown.classes*), "Where should the map open?"),
       Mode.values.toVector.map(mode =>
         label(
           Classes.of(Class.StartPlaceMode),
