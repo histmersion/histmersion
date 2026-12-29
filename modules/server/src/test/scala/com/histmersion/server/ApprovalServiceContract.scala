@@ -360,28 +360,29 @@ abstract class ApprovalServiceContract extends FunSuite:
       assertEquals(world.approvals.snapshot, Right(Vector.empty))
     }
 
-  private def controllers(world: World): ApprovalControllers = ApprovalControllers(
-    world.approvals,
-    StoredProposals(),
-    new ApprovalService.Runs:
-      def facts(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, ApprovalService.RunContext]] =
-        Right(
-          runs
-            .map(id =>
-              id -> ApprovalService.RunContext(goal = Some(Subject("goal")), manager = Some(Subject("manager")))
-            )
-            .toMap
-        )
-    ,
-    Vector.empty,
-    Live.fixed(DecisionPolicy(automatic = Set.empty, held = Set.empty, authority = Set.empty, autoWait = None)),
-    Live.fixed(
-      ApprovalService
-        .Limits(page = ApprovalService.Size(2), most = ApprovalService.Size(50), note = ApprovalService.Size(2000))
-    ),
-    ServerAnswers(),
-    clock
-  )
+  private def controllers(world: World, approvals: Option[ApprovalService] = None): ApprovalControllers =
+    ApprovalControllers(
+      approvals.getOrElse(world.approvals),
+      StoredProposals(),
+      new ApprovalService.Runs:
+        def facts(runs: Set[AgentRun.Id]): Either[Problems, Map[AgentRun.Id, ApprovalService.RunContext]] =
+          Right(
+            runs
+              .map(id =>
+                id -> ApprovalService.RunContext(goal = Some(Subject("goal")), manager = Some(Subject("manager")))
+              )
+              .toMap
+          )
+      ,
+      Vector.empty,
+      Live.fixed(DecisionPolicy(automatic = Set.empty, held = Set.empty, authority = Set.empty, autoWait = None)),
+      Live.fixed(
+        ApprovalService
+          .Limits(page = ApprovalService.Size(2), most = ApprovalService.Size(50), note = ApprovalService.Size(2000))
+      ),
+      ServerAnswers(),
+      clock
+    )
 
   private def query(
       state: Option[Wire.Word] = None,
@@ -467,6 +468,19 @@ abstract class ApprovalServiceContract extends FunSuite:
         controllers(world).digest.map(_.kinds.flatMap(_.subjects.map(_.value))),
         Right(Vector(Wire.Word("a"), Wire.Word("\uE000"), Wire.Word("𐀀")))
       )
+    }
+
+  test("the digest reads only the open approvals, never the whole approval history"):
+    withWorld { world =>
+      val oldest = opened(world)
+      val _ = opened(world)
+      val _ = opened(world)
+      val _ = world.approvals
+        .decide(oldest.id, ApprovalService.Decision.Reject, None)(effect(world, AtomicInteger()))
+        .fold(problems => fail(problems.toString), identity)
+      val refusing = controllers(world, Some(HistoryRefused(world.approvals))).digest
+      assertEquals(refusing, controllers(world).digest)
+      assertEquals(refusing.map(_.total), Right(Wire.Count(2)))
     }
 
   test("bulk preview writes nothing; a bounded bulk rejection uses the same final decision"):
