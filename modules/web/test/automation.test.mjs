@@ -14,6 +14,7 @@ const listed = (url) => {
 };
 const answers = {
   "/api/agents/runs": listed,
+  "/api/agents/run-counts": { total: 1, states: [{ status: "queued", count: 0 }, { status: "running", count: 1 }] },
   [`/api/agents/runs/${runId}`]: { ...detail, steps: [] },
   "/api/agents/autopilot": {
     ...sample("automation/autopilot"),

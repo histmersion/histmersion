@@ -20,7 +20,7 @@ final class TopPills(go: Route => Unit, transport: Fetcher, ticks: EventStream[U
     held.allowed[Permission.ResearchRead].fold(span()) { allowed =>
       given Allowed[Permission.ResearchRead] = allowed
       val autopilot = Request.of(AutopilotOperations, AutopilotOperations.ShowAutopilot, transport)
-      val runs = Request.of(RunOperations, RunOperations.ListRuns, transport)
+      val runs = Request.of(RunOperations, RunOperations.Counts, transport)
       val digest = Request.of(ApprovalOperations, ApprovalOperations.Digest, transport)
       def load(): Unit =
         autopilot.run(())
@@ -28,7 +28,7 @@ final class TopPills(go: Route => Unit, transport: Fetcher, ticks: EventStream[U
         digest.run(())
       val agents = autopilot.state
         .map(_.shown.map(_.mode))
-        .combineWith(runs.state.map(_.shown.map(_.page.total)))
+        .combineWith(runs.state.map(_.shown.map(_.total)))
         .distinct
       val open = digest.state.map(_.shown.map(_.total)).distinct
       span(
@@ -59,22 +59,7 @@ final class TopPills(go: Route => Unit, transport: Fetcher, ticks: EventStream[U
 object TopPills:
   private def written[A](value: A)(using dom: DomValue[A]): String = dom.write(value)
 
-  def moving: RunInfo.ListQuery =
-    RunInfo.ListQuery(
-      status = Some(Vector(RunInfo.Status("queued"), RunInfo.Status("running"))),
-      pipeline = None,
-      manager = None,
-      goal = None,
-      model = None,
-      provider = None,
-      origin = None,
-      since = None,
-      until = None,
-      subject = None,
-      limit = Some(RunInfo.Count(1)),
-      before = None,
-      upTo = None
-    )
+  def moving: List[RunInfo.Status] = List(RunInfo.Status("queued"), RunInfo.Status("running"))
 
   def busy(moving: Option[RunInfo.Count]): Boolean = moving.exists(_ != RunInfo.Count(0))
 
