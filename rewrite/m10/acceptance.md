@@ -1052,6 +1052,23 @@ references, the start place's settings, geometry to view, the disk share, the si
 `WizardSuite`, `DraftLawSuite`, `SetupLawSuite` and the shell suites pass; `npm run test:browser` passes 47 (10
 skipped).
 
+### 18.3 To acquire: re-check, upload and link (branch `web-port-settings`, 2026-12-29)
+
+Closes the 18.1 gap. Screenshots: `.claude/notes/web-port/acquire-actions/{master,next}{,-phone}.png`,
+`next-link.png`, `next-upload.png`.
+
+| behaviour | master | next now |
+|---|---|---|
+| Re-check all | in the list's bar, hidden while the list is narrowed to a goal; says what it closed/found, or links the background job and Activity | ported over `acquire_recheck` with `all` |
+| Re-check now | per open item | ported over `acquire_recheck` with the item's `id` |
+| Upload… | opens the upload form filled from the item, the OCR job ticking it off | ported: the window `upload:<item>` (`WindowKey.UploadFor`) opens the form with the item chosen and its citekey, title, year and DOI filled |
+| Link existing source… | searches the corpus (title, else author, else text), a hit ticks the item off with "ingested as [[citekey]]" | ported (the tick is next's queue patch: status done and the reason with the tag) |
+
+Checked on the copy: 20 open items show the three buttons; "Re-check now" sent only the aborted POST and showed
+"Could not re-check"; the picker listed corpus hits for the item's title; Upload… filled the form from item #475.
+`UploadFormSuite`, `WindowKeySuite` (the `upload:<item>` round trip) and `ResearchLawSuite` (the re-check request, the
+ingest tag, the picker's query) pass.
+
 ## 18. Web port: foundation and Explore (branch `web-foundation`, 2026-12-29)
 
 The owner's decision of 2026-12-28 (port master's page area by area; done means a side-by-side with the live app).

@@ -15,11 +15,11 @@ import kernel.boundary.dom.DomValue
 import web.explore.Rows
 import web.explore.Rows.*
 import web.explore.results.Sidebar
-import web.shell.Preview
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.{Latitude, Longitude, Position}
 import web.kernel.markup.Classes
 import web.kernel.request.{Call, Fetcher, Loaded, Request}
+import web.shell.Preview
 import web.widgets.{Icon, StatusBadge}
 import web.windows.WindowKey
 
@@ -53,10 +53,10 @@ final class ReadingPane(
       held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(source(citekey, held, _, ReadingPane.Place.Pane, row))
     case WindowKey.Article(slug) =>
       held.allowed[Permission.ResearchRead].fold(Sidebar.refused)(article(slug, held, _, ReadingPane.Place.Pane, row))
-    case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
-        WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
-        WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
-        WindowKey.Run(_) | WindowKey.Manager(_) =>
+    case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) |
+        WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
+        WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
+        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
       div()
 
   def element(key: WindowKey, held: Entitlements): HtmlElement = key match
@@ -67,9 +67,10 @@ final class ReadingPane(
     case WindowKey.Graph(citekey)      => held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(graph(citekey, _))
     case WindowKey.EditSource(citekey) =>
       held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(editing(citekey, held, _))
-    case WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey |
-        WindowKey.About | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Goals |
-        WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+    case WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Acquire | WindowKey.Tasks |
+        WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals |
+        WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) |
+        WindowKey.Manager(_) =>
       div()
 
   private def actions(
@@ -85,10 +86,10 @@ final class ReadingPane(
     val presented = key match
       case WindowKey.Article(slug)   => Some(Preview.Item.Article(slug))
       case WindowKey.Source(citekey) => Some(Preview.Item.Source(citekey))
-      case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
-          WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
-          WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
-          WindowKey.Run(_) | WindowKey.Manager(_) =>
+      case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) |
+          WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
+          WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
+          WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
         None
     val more: Vector[HtmlElement] = key match
       case WindowKey.Source(citekey) if place == ReadingPane.Place.Window =>
@@ -106,9 +107,10 @@ final class ReadingPane(
           )
           .toVector
       case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs |
-          WindowKey.Upload | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About |
-          WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) |
-          WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+          WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log |
+          WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals |
+          WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) |
+          WindowKey.Manager(_) =>
         Vector.empty
     div(
       Classes.of(Class.ReadingActions),

@@ -292,7 +292,8 @@ final class Shell(
           )(using allowed)
         case None => p(Classes.of(Class.Status, Class.StatusFailed), "Reading the graph is not permitted.")
       })
-    case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.EditSource(_) | WindowKey.Upload | WindowKey.Merge =>
+    case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.EditSource(_) | WindowKey.Upload |
+        WindowKey.UploadFor(_) | WindowKey.Merge =>
       div(child <-- entitlements.map(held => library.window(key, held)))
     case WindowKey.Goals          => div(child <-- entitlements.map(research.goals))
     case WindowKey.GoalPage(slug) => div(child <-- entitlements.map(held => research.goal(slug, held)))

@@ -5136,6 +5136,13 @@ a.chip:hover {
 .about-rows dt.about-nested::before {
   content: "↳ ";
 }
+.link-hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
 .side-group {
   margin: var(--space-5) 10px var(--space-1);
   color: var(--ink-muted);

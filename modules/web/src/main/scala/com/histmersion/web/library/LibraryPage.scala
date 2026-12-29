@@ -41,8 +41,33 @@ final class LibraryPage(
   private val tally = LibraryLists.Tally()
 
   def window(key: WindowKey, held: Entitlements): HtmlElement = key match
-    case WindowKey.Upload => configured(LibraryPage.Shown.Bare(LibrarySection.Upload), held)
-    case WindowKey.Merge  => configured(LibraryPage.Shown.Bare(LibrarySection.Merge), held)
+    case WindowKey.Upload          => configured(LibraryPage.Shown.Bare(LibrarySection.Upload), held)
+    case WindowKey.UploadFor(item) =>
+      div(
+        Classes.of(Class.LibraryPage),
+        child <-- config.state.map(_.shown).distinct.map {
+          case None =>
+            p(
+              Classes.bound(config.state.map(Sidebar.statusClasses)),
+              child.text <-- config.state.map(Explore.settingsLine)
+            )
+          case Some(settings) =>
+            held
+              .allowed[Permission.LibraryWrite]
+              .fold(Sidebar.refused)(allowed =>
+                UploadForm(
+                  allowed,
+                  held,
+                  transport,
+                  open,
+                  Delay.configured(settings.debounce.suggestMs),
+                  Some(item)
+                ).element
+              )
+        },
+        onMountCallback(_ => config.run(()))
+      )
+    case WindowKey.Merge => configured(LibraryPage.Shown.Bare(LibrarySection.Merge), held)
     case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) =>
       reading.element(key, held)
     case WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About |
@@ -77,7 +102,7 @@ final class LibraryPage(
       held
         .allowed[Permission.LibraryWrite]
         .fold(Sidebar.refused)(allowed =>
-          UploadForm(allowed, held, transport, open, Delay.configured(settings.debounce.suggestMs)).element
+          UploadForm(allowed, held, transport, open, Delay.configured(settings.debounce.suggestMs), None).element
         )
     case LibrarySection.Merge                             => MergeView(hash, held, transport, settings, open).element
     case LibrarySection.Sources | LibrarySection.Articles => div()
@@ -302,10 +327,10 @@ object LibraryPage:
 
   private def readable(key: WindowKey): Boolean = key match
     case WindowKey.Source(_) | WindowKey.Article(_) => true
-    case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
-        WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
-        WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
-        WindowKey.Run(_) | WindowKey.Manager(_) =>
+    case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) |
+        WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
+        WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
+        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
       false
 
   def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
