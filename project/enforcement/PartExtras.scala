@@ -93,6 +93,7 @@ object PartExtras {
                 Seq(Seq(p.id, p.kind.id, "part", p.id).mkString("\t")) ++
                   p.dependsOn.map(id => Seq(p.id, p.kind.id, "compile", id).mkString("\t")) ++
                   Architecture.runtimeEdges(p).map(id => Seq(p.id, p.kind.id, "runtime", id).mkString("\t")) ++
+                  Architecture.providedEdges(p).map(id => Seq(p.id, p.kind.id, "provided", id).mkString("\t")) ++
                   (if p.id == "architecture" then Seq.empty
                    else Architecture.testEdges(p).map(id => Seq(p.id, p.kind.id, "test", id).mkString("\t")))
               }
