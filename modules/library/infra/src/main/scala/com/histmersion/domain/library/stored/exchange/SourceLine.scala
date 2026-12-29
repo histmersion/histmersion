@@ -45,6 +45,8 @@ final case class SourceLine(
     isbns: Option[Vector[Source.Isbn]],
     creator: Option[StoredCreator]
 ) derives KindlingsJsonValueCodec:
+  def carriedOriginal: Option[Bundle.Digest] = originalSha256.filter(_ => originalExt.isDefined)
+
   def model(line: Bundle.File.Lines): Either[Problems, Source] =
     for
       standing <- SourceRow.status(status).toRight(SourceLine.invalid(line))

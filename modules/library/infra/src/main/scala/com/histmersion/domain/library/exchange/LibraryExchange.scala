@@ -252,11 +252,7 @@ final class LibraryExchange private (
             for
               found <- done
               original <- Text.original(source.sha256)
-              file <- original.fold[Either[Problems, Option[(Key, Files.Stat)]]](Right(None))(digest =>
-                originalFile(digest)
-                  .flatMap(_.toRight(NonEmptyVector.one(Bundle.Refused.MissingBlob(digest))))
-                  .map(Some(_))
-              )
+              file <- original.fold[Either[Problems, Option[(Key, Files.Stat)]]](Right(None))(originalFile)
             yield
               val bytes: Option[Vector[Byte]] = body.map(Text.body)
               val bodyDigest = bytes.map(codec.sha256)
@@ -415,7 +411,7 @@ final class LibraryExchange private (
             Bundle.References(
               Some(Bundle.Uid.lift.carried(row.uid)),
               Vector.empty,
-              row.bodySha256.toVector ++ row.originalSha256
+              row.bodySha256.toVector ++ row.carriedOriginal
             )
           )
       else if entry.record.contains(Kind.Finding) then
