@@ -23,6 +23,13 @@ final class SidebarSuite extends FunSuite:
     assertEquals(Sidebar.sheetClasses(Sheet.Full, Some(Px.of(300))), Seq(Class.SheetFull, Class.IsDragging))
     Sheet.values.foreach(shown => assertEquals(Sidebar.sheetClasses(shown, None), Seq(shown.look)))
 
+  test("the title filter keeps what was typed, trimmed, and clears on blank text"):
+    assertEquals(Sidebar.titlePart("  bronze age "), Some(Search.TitlePart("bronze age")))
+    assertEquals(Sidebar.titlePart("   "), None)
+    assertEquals(Sidebar.titlePart(""), None)
+    val titled = Filter.none.titled(Sidebar.titlePart("walls"))
+    assertEquals(titled.asked(limit = None, offset = None).title, Some(Search.TitlePart("walls")))
+
   test("a time group narrows the period; a region group adds its place"):
     val period = Histogram.Node.years(
       start = Year(-1200L),
