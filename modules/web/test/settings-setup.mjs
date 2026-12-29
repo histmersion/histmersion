@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-export const settingsRoute = "/settings/general";
+export const settingsRoute = "/settings/sources";
 export const setupRoute = "/setup";
 
 export async function settingsDraftBudget(page, maximumMs) {

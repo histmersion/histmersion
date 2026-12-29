@@ -39,6 +39,9 @@ final case class Draft(fields: Vector[Field], edits: Map[Field.Key, Option[Draft
 
   def undone: Draft = Draft(fields, Map.empty)
 
+  def refreshed(found: Vector[Field]): Draft =
+    Draft(found, edits.filter((key, _) => found.exists(_.key == key)))
+
 object Draft:
   def of(page: Page): Draft = Draft(page.sections.flatMap(_.fields), Map.empty)
 

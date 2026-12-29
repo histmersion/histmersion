@@ -2,14 +2,18 @@ package com.histmersion
 package web.settings
 
 import api.kernel.operation.{Command, Permission}
+import api.plugins.PluginsReport
 import api.samples.settings.SettingsSamples
 import api.settings.{Field, Page, Write, Written}
 import web.kernel.entitlement.Entitlements
+import web.kernel.map.{Bounds, Latitude, Longitude}
 import web.kernel.request.{Call, Fetcher}
-import web.shell.SettingsSection
+import web.kernel.route.HashState
+import web.shell.{Route, SettingsSection, Shell, Theme}
+import web.windows.UiState
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
-import com.raquo.laminar.api.L.{render, HtmlElement}
+import com.raquo.laminar.api.L.{render, HtmlElement, Var}
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalajs.dom.{document, Element, Event, HTMLButtonElement, HTMLInputElement}
@@ -32,8 +36,18 @@ final class SettingsSuite extends FunSuite:
           field(title, Field.Kind.Text, Field.Value("\"Before\"")),
           field(Field.Key("histmersion.ui.limit"), Field.Kind.Number, Field.Value("30")),
           field(Field.Key("histmersion.ui.enabled"), Field.Kind.Flag, Field.Value("false")),
-          field(Field.Key("histmersion.ui.tags"), Field.Kind.Items, Field.Value("[\"a\",\"b\"]"))
+          field(Field.Key("histmersion.ui.tags"), Field.Kind.Items, Field.Value("[\"a\",\"b\"]")),
+          field(Field.Key("histmersion.ui.map-start.mode"), Field.Kind.Text, Field.Value("\"place\"")),
+          field(Field.Key("histmersion.ui.map-start.lat"), Field.Kind.Number, Field.Value("41.5")),
+          field(Field.Key("histmersion.ui.map-start.lon"), Field.Kind.Number, Field.Value("12.25")),
+          field(Field.Key("histmersion.ui.map-start.zoom"), Field.Kind.Number, Field.Value("6")),
+          field(Field.Key("histmersion.ui.map-start.label"), Field.Kind.Text, Field.Value("\"Latium\""))
         )
+      ),
+      Page.Section(
+        Field.Section("acquire"),
+        Field.Doc(""),
+        Vector(field(Field.Key("histmersion.acquire.contact-email"), Field.Kind.Text, Field.Value("\"\"")))
       )
     ),
     problems = Vector.empty,
@@ -57,6 +71,30 @@ final class SettingsSuite extends FunSuite:
     resolved = None
   )
 
+  private def plugin(id: PluginsReport.Id, provides: Vector[PluginsReport.Provides], on: Boolean) =
+    PluginsReport.Entry(
+      id,
+      PluginsReport.Version("1"),
+      PluginsReport.SpiVersion(26),
+      if on then PluginsReport.Enabled(literal = true) else PluginsReport.Enabled(literal = false),
+      if on then PluginsReport.State.Registered else PluginsReport.State.Disabled,
+      provides,
+      Vector.empty
+    )
+
+  private val report = PluginsReport(
+    PluginsReport.SpiVersion(26),
+    Vector(
+      plugin(PluginsReport.Id("archive-org"), Vector(PluginsReport.Provides("source-fetcher:archive-org")), on = true),
+      plugin(PluginsReport.Id("media-met"), Vector(PluginsReport.Provides("media-collection:met")), on = true),
+      plugin(PluginsReport.Id("oabooks"), Vector(PluginsReport.Provides("source-fetcher:oapen")), on = false)
+    ),
+    Vector.empty,
+    Vector.empty
+  )
+
+  private def settings(transport: Fetcher): Settings = Settings(transport, Var(Theme.System), HashState[UiState])
+
   private def mounted(element: HtmlElement)(run: Element => Unit): Unit =
     val container = document.createElement("div")
     val _ = document.body.appendChild(container)
@@ -66,17 +104,17 @@ final class SettingsSuite extends FunSuite:
       val _ = root.unmount()
       val _ = document.body.removeChild(container)
 
-  private def input(container: Element, key: String): HTMLInputElement =
-    container.querySelector(s"input[aria-label='$key']") match
+  private def input(container: Element, relative: String): HTMLInputElement =
+    container.querySelector(s"[data-key='$relative'] input") match
       case found: HTMLInputElement => found
-      case _                       => fail(s"no input for $key")
+      case _                       => fail(s"no input for $relative")
 
   private def button(container: Element, text: String): HTMLButtonElement =
     val listed = container.querySelectorAll("button")
     Vector
       .tabulate(listed.length)(listed(_))
       .collectFirst {
-        case found: HTMLButtonElement if found.textContent == text => found
+        case found: HTMLButtonElement if found.textContent.startsWith(text) => found
       }
       .getOrElse(fail(s"no button '$text'"))
 
@@ -84,18 +122,25 @@ final class SettingsSuite extends FunSuite:
     field.value = text
     val _ = field.dispatchEvent(new Event("input"))
 
+  private def opened(container: Element): Unit =
+    container.querySelector("input[aria-label='Find a setting']") match
+      case found: HTMLInputElement => entered(found, "ui.")
+      case _                       => fail("no search box")
+
   test("the server's kinds drive controls and undo restores their state"):
     val transport = Fetcher.scripted(_ => Fetcher.Answer.Answered(200, writeToString(fixture)))
-    mounted(Settings(transport).element(SettingsSection.General, writer)) { container =>
-      assertEquals(input(container, "histmersion.ui.title").value, "Before")
-      assertEquals(input(container, "histmersion.ui.limit").getAttribute("inputmode"), "decimal")
-      assertEquals(input(container, "histmersion.ui.enabled").`type`, "checkbox")
-      assertEquals(input(container, "histmersion.ui.tags").value, "[\"a\",\"b\"]")
+    mounted(settings(transport).element(SettingsSection.Advanced, writer)) { container =>
+      opened(container)
+      assertEquals(input(container, "ui.title").value, "Before")
+      assertEquals(input(container, "ui.limit").getAttribute("inputmode"), "decimal")
+      assertEquals(input(container, "ui.enabled").`type`, "checkbox")
+      assertEquals(input(container, "ui.tags").value, "[\"a\",\"b\"]")
       assert(button(container, "Save").disabled)
-      entered(input(container, "histmersion.ui.title"), "After")
+      entered(input(container, "ui.title"), "After")
+      assertEquals(button(container, "Save").textContent, "Save the change")
       assert(!button(container, "Save").disabled)
       button(container, "Undo").click()
-      assertEquals(input(container, "histmersion.ui.title").value, "Before")
+      assertEquals(input(container, "ui.title").value, "Before")
       assert(button(container, "Save").disabled)
     }
 
@@ -106,8 +151,9 @@ final class SettingsSuite extends FunSuite:
       if call.method == Command.Method.Get then Fetcher.Answer.Answered(200, writeToString(fixture))
       else Fetcher.Answer.Unreachable
     }
-    mounted(Settings(transport).element(SettingsSection.General, writer)) { container =>
-      entered(input(container, "histmersion.ui.title"), "After")
+    mounted(settings(transport).element(SettingsSection.Advanced, writer)) { container =>
+      opened(container)
+      entered(input(container, "ui.title"), "After")
       button(container, "Save").click()
       val sent = calls.filter(_.method == Command.Method.Post).toVector
       assertEquals(sent.size, 1)
@@ -117,7 +163,7 @@ final class SettingsSuite extends FunSuite:
       assertEquals(write.version, Some(Page.Version("first")))
       assertEquals(write.literalConsent, Write.LiteralConsent(literal = false))
       assertEquals(write.reload, Write.Reload(literal = true))
-      assertEquals(input(container, "histmersion.ui.title").value, "After")
+      assertEquals(input(container, "ui.title").value, "After")
       assert(container.textContent.contains("server does not answer"))
     }
 
@@ -133,12 +179,13 @@ final class SettingsSuite extends FunSuite:
       Fetcher.Answer
         .Answered(200, if call.method == Command.Method.Get then writeToString(fixture) else writeToString(written))
     )
-    mounted(Settings(transport).element(SettingsSection.General, writer)) { container =>
-      entered(input(container, "histmersion.ui.title"), "After")
+    mounted(settings(transport).element(SettingsSection.Advanced, writer)) { container =>
+      opened(container)
+      entered(input(container, "ui.title"), "After")
       button(container, "Save").click()
       assert(button(container, "Save").disabled)
-      assert(container.textContent.contains("Restart needed"))
-      assert(container.textContent.contains("restart reason"))
+      assert(container.textContent.contains("This setting takes effect when the server restarts: ui.title."))
+      assert(container.textContent.contains("Restart it the way you started it."))
     }
 
   test("a reader sees values and no write controls"):
@@ -147,18 +194,193 @@ final class SettingsSuite extends FunSuite:
       calls += call
       Fetcher.Answer.Answered(200, writeToString(fixture))
     }
-    mounted(Settings(transport).element(SettingsSection.General, reader)) { container =>
+    mounted(settings(transport).element(SettingsSection.Advanced, reader)) { container =>
+      opened(container)
       assert(container.textContent.contains("Before"))
-      assertEquals(container.querySelectorAll("input").length, 0)
+      assertEquals(container.querySelectorAll(".setting-row input").length, 0)
       assert(!container.textContent.contains("Use the default"))
-      assert(!container.textContent.contains("Restart server"))
       assert(calls.forall(_.method == Command.Method.Get))
     }
 
   test("without settings.read no request is made"):
     val calls = ArrayBuffer.empty[Call]
     val transport = Fetcher.scripted { call => calls += call; Fetcher.Answer.Unreachable }
-    mounted(Settings(transport).element(SettingsSection.General, Entitlements.none)) { container =>
+    mounted(settings(transport).element(SettingsSection.Advanced, Entitlements.none)) { container =>
       assert(container.textContent.contains("not permitted"))
       assertEquals(calls.toVector, Vector.empty)
     }
+
+  test("the contact e-mail card names its setting and saves it alone"):
+    val calls = ArrayBuffer.empty[Call]
+    val transport = Fetcher.scripted { call =>
+      calls += call
+      if call.path.startsWith("/api/plugins") then Fetcher.Answer.Answered(200, writeToString(report))
+      else if call.method == Command.Method.Get then Fetcher.Answer.Answered(200, writeToString(fixture))
+      else Fetcher.Answer.Unreachable
+    }
+    mounted(settings(transport).element(SettingsSection.Finders, writer)) { container =>
+      assert(container.textContent.contains("Your contact e-mail"))
+      assert(container.textContent.contains("E-mail address"))
+      assert(container.textContent.contains("Leave it empty to stay anonymous."))
+      assert(container.textContent.contains("Internet Archive"))
+      entered(input(container, "acquire.contact-email"), "me@example.org")
+      button(container, "Save the change").click()
+      val write =
+        readFromString[Write](calls.filter(_.method == Command.Method.Post).head.body.getOrElse(fail("no body")))
+      assertEquals(write.changes.map(_.key), Vector(Field.Key("histmersion.acquire.contact-email")))
+    }
+
+  test("the finders card lists the plugins that fetch sources, each a flag the server accepts"):
+    val cards = Settings.cards(SettingsSection.Finders, Some(report))
+    assertEquals(cards.map(_.title), Vector("Your contact e-mail", "Where to look for a paper's free copy"))
+    val flags = cards(1).items
+    assertEquals(
+      flags.map(_.key),
+      Vector(Field.Key("histmersion.plugins.archive-org.enabled"), Field.Key("histmersion.plugins.oabooks.enabled"))
+    )
+    assertEquals(flags.map(_.name), Vector("Internet Archive", "Oabooks"))
+    assertEquals(flags.flatMap(_.missing).map(_.kind), Vector(Field.Kind.Flag, Field.Kind.Flag))
+    assertEquals(flags.flatMap(_.missing).map(_.default), Vector(Some(Field.Value("true")), Some(Field.Value("false"))))
+
+  test("a setting the page lists wins over the flag made up for a plugin"):
+    val listed = field(Field.Key("histmersion.plugins.archive-org.enabled"), Field.Kind.Flag, Field.Value("false"))
+    val page =
+      fixture.modify(_.sections).using(_ :+ Page.Section(Field.Section("plugins"), Field.Doc(""), Vector(listed)))
+    val item = Settings.cards(SettingsSection.Finders, Some(report))(1).items.head
+    assertEquals(Settings.field(page, item), Some(listed))
+    assertEquals(Settings.field(fixture, item), item.missing)
+    val undefaulted = listed.modify(_.default).setTo(None)
+    val bare =
+      fixture.modify(_.sections).using(_ :+ Page.Section(Field.Section("plugins"), Field.Doc(""), Vector(undefaulted)))
+    assertEquals(Settings.field(bare, item).flatMap(_.default), Some(Field.Value("true")))
+
+  test("the plugins card describes each plugin by its state and what it provides"):
+    val items = Settings.cards(SettingsSection.Plugins, Some(report)).head.items
+    assertEquals(
+      items.map(_.help),
+      Vector(Some("Working · Finds papers"), Some("Working · Pictures"), Some("Turned off · Finds papers"))
+    )
+    assertEquals(items.map(_.name), Vector("Internet Archive", "Pictures: Met", "Oabooks"))
+
+  test("the save button counts the changes and the saved line says where they went"):
+    assertEquals(Vector(0, 1, 3).map(Settings.saveLabel), Vector("Save", "Save the change", "Save 3 changes"))
+    val nothing = SettingsSamples.written.modify(_.changed).setTo(Vector.empty)
+    assertEquals(Settings.savedLine(nothing), "Nothing to save: the settings file already says so.")
+    val one = SettingsSamples.written.modify(_.changed).setTo(Vector(title)).modify(_.restart).setTo(Vector.empty)
+    assert(Settings.savedLine(one).startsWith("Saved in the settings file ("))
+    assertEquals(
+      Settings.restartText(Vector(title, Field.Key("histmersion.ui.limit"))),
+      "These settings take effect when the server restarts: ui.title, ui.limit."
+    )
+
+  test("an advanced block opens on a click or on a search that matches one of its settings"):
+    val fields = fixture.sections.head.fields
+    assert(!Settings.opened(opened = false, query = Draft.Text(""), fields = fields))
+    assert(Settings.opened(opened = true, query = Draft.Text(""), fields = fields))
+    assert(Settings.opened(opened = false, query = Draft.Text("title"), fields = fields))
+    assert(!Settings.opened(opened = false, query = Draft.Text("nowhere"), fields = fields))
+    assertEquals(Settings.sectionName("ui"), "The web page")
+    assertEquals(Settings.sectionName("merge-history"), "Merge history")
+
+  test("a row's status says whether it is the default, changed, or back to the default"):
+    val plain = field(title, Field.Kind.Text, Field.Value("\"Before\""))
+    assertEquals(SettingControl.standing(plain, None), "The default: Before.")
+    assertEquals(SettingControl.standing(plain, Some(Some(Draft.Text("After")))), "Changed — not saved yet.")
+    assertEquals(SettingControl.standing(plain, Some(None)), "Back to the default when saved.")
+    val flag = field(Field.Key("histmersion.ui.enabled"), Field.Kind.Flag, Field.Value("true"))
+    assertEquals(SettingControl.standing(flag, None), "On by default.")
+    val filed = plain.modify(_.source).setTo(Field.Source.File)
+    assertEquals(SettingControl.standing(filed, None), "Set in the settings file. Default: Before.")
+
+  test("plugins and settings are named in words"):
+    assertEquals(SettingControl.pluginName("ai-anthropic"), "AI provider: Anthropic")
+    assertEquals(SettingControl.pluginName("oa-landing"), "Open access: publishers' own pages")
+    assertEquals(SettingControl.pluginName("calibre"), "Calibre")
+    assertEquals(SettingControl.nameOf(Field.Key("histmersion.backups.request-wait-seconds")), "Request wait seconds")
+    assertEquals(SettingControl.relative(Field.Key("histmersion.ui.theme")), "ui.theme")
+
+  test("a key's reference is checked before it is written"):
+    assertEquals(
+      KeyReference.reference(KeyReference.Environment, "  "),
+      Left("Write its name, e.g. HISTMERSION_CORE_KEY.")
+    )
+    assertEquals(
+      KeyReference.reference(KeyReference.Environment, "not a name"),
+      Left("not a name is not an environment variable's name.")
+    )
+    assertEquals(KeyReference.reference(KeyReference.Environment, " CORE_KEY "), Right(Draft.Text("env:CORE_KEY")))
+    assertEquals(
+      KeyReference.reference(KeyReference.Keepassxc, "Work/CORE#password"),
+      Right(Draft.Text("keepassxc:Work/CORE#password"))
+    )
+    assertEquals(KeyReference.of("1password"), KeyReference.OnePassword)
+    assertEquals(KeyReference.of("nothing"), KeyReference.Environment)
+
+  test("keys are named after their plugin or their purpose"):
+    assertEquals(
+      KeyReference.name(Field.Key("histmersion.plugins.media-europeana.api-key")),
+      "Pictures: Europeana: API key"
+    )
+    assertEquals(KeyReference.name(Field.Key("histmersion.db.password")), "The database's password")
+    assertEquals(KeyReference.name(Field.Key("histmersion.some.thing")), "Some thing")
+
+  test("the start place reads the map-start settings and writes all five back"):
+    val start = StartPlace.of(fixture)
+    assertEquals(start.mode, StartPlace.Mode.Place)
+    assertEquals(start.label, "Latium")
+    assertEquals(start.describe, "It opens at Latium (zoom 6).")
+    assertEquals(
+      start.choosing(StartPlace.Mode.Last).describe,
+      "The first time, and in a new browser, it opens at Latium."
+    )
+    assertEquals(
+      start.changes.map(_.key),
+      Vector(
+        Field.Key("histmersion.ui.map-start.mode"),
+        Field.Key("histmersion.ui.map-start.lat"),
+        Field.Key("histmersion.ui.map-start.lon"),
+        Field.Key("histmersion.ui.map-start.zoom"),
+        Field.Key("histmersion.ui.map-start.label")
+      )
+    )
+    assertEquals(StartPlace.of(fixture.modify(_.sections).setTo(Vector.empty)), StartPlace.anatolia)
+    assertEquals(StartPlace.rounded(37.123456), "37.1235")
+    assertEquals(StartPlace.rounded(5.0), "5")
+
+  test("a place's geometry gives the start place its centre and a zoom that frames it"):
+    val polygon = """{"type":"Polygon","coordinates":[[[10,40],[14,40],[14,44],[10,44],[10,40]]]}"""
+    val found = StartPlace.bounds(polygon).getOrElse(fail("no bounds"))
+    assertEquals(
+      (found.west.inDegrees, found.south.inDegrees, found.east.inDegrees, found.north.inDegrees),
+      (10.0, 40.0, 14.0, 44.0)
+    )
+    val (centre, zoom) = StartPlace.view(polygon).getOrElse(fail("no view"))
+    assertEquals((centre.latitude.inDegrees, centre.longitude.inDegrees), (42.0, 12.0))
+    assertEquals(zoom.inLevels, 7.0)
+    assertEquals(StartPlace.view("""{"type":"Point","coordinates":[30.5,37.25]}""").map(_._2.inLevels), Some(9.0))
+    assertEquals(StartPlace.bounds("""{"type":"Point","coordinates":[]}"""), None)
+    val world = Bounds(
+      west = Longitude.degrees(-180),
+      south = Latitude.degrees(-80),
+      east = Longitude.degrees(180),
+      north = Latitude.degrees(80)
+    )
+    assertEquals(StartPlace.zoomFor(world).inLevels, 2.0)
+
+  test("the disk meter shows Histmersion's share of the free space"):
+    assertEquals(DataPage.share(used = 0, free = 100), 0)
+    assertEquals(DataPage.share(used = 50, free = 0), 100)
+    assertEquals(DataPage.share(used = 25, free = 100), 25)
+    assertEquals(DataPage.share(used = 500, free = 100), 100)
+    assertEquals(DataPage.human(999), "999 B")
+    assertEquals(DataPage.human(7_000_000_000L), "7.0 GB")
+    assertEquals(DataPage.kinds, Set("basemap-fetch", "init", "places-fetch", "events-import", "media-import"))
+
+  test("the settings side lists the rarely needed sections under their own heading"):
+    assertEquals(Shell.groupBefore(Route.Settings(SettingsSection.People)), Some("Rarely needed"))
+    assertEquals(Shell.groupBefore(Route.Settings(SettingsSection.Advanced)), None)
+    assertEquals(Shell.groupBefore(Route.Settings(SettingsSection.General)), None)
+    assertEquals(Shell.groupBefore(Route.Explore), None)
+    assertEquals(SettingsSection.values.map(_.slug).toVector.distinct.size, SettingsSection.values.length)
+    assertEquals(SettingsSection.Finders.slug, "sources")
+    assertEquals(SettingsSection.Agents.slug, "ai")
