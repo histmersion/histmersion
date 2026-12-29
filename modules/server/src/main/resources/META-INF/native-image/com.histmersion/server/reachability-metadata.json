@@ -4034,6 +4034,9 @@
       "glob": "db/migration/V121__automation_model_cooldowns.sql"
     },
     {
+      "glob": "db/migration/V122__research_ledger_open_majors.sql"
+    },
+    {
       "glob": "db/migration/index.txt"
     },
     {

@@ -13,6 +13,7 @@ import hearth.kindlings.optics.syntax.*
 trait LedgerService:
   def ledger(slug: Slug): Either[Problems, Option[Ledger]]
   def ledgers(slugs: Set[Slug]): Either[Problems, Map[Slug, Ledger]]
+  def settled(slugs: Set[Slug]): Either[Problems, Set[Slug]]
   def put(ledger: Ledger, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Ledger]
 
 object LedgerService:
@@ -25,6 +26,9 @@ object LedgerService:
     def ledgers(slugs: Set[Slug]): Either[Problems, Map[Slug, Ledger]] =
       if slugs.isEmpty then Right(Map.empty) else transactor.read(repository.ledgers(slugs))
 
+    def settled(slugs: Set[Slug]): Either[Problems, Set[Slug]] =
+      if slugs.isEmpty then Right(Set.empty) else transactor.read(repository.settled(slugs))
+
     def put(ledger: Ledger, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Ledger] =
       transactor.write(repository.put(ledger, creator)).map(_ => ledger)
 
@@ -34,6 +38,9 @@ object LedgerService:
 
     def ledgers(slugs: Set[Slug]): Either[Problems, Map[Slug, Ledger]] =
       Right(state.get().ledgers.filter((slug, _) => slugs.contains(slug)))
+
+    def settled(slugs: Set[Slug]): Either[Problems, Set[Slug]] =
+      ledgers(slugs).map(_.collect { case (slug, ledger) if ledger.openMajors.isEmpty => slug }.toSet)
 
     def put(ledger: Ledger, creator: Creator)(using Granted.ResearchWrite): Either[Problems, Ledger] =
       val _ = state.updateAndGet(_.modify(_.ledgers).using(_.updated(ledger.slug, ledger)))

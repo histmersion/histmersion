@@ -25,11 +25,11 @@ final class ArticleObjectives(
     val slugs = subjects.flatMap(subject => Slug.lift.parsed(subject).toOption)
     val targets = slugs.map(Subject.lift.carried(_))
     for
-      reviewed <- ledgers.ledgers(slugs)
+      settled <- ledgers.settled(slugs)
       items <- ArticleObjectives.kinds.foldLeft[Either[Problems, Vector[Item]]](Right(Vector.empty))((before, kind) =>
         for done <- before; found <- automation.items(Review.manager, kind, targets) yield done ++ found.values
       )
-    yield ArticleObjectives.passed(reviewed, items).map(Subject.lift.carried(_))
+    yield ArticleObjectives.cleared(settled, items).map(Subject.lift.carried(_))
 
   def facts(asked: Set[Goal.Slug]): Either[Problems, Map[Goal.Slug, ObjectiveProgress.Facts]] =
     for
@@ -72,8 +72,11 @@ object ArticleObjectives:
       .toMap
 
   def passed(ledgers: Map[Slug, Ledger], items: Vector[Item]): Set[Slug] =
+    cleared(ledgers.collect { case (slug, ledger) if ledger.openMajors.isEmpty => slug }.toSet, items)
+
+  def cleared(settled: Set[Slug], items: Vector[Item]): Set[Slug] =
     val busy = items
       .filter(item => Set(Item.Status.Pending, Item.Status.Held, Item.Status.Active).contains(item.status))
       .flatMap(item => Slug.lift.parsed(item.target).toOption)
       .toSet
-    ledgers.collect { case (slug, ledger) if ledger.openMajors.isEmpty && !busy.contains(slug) => slug }.toSet
+    settled.filterNot(busy.contains)

@@ -13,15 +13,20 @@ final class PlannedCompiles(managers: ManagerService, specs: PlannedCompiles.Spe
   def open(goals: Set[Goal.Slug]): Either[Problems, Map[Goal.Slug, ObjectiveProgress.Count]] =
     goals.toVector
       .sorted(using Goal.Slug.listed)
-      .foldLeft[Either[Problems, Map[Goal.Slug, ObjectiveProgress.Count]]](Right(Map.empty))((done, goal) =>
+      .foldLeft[Either[Problems, Vector[(Goal.Slug, Manager.Id)]]](Right(Vector.empty))((done, goal) =>
         for
           kept <- done
-          found <- compiles(goal)
-        yield kept.updated(
-          goal,
-          ObjectiveProgress.Count.size(found.filter(item => PlannedCompiles.unsettled(item.status)))
-        )
+          id <- Steering.identity(PlannedCompiles.seed, Some(goal))
+        yield kept :+ (goal -> id)
       )
+      .flatMap { seeds =>
+        managers.itemsOf(seeds.map(_._2).toSet, Set.empty).map { items =>
+          val open = items
+            .filter(item => item.kind == PlannedCompiles.compile && PlannedCompiles.unsettled(item.status))
+            .groupBy(_.manager)
+          seeds.map((goal, id) => goal -> ObjectiveProgress.Count.size(open.getOrElse(id, Vector.empty))).toMap
+        }
+      }
 
   def planned(area: Vector[Goal.Slug]): Either[Problems, Vector[ArticlePlanning.Existing]] =
     area

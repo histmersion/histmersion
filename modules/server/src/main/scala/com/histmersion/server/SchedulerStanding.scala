@@ -51,13 +51,15 @@ final class SchedulerStanding(
         RunJobs.Stamp.elapsed(since = record.row.created, now = RunJobs.Stamp.now(clock)).compareTo(today) <= 0
     )
     journal.fold[Either[Problems, Map[Manager.Id, Price.Usd]]](Right(Map.empty)) { steps =>
-      todays.foldLeft[Either[Problems, Map[Manager.Id, Price.Usd]]](Right(Map.empty))((done, record) =>
-        for
-          kept <- done
-          attempts <- steps.attempts(record.row.id)
-        yield record.row.specification.manager.fold(kept) { id =>
-          val manager = Manager.Id.lift.rewrapped(id)
-          kept.updated(manager, Price.Usd.total(kept.get(manager).toVector ++ attempts.map(_.cost)))
-        }
-      )
+      steps
+        .summaries(todays.map(_.row.id))
+        .map(summaries =>
+          todays.foldLeft(Map.empty[Manager.Id, Price.Usd])((kept, record) =>
+            record.row.specification.manager.fold(kept) { id =>
+              val manager = Manager.Id.lift.rewrapped(id)
+              val cost = summaries.get(record.row.id).map(_.cost).toVector
+              kept.updated(manager, Price.Usd.total(kept.get(manager).toVector ++ cost))
+            }
+          )
+        )
     }

@@ -38,6 +38,7 @@ trait ManagerService:
   def deleted(id: Manager.Id): Either[Problems, Manager.Id]
 
   def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]]
+  def itemsOf(managers: Set[Manager.Id], statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]]
   def unsettled: Either[Problems, Vector[Manager.Item]]
   def settled(kinds: Set[ManagerKindDefinition.Item], window: SettledItems.Window): Either[Problems, SettledItems]
   def item(id: Manager.Item.Id): Either[Problems, Manager.Item]
@@ -105,6 +106,9 @@ object ManagerService:
     def updated(manager: Manager)(using WriteTx): Either[Problems, Manager]
     def deleted(id: Manager.Id)(using WriteTx): Either[Problems, Boolean]
     def items(manager: Manager.Id, statuses: Set[Manager.Item.Status])(using
+        ReadTx
+    ): Either[Problems, Vector[Manager.Item]]
+    def itemsOf(managers: Set[Manager.Id], statuses: Set[Manager.Item.Status])(using
         ReadTx
     ): Either[Problems, Vector[Manager.Item]]
     def unsettled(using ReadTx): Either[Problems, Vector[Manager.Item]]
@@ -281,6 +285,12 @@ object ManagerService:
 
     def items(manager: Manager.Id, statuses: Set[Manager.Item.Status]): Either[Problems, Vector[Manager.Item]] =
       transactor.read(repository.items(manager, statuses))
+
+    def itemsOf(
+        managers: Set[Manager.Id],
+        statuses: Set[Manager.Item.Status]
+    ): Either[Problems, Vector[Manager.Item]] =
+      if managers.isEmpty then Right(Vector.empty) else transactor.read(repository.itemsOf(managers, statuses))
 
     def unsettled: Either[Problems, Vector[Manager.Item]] = transactor.read(repository.unsettled)
 
@@ -488,6 +498,16 @@ object ManagerService:
           .toVector
           .sorted(using Manager.Item.listed)
       )
+
+    def itemsOf(
+        managers: Set[Manager.Id],
+        statuses: Set[Manager.Item.Status]
+    ): Either[Problems, Vector[Manager.Item]] =
+      managers.toVector
+        .sorted(using Manager.Id.collated)
+        .foldLeft[Either[Problems, Vector[Manager.Item]]](Right(Vector.empty))((done, manager) =>
+          for kept <- done; found <- items(manager, statuses) yield kept ++ found
+        )
 
     def unsettled: Either[Problems, Vector[Manager.Item]] =
       Right(
