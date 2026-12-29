@@ -458,9 +458,6 @@ object OpenApiContractSuite:
   )
 
   def uiConfigParts: Vector[String] = Vector(
-    """schema UiConfig.properties: only master has agentsEnabled = {"type":"boolean"}""",
-    """schema UiConfig.properties: only master has baseMapSource = {"type":"string"}""",
-    """schema UiConfig.properties: only master has mapLanguage = {"type":"string"}""",
     """schema UiConfig.properties: only master has plugins = {"$ref":"#/components/schemas/PluginsReport"}"""
   )
 
@@ -510,7 +507,8 @@ object OpenApiContractSuite:
     """schema UiConfig.properties: only next has placeSearchLetters = {"type":"integer","format":"int32"}""",
     """schema UiConfig.properties: only next has tilesMuted = {"type":"string"}""",
     "schema UiConfig.required: only next lists placeSearchLetters, mapTiles, countersPollSeconds, jobPollMs, " +
-      "keyRequired, tilesTone, tilesMuted, docsUrl, doiResolver, mapStart, setupDue, buildId"
+      "keyRequired, tilesTone, tilesMuted, docsUrl, doiResolver, mapStart, setupDue, buildId, " +
+      "baseMapSource, mapLanguage, agentsEnabled"
   )
 
   def enumerations: Vector[String] = Vector(

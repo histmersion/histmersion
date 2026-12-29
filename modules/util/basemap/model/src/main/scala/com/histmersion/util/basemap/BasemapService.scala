@@ -149,6 +149,7 @@ object BasemapService:
       fetchCommand: Basemap.Status.FetchCommand,
       mapMaxZoom: Basemap.Status.MapMaxZoom,
       tileCacheSeconds: TileCacheSeconds,
+      language: Basemap.Language,
       sources: Vector[LayerSource],
       focusRegions: Vector[(Basemap.Focus.Name, Basemap.Status.Bbox)] = Vector.empty,
       terrainDetailZoom: PmTiles.Zoom = PmTiles.Zoom(12)

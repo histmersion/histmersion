@@ -38,11 +38,23 @@ final case class UiConfig(
     doiResolver: UiConfig.DoiResolver,
     mapStart: UiConfig.MapStart,
     setupDue: UiConfig.SetupDue,
-    buildId: BuildId
+    buildId: BuildId,
+    baseMapSource: UiConfig.BaseMapSource,
+    mapLanguage: UiConfig.MapLanguage,
+    agentsEnabled: UiConfig.AgentsEnabled
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object UiConfig:
+  type BaseMapSource = BaseMapSource.T
+  object BaseMapSource extends Newtype[String, Pure]
+
+  type MapLanguage = MapLanguage.T
+  object MapLanguage extends Newtype[String, Pure]
+
+  type AgentsEnabled = AgentsEnabled.T
+  object AgentsEnabled extends Newtype[Boolean, Pure]
+
   type DoiResolver = DoiResolver.T
   object DoiResolver extends Newtype[String, Pure]
 

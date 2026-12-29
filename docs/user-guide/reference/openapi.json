@@ -20821,6 +20821,12 @@
       },
       "UiConfig": {
         "properties": {
+          "agentsEnabled": {
+            "type": "boolean"
+          },
+          "baseMapSource": {
+            "type": "string"
+          },
           "buildId": {
             "type": "string"
           },
@@ -20850,6 +20856,9 @@
           },
           "keyRequired": {
             "type": "boolean"
+          },
+          "mapLanguage": {
+            "type": "string"
           },
           "mapStart": {
             "$ref": "#/components/schemas/MapStart"
@@ -20944,7 +20953,10 @@
           "doiResolver",
           "mapStart",
           "setupDue",
-          "buildId"
+          "buildId",
+          "baseMapSource",
+          "mapLanguage",
+          "agentsEnabled"
         ],
         "title": "UiConfig",
         "type": "object"

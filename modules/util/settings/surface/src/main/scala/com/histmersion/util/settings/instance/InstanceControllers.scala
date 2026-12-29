@@ -31,7 +31,8 @@ final class InstanceControllers(
     listing: Command.Listing,
     requirements: Operation.Requirements,
     inspections: InstanceInspections = InstanceInspections.none,
-    periodic: Periodic.Monitor
+    periodic: Periodic.Monitor,
+    readings: PageReadings = PageReadings.asConfigured
 ) extends SharedCapability:
   def version: Info = info
 
@@ -74,10 +75,12 @@ final class InstanceControllers(
     )
 
   def config(using grant: Granted.InstanceRead): UiConfig =
-    ui.modify(_.keyRequired)
-      .setTo(InstanceControllers.keyRequired(grant.principal))
-      .modify(_.setupDue)
-      .setTo(InstanceControllers.setupDue(settings.setup))
+    readings.read(
+      ui.modify(_.keyRequired)
+        .setTo(InstanceControllers.keyRequired(grant.principal))
+        .modify(_.setupDue)
+        .setTo(InstanceControllers.setupDue(settings.setup))
+    )
 
 object InstanceControllers:
   private type WarningText = WarningText.T

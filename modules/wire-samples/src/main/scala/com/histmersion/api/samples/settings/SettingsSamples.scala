@@ -54,7 +54,10 @@ object SettingsSamples:
         label = UiConfig.MapStart.Label("Fixture")
       ),
       setupDue = UiConfig.SetupDue(literal = false),
-      buildId = BuildId("s4-fixture")
+      buildId = BuildId("s4-fixture"),
+      baseMapSource = UiConfig.BaseMapSource("online"),
+      mapLanguage = UiConfig.MapLanguage("en"),
+      agentsEnabled = UiConfig.AgentsEnabled(literal = false)
     )
 
   def session: Session =

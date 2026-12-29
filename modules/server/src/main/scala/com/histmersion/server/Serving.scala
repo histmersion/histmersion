@@ -1296,6 +1296,7 @@ object Serving:
                               mapMaxZoom = Basemap.Status.MapMaxZoom.lift.carried(basemapConf.mapMaxZoom),
                               tileCacheSeconds =
                                 BasemapService.TileCacheSeconds.lift.carried(basemapConf.tileCacheSeconds),
+                              language = Basemap.Language.lift.carried(basemapConf.labels.language),
                               terrainDetailZoom = basemapConf.terrain.onDemand
                                 .map(settings => Basemap.Zoom.lift.carried(settings.maxZoom))
                                 .getOrElse(Basemap.Zoom(12)),

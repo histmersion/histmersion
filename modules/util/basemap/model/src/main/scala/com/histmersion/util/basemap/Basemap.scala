@@ -26,6 +26,9 @@ object Basemap:
     private[basemap] def lifted(raw: String): Text = carry(raw)
     private[basemap] def rawOf(value: Text): String = unwrap(value)
 
+  type Language = Language.T
+  object Language extends Newtype[String, Pure]
+
   enum Layer(val wire: Layer.Wire, val title: Layer.Title) derives CanEqual:
     case Vector extends Layer(Layer.Wire("vector"), Layer.Title("coast, water and land cover"))
     case Terrain extends Layer(Layer.Wire("terrain"), Layer.Title("relief"))

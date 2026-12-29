@@ -524,7 +524,7 @@ import util.settings.{
   SettingsSource,
   SystemRoles
 }
-import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections}
+import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections, PageReadings}
 import util.storage.{Files, Root}
 import util.storage.inspection.Measurement
 
@@ -919,8 +919,12 @@ final class Composition(
       label = UiConfig.MapStart.Label.lift.rewrapped(ui.mapStart.label)
     ),
     setupDue = UiConfig.SetupDue(literal = false),
-    buildId = webBuild
+    buildId = webBuild,
+    baseMapSource = UiConfig.BaseMapSource.lift.rewrapped(ui.baseMapSource),
+    mapLanguage = UiConfig.MapLanguage.lift.carried(basemapSite.language),
+    agentsEnabled = UiConfig.AgentsEnabled(literal = false)
   )
+  lazy val pageReadings: PageReadings = ServerPageReadings(basemap, runSupervision)
   lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
   lazy val authorizer: Authorizer = DI.wire[Authorizer]
   lazy val answers: ServerAnswers = DI.wire[ServerAnswers]
@@ -1087,7 +1091,8 @@ final class Composition(
     listing,
     requirements,
     inspections,
-    log.periodic
+    log.periodic,
+    pageReadings
   )
   lazy val instanceHandlers: InstanceHandlers = DI.wire[InstanceHandlers]
   lazy val aboutControllers: AboutControllers^ = AboutControllers(instanceControllers, diagnostics, storageControllers)

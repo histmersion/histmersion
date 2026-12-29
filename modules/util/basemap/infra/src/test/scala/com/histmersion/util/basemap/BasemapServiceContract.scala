@@ -214,6 +214,7 @@ object BasemapServiceContract:
     fetchCommand = Basemap.Status.FetchCommand.lifted("histmersion basemap fetch"),
     mapMaxZoom = Basemap.Status.MapMaxZoom.lifted(16),
     tileCacheSeconds = BasemapService.TileCacheSeconds.lifted(86400),
+    language = Basemap.Language("en"),
     sources = Vector(
       BasemapService.LayerSource(
         layer = Basemap.Layer.Vector,
