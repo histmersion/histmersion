@@ -115,6 +115,7 @@ final class BasemapControllersSuite extends FunSuite:
     fetchCommand = Basemap.Status.FetchCommand.lifted("histmersion basemap fetch"),
     mapMaxZoom = Basemap.Status.MapMaxZoom.lifted(16),
     tileCacheSeconds = BasemapService.TileCacheSeconds.lifted(86400),
+    language = Basemap.Language("en"),
     sources = Basemap.Layer.values.toVector.map(layer =>
       BasemapService.LayerSource(
         layer = layer,

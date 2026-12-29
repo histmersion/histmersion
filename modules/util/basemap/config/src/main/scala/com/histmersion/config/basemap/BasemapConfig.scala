@@ -88,7 +88,8 @@ object BasemapConfig:
       maxFeatures: LabelLayer.MaxFeatures,
       maxTiles: LabelLayer.MaxTiles,
       maxGeneratedMb: LabelLayer.MaxGeneratedMb,
-      estimatedBytes: LabelLayer.EstimatedBytes
+      estimatedBytes: LabelLayer.EstimatedBytes,
+      language: LabelLayer.Language
   ) derives ConfigReader
 
   object LabelLayer:
@@ -103,6 +104,8 @@ object BasemapConfig:
       extension (size: MaxGeneratedMb) def bytes: ByteLimit = ByteLimit.of(unwrap(size) * 1024L * 1024L)
     type EstimatedBytes = EstimatedBytes.T
     object EstimatedBytes extends Newtype[Long, Pure]
+    type Language = Language.T
+    object Language extends Newtype[String, Pure]
 
   final case class Sampling(
       maxPixels: Sampling.MaxPixels,

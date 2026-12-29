@@ -20,7 +20,7 @@ final class BasemapConfigSuite extends FunSuite:
       |sampling { max-pixels = 1048576, decoded-cache-entries = 8, rendered-cache-entries = 96, ancestor-levels = 6 },
       |vector { $layer, builds-url = "https://example.test/builds.json", build = "latest" },
       |terrain { $layer },
-      |labels { $layer, files = [synthetic], max-features = 100000, max-tiles = 262144, max-generated-mb = 64, estimated-bytes = 1400000 },
+      |labels { $layer, files = [synthetic], max-features = 100000, max-tiles = 262144, max-generated-mb = 64, estimated-bytes = 1400000, language = "el" },
       |bathymetry { $layer, source = etopo1, request-gap-ms = 100, max-tiles = 262144, estimated-tile-bytes = 81920,
       |gebco { $layer, tile-degrees = 90, header-bytes = 262144, max-rows = 65536, max-grids = 8, row-cache-mb = 64 } }""".stripMargin
 
@@ -57,6 +57,9 @@ final class BasemapConfigSuite extends FunSuite:
         )
       )
     )
+
+  test("the labels' language is read, the names the page shows unless a style says otherwise"):
+    assertEquals(read(all).map(_.labels.language), Right(BasemapConfig.LabelLayer.Language("el")))
 
   test("an empty fetch-hosts list reads as no hosts"):
     assertEquals(

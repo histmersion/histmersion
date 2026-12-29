@@ -1464,6 +1464,7 @@ object TestComposition:
     fetchCommand = Basemap.Status.FetchCommand("histmersion basemap fetch"),
     mapMaxZoom = Basemap.Status.MapMaxZoom(16),
     tileCacheSeconds = BasemapService.TileCacheSeconds(86400),
+    language = Basemap.Language("el"),
     sources = Vector(
       BasemapService.LayerSource(
         Basemap.Layer.Vector,
