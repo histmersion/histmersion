@@ -382,6 +382,16 @@ object Serving:
 
   def netty: NettyConfig = NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio)
 
+  final case class Listened[B](port: Int, bindings: List[B])
+
+  def listened[B](hosts: List[String], port: Int)(start: (String, Int) => B)(portOf: B => Int): Listened[B] =
+    hosts match
+      case Nil           => listened(List("127.0.0.1"), port)(start)(portOf)
+      case first :: rest =>
+        val primary = start(first, port)
+        val chosen = portOf(primary)
+        Listened(chosen, primary :: rest.map(host => start(host, chosen)))
+
   private def cluster(
       context: SystemContext^,
       runtime: Option[ConverterRuntime],
@@ -2342,38 +2352,40 @@ object Serving:
                                               composition.page.tilesMuted.shown
                                             )
                                           ).endpoints
-                                      val binding = summon[Scope].lendingWith(composition)(
-                                        NettySyncServer(
-                                          options,
-                                          composition.transport(
-                                            netty
-                                              .requestTimeout(requestTimeout)
-                                              .idleTimeout(requestTimeout)
+                                      val listeners = Serving.listened(hosts, port)((host, chosen) =>
+                                        summon[Scope].lendingWith(composition)(
+                                          NettySyncServer(
+                                            options,
+                                            composition.transport(
+                                              netty
+                                                .requestTimeout(requestTimeout)
+                                                .idleTimeout(requestTimeout)
+                                            )
                                           )
+                                            .host(host)
+                                            .port(chosen)
+                                            .addEndpoints(endpoints)
+                                            .start()
                                         )
-                                          .host(hosts.headOption.getOrElse("127.0.0.1"))
-                                          .port(port)
-                                          .addEndpoints(endpoints)
-                                          .start()
-                                      )
+                                      )(_.port)
                                       HttpReadiness
-                                        .checked(hosts.headOption.getOrElse("127.0.0.1"), binding.port)(using
+                                        .checked(hosts.headOption.getOrElse("127.0.0.1"), listeners.port)(using
                                           composition.pluginHttp
                                         )
                                         .fold(
                                           problems =>
                                             Logger.root.error(s"the HTTP listener is not ready: ${problems.toString}")
-                                            binding.stop()
+                                            listeners.bindings.foreach(_.stop())
                                             composition.log.writer.round()
                                             ServerExit.Failed
                                           ,
                                           _ =>
                                             Logger.root.info(
-                                              s"Histmersion listening on ${hosts.mkString(", ")}, port ${binding.port.toString}"
+                                              s"Histmersion listening on ${hosts.mkString(", ")}, port ${listeners.port.toString}"
                                             )
                                             val asked =
-                                              try listening.listening(composition, binding.port, stop)
-                                              finally binding.stop()
+                                              try listening.listening(composition, listeners.port, stop)
+                                              finally listeners.bindings.foreach(_.stop())
                                             composition.log.writer.round()
                                             asked
                                         )
