@@ -19,8 +19,10 @@ final class MapSurface private (private val gl: GlMap):
   private val counted: Var[Vector[MapSurface.LayerId]] = Var(Vector.empty)
   private val vectors: Var[Vector[MapSurface.VectorOverlay]] = Var(Vector.empty)
   private val idleEvents: EventBus[Unit] = EventBus()
+  private val styleEvents: EventBus[JsValue] = EventBus()
 
   val moved: EventStream[Camera] = cameras.events
+  val styles: EventStream[JsValue] = styleEvents.events
   val idle: EventStream[Unit] = idleEvents.events
 
   def viewport: Viewport = Viewport(
@@ -70,7 +72,10 @@ final class MapSurface private (private val gl: GlMap):
     styleReady.set(false)
     val options = new StyleOptions:
       val diff = false
-      val transformStyle = (_: JsAny, next: JsAny) => transform(JsValue.of(next)).toJs
+      val transformStyle = (_: JsAny, next: JsAny) =>
+        val shown = transform(JsValue.of(next))
+        styleEvents.emit(shown)
+        shown.toJs
     val requested: JsAny = style match
       case MapSurface.Look.Fetched(address) => address
       case MapSurface.Look.Given(document)  => document.toJs
@@ -305,7 +310,7 @@ object MapSurface:
       val center = JsArray(start.centre.longitude.inDegrees, start.centre.latitude.inDegrees)
       val zoom = start.zoom.inLevels
       val maxZoom = deepest.inLevels
-      val attributionControl = JsValue.record("compact" -> JsValue.Flag(flag = true)).toJs
+      val attributionControl = JsValue.Flag(flag = false).toJs
       val dragRotate = false
       val pitchWithRotate = false
     val surface = new MapSurface(new GlMap(options))

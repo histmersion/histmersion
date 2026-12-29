@@ -165,6 +165,15 @@ object ExplorePage:
     private val configured = MapTone.configured(written(ui.tilesTone))
     private val origin = StylePlan.Origin(window.location.origin)
     private val choice: Signal[Choice] = hash.current.map(state => Choice.of(state.map, local)).distinct
+    private val foot = MapFoot(
+      surface.signal
+        .flatMapSwitch(_.fold(EventStream.empty)(_.styles))
+        .map(MapFoot.credits)
+        .startWith(Vector.empty)
+        .distinct,
+      choice.map(_.base.online.isDefined).distinct,
+      go
+    )
     private val deepest: Zoom =
       Zoom.of(Tile.Level.lift.carried(ui.tilesMaxZoom).deeper(Tile.Level.lift.carried(basemap.mapMaxZoom)))
 
@@ -192,6 +201,7 @@ object ExplorePage:
             )
           ),
           zoomControls,
+          foot.element(surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.moved.mapTo(())))),
           card,
           chosenPlace,
           points.element,
