@@ -14,7 +14,9 @@ import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Request}
 import web.kernel.route.HashState
 import web.kernel.route.Hashed
+import web.layout.{Drawer, MobileChrome}
 import web.shell.{LibrarySection, Route}
+import web.widgets.Icon
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -27,7 +29,8 @@ final class LibraryPage(
     go: Route => Unit,
     transport: Fetcher,
     named: (WindowKey, WindowKey.Caption) => Unit,
-    clock: Clock
+    clock: Clock,
+    chrome: MobileChrome
 ):
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
@@ -120,6 +123,18 @@ final class LibraryPage(
       )
     )
 
+  private def filtersButton(settings: UiConfig): HtmlElement =
+    val active = hash.current.map(_.filter.active(settings.time).size).distinct
+    button(
+      typ := "button",
+      Classes.of(Class.Btn, Class.LibraryFilters),
+      aria.expanded <-- chrome.drawer.map(_.contains(Drawer.Filters)),
+      Icon.Filter.element,
+      Drawer.Filters.title,
+      child.maybe <-- active.map(count => Option.when(count > 0)(span(Classes.of(Class.RailCount), count.toString))),
+      onClick --> (_ => chrome.toggle(Drawer.Filters))
+    )
+
   private def browse(section: LibrarySection, held: Entitlements, settings: UiConfig): HtmlElement =
     val lists = LibraryLists(hash, transport, settings, personal, held, changed.events.map(_ => ()))
     div(
@@ -135,7 +150,7 @@ final class LibraryPage(
             tab(shown = LibrarySection.Sources, on = section, total = tally.sources.signal),
             tab(shown = LibrarySection.Articles, on = section, total = tally.articles.signal)
           ),
-          div(Classes.of(Class.LibraryHeadEnd), adding.menu)
+          div(Classes.of(Class.LibraryHeadEnd), filtersButton(settings), adding.menu)
         ),
         child <-- hash.current.map(_.library.shelf).distinct.map {
           case LibraryPage.Shelf.Everything =>

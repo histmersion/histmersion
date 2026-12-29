@@ -4177,12 +4177,14 @@ a.chip:hover {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
-.library-filters-bar {
+.library-filters {
   display: none;
 }
-.is-narrow .library-filters-bar {
-  display: flex;
-  padding: var(--bar-px) var(--bar-px) 0;
+.is-narrow .library-filters {
+  display: inline-flex;
+}
+.is-narrow .library-filters .rail-count {
+  margin-left: var(--space-2);
 }
 .is-narrow .library-filtered-body {
   grid-column: 1;
