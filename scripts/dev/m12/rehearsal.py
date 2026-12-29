@@ -27,6 +27,8 @@ RESTORE_RESERVE = 40 * 1024 ** 3
 RESERVE = 10 * 1024 ** 3
 MEMORY_RESERVE = 25
 STORES = ('uploads', 'agents', 'gazetteer', 'bundles')
+PASSED_PREFIXES = ('HISTMERSION_PLUGIN_SECRET_',)
+PASSED_NAMES = frozenset({'HISTMERSION_JVM_OPTS'})
 ROLLBACK = ('data-check', 'rollback-writes', 'old-reads', 'old-data-check',
             'old-exchanges', 'recovery-log')
 UNDO = """BEGIN;
@@ -425,6 +427,13 @@ def free_memory(run=subprocess.run):
     return int(found.group(1)) if found else None
 
 
+def started_at(pid):
+    found = subprocess.run(['ps', '-o', 'lstart=', '-p', str(pid)], capture_output=True, text=True)
+    if found.returncode != 0:
+        return None
+    return found.stdout.strip() or None
+
+
 def port_for(profile, fixed=CANDIDATE_PORT):
     if profile == 'session':
         port = fixed
@@ -453,6 +462,14 @@ def candidate_options(argv):
     parser.add_argument('--server', type=Path)
     parser.add_argument('--config', type=Path)
     parser.add_argument('--clone-from', type=Path)
+    parser.add_argument('--java-home', type=Path,
+                        help='the JDK a jvm candidate runs on (the isolated environment hides every other)')
+    parser.add_argument('--env-file', type=Path,
+                        help='KEY=VALUE lines added to the candidate\'s environment: only ' +
+                             ', '.join(PASSED_PREFIXES) + '* and ' + ', '.join(sorted(PASSED_NAMES)))
+    parser.add_argument('--agents', action='store_true',
+                        help='the checks profile with agents on (a scripted provider only: the environment has no '
+                             'provider CLI, login or key)')
     parser.add_argument('--pg-bin', type=Path)
     parser.add_argument('--timeout', type=int, default=3600)
     args = parser.parse_args(argv)
@@ -460,6 +477,7 @@ def candidate_options(argv):
     args.scratch = confined(ROOT / 'target' / 'm12' / args.database, ROOT / 'target')
     args.inputs = args.scratch
     args.fallback_database = None
+    args.passed = {}
     if args.timeout <= 0:
         raise ValueError('timeout must be positive')
     if args.action in ('restore', 'start', 'drop'):
@@ -487,7 +505,34 @@ def candidate_options(argv):
             raise ValueError('--config must be a regular file; it is copied, never written')
         if args.clone_from is not None and not args.clone_from.is_dir():
             raise ValueError('--clone-from must be the data directory whose stores are cloned')
+        if args.java_home is not None:
+            java_home = args.java_home.resolve(strict=True)
+            if java_home == install or install in java_home.parents or not os.access(java_home / 'bin/java',
+                                                                                         os.X_OK):
+                raise ValueError('--java-home must be a JDK (bin/java) outside the live install')
+            args.java_home = java_home
+        args.passed = passed_environment(args.env_file) if args.env_file is not None else {}
+        if args.agents and args.profile != 'checks':
+            raise ValueError('--agents belongs to the checks profile; the session profile keeps agents off')
     return args
+
+
+def passed_environment(path):
+    if path.is_symlink() or not path.is_file():
+        raise ValueError('--env-file must be a regular file')
+    passed = {}
+    for number, line in enumerate(path.read_text().splitlines(), 1):
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        name, separator, value = line.partition('=')
+        name = name.strip()
+        if not separator or not re.fullmatch(r'[A-Z_][A-Z0-9_]*', name):
+            raise ValueError('--env-file line ' + str(number) + ' is not NAME=value')
+        if name not in PASSED_NAMES and not name.startswith(PASSED_PREFIXES):
+            raise ValueError('--env-file may not set ' + name + ': only ' + ', '.join(PASSED_PREFIXES) +
+                             '* and ' + ', '.join(sorted(PASSED_NAMES)))
+        passed[name] = value
+    return passed
 
 
 class Candidate(Rehearsal):
@@ -511,8 +556,14 @@ class Candidate(Rehearsal):
         pid = state.get('pid')
         if not pid:
             return False
-        found = subprocess.run(['ps', '-o', 'command=', '-p', str(pid)], capture_output=True, text=True)
-        return found.returncode == 0 and state['server'] in found.stdout
+        leader = started_at(pid)
+        if leader is not None:
+            return leader == state.get('started')
+        try:
+            os.killpg(pid, 0)
+        except (ProcessLookupError, PermissionError):
+            return False
+        return True
 
     def restore_copy(self):
         self.args.scratch.mkdir(parents=True)
@@ -544,6 +595,12 @@ class Candidate(Rehearsal):
         env = self.isolated(self.args.database, 'candidate')
         url = 'http://localhost:' + str(port)
         env.update({'HISTMERSION_PORT': str(port), 'HISTMERSION_PUBLIC_URL': url, 'HISTMERSION_SERVER_URL': url})
+        if self.args.java_home is not None:
+            env.update({'HISTMERSION_JAVA_HOME': str(self.args.java_home), 'JAVA_HOME': str(self.args.java_home),
+                        'PATH': str(self.args.java_home / 'bin') + os.pathsep + env['PATH']})
+        if self.args.agents:
+            env['HISTMERSION_AGENTS_ENABLED'] = 'true'
+        env.update(self.args.passed)
         if self.args.config is not None:
             shutil.copyfile(self.args.config, env['HISTMERSION_CONFIG'])
         return env
@@ -599,7 +656,8 @@ class Candidate(Rehearsal):
             state['corrected'] = True
             self.save(state)
         pid = self.launch(port)
-        state.update({'pid': pid, 'server': str(self.args.server), 'port': port, 'profile': self.args.profile})
+        state.update({'pid': pid, 'started': started_at(pid), 'server': str(self.args.server), 'port': port,
+                      'profile': self.args.profile})
         self.save(state)
         if not state.get('checked-started'):
             self.data_check(self.args.server, self.args.database, 'started', 'data-check-after-start')

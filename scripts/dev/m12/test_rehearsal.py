@@ -308,6 +308,55 @@ class FixtureDatabase(unittest.TestCase):
         self.assertFalse((scratch / 'collection').exists())
         self.assertTrue((scratch / 'data-check.json').is_file())
 
+    def test_a_jvm_candidate_starts_on_its_java_home_and_stops_by_its_process_group(self):
+        scratch = runner.ROOT / 'target/m12' / self.database
+        self.addCleanup(shutil.rmtree, scratch, True)
+        shutil.copyfile(HERE / 'fixtures/server.py', self.inputs / 'next-server')
+        java = self.inputs / 'jdk/bin/java'
+        java.parent.mkdir(parents=True)
+        java.write_text('#!/bin/sh\nexec python3 "$@"\n')
+        java.chmod(0o700)
+        launcher = self.inputs / 'histmersion-server'
+        launcher.write_text('#!/bin/sh\n[ "$HISTMERSION_PLUGIN_SECRET_FIXTURE" = dummy ] || exit 9\n'
+                            'exec "$HISTMERSION_JAVA_HOME/bin/java" "' + str(self.inputs / 'next-server') +
+                            '" "$@"\n')
+        launcher.chmod(0o700)
+        passed = self.root / 'scratch.env'
+        passed.write_text('# the scratch plugin keys\nHISTMERSION_PLUGIN_SECRET_FIXTURE=dummy\n')
+        pg = ['--pg-bin', str(self.pg)]
+        self.assertEqual(self.candidate('restore', '--backup', str(self.inputs / 'fixture.dump'), *pg).returncode, 0)
+        without = self.candidate('start', '--server', str(launcher), '--timeout', '30', *pg)
+        self.assertNotEqual(without.returncode, 0)
+        started = self.candidate('start', '--server', str(launcher), '--java-home', str(self.inputs / 'jdk'),
+                                 '--env-file', str(passed), '--timeout', '30', *pg)
+        self.assertEqual(started.returncode, 0, started.stderr)
+        state = json.loads((scratch / 'candidate.json').read_text())
+        command = subprocess.run(['ps', '-o', 'command=', '-p', str(state['pid'])], capture_output=True, text=True)
+        self.assertNotIn(str(launcher), command.stdout)
+        again = self.candidate('start', '--server', str(launcher), '--java-home', str(self.inputs / 'jdk'),
+                               '--env-file', str(passed), '--timeout', '30', *pg)
+        self.assertIn('already runs', again.stderr)
+        stopped = self.candidate('stop')
+        self.assertEqual(stopped.returncode, 0, stopped.stderr)
+        self.assertIsNone(runner.started_at(state['pid']))
+        self.assertEqual(self.candidate('drop', *pg).returncode, 0)
+        self.assert_clean()
+
+    def test_the_env_file_passes_only_plugin_keys_and_jvm_options(self):
+        passed = self.root / 'scratch.env'
+        passed.write_text('HISTMERSION_PLUGIN_SECRET_A=x=y\n\nHISTMERSION_JVM_OPTS=-Xmx2g\n')
+        self.assertEqual(runner.passed_environment(passed),
+                         {'HISTMERSION_PLUGIN_SECRET_A': 'x=y', 'HISTMERSION_JVM_OPTS': '-Xmx2g'})
+        for line in ('HISTMERSION_DB_URL=jdbc:postgresql://127.0.0.1:5433/histmersion', 'HOME=/Users/owner',
+                     'HISTMERSION_AGENTS_ENABLED=true', 'not a variable'):
+            with self.subTest(line=line):
+                passed.write_text(line + '\n')
+                with self.assertRaises(ValueError):
+                    runner.passed_environment(passed)
+        with self.assertRaisesRegex(ValueError, 'checks profile'):
+            runner.candidate_options(['start', '--name', self.database, '--server', str(self.inputs / 'next-server'),
+                                      '--profile', 'session', '--agents', '--pg-bin', str(self.pg)])
+
     def test_candidate_guards_its_server_port_and_resources(self):
         with patch.object(runner.Path, 'home', return_value=self.root):
             installed = self.root / 'Applications/Histmersion/bin/histmersion-server'
