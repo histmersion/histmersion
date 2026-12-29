@@ -266,7 +266,19 @@ final class AutomationViewSuite extends FunSuite:
       config(call).getOrElse {
         if call.segments.lastOption.contains("digest") then
           (200, writeToString(AutomationSamples.digest.modify(_.total).setTo(Approval.Count(3))))
-        else if call.segments.contains("runs") then (200, writeToString(AutomationSamples.listed))
+        else if call.segments.contains("run-counts") then
+          (
+            200,
+            writeToString(
+              RunInfo.Counts(
+                RunInfo.Count(1),
+                Vector(
+                  RunInfo.StateCount(RunInfo.Status("queued"), RunInfo.Count(0)),
+                  RunInfo.StateCount(RunInfo.Status("running"), RunInfo.Count(1))
+                )
+              )
+            )
+          )
         else (500, "garbled")
       }
     )
