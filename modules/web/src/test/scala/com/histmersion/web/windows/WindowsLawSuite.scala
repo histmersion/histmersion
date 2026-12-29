@@ -132,3 +132,12 @@ final class WindowsLawSuite extends FunSuite:
       .applied(Desk.Pointer(x = Px.of(-2000), y = Px.of(-2000)))(opened)
     assertEquals(shrunk.placed.head.frame.width, Windows.Frame.minWidth)
     assertEquals(shrunk.placed.head.frame.height, Windows.Frame.minHeight)
+
+  test("the merge review opens nearly as large as the screen, as master's does, and a source offers its page"):
+    val wide = Windows.Area(width = Px.of(1440), height = Px.of(900))
+    val merge = Windows.none(wide).open(WindowKey.Merge).placed.head.frame
+    assertEquals((merge.width, merge.height, merge.top), (Px.of(1440 * 0.94), Px.of(900 * 0.88), Px.of(30)))
+    val about = Windows.none(wide).open(WindowKey.About).placed.head.frame
+    assertEquals((about.width, about.height, about.top), (Px.of(780), Px.of(600), Px.of(60)))
+    assertEquals(WindowKey.Source(Citekey("smith2001")).page, Some("/source/smith2001"))
+    assertEquals(WindowKey.Merge.page, None)
