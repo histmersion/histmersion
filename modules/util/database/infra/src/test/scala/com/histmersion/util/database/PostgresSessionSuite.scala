@@ -38,6 +38,27 @@ final class PostgresSessionSuite extends FunSuite:
       }
     }
 
+  test("every pool session plans each statement for its own values, whatever the database itself says"):
+    TestDatabase.scratch("session_planner") { settings =>
+      TestDatabase.scripted(
+        suite = "session_planner",
+        script = """DO $$ BEGIN
+            EXECUTE format('ALTER DATABASE %I SET plan_cache_mode = force_generic_plan', current_database());
+            EXECUTE format('ALTER DATABASE %I SET random_page_cost = 4', current_database());
+          END $$;"""
+      )
+      TestDatabase.opened(settings, Instance.Holder("session-planner")) { database =>
+        assertEquals(
+          database.transactor.read(
+            sql"SELECT current_setting('plan_cache_mode'), current_setting('random_page_cost')"
+              .query[(String, String)]
+              .rows
+          ),
+          Right(Vector(("force_custom_plan", "1.1")))
+        )
+      }
+    }
+
   test("every new physical pool session initializes its visible geometry library"):
     TestDatabase.scratch("session_created", start = TestDatabase.Start.Empty) { settings =>
       TestDatabase.scripted(
