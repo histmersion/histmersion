@@ -7,7 +7,7 @@ import api.kernel.operation.{Command, Permission}
 import api.library.Citekey
 import api.library.sources.Source
 import api.personal.{Bookmark, Note, PersonalOperations, ReadMark, Target}
-import api.settings.instance.UiConfig
+import api.samples.settings.SettingsSamples
 import kernel.boundary.dom.DomValue
 import web.kernel.entitlement.Entitlements
 import web.kernel.request.{Call, Fetcher}
@@ -105,7 +105,7 @@ final class LibraryUiSuite extends FunSuite:
           EventStream.fromValue(Fetcher.Answer.Answered(200, answer))
     val held = Entitlements.of(Vector(Permission.Name("settings.read"), Permission.Name("settings.write")))
     window.location.hash = ""
-    mounted(MergeView(HashState[UiState], held, transport, UiConfig.Millis(60000), _ => ()).element) { container =>
+    mounted(MergeView(HashState[UiState], held, transport, SettingsSamples.uiConfig, _ => ()).element) { container =>
       container.querySelector("input[aria-label='Bundle digest']") match
         case input: HTMLInputElement => input.value = "bundle"; val _ = input.dispatchEvent(new Event("input"))
         case _                       => fail("No bundle input")
@@ -140,7 +140,7 @@ final class LibraryUiSuite extends FunSuite:
   test("a merge reader without settings writes sees no decision controls"):
     val transport = Fetcher.scripted(_ => Fetcher.Answer.Answered(200, "[]"))
     val held = Entitlements.of(Vector(Permission.Name("settings.read")))
-    mounted(MergeView(HashState[UiState], held, transport, UiConfig.Millis(60000), _ => ()).element) { container =>
+    mounted(MergeView(HashState[UiState], held, transport, SettingsSamples.uiConfig, _ => ()).element) { container =>
       assertEquals(container.querySelectorAll("input[type='file']").length, 0)
     }
 
@@ -150,7 +150,7 @@ final class LibraryUiSuite extends FunSuite:
     val held = Entitlements.of(Vector(Permission.Name("settings.read")))
     window.location.hash = "#bundle=kept"
     try
-      mounted(MergeView(HashState[UiState], held, transport, UiConfig.Millis(60000), _ => ()).element) { _ =>
+      mounted(MergeView(HashState[UiState], held, transport, SettingsSamples.uiConfig, _ => ()).element) { _ =>
         assert(calls.result().exists(_.path == "/api/merge/sessions/kept"), calls.result().map(_.path).toString)
       }
     finally window.location.hash = ""

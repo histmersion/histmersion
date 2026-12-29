@@ -125,10 +125,10 @@
   --fit-padding: 40;
   --fit-max-zoom: 9;
   --fit-chrome: 180;
-  --merge-left: var(--accent);
-  --merge-right: var(--time);
-  --merge-result: var(--review-passed);
-  --merge-conflict: var(--attn-soft);
+  --merge-left: var(--light-merge-left);
+  --merge-right: var(--light-merge-right);
+  --merge-result: var(--light-merge-result);
+  --merge-conflict: var(--light-merge-conflict);
   --merge-at: 0;
   --merge-w: 1;
   --reading-findings: 3;
@@ -1236,6 +1236,13 @@
   resize: vertical;
 }
 
+.merge-map {
+  height: 220px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
 .merge-legend {
   font-size: var(--fs-xs);
   color: var(--ink-muted);
@@ -1548,6 +1555,10 @@
   --light-time: #8a5208;
   --light-attn: #9c3d0b;
   --light-attn-soft: #fbe7da;
+  --light-merge-left: #1b5a8a;
+  --light-merge-right: #8a5208;
+  --light-merge-result: #25683a;
+  --light-merge-conflict: #fbe7da;
   --light-scrim: rgba(16, 24, 40, 0.45);
   --light-mark-bg: #fcefc2;
   --light-status-default: #7a8494;
@@ -1591,6 +1602,10 @@
   --dark-time: #e3a75a;
   --dark-attn: #f0a070;
   --dark-attn-soft: #3a2418;
+  --dark-merge-left: #86b9e3;
+  --dark-merge-right: #e3a75a;
+  --dark-merge-result: #86c79a;
+  --dark-merge-conflict: #3a2418;
   --dark-scrim: rgba(0, 0, 0, 0.62);
   --dark-mark-bg: #5a4a12;
   --dark-status-default: #98a2af;
@@ -1619,6 +1634,10 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --merge-left: var(--dark-merge-left);
+  --merge-right: var(--dark-merge-right);
+  --merge-result: var(--dark-merge-result);
+  --merge-conflict: var(--dark-merge-conflict);
   --surface: var(--dark-surface);
   --surface-raised: var(--dark-surface-raised);
   --ink: var(--dark-ink);
@@ -1666,6 +1685,10 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+  --merge-left: var(--light-merge-left);
+  --merge-right: var(--light-merge-right);
+  --merge-result: var(--light-merge-result);
+  --merge-conflict: var(--light-merge-conflict);
   --surface: var(--light-surface);
   --surface-raised: var(--light-surface-raised);
   --ink: var(--light-ink);
@@ -1713,6 +1736,10 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --merge-left: var(--dark-merge-left);
+    --merge-right: var(--dark-merge-right);
+    --merge-result: var(--dark-merge-result);
+    --merge-conflict: var(--dark-merge-conflict);
     --surface: var(--dark-surface);
     --surface-raised: var(--dark-surface-raised);
     --ink: var(--dark-ink);
