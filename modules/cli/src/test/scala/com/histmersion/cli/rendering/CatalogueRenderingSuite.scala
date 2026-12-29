@@ -1,6 +1,7 @@
 package com.histmersion
 package cli.rendering
 
+import api.automation.worklists.QueueOperations
 import api.data.credits.CreditOperations
 import api.data.storage.StorageOperations
 import api.kernel.Markdown
@@ -39,6 +40,19 @@ final class CatalogueRenderingSuite extends FunSuite:
     assert(rendered.startsWith("### Ingested `zqa_fixture`"))
     assert(rendered.contains("Add the file"))
     assertEquals(rendering.markdown(invocation, 403, "{}"), None)
+
+  test("a work list renders as Markdown, not as the JSON it arrives in"):
+    val command = QueueOperations.command(QueueOperations.ListQueue)
+    val invocation = Invocation
+      .of(Command.Listing(Vector(command)), Vector("queue", "list", "tasks"))
+      .getOrElse(fail("no queue list command"))
+    val listing =
+      """{"list":"tasks","items":[{"id":3,"list":"tasks","text":"Read the atlas","topic":null,"status":"open",""" +
+        """"reason":null,"createdAt":null,"doneAt":null,"goal":null,"createdBy":null,"closedBy":null,"creator":null,""" +
+        """"actor":null}],"checks":[],"goals":[],"older":null}"""
+    val rendered = shown(rendering.markdown(invocation, 200, listing)).getOrElse(fail("no queue rendering"))
+    assert(rendered.contains("Read the atlas"), rendered)
+    assert(!rendered.trim.startsWith("{"), rendered)
 
   test("source formatting commands render reports through the discovered operations"):
     val commands = Vector(

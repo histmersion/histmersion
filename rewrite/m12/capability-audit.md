@@ -257,7 +257,7 @@ renamed (`geo-when` → `geo when`, `activity` → `log`/`research_state`, `plug
 | capability | master | next | status | evidence | note |
 |---|---|---|---|---|---|
 | every operation as a command | 60 top-level commands | 72 | agreed | L | `surface-renames.md` |
-| Markdown output for people | lists rendered as Markdown | `goals list`, `agent approvals`, `queue list`, `jobs`, `agent autopilot` print raw JSON | different | L | CLAUDE.md: every surface returns Markdown |
+| Markdown output for people | lists rendered as Markdown | `goals list`, `agent approvals`, `queue list`, `jobs`, `agent autopilot` print raw JSON | done (G13) | L | CLAUDE.md: every surface returns Markdown |
 | the default server | `cli.server-url` = `localhost:8000` | same | present | L | a next CLI without settings talks to the live app: intended after the switch |
 
 ## 4. Speed at live density (warm medians of 5, same moment)
@@ -294,7 +294,7 @@ Size: S under a day, M one to three days, L more. Location is where the fix most
 | G10 | The page's configuration lacks `mapLanguage`, `baseMapSource`, `agentsEnabled`, `plugins` | different | S | `/api/config` answer; foundation web lane |
 | G11 | Plugin settings are not listed on the Settings page and API | different | S–M | `modules/util/settings/surface`: list each registered plugin's declared settings as master's `plugins` section |
 | G12 | `research_state` is a flat list and counts unchecked acquisitions as the agents' (234/605 against master's 653/194) | done (branch `fix-g12-research-state`): grouped as master did, the owner's items by what to do and the agents' by when; the counts are not a bug: an item not checked under next's provider generation is the agents' on both, so they converge after next's first re-check pass (read again then) | S | group by the owner's action as master did; read again after the first re-check pass |
-| G13 | CLI list commands print raw JSON | different | S–M | the generated CLI's renderers in `modules/cli` |
+| G13 | CLI list commands print raw JSON | done (branch `fix-g13-cli-markdown`): the CLI's renderer list had 31 of the 55 rendered catalogues; it has them all, and a server test holds every command the server offers the CLI to a Markdown renderer | S–M | the generated CLI's renderers in `modules/cli` |
 | G14 | Small surface faults: `run_status` needs `compare: []` for one run; F9 `queue_list`/`acquire_list` ignore `limit`; F10 coverage filter in master's names; the article answer's coverage lacks event leads; `provides` empty for AI plugins; `plugin api-jar` absent and the local `plugin` commands undocumented; cover upload by `mime` | done (branches `fix-f9-list-paging`, `fix-f10-coverage-filter`, `fix-g14-surface-faults`): `compare` is optional; F9 and F10 as the rehearsal says; the article answer's coverage has its event leads; AI providers list `ai-provider:<id>`; `plugin api-jar [--sources]` exists and the CLI reference lists the local `plugin` commands; `mime` was never used by master (it sniffed the bytes, as next does), so nothing to add | S each | the named operations |
 | G15 | Page header reads 15–300× slower than master (scheduler, runs, approvals, digest; F12) | slow | S–M | the automation reads; an index or a narrower query each |
 | G16 | F7 (place search with 1–2 letters, 2–14 s) and F8 (large polity card, 374 ms) | slow | S each | rehearsal recommendations stand |
