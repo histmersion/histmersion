@@ -51,6 +51,7 @@ final class AutopilotControllersSuite extends FunSuite:
         approvals,
         CheckedDecisions.Goals.unranked,
         AutopilotProgress.Goals.none,
+        AutopilotControllers.Ingests.none,
         Live.fixed(settings),
         clock,
         memory

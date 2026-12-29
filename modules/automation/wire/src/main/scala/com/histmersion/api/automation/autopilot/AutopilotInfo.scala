@@ -24,7 +24,8 @@ final case class AutopilotInfo(
     decisions: Vector[AutopilotInfo.Decisions],
     goalPlans: AutopilotInfo.Text,
     digestHour: AutopilotInfo.Count,
-    goals: Vector[AutopilotInfo.GoalProgress]
+    goals: Vector[AutopilotInfo.GoalProgress],
+    ingests: AutopilotInfo.Ingests
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
@@ -51,6 +52,15 @@ object AutopilotInfo:
       decidedToday: Count
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
+
+  @encodedName("AutopilotIngests")
+  final case class Ingests(today: Count, cap: Count, backlog: Count) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  object Ingests:
+    private[autopilot] def line(ingests: Ingests): String =
+      s"legal open-access ingests today: ${ingests.today.shown}" +
+        (if ingests.cap == Count(0) then "" else s" of ${ingests.cap.shown} (all watchers)") +
+        s"; ${ingests.backlog.shown} waiting to be ingested"
 
   @encodedName("AutopilotManagerBrief")
   final case class ManagerBrief(id: Text, kind: Text, state: Text) derives KindlingsJsonValueCodec, KindlingsSchema
@@ -90,7 +100,8 @@ object AutopilotInfo:
           info.changedBy.fold("")(by => s" (by ${by.shown}${info.changedAt.fold("")(at => s", ${at.shown}")})") +
           info.drainSince.fold("")(at => s"; draining since ${at.shown}") +
           info.drainedAt.fold("")(at => s"; drained at ${at.shown}"),
-        s"goal plans: ${info.goalPlans.shown}; digest after ${info.digestHour.shown}:00 UTC"
+        s"goal plans: ${info.goalPlans.shown}; digest after ${info.digestHour.shown}:00 UTC",
+        Ingests.line(info.ingests)
       ) ++ Option.when(info.paused.nonEmpty)(s"paused by it: ${info.paused.map(_.shown).mkString(", ")}").toVector ++
         info.decisions.map(found =>
           s"- ${found.kind.shown}: ${found.mode.shown}, ${found.decidedToday.shown} of ${found.capToday.shown} today " +

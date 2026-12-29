@@ -17,5 +17,10 @@
   "digestHour": 8,
   "goals": [
     
-  ]
+  ],
+  "ingests": {
+    "today": 3,
+    "cap": 20,
+    "backlog": 12
+  }
 }

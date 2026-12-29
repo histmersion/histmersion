@@ -138,6 +138,10 @@ final class OverviewView(
           Classes.of(Class.Muted),
           child.text <-- scheduler.map(_.shown.fold("")(OverviewView.busyLine))
         ),
+        div(
+          Classes.of(Class.Muted),
+          child.text <-- autopilot.state.map(_.shown.fold("")(found => OverviewView.ingestsLine(found.ingests)))
+        ),
         held.allowed[Permission.SettingsRead].fold(emptyNode)(reading => weekly(reading))
       ),
       held
@@ -260,6 +264,11 @@ object OverviewView:
     case "finish"  => "Research agents are finishing current work, then pausing"
     case "pause"   => "Research agents are paused"
     case other     => s"Research agents: $other"
+
+  def ingestsLine(ingests: AutopilotInfo.Ingests): String =
+    s"ingests today ${written(ingests.today)}" +
+      (if written(ingests.cap) == "0" then "" else s" of ${written(ingests.cap)}") +
+      (if written(ingests.backlog) == "0" then "" else s" · ${written(ingests.backlog)} waiting to be ingested")
 
   def busyLine(info: SchedulerInfo): String =
     s"${written(info.occupied)} running now · ${written(info.waitingTotal)} waiting their turn"
