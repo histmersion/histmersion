@@ -21,13 +21,13 @@ test("point proxies, period filtering, media activation and graph work in Chromi
       await proxy.focus();
       await page.locator(".map-card").filter({ hasText: "Evidence already in the feature" }).waitFor();
       assert.equal(server.requests.length, before, "focus builds the hover card without a request");
-      await page.getByRole("button", { name: /^Map and layers/ }).click();
+      await page.getByRole("button", { name: /^Layers · / }).click();
       await page.getByRole("button", { name: "● Sites", exact: true }).click();
       await page.locator(".point-proxies button").filter({ hasText: "nearby" }).first().waitFor();
       assert.equal(await page.getByRole("button", { name: "An undated site", exact: true }).count(), 0);
       assert.ok(server.requests.some((path) => path.startsWith("/api/tiles/sites/")));
       await page.getByRole("button", { name: "▲ Pictures", exact: true }).click();
-      await page.getByRole("button", { name: /^Map and layers/ }).click();
+      await page.getByRole("button", { name: /^Layers · / }).click();
       const cluster = page.locator(".point-proxies button").filter({ hasText: /nearby \(.*Pictures/ }).first();
       await cluster.waitFor();
       await cluster.focus();
