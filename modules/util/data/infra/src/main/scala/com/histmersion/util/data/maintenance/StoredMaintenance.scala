@@ -7,7 +7,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.boundary.faults.Faults
 import util.data.backup.{Backup, Restore}
-import util.database.{Database, QueryAccess, Schema}
+import util.database.{Database, DatabaseProblem, QueryAccess, Schema, SpanCorrection}
 import util.nonempty.NonEmptyVector
 import util.runtime.Serial
 
@@ -111,7 +111,17 @@ object StoredMaintenance:
       reconciled.get() match
         case Some(result) => result
         case None         =>
-          val result = invalidation.get() ++ notes(recovery.reconcile(transactor, creator)(using granted, quiet))
+          val result = invalidation.get() ++ notes(recovery.reconcile(transactor, creator)(using granted, quiet)) ++
+            notes(uncorrected())
           reconciled.set(Some(result))
           result
     }
+
+    private def uncorrected(): Vector[Problems] =
+      transactor.read(SpanCorrection.pending()) match
+        case Left(problems) => Vector(problems)
+        case Right(found)   =>
+          found
+            .map(pending => (pending.table, pending.column))
+            .distinct
+            .map((table, column) => NonEmptyVector.one(DatabaseProblem.UncorrectedSpan(table = table, column = column)))
