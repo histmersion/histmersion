@@ -33,10 +33,14 @@ final case class Ui(
     tilesMuted: Ui.Tiles,
     docsUrl: Ui.Docs,
     doiResolver: Ui.DoiResolver,
-    mapStart: Ui.MapStart
+    mapStart: Ui.MapStart,
+    baseMapSource: Ui.BaseMapSource
 ) derives ConfigReader
 
 object Ui:
+  type BaseMapSource = BaseMapSource.T
+  object BaseMapSource extends Newtype[String, Pure]
+
   type DoiResolver = DoiResolver.T
   object DoiResolver extends Newtype[String, Pure]
 

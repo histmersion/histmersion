@@ -49,5 +49,8 @@
     "label": "Fixture"
   },
   "setupDue": false,
-  "buildId": "s4-fixture"
+  "buildId": "s4-fixture",
+  "baseMapSource": "online",
+  "mapLanguage": "en",
+  "agentsEnabled": false
 }

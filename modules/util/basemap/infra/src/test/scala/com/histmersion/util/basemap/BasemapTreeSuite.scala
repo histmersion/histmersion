@@ -36,6 +36,7 @@ final class BasemapTreeSuite extends FunSuite:
     fetchCommand = Basemap.Status.FetchCommand("histmersion basemap fetch"),
     mapMaxZoom = Basemap.Status.MapMaxZoom(16),
     tileCacheSeconds = BasemapService.TileCacheSeconds(86400),
+    language = Basemap.Language("en"),
     focusRegions = Vector(Basemap.Focus.Name("crete") -> Basemap.Status.Bbox("23,34.8,26.5,35.7")),
     terrainDetailZoom = PmTiles.Zoom(5),
     sources = Vector(

@@ -20,6 +20,7 @@ final class UiSuite extends FunSuite:
     assertEquals(found.pageSize, Ui.Rows(20))
     assertEquals(found.maxBuckets, Ui.Limit(2000))
     assertEquals(found.doiResolver, Ui.DoiResolver("https://doi.org/"))
+    assertEquals(found.baseMapSource, Ui.BaseMapSource("auto"))
     assertEquals(
       found.debounce,
       Ui.Debounce(
