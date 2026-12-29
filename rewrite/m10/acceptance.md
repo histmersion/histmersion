@@ -1125,20 +1125,26 @@ screenshots are in `.claude/notes/web-port/library/{before,after}/` (git-exclude
 | Row: click or Enter chooses it; ↑/↓ (and next's Home/End) move the choice and focus; Enter on a title opens its page; context menu on right click and on the ContextMenu key | ported | pass (keyboard checked in the jsdom suites) |
 | My library shelves with counts (Everything = all sources and articles, Bookmarks, My notes, Not read yet = unread sources and articles, Recently opened) | ported | pass (3,319 / 0 / 0 / 3,319 / 3 both) |
 | Shelf lists: kind, title link with unread dot, line, when; Remove for a bookmark, Change and Delete for a note; "1–50 of 1,464 not read yet" with a pager; master's empty-shelf texts | ported | pass; "when" shows the date where master shows "n days ago" (no relative-time helper on next) |
-| "Show these on the map" | ported | pass |
+| My library on top of the shared filter panel; "Show these on the map" and saved views under it (the panel's top and foot slots) | ported | pass |
 | Reading pane, empty: "Choose a source/an article to read it here." and the key hint | ported | pass |
-| Reading pane, actions: Bookmark, Add note, Mark as read, ⋯ menu; ← Back to list (narrow); Show on the map, Open in a new tab, Pin as window | ported | pass; next adds Graph and Edit source (they were in master's source window) |
+| Reading pane, actions: Bookmark, Add note, Mark as read, ⋯ menu with icons; ← Back to list (narrow); Show on the map, Open in a new tab, Pin as window | ported | pass; Graph and Edit source show only in the pinned window (master's source window had them) |
 | Reading head: kind · venue · year, title in reading type, authors, status, period, regions, summary, "Created by …" | ported | pass; next leaves out the creation date (no `DomText[LocalDate]`) |
 | Source: first findings with period and region, "All n findings", your notes, "Read the full text", "What it cites (n)", "Who answers it (n)", "Cited in n articles" | ported | pass |
 | Article: your notes, the first prose paragraph as plain text, "Read the article", "Sources cited (n)" | ported | pass |
-| Phone: list or pane alone, "Filters" button opens My library and the filters, Add-sources menu inside the screen | ported (Library-local toggle until the shared drawer) | pass |
+| Phone: list or pane alone, Add-sources menu inside the screen | ported | pass; the "Filters" button that opens My library and the filters in a drawer is the foundation lane's (its chunk 2) |
 | Show on the map also fits the map to the source's findings and opens it in Explore's results | not yet | needs Explore's results and map API (foundation lane) |
-| Filter panel (Words, Place, Period, Topic, More filters, active chips, Clear all) beside the lists | not yet | foundation lane's shared filter panel; the Library shows next's query bar under "Filters" for now |
-| Upload form (queue item to fulfil, drop zone, citekey, title, authors, year, DOI, OCR quality, store a duplicate) | not yet | next's form keeps only file, citekey, replace and OCR; the operation accepts the rest |
-| DOI form (master `DoiForm` + `DoiIngest`) and Merge (master `MergeView`: bundle upload, plan questions, sessions, apply) | not yet | next's forms work but were re-made; their port is the next chunk |
+| Filter panel beside the lists | foundation lane (`FiltersPanel`) | pass |
+| Upload form: acquisition item to fulfil (picked by its id, fills what is not typed, linked so its OCR job ticks it off), drop zone with name and size, citekey suggested from the file name, title, authors, year, DOI, OCR quality, store a duplicate; "Uploaded — OCR job … Follow it in background jobs." | ported | pass; authors are one field separated by ";" until a shared chip input exists; no upload progress bar (the shared request has no progress) |
+| DOI form: intro, "DOI or arXiv id", "Add"/"Adding…", "Added:"/"Already in the library:" with the source link and whether a legal copy was found | ported | pass; the client no longer refuses what it thinks is not a DOI (the server judges, rule 2) |
+| Merge (master `MergeView`: bundle upload, plan header, issue list by group with the field tables, article diffs and mini maps, decisions, download/upload decisions, apply with its report) | not yet | next's re-made form works (plan, sessions, resolutions, apply); master's review UI is the next chunk |
 | Source editor (master `SourceEditor`), the source/article windows (master `Preview`), item context menu as a floating menu (master `ItemMenu`) | not yet | next's editor, windows and `<details>` menu are kept |
 
-Tests: `web/testOnly *` passes 381 tests in 58 suites, including the new `LibraryTableLawSuite` (authors, labels, range
-lines, a property for digit grouping, sort round trip, shelf rows, the ways to add sources) and the article-opening
-properties in `ReadingPaneLawSuite`. No frozen answer was re-recorded. No hover or typing budget was measured on the
-copy for these views yet.
+Tests: on the foundation head `d51a22e5bc`, `web/testOnly *` passes 410 tests in 62 suites. They include the new
+`LibraryTableLawSuite` (authors, labels, range lines, a property for digit grouping, sort round trip, shelf rows, the ways
+to add sources) and `AddFormsLawSuite` (item parsing in both shapes, the item's own DOI, a property for suggested
+citekeys, fill-only-untyped, DOI and author input, file sizes), plus the article-opening properties in
+`ReadingPaneLawSuite`. No frozen answer was re-recorded.
+
+Timing on the copy at 1440×900, from a row click to the reading pane showing that item's title: master 25–60 ms. Next
+took 313 ms on its first click, then 32–102 ms, before the row's head was shown at once. Moving the choice with ↓ takes
+4–9 ms on next and 6–25 ms on master.

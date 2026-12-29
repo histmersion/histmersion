@@ -7,7 +7,7 @@ import api.library.Citekey
 import api.personal.Target
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.DomValue
-import web.explore.{Delay, Explore, Filter, QueryBar, SearchDraft}
+import web.explore.{Explore, Filter}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.Entitlements
 import web.kernel.markup.Classes
@@ -32,6 +32,7 @@ final class LibraryPage(
   private val changed: EventBus[Citekey] = new EventBus[Citekey]
   private val reading = ReadingPane(transport, personal, named, changed.events, changed.emit)
   private val adding = AddSources(go)
+  private val tally = LibraryLists.Tally()
 
   def window(key: WindowKey, held: Entitlements): HtmlElement = key match
     case WindowKey.Upload => configured(LibraryPage.Shown.Bare(LibrarySection.Upload), held)
@@ -72,60 +73,52 @@ final class LibraryPage(
     case LibrarySection.Merge                             => MergeForm(held, transport, settings.jobPollMs).element
     case LibrarySection.Sources | LibrarySection.Articles => div()
 
+  def top(held: Entitlements, settings: UiConfig): HtmlElement =
+    val lists = LibraryLists(hash, transport, settings, personal, held, changed.events.map(_ => ()))
+    navTag(
+      Classes.of(Class.MyLibrary),
+      aria.label := "My library",
+      lists.counts(tally),
+      personal.binders(held),
+      h2(Classes.of(Class.MyLibraryTitle), "My library"),
+      LibraryPage.Shelf.values.toVector.map { shelf =>
+        val on = hash.current.map(_.library.shelf == shelf)
+        a(
+          Classes.of(Class.ShelfLink),
+          Classes.when(on, Class.IsCurrent),
+          dataAttr("shelf") := shelf.key,
+          aria.current <-- on.map(if _ then "page" else "false"),
+          href := AddSources.path(LibrarySection.Sources),
+          onClick --> { event =>
+            event.preventDefault()
+            hash.update(_.catalogued(_.shelved(shelf)))
+          },
+          span(Classes.of(Class.ShelfLabel), shelf.label),
+          child.maybe <-- personal.count(shelf, tally.everything).map(_.map(n => span(Classes.of(Class.ShelfCount), n)))
+        )
+      }
+    )
+
+  def foot(held: Entitlements): HtmlElement =
+    div(
+      Classes.of(Class.LibraryFoot),
+      personal.savedView(held),
+      a(
+        Classes.of(Class.Btn, Class.BtnBlock, Class.ShowOnMap),
+        href := "/explore",
+        "Show these on the map",
+        onClick --> { event =>
+          event.preventDefault()
+          go(Route.Explore)
+        }
+      )
+    )
+
   private def browse(section: LibrarySection, held: Entitlements, settings: UiConfig): HtmlElement =
     val lists = LibraryLists(hash, transport, settings, personal, held, changed.events.map(_ => ()))
-    val tally = LibraryLists.Tally()
-    val everything = tally.everything
-    val filter = hash.current.map(_.filter).distinct
-    val refine: (Filter => Filter) => Unit = change => hash.update(_.filtered(change))
-    val draft = SearchDraft(filter, refine, Delay.configured(settings.debounce.searchMs))
-    val sideOpen: Var[Boolean] = Var(false)
     div(
       Classes.of(Class.LibraryGrid),
       Classes.when(hash.current.map(_.library.item.isDefined), Class.HasItem),
-      div(
-        Classes.of(Class.LibrarySide),
-        Classes.when(sideOpen.signal, Class.IsOpen),
-        draft.binders,
-        lists.counts(tally),
-        navTag(
-          Classes.of(Class.MyLibrary),
-          personal.binders(held),
-          aria.label := "My library",
-          h2(Classes.of(Class.MyLibraryTitle), "My library"),
-          LibraryPage.Shelf.values.toVector.map { shelf =>
-            val on = hash.current.map(_.library.shelf == shelf)
-            a(
-              Classes.of(Class.ShelfLink),
-              Classes.when(on, Class.IsCurrent),
-              dataAttr("shelf") := shelf.key,
-              aria.current <-- on.map(if _ then "page" else "false"),
-              href := AddSources.path(section),
-              onClick --> { event =>
-                event.preventDefault()
-                hash.update(_.catalogued(_.shelved(shelf)))
-              },
-              span(Classes.of(Class.ShelfLabel), shelf.label),
-              child.maybe <-- personal.count(shelf, everything).map(_.map(n => span(Classes.of(Class.ShelfCount), n)))
-            )
-          }
-        ),
-        div(
-          Classes.of(Class.LibraryFilters),
-          h2(Classes.of(Class.LibraryFiltersTitle), "Filters"),
-          QueryBar(held, transport, settings, draft).element
-        ),
-        personal.savedView(held),
-        a(
-          Classes.of(Class.Btn, Class.BtnBlock, Class.ShowOnMap),
-          href := "/explore",
-          "Show these on the map",
-          onClick --> { event =>
-            event.preventDefault()
-            go(Route.Explore)
-          }
-        )
-      ),
       div(
         Classes.of(Class.LibraryList),
         div(
@@ -136,17 +129,7 @@ final class LibraryPage(
             tab(shown = LibrarySection.Sources, on = section, total = tally.sources.signal),
             tab(shown = LibrarySection.Articles, on = section, total = tally.articles.signal)
           ),
-          div(
-            Classes.of(Class.LibraryHeadEnd),
-            button(
-              typ := "button",
-              Classes.of(Class.Btn, Class.LibraryFiltersToggle),
-              aria.expanded <-- sideOpen.signal,
-              "Filters",
-              onClick --> (_ => sideOpen.update(!_))
-            ),
-            adding.menu
-          )
+          div(Classes.of(Class.LibraryHeadEnd), adding.menu)
         ),
         child <-- hash.current.map(_.library.shelf).distinct.map {
           case LibraryPage.Shelf.Everything =>

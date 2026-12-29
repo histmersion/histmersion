@@ -14,6 +14,7 @@ import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.{Classes, Confirmation, HtmlSink}
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.{Hashed, HashState}
+import web.widgets.Icon
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -136,7 +137,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
       summaryTag(
         Classes.of(Class.Btn),
         aria.label := s"More actions for ${LibraryPage.written(title)}",
-        "⋯",
+        Icon.More.element,
         child <-- marks.signal.map { rows =>
           val read = reference.exists(target =>
             rows.toVector.flatten.exists(mark => MyLibrary.matches(mark, target) && MyLibrary.read(mark))
@@ -321,6 +322,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
                   Classes.of(Class.Btn),
                   Classes.when(Val(bookmark.isDefined), Class.IsOn),
                   aria.pressed := bookmark.isDefined.toString,
+                  Icon.Bookmark.element,
                   if bookmark.isDefined then "Bookmarked" else "Bookmark",
                   onClick --> (_ =>
                     bookmark.fold(add.run(Bookmark.New(target, None, Some(title))))(saved => remove.run(saved.id))
@@ -331,6 +333,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
                     Classes.of(Class.Btn),
                     Classes.when(Val(isRead), Class.IsOn),
                     aria.pressed := isRead.toString,
+                    Icon.Read.element,
                     if isRead then "Mark as unread" else "Mark as read",
                     onClick --> (_ =>
                       mark.run(
@@ -630,6 +633,7 @@ final class MyLibrary(hash: HashState[UiState], open: WindowKey => Unit, explore
       edit.state --> saved,
       button(
         Classes.of(Class.Btn),
+        Option.when(note.isEmpty)(Icon.Note.element),
         if note.isDefined then "Change" else "Add note",
         onClick --> { _ =>
           text.set(drafts.now().get(key).orElse(note.map(_.text)))

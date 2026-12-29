@@ -4,17 +4,16 @@ package web.library
 import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
 import api.library.search.{Search, SearchOperations}
-import api.library.sources.Source
 import api.personal.Target
 import api.research.articles.{ArticleOperations, Listing}
 import api.settings.instance.UiConfig
 import web.explore.Filter
 import web.explore.results.Sidebar
-import web.graph.GraphPanel
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
+import web.widgets.StatusBadge
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -304,7 +303,7 @@ final class LibraryLists(
       if noun == LibraryLists.Noun.Sources then td(Classes.of(Class.ColYear), row.year) else emptyNode,
       td(
         Classes.of(Class.ColStatus),
-        row.status.fold(span(Classes.of(Class.LibKind), row.kind))(LibraryLists.statusBadge)
+        row.status.fold(span(Classes.of(Class.LibKind), row.kind))(StatusBadge(_))
       ),
       td(Classes.of(Class.ColPeriod, Class.LibPeriod), row.period)
     )
@@ -331,24 +330,6 @@ object LibraryLists:
       allSources.signal.combineWith(allArticles.signal).map { (sources, articles) =>
         sources.zip(articles).map(ListRange.Position.sum)
       }
-
-  def statusBadge(status: Source.Status): HtmlElement =
-    span(
-      Classes.of(Class.StatusBadge, statusClass(status)),
-      title := s"Status: ${statusLabel(status)}",
-      statusLabel(status)
-    )
-
-  def statusLabel(status: Source.Status): String = GraphPanel.statusLabel(status)
-
-  def statusClass(status: Source.Status): Class = status match
-    case Source.Status.Unassessed   => Class.StUnassessed
-    case Source.Status.Foundational => Class.StFoundational
-    case Source.Status.Current      => Class.StCurrent
-    case Source.Status.Contested    => Class.StContested
-    case Source.Status.Superseded   => Class.StSuperseded
-    case Source.Status.Debunked     => Class.StDebunked
-    case Source.Status.Retracted    => Class.StRetracted
 
   def editing(target: EventTarget): Boolean = target match
     case _: HTMLInputElement | _: HTMLSelectElement | _: HTMLTextAreaElement => true

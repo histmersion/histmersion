@@ -18,6 +18,7 @@ import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Call, Fetcher, Loaded, Request}
+import web.widgets.{Icon, StatusBadge}
 import web.windows.WindowKey
 
 import com.raquo.laminar.api.L.*
@@ -71,7 +72,7 @@ final class ReadingPane(
       byline: Option[MyLibrary.Byline]
   ): HtmlElement =
     val more: Vector[HtmlElement] = key match
-      case WindowKey.Source(citekey) =>
+      case WindowKey.Source(citekey) if place == ReadingPane.Place.Window =>
         Vector(
           button(typ := "button", Classes.of(Class.Btn), "Graph", onClick --> (_ => open(WindowKey.Graph(citekey))))
         ) ++ held
@@ -85,10 +86,10 @@ final class ReadingPane(
             )
           )
           .toVector
-      case WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload |
-          WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
-          WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
-          WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+      case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs |
+          WindowKey.Upload | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About |
+          WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) |
+          WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
         Vector.empty
     div(
       Classes.of(Class.ReadingActions),
@@ -109,6 +110,7 @@ final class ReadingPane(
         a(
           Classes.of(Class.Btn),
           href := "/explore",
+          Icon.FoldedMap.element,
           "Show on the map",
           onClick --> { event =>
             if LibraryLists.plain(event) then
@@ -121,6 +123,7 @@ final class ReadingPane(
           href := page,
           target := "_blank",
           rel := "noopener",
+          Icon.NewTab.element,
           "Open in a new tab"
         ),
         place match
@@ -147,7 +150,7 @@ final class ReadingPane(
       Option.when(shown.status.isDefined || shown.period.nonEmpty || shown.regions.nonEmpty)(
         p(
           Classes.of(Class.ReadingFacts),
-          shown.status.map(LibraryLists.statusBadge),
+          shown.status.map(StatusBadge(_)),
           Option.when(shown.period.nonEmpty)(span(Classes.of(Class.LibPeriod), shown.period)),
           Option.when(shown.regions.nonEmpty)(span(Classes.of(Class.ReadingRegions), shown.regions))
         )
