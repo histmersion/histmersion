@@ -412,8 +412,11 @@ final class ListenerSuite extends FunSuite:
     )
     assertEquals(found.map(_._1), Vector(200, 200, 200, 400, 400, 404), found.toString)
     def boards(tasks: String): String =
-      s"""{"boards":[{"key":"goals","seen":null},{"key":"tasks","seen":"$tasks"},""" +
-        """{"key":"approvals","seen":null},{"key":"acquire","seen":null},{"key":"log","seen":null}]}"""
+      """{"boards":[{"key":"goals","count":null,"latest":null,"seen":null,"fresh":false},""" +
+        s"""{"key":"tasks","count":0,"latest":null,"seen":"$tasks","fresh":false},""" +
+        """{"key":"approvals","count":0,"latest":null,"seen":null,"fresh":false},""" +
+        """{"key":"acquire","count":0,"latest":null,"seen":null,"fresh":false},""" +
+        """{"key":"log","count":null,"latest":null,"seen":null,"fresh":false}]}"""
     assertEquals(found(0)._2, boards("2026-12-05T10:15:30Z"))
     assertEquals(found(1)._2, boards("2026-12-05T10:15:30Z"))
     assertEquals(found(2)._2, boards("2026-12-06T08:00:00Z"))
