@@ -9,7 +9,7 @@ import domain.kernel.problem.{Outcome, Problems}
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.faults.Faults
 import util.data.backup.{Backup, BackupService, Restore, StoredArchives, StoredRestore}
-import util.database.{Database, DatabaseSettings, Instance, Replacing, Schema, TestDatabase, Writes}
+import util.database.{Database, DatabaseProblem, DatabaseSettings, Instance, Replacing, Schema, TestDatabase, Writes}
 import util.database.Sql.{rows, written}
 import util.nonempty.NonEmptyVector
 import util.process.{ExitCode, Processes, Run, Tool}
@@ -399,3 +399,36 @@ final class MaintenanceContractSuite extends FunSuite:
         assertEquals(fixture.permit.active, None)
       }
   }
+
+  test("Postgres: a restored archive holding spans this version refuses names each column to correct"):
+    TestDatabase.scratchQuery("m8_contract_spans") { settings =>
+      try
+        val _ = TestDatabase.answer(
+          settings,
+          """CREATE TABLE maintenance_spans (id int PRIMARY KEY, span int8range, kept int8range);
+             INSERT INTO maintenance_spans VALUES (1, '[0,5)', '[-30,5)'), (2, '[-14000001,-200)', '[1,2)')"""
+        )
+        postgresOn(settings) { fixture =>
+          given Granted.SettingsWrite = grant
+          val restored = fixture.service
+            .restore(fixture.archive, Maintenance.Force.Required, Duration.ZERO, creator)
+            .fold(problems => fail(problems.toString), identity)
+          assertEquals(
+            restored.warnings,
+            Vector(
+              NonEmptyVector.one(
+                DatabaseProblem.UncorrectedSpan(
+                  table = Schema.Table("maintenance_spans"),
+                  column = Schema.Column("span")
+                )
+              )
+            )
+          )
+          assertEquals(fixture.contents, kept)
+        }
+      finally
+        Replacing.of(settings).foreach { replacing =>
+          TestDatabase.discard(replacing.names.scratch.toString)
+          TestDatabase.discard(replacing.names.replaced.toString)
+        }
+    }
