@@ -88,22 +88,25 @@ private[places] object PlaceQueries:
       if ids.isEmpty then Right(Vector.empty)
       else
         val rows =
-          sql"""SELECT p.id, p.label, p.kind, $startCol, $endCol, p.source,
-                       coalesce(nm.names, ''), nm.matched,
+          sql"""WITH shown AS MATERIALIZED (
+                  SELECT n.place_id, n.name FROM place_names n
+                  WHERE n.place_id = ANY($ids::text[])
+                    AND (${asked.asOf}::bigint IS NULL OR n.period @> ${asked.asOf}::bigint)
+                ), listed AS (
+                  SELECT s.place_id, string_agg(DISTINCT s.name, ', ' ORDER BY s.name) AS names
+                  FROM shown s GROUP BY s.place_id
+                ), matched AS (
+                  SELECT DISTINCT ON (s.place_id) s.place_id, s.name FROM shown s
+                  WHERE s.name ILIKE $cont ESCAPE '\\'
+                  ORDER BY s.place_id, (lower(s.name) = lower($exact)) DESC, length(s.name), s.name
+                )
+                SELECT p.id, p.label, p.kind, $startCol, $endCol, p.source,
+                       coalesce(l.names, ''), m.name,
                        (SELECT count(*)::int FROM finding_places fp WHERE fp.place_id = p.id),
                        $contestedCol, $datingCol, p.import_source
                 FROM places p
-                LEFT JOIN LATERAL (
-                  SELECT string_agg(DISTINCT n.name, ', ' ORDER BY n.name) AS names,
-                         (SELECT m.name FROM place_names m
-                          WHERE m.place_id = p.id AND m.name ILIKE $cont ESCAPE '\\'
-                            AND (${asked.asOf}::bigint IS NULL OR m.period @> ${asked.asOf}::bigint)
-                          ORDER BY (lower(m.name) = lower($exact)) DESC, length(m.name), m.name
-                          LIMIT 1) AS matched
-                  FROM place_names n
-                  WHERE n.place_id = p.id
-                    AND (${asked.asOf}::bigint IS NULL OR n.period @> ${asked.asOf}::bigint)
-                ) nm ON true
+                LEFT JOIN listed l ON l.place_id = p.id
+                LEFT JOIN matched m ON m.place_id = p.id
                 WHERE p.id = ANY($ids::text[])"""
             .query[HitRow.Tuple]
             .rows
