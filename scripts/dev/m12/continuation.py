@@ -1,179 +1,208 @@
 import argparse
+import csv
+import io
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import urllib.error
 import urllib.parse
 import urllib.request
 
 
+IN_FLIGHT = "kind = 'agent' AND status NOT IN ('done', 'failed', 'cancelled')"
 SECTIONS = (
-    {'name': 'goals', 'paths': ('/api/goals',), 'key': 'slug', 'fields': ('status', 'title'), 'paged': True,
-     'pending': None},
-    {'name': 'worklists', 'paths': ('/api/queue/acquire?all=true', '/api/queue/tasks?all=true',
-                                    '/api/queue/log?all=true'),
-     'key': 'id', 'fields': ('status', 'list', 'text', 'topic'), 'paged': False, 'pending': None},
-    {'name': 'approvals', 'paths': ('/api/agents/approvals',), 'key': 'id', 'fields': ('status', 'kind', 'subject'),
-     'paged': False, 'pending': 'M9 S8'},
-    {'name': 'runs', 'paths': ('/api/agents/runs',), 'key': 'id',
-     'fields': ('status', 'pipeline', 'pipelineVersion', 'resumeAt'), 'paged': False, 'pending': 'M9 S7'},
-    {'name': 'managers', 'paths': ('/api/agents/managers',), 'key': 'id',
-     'fields': ('kind', 'state', 'goalSlug', 'cron', 'nextTickAt'), 'paged': False, 'pending': 'M9 S11'},
-    {'name': 'schedules', 'paths': ('/api/agents/schedules',), 'key': 'id',
-     'fields': ('kind', 'cron', 'goalSlug', 'nextAt'), 'paged': False, 'pending': 'M9 S12'},
-    {'name': 'autopilot', 'paths': ('/api/agents/autopilot',), 'key': None,
-     'fields': ('enabled', 'mode', 'drainSince', 'paused', 'maxActiveGoals', 'schedulerStrategy'), 'paged': False,
-     'pending': 'M9 S13'},
+    {'name': 'runs',
+     'sql': 'SELECT id::text AS key, pipeline, pipeline_version::text AS version, status, origin, '
+            '(manager_id IS NOT NULL)::text AS managed, (resume_at IS NOT NULL)::text AS timed '
+            'FROM jobs WHERE ' + IN_FLIGHT,
+     'moves': {'status': {('running', 'paused')}}},
+    {'name': 'steps',
+     'sql': 'SELECT job_id::text AS key, count(*)::text AS checkpoints, max(attempt)::text AS attempt '
+            'FROM agent_steps WHERE job_id IN (SELECT id FROM jobs WHERE ' + IN_FLIGHT + ') GROUP BY job_id',
+     'moves': {}},
+    {'name': 'jobs',
+     'sql': "SELECT id::text AS key, kind, status FROM jobs WHERE kind <> 'agent' "
+            "AND status NOT IN ('done', 'failed', 'cancelled')",
+     'moves': {'status': {('running', 'paused'), ('paused', 'queued'), ('running', 'queued')}}},
+    {'name': 'approvals',
+     'sql': "SELECT id::text AS key, kind, job_id, subject FROM approvals WHERE state = 'open'",
+     'moves': {}},
+    {'name': 'managers',
+     'sql': 'SELECT id::text AS key, kind, goal_slug, state, pause_runs::text AS pause_runs, cron '
+            'FROM agent_managers',
+     'moves': {}},
+    {'name': 'items',
+     'sql': "SELECT id::text AS key, manager_id::text AS manager, kind, target, status, run_id, "
+            "(hold IS NOT NULL)::text AS held FROM manager_items WHERE status IN ('active', 'pending')",
+     'moves': {}},
+    {'name': 'hints',
+     'sql': 'SELECT id::text AS key, manager_id::text AS manager, effect FROM manager_hints WHERE retired_at IS NULL',
+     'moves': {}},
+    {'name': 'goals',
+     'sql': 'SELECT slug AS key, status, parent_slug FROM goals',
+     'moves': {}},
+    {'name': 'schedules',
+     'sql': "SELECT goal_slug || ' ' || kind AS key, cron, enabled::text AS enabled FROM goal_schedules",
+     'moves': {}},
+    {'name': 'focus',
+     'sql': 'SELECT slug AS key, active::text AS active, pinned::text AS pinned, priority::text AS priority '
+            'FROM goal_focus WHERE left_at IS NULL',
+     'moves': {}},
+    {'name': 'worklists',
+     'sql': "SELECT id::text AS key, list, goal_slug FROM queue_items WHERE status = 'open'",
+     'moves': {}},
+    {'name': 'autopilot',
+     'sql': "SELECT 'autopilot' AS key, enabled::text AS enabled, paused::text AS paused, "
+            '(drain_since IS NOT NULL)::text AS draining, max_active_goals::text AS max_active_goals, '
+            'scheduler_strategy FROM agent_autopilot',
+     'moves': {}},
 )
-LISTS = ('items', 'goals', 'runs', 'approvals', 'managers', 'schedules', 'records')
-PAGE = 200
+TERMINAL = {'done', 'failed', 'cancelled'}
 
 
-class Absent(Exception):
-    pass
-
-
-def camel(name):
-    head, *tail = name.split('_')
-    return head + ''.join(part.capitalize() for part in tail)
-
-
-def field(record, name):
-    for spelling in (name, camel(name), ''.join('_' + c.lower() if c.isupper() else c for c in name)):
-        if spelling in record:
-            return record[spelling]
-    return None
-
-
-def records(document):
-    if isinstance(document, list):
-        return document
-    if isinstance(document, dict):
-        for name in LISTS:
-            if isinstance(document.get(name), list):
-                return document[name]
-        return [document]
-    raise ValueError('an answer that is neither a list nor an object')
-
-
-def fetched(base, path, opener, token=None):
-    headers = {'Accept': 'application/json'}
-    if token:
-        headers['Authorization'] = 'Bearer ' + token
-    request = urllib.request.Request(base.rstrip('/') + path, method='GET', headers=headers)
-    try:
-        with opener.open(request, timeout=30) as response:
-            return json.loads(response.read().decode('utf-8'))
-    except urllib.error.HTTPError as refused:
-        refused.close()
-        if refused.code in (404, 405, 501):
-            raise Absent(path) from None
-        raise
-
-
-def section(base, spec, opener, token=None):
-    found = []
-    for path in spec['paths']:
-        if spec['paged']:
-            offset = 0
-            while True:
-                joiner = '&' if '?' in path else '?'
-                page = records(fetched(base, f'{path}{joiner}limit={PAGE}&offset={offset}', opener, token))
-                found.extend(page)
-                if len(page) < PAGE:
-                    break
-                offset += PAGE
-        else:
-            found.extend(records(fetched(base, path, opener, token)))
+def rows_of(text):
+    table = list(csv.DictReader(io.StringIO(text)))
     rows = {}
-    for index, record in enumerate(found):
-        if not isinstance(record, dict):
-            raise ValueError(spec['name'] + ': a record that is not an object')
-        key = 'singleton' if spec['key'] is None else str(field(record, spec['key']))
-        if spec['key'] is not None and field(record, spec['key']) is None:
-            raise ValueError(spec['name'] + ': a record without ' + spec['key'] + ' at ' + str(index))
-        rows[key] = {name: field(record, name) for name in spec['fields']}
+    for row in table:
+        key = row.pop('key')
+        if key in rows:
+            raise ValueError('a census key is not unique: ' + key)
+        rows[key] = {name: (None if value == '' else value) for name, value in row.items()}
     return dict(sorted(rows.items()))
 
 
-def snapshot(base, opener=None, token=None):
-    opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    taken = {'server': base, 'sections': {}}
+def census(psql, dsn, run=subprocess.run):
+    environment = {'PATH': '/usr/bin:/bin', 'PGOPTIONS': '-c default_transaction_read_only=on',
+                   'PGCONNECT_TIMEOUT': '10', 'HOME': os.environ.get('HOME', '/'),
+                   'PGPASSFILE': os.environ.get('PGPASSFILE', os.devnull)}
+    taken = {'sections': {}}
     for spec in SECTIONS:
-        try:
-            taken['sections'][spec['name']] = {'state': 'read', 'rows': section(base, spec, opener, token)}
-        except Absent as missing:
-            taken['sections'][spec['name']] = {'state': 'absent', 'path': str(missing)}
+        answer = run([str(psql), '-X', '-w', '--csv', '-v', 'ON_ERROR_STOP=1', '-d', dsn, '-c',
+                      spec['sql'] + ' ORDER BY 1'], env=environment, capture_output=True, text=True, timeout=600)
+        if answer.returncode != 0:
+            raise ValueError(spec['name'] + ': ' + answer.stderr.strip())
+        taken['sections'][spec['name']] = rows_of(answer.stdout)
     return taken
+
+
+def moved(spec, before, after):
+    for name in set(before) | set(after):
+        if before.get(name) != after.get(name) and (before.get(name), after.get(name)) not in \
+                spec['moves'].get(name, set()):
+            return False
+    return True
 
 
 def compared(before, after):
     verdicts = {}
     for spec in SECTIONS:
         name = spec['name']
-        old = before['sections'].get(name, {'state': 'absent'})
-        new = after['sections'].get(name, {'state': 'absent'})
-        if old['state'] != 'read' or new['state'] != 'read':
-            verdicts[name] = {'verdict': 'pending', 'by': spec['pending'] or 'an operation missing on one side',
-                              'before': old['state'], 'after': new['state']}
+        old = before['sections'].get(name)
+        new = after['sections'].get(name)
+        if old is None or new is None:
+            verdicts[name] = {'verdict': 'fail', 'missing section': 'before' if old is None else 'after'}
             continue
-        missing = sorted(set(old['rows']) - set(new['rows']))
-        added = sorted(set(new['rows']) - set(old['rows']))
-        changed = {key: {'before': old['rows'][key], 'after': new['rows'][key]}
-                   for key in sorted(set(old['rows']) & set(new['rows'])) if old['rows'][key] != new['rows'][key]}
+        missing = sorted(set(old) - set(new))
+        added = sorted(set(new) - set(old))
+        common = sorted(set(old) & set(new))
+        changed = {key: {'before': old[key], 'after': new[key]} for key in common
+                   if old[key] != new[key] and not moved(spec, old[key], new[key])}
+        allowed = [key for key in common if old[key] != new[key] and moved(spec, old[key], new[key])]
         verdicts[name] = {'verdict': 'pass' if not (missing or added or changed) else 'fail',
-                          'rows': len(old['rows']), 'missing': missing, 'added': added, 'changed': changed}
+                          'rows': len(old), 'missing': missing, 'added': added, 'changed': changed,
+                          'moved': allowed}
     return verdicts
 
 
-def status(verdicts, strict):
-    if any(v['verdict'] == 'fail' for v in verdicts.values()):
-        return 1
-    if strict and any(v['verdict'] == 'pending' for v in verdicts.values()):
-        return 3
-    return 0
+def fetched(base, path, opener, token):
+    headers = {'Accept': 'application/json'}
+    if token:
+        headers['Authorization'] = 'Bearer ' + token
+    request = urllib.request.Request(base.rstrip('/') + path, method='GET', headers=headers)
+    with opener.open(request, timeout=30) as response:
+        return json.loads(response.read().decode('utf-8'))
 
 
-def main(argv=None, opener=None, out=sys.stdout):
+def readable(base, taken, opener=None, token=None):
+    opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    verdicts = {}
+    for key, run in taken['sections']['runs'].items():
+        path = '/api/agents/runs/' + urllib.parse.quote(key, safe='') + '/status'
+        try:
+            served = fetched(base, path, opener, token)
+        except urllib.error.HTTPError as refused:
+            refused.close()
+            verdicts[key] = {'verdict': 'fail', 'answer': refused.code}
+            continue
+        status = served.get('status')
+        pipeline = served.get('pipeline')
+        same = pipeline == run['pipeline'] and status not in TERMINAL and (
+            status == run['status'] or (run['status'], status) in SECTIONS[0]['moves']['status'])
+        verdicts[key] = {'verdict': 'pass' if same else 'fail', 'pipeline': pipeline, 'status': status,
+                         'stored': {'pipeline': run['pipeline'], 'status': run['status']}}
+    return verdicts
+
+
+def summary(verdicts, out):
+    for name, verdict in verdicts.items():
+        detail = verdict.get('rows', '')
+        moves = len(verdict.get('moved', []))
+        print(f"{name}: {verdict['verdict']} ({detail} rows" + (f", {moves} moved as allowed" if moves else '') +
+              ')', file=out)
+
+
+def main(argv=None, opener=None, out=sys.stdout, run=subprocess.run):
     parser = argparse.ArgumentParser(
-        description='The continuation snapshot of M12 (T9): read goals, work lists, approvals, runs, managers, '
-                    'schedules and the autopilot through GET requests only, before the stop and after the start, '
-                    'and compare the two. A section either app does not serve is pending, named by the slice that '
-                    'brings it; compare exits 1 on any difference, 3 under --strict while a section is pending.')
+        description='The continuation check of M12 (T9). `census` reads the work in flight from the database with '
+                    'SELECTs only, in a read-only transaction: runs, their checkpoints, one-piece jobs, open '
+                    'approvals, managers, their open items and hints, goals, schedules, focus, open work-list items '
+                    'and the autopilot, keyed by their ids. Both apps use the same tables, so a census taken before '
+                    'the old app stops and one taken after the new app starts compare without either app\'s REST '
+                    'shapes; `compare` exits 1 on a lost, added or changed row other than the moves the new app '
+                    'makes at its start (an interrupted run paused). `readable` asks the new app for every run in '
+                    'flight and exits 1 when one is missing, finished or of another pipeline.')
     commands = parser.add_subparsers(dest='command', required=True)
-    take = commands.add_parser('snapshot')
-    take.add_argument('--server', required=True)
+    take = commands.add_parser('census')
+    take.add_argument('--psql', required=True, type=Path)
+    take.add_argument('--dsn', required=True, help='a libpq connection string or URL of the database')
     take.add_argument('--out', required=True, type=Path)
-    take.add_argument('--token-file', type=Path,
-                      help='a file holding the API key sent as a bearer token (next refuses unauthenticated reads)')
-    compare =commands.add_parser('compare')
+    compare = commands.add_parser('compare')
     compare.add_argument('before', type=Path)
     compare.add_argument('after', type=Path)
     compare.add_argument('--out', type=Path)
-    compare.add_argument('--strict', action='store_true')
+    served = commands.add_parser('readable')
+    served.add_argument('census', type=Path)
+    served.add_argument('--server', required=True)
+    served.add_argument('--token-file', type=Path,
+                        help='a file holding the API key sent as a bearer token (next refuses unauthenticated reads)')
+    served.add_argument('--out', type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command == 'snapshot':
-            scheme = urllib.parse.urlsplit(args.server).scheme
-            if scheme not in ('http', 'https'):
-                raise ValueError('--server must be an http(s) URL')
+        if args.command == 'census':
             if args.out.exists():
                 raise ValueError('refusing to overwrite ' + str(args.out))
-            token = args.token_file.read_text().strip() if args.token_file else None
-            taken = snapshot(args.server, opener, token)
+            taken = census(args.psql, args.dsn, run)
             args.out.write_text(json.dumps(taken, indent=2, sort_keys=True) + '\n')
-            for name, part in taken['sections'].items():
-                print(f"{name}: {part['state']}" + (f" ({len(part['rows'])} rows)" if part['state'] == 'read' else ''),
-                      file=out)
+            for name, rows in taken['sections'].items():
+                print(f'{name}: {len(rows)} rows', file=out)
             return 0
-        verdicts = compared(json.loads(args.before.read_text()), json.loads(args.after.read_text()))
+        if args.command == 'compare':
+            verdicts = compared(json.loads(args.before.read_text()), json.loads(args.after.read_text()))
+        else:
+            if urllib.parse.urlsplit(args.server).scheme not in ('http', 'https'):
+                raise ValueError('--server must be an http(s) URL')
+            token = args.token_file.read_text().strip() if args.token_file else None
+            runs = readable(args.server, json.loads(args.census.read_text()), opener, token)
+            failed = sorted(key for key, verdict in runs.items() if verdict['verdict'] == 'fail')
+            verdicts = {'runs': {'verdict': 'fail' if failed else 'pass', 'rows': len(runs), 'failed': failed,
+                                 'answers': runs}}
         if args.out:
             args.out.write_text(json.dumps(verdicts, indent=2, sort_keys=True) + '\n')
-        for name, verdict in verdicts.items():
-            detail = verdict['by'] if verdict['verdict'] == 'pending' else str(verdict['rows']) + ' rows'
-            print(f"{name}: {verdict['verdict']} ({detail})", file=out)
-        return status(verdicts, args.strict)
-    except (ValueError, OSError, urllib.error.URLError) as failure:
+        summary(verdicts, out)
+        return 1 if any(v['verdict'] == 'fail' for v in verdicts.values()) else 0
+    except (ValueError, OSError, urllib.error.URLError, subprocess.SubprocessError) as failure:
         print('continuation: ' + str(failure), file=sys.stderr)
         return 2
 
