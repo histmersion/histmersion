@@ -31,9 +31,10 @@ final class AutopilotControllers(
   import AutopilotControllers.*
 
   def shown: Either[Problems, AutopilotInfo] =
+    val today = Moments.dayStart(clock)
     for
       record <- autopilot.current
-      records <- approvals.snapshot
+      records <- approvals.pending(ApprovalService.At.lift.carried(today))
       unfinished <- goals.unfinished
       facts <- progress.facts
       listed <- managers.listed
@@ -43,7 +44,7 @@ final class AutopilotControllers(
       records,
       unfinished,
       settings.current,
-      Moments.dayStart(clock),
+      today,
       AutopilotProgress.rows(facts, listed, paced, records).map(goalProgress)
     )
 

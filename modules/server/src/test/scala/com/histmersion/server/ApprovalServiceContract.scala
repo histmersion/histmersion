@@ -171,6 +171,24 @@ abstract class ApprovalServiceContract extends FunSuite:
       assertEquals(tally.latest, done.decided)
     }
 
+  test("pending holds the open approvals and those decided since the moment, in the snapshot's order"):
+    withWorld { world =>
+      def pending(since: Instant): Vector[ApprovalService.Record] =
+        world.approvals
+          .pending(ApprovalService.At.lift.carried(At.of(since)))
+          .fold(problems => fail(problems.toString), identity)
+      val rows = Vector.fill(3)(opened(world))
+      val rejected = rows.headOption.getOrElse(fail("nothing opened"))
+      val _ = world.approvals
+        .decide(rejected.id, ApprovalService.Decision.Reject, None)(effect(world, AtomicInteger()))
+        .fold(problems => fail(problems.toString), identity)
+      val snapshot = world.approvals.snapshot.fold(problems => fail(problems.toString), identity)
+      assertEquals(pending(clock.instant()), snapshot)
+      val later = clock.instant().plusSeconds(1)
+      assertEquals(pending(later), snapshot.filter(_.state == DecisionState.Open))
+      assertEquals(pending(later).map(_.id).toSet, rows.drop(1).map(_.id).toSet)
+    }
+
   test("rejecting publishes no owner effect, and a note is trimmed"):
     withWorld { world =>
       val row = opened(world)

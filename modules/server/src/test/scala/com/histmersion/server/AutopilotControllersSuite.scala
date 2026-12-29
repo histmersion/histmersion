@@ -2,7 +2,8 @@ package com.histmersion
 package server
 
 import api.automation.autopilot.AutopilotInfo
-import domain.automation.approvals.ApprovalService
+import domain.automation.agents.Checkpoint
+import domain.automation.approvals.{ApprovalService, DecisionPolicy}
 import domain.automation.autopilot.{
   AutoDecisions,
   AutopilotControllers,
@@ -12,12 +13,14 @@ import domain.automation.autopilot.{
   CheckedDecisions
 }
 import domain.automation.managers.{Cron, Manager, ManagerService, ManagerState}
-import domain.automation.subjects.Goal
+import domain.automation.subjects.{AgentRun, Approval, Goal}
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
+import domain.kernel.grant.{Granted, Permission}
 import domain.kernel.problem.Problems
 import kernel.Newtype
-import util.database.SharedMemory
+import util.database.{DatabaseProblem, SharedMemory}
+import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -145,6 +148,48 @@ final class AutopilotControllersSuite extends FunSuite:
     )
     assertEquals((shown.mode, shown.digestHour), (AutopilotInfo.Mode("pause"), AutopilotInfo.Count(7)))
     assertEquals(shown.cadences.map(_.last), Vector(None, None, None, None))
+
+  test("the status reads the open and today's approvals, never the whole approval history"):
+    val memory = SharedMemory()
+    val clock = TestComposition.clock
+    val settings = AutopilotControllers.Settings(
+      CheckedDecisionsContract.rules(AutoDecisions.Mode.Automatic, perDay = 5),
+      AutopilotPolicy.Hour(7)
+    )
+    val controllers = AutopilotControllers(
+      AutopilotService.InMemory(memory.cell(AutopilotService.Record.off), clock),
+      ManagerService.InMemory(memory.cell(ManagerState.empty), KnownGoals.none(memory), clock),
+      HistoryRefused(ApprovalService.InMemory(memory, memory.cell(Vector.empty), clock)),
+      CheckedDecisions.Goals.unranked,
+      AutopilotProgress.Goals.none,
+      Live.fixed(settings),
+      clock,
+      memory
+    )
+    assert(controllers.shown.isRight, controllers.shown.toString)
+
+  final private class HistoryRefused(inner: ApprovalService) extends ApprovalService:
+    def open(proposed: ApprovalService.Proposed)(using Creator): Either[Problems, ApprovalService.Record] =
+      inner.open(proposed)
+    def propose(proposed: ApprovalService.Proposed, policy: DecisionPolicy)(effects: ApprovalService.Effects)(using
+        Granted[Permission.ResearchWrite],
+        Creator
+    ): Either[Problems, ApprovalService.Record] = inner.propose(proposed, policy)(effects)
+    def found(id: Approval.Id): Either[Problems, ApprovalService.Record] = inner.found(id)
+    def snapshot: Either[Problems, Vector[ApprovalService.Record]] =
+      Left(NonEmptyVector.one(DatabaseProblem.Quiescing))
+    def pending(since: ApprovalService.At): Either[Problems, Vector[ApprovalService.Record]] = inner.pending(since)
+    def tally: Either[Problems, ApprovalService.Tally] = inner.tally
+    def forRun(run: AgentRun.Id): Either[Problems, Vector[ApprovalService.Record]] = inner.forRun(run)
+    def forStep(run: AgentRun.Id, seq: Checkpoint.Seq): Either[Problems, Option[ApprovalService.Record]] =
+      inner.forStep(run, seq)
+    def decide(id: Approval.Id, decision: ApprovalService.Decision, note: Option[ApprovalService.Note])(
+        effects: ApprovalService.Effects
+    )(using Granted[Permission.ResearchWrite], Creator): Either[Problems, ApprovalService.Record] =
+      inner.decide(id, decision, note)(effects)
+    def closeForRun(run: AgentRun.Id, why: ApprovalService.Result)(using
+        Creator
+    ): Either[Problems, Vector[ApprovalService.Record]] = inner.closeForRun(run, why)
 
   private object Names extends Newtype[String, Pure]:
     def of(raw: String): T = carry(raw)
