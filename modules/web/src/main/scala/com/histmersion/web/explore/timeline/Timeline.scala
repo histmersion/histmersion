@@ -38,6 +38,7 @@ final class Timeline(
   private val dragging: Var[Option[(Fraction, Fraction)]] = Var(None)
   private val handled: Var[Option[Timeline.Drag]] = Var(None)
   private val playing: Var[Boolean] = Var(false)
+  private val speed: Var[Timeline.Speed] = Var(Timeline.Speed.Normal)
   private val folded: Var[Boolean] = Var(false)
   private val drawn: Var[Curve] = Var(Curve(Vector.empty))
   private val previewed: Var[Option[Interval]] = Var(None)
@@ -189,6 +190,15 @@ final class Timeline(
           aria.pressed <-- playing.signal.map(_.toString),
           child.text <-- playing.signal.map(on => if on then "■ Stop" else "▸ Play"),
           onClick --> (_ => playing.update(!_))
+        ),
+        select(
+          Classes.of(Class.Field),
+          aria.label := "playback speed",
+          title := "How fast the playback moves",
+          Timeline.Speed.values.toVector.map(each =>
+            option(value := each.wire, each.words, selected <-- speed.signal.map(_ == each))
+          ),
+          onChange.mapToValue --> (wire => Timeline.Speed.read(wire).foreach(speed.set))
         )
       ),
       span(Classes.of(Class.TlSpan), aria.live := "polite", child.text <-- shownInterval.map(Timeline.label)),
@@ -220,8 +230,10 @@ final class Timeline(
 
   private def playback: Modifier[HtmlElement] =
     playing.signal
-      .flatMapSwitch(on =>
-        if on then Delay.ticking(Delay.seconds(config.mapTiles.playbackBucketSeconds)) else EventStream.empty
+      .combineWith(speed.signal)
+      .flatMapSwitch((on, pace) =>
+        if on then Delay.ticking(Delay.seconds(config.mapTiles.playbackBucketSeconds).faster(pace.factor))
+        else EventStream.empty
       )
       .withCurrentValueOf(interval, detail.state) --> { (_, shown, loaded) =>
       val step = loaded.shown.fold(shown.length.scaled(0.1).atLeast(Astronomical.Length.one))(histogram =>
@@ -332,6 +344,16 @@ final class Timeline(
     )
 
 object Timeline:
+  enum Speed(val factor: Double, val wire: String, val words: String) derives CanEqual:
+    case VerySlow extends Speed(0.25, "0.25×", "Very slow")
+    case Slow extends Speed(0.5, "0.5×", "Slow")
+    case Normal extends Speed(1.0, "1×", "Normal speed")
+    case Fast extends Speed(2.0, "2×", "Fast")
+    case VeryFast extends Speed(4.0, "4×", "Very fast")
+
+  object Speed:
+    def read(wire: String): Option[Speed] = values.find(_.wire == wire.trim)
+
   def middle: Fraction = Fraction.ratio(part = 1.0, whole = 2.0)
 
   def overviewRamp: String = "tl-ov-ramp"

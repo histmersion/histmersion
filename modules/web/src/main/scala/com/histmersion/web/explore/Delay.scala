@@ -20,6 +20,10 @@ object Delay extends Newtype[Int, Pure]:
 
   extension [A](stream: EventStream[A]) def settled(delay: Delay): EventStream[A] = stream.debounce(unwrap(delay))
 
+  extension (delay: Delay)
+    def faster(factor: Double): Delay = carry(max(1L, round(unwrap(delay) / factor.max(0.01))).toInt)
+    def millis: Int = unwrap(delay)
+
   def ticking(delay: Delay): EventStream[Int] = EventStream.periodic(unwrap(delay))
 
   private object WholeSeconds extends Newtype[Int, Pure]:
