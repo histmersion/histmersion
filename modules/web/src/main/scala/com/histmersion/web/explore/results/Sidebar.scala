@@ -22,7 +22,8 @@ import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
 import web.layout.{Drawer, MobileChrome, PageWidth, Sheet}
-import web.shell.Route
+import web.shell.{Preview, Route}
+import web.widgets.Icon
 import web.windows.{Px, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -44,7 +45,10 @@ final class Sidebar(
   private val filter: Signal[Filter] = hash.current.map(_.filter.asking).distinct
   private val tab: Signal[Sidebar.Tab] = hash.current.map(_.tab).distinct
 
-  private def choose(shown: Sidebar.Tab): Unit = hash.update(_.choosing(shown))
+  private def choose(shown: Sidebar.Tab): Unit = hash.update(_.choosing(shown).unpresented)
+
+  private val presented: Signal[Option[Preview.Item]] = hash.current.map(_.detail).distinct
+  private val listing: Signal[Boolean] = presented.map(_.isDefined)
 
   private def refine(change: Filter => Filter): Unit = hash.update(_.filtered(change))
 
@@ -72,8 +76,10 @@ final class Sidebar(
       handle,
       resizer,
       counting,
+      child.maybe <-- presented.map(_.map(detail)),
       div(
         Classes.of(Class.ResultsHead),
+        Classes.when(listing, Class.IsHidden),
         div(
           Classes.of(Class.BtnGroup),
           role := "group",
@@ -91,10 +97,59 @@ final class Sidebar(
       titleFilter,
       div(
         Classes.of(Class.Toolbar, Class.ResultsTabs),
+        Classes.when(listing, Class.IsHidden),
         role := "tablist",
         div(Classes.of(Class.BtnGroup), Sidebar.Tab.values.toVector.map(tabButton))
       ),
-      child <-- tab.map(content)
+      div(Classes.of(Class.ResultsList), Classes.when(listing, Class.IsHidden), child <-- tab.map(content))
+    )
+
+  private def detail(item: Preview.Item): HtmlElement =
+    val card: Var[Option[Preview.Card]] = Var(None)
+    div(
+      Classes.of(Class.ResultDetail),
+      div(
+        Classes.of(Class.DetailBar),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm),
+          "← Results",
+          onClick --> (_ => hash.update(_.unpresented))
+        ),
+        div(
+          Classes.of(Class.BtnGroup),
+          Sidebar
+            .pinned(item)
+            .fold(emptyNode)(key =>
+              button(
+                typ := "button",
+                Classes.of(Class.Btn, Class.BtnSm),
+                title := s"Keep this ${Sidebar.kind(item)} open in a window over the map",
+                "Pin as window",
+                onClick --> (_ => open(key))
+              )
+            ),
+          a(
+            Classes.of(Class.Btn, Class.BtnSm),
+            href := item.address,
+            target := "_blank",
+            rel := "noopener",
+            Icon.NewTab.element,
+            "New tab"
+          )
+        )
+      ),
+      child <-- card.signal.map {
+        case None        => p(Classes.of(Class.Muted), "Loading…")
+        case Some(shown) =>
+          div(
+            Classes.of(Class.DetailCard),
+            h3(Classes.of(Class.PreviewTitle), shown.title),
+            shown.lines.map(line => p(Classes.of(Class.Muted), line)),
+            shown.text.fold(emptyNode)(text => p(Classes.of(Class.PreviewText), text))
+          )
+      },
+      onMountCallback(_ => Preview.fetch(transport, item, held)(found => card.set(Some(found))))
     )
 
   private def scopeButton(scope: Filter.Scope, name: String, hint: String): HtmlElement =
@@ -114,6 +169,7 @@ final class Sidebar(
     input(
       typ := "search",
       Classes.of(Class.Field, Class.ResultsTitle),
+      Classes.when(listing, Class.IsHidden),
       placeholder := "filter by title…",
       aria.label := "filter by title",
       value <-- hash.current.map(_.filter.title.fold("")(Sidebar.written)).distinct,
@@ -658,6 +714,23 @@ object Sidebar:
 
   object Tab:
     def keyed(key: String): Option[Tab] = values.find(_.key == key)
+
+    def presenting(item: Preview.Item): Tab = item match
+      case Preview.Item.Source(_)  => Sources
+      case Preview.Item.Article(_) => Articles
+      case Preview.Item.Place(_)   => Places
+      case Preview.Item.Event(_)   => Events
+
+  def pinned(item: Preview.Item): Option[WindowKey] = item match
+    case Preview.Item.Source(citekey)                  => Some(WindowKey.Source(citekey))
+    case Preview.Item.Article(slug)                    => Some(WindowKey.Article(slug))
+    case Preview.Item.Place(_) | Preview.Item.Event(_) => None
+
+  def kind(item: Preview.Item): String = item match
+    case Preview.Item.Source(_)  => "source"
+    case Preview.Item.Article(_) => "article"
+    case Preview.Item.Place(_)   => "place"
+    case Preview.Item.Event(_)   => "event"
 
   final case class Drag(start: Px, width: Px) derives CanEqual:
     def to(pointer: Px): Px = (width + start - pointer).atLeast(Px.of(0))

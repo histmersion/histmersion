@@ -24,7 +24,7 @@ import com.raquo.laminar.api.L.*
 import org.scalajs.dom.{Element, Event as DomEvent, HTMLElement}
 
 import scala.scalajs.js.JavaScriptException
-import scala.scalajs.js.URIUtils.decodeURIComponent
+import scala.scalajs.js.URIUtils.{decodeURIComponent, encodeURIComponent}
 
 final class Preview(transport: Fetcher, settings: UiConfig, pause: Preview.Pause):
   private val wanted: Var[Option[Preview.Anchored]] = Var(None)
@@ -95,30 +95,33 @@ final class Preview(transport: Fetcher, settings: UiConfig, pause: Preview.Pause
 
   private def kept(item: Preview.Item)(card: Preview.Card): Unit = cache.update(_.put(item, card))
 
-  private def load(item: Preview.Item, held: Entitlements): Unit = item match
-    case Preview.Item.Source(citekey) =>
+  private def load(item: Preview.Item, held: Entitlements): Unit = Preview.fetch(transport, item, held)(kept(item))
+
+object Preview:
+  def fetch(transport: Fetcher, item: Item, held: Entitlements)(answered: Card => Unit): Unit = item match
+    case Item.Source(citekey) =>
       held.allowed[Permission.LibraryRead].foreach { allowed =>
         given Allowed[Permission.LibraryRead] = allowed
         val request = Request.of(LibraryOperations, LibraryOperations.ShowSource, transport)
-        once(request, (citekey, LibrarySource.WithBody(literal = false)))(shown => kept(item)(Preview.Card.of(shown)))
+        once(request, (citekey, LibrarySource.WithBody(literal = false)))(shown => answered(Card.of(shown)))
       }
-    case Preview.Item.Article(slug) =>
+    case Item.Article(slug) =>
       held.allowed[Permission.ResearchRead].foreach { allowed =>
         given Allowed[Permission.ResearchRead] = allowed
         val request = Request.of(ArticleOperations, ArticleOperations.GetArticle, transport)
-        once(request, (slug, ResearchArticle.Brief(literal = true), None))(shown => kept(item)(Preview.Card.of(shown)))
+        once(request, (slug, ResearchArticle.Brief(literal = true), None))(shown => answered(Card.of(shown)))
       }
-    case Preview.Item.Place(id) =>
+    case Item.Place(id) =>
       held.allowed[Permission.CatalogueRead].foreach { allowed =>
         given Allowed[Permission.CatalogueRead] = allowed
         val request = Request.of(PlacesOperations, PlacesOperations.Show, transport)
-        once(request, (id, None, Some(true)))(detail => kept(item)(Preview.Card.of(detail)))
+        once(request, (id, None, Some(true)))(detail => answered(Card.of(detail)))
       }
-    case Preview.Item.Event(id) =>
+    case Item.Event(id) =>
       held.allowed[Permission.CatalogueRead].foreach { allowed =>
         given Allowed[Permission.CatalogueRead] = allowed
         val request = Request.of(EventsOperations, EventsOperations.Show, transport)
-        once(request, id)(entry => kept(item)(Preview.Card.of(entry)))
+        once(request, id)(entry => answered(Card.of(entry)))
       }
 
   private def once[I, O](request: Request[I, O], input: I)(answered: O => Unit): Unit =
@@ -132,7 +135,6 @@ final class Preview(transport: Fetcher, settings: UiConfig, pause: Preview.Pause
     }(using owner)
     request.run(input)
 
-object Preview:
   enum Pause derives CanEqual:
     case Configured
     case Immediate
@@ -147,7 +149,16 @@ object Preview:
     case Place(id: CataloguePlace.Id)
     case Event(id: CatalogueEvent.Id)
 
+    def address: String = this match
+      case Source(citekey) => Item.at("source", citekey)
+      case Article(slug)   => Item.at("article", slug)
+      case Place(id)       => Item.at("place", id)
+      case Event(id)       => Item.at("event", id)
+
   object Item:
+    private def at[T](kind: String, key: T)(using dom: DomValue[T]): String =
+      s"/$kind/${encodeURIComponent(dom.write(key))}"
+
     def of(address: String): Option[Item] =
       val path = address.takeWhile(character => character != '?' && character != '#')
       path.split('/').toVector.filter(_.nonEmpty) match

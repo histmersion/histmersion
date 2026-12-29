@@ -1,6 +1,8 @@
 package com.histmersion
 package web.windows
 
+import api.data.exchange.Bundle
+import kernel.boundary.dom.DomValue
 import web.activity.LogSelection
 import web.automation.RunSelection
 import web.explore.{Filter, MapPrefs, PointLayers}
@@ -9,6 +11,7 @@ import web.kernel.route.Hashed
 import web.layout.Sheet
 import web.library.LibraryPage
 import web.research.ListState
+import web.shell.Preview
 
 import hearth.kindlings.optics.syntax.*
 
@@ -22,8 +25,23 @@ final case class UiState(
     lists: ListState = ListState.none,
     log: LogSelection = LogSelection.none,
     sheet: Sheet = Sheet.Peek,
-    runs: RunSelection = RunSelection.none
+    runs: RunSelection = RunSelection.none,
+    detail: Option[Preview.Item] = None,
+    bundle: Option[Bundle.Digest] = None
 ) derives CanEqual:
+  def merging(chosen: Option[Bundle.Digest]): UiState = this.modify(_.bundle).setTo(chosen)
+
+  def presenting(item: Preview.Item): UiState =
+    this
+      .modify(_.detail)
+      .setTo(Some(item))
+      .modify(_.tab)
+      .setTo(Sidebar.Tab.presenting(item))
+      .modify(_.sheet)
+      .using(shown => if shown == Sheet.Peek then Sheet.Half else shown)
+
+  def unpresented: UiState = this.modify(_.detail).setTo(None)
+
   def selectingRuns(selection: RunSelection): UiState = this.modify(_.runs).setTo(selection)
 
   def sheeted(change: Sheet => Sheet): UiState = this.modify(_.sheet).using(change)
@@ -57,6 +75,8 @@ object UiState:
         Option.when(state.tab != Sidebar.Tab.Sources)(Hashed.Entry(key = "tab", text = state.tab.key)).toVector ++
         Option.when(state.sheet != Sheet.Peek)(Hashed.Entry(key = "sheet", text = state.sheet.key)).toVector ++
         state.open.distinct.map(key => Hashed.Entry(key = "open", text = key.wire)) ++
+        state.detail.map(item => Hashed.Entry(key = "detail", text = item.address)).toVector ++
+        state.bundle.map(digest => Hashed.Entry(key = "bundle", text = UiState.written(digest))).toVector ++
         MapPrefs.entries(state.map) ++ PointLayers.entries(state.layers)
 
     def state(entries: Vector[Hashed.Entry]): UiState =
@@ -75,5 +95,12 @@ object UiState:
         log = summon[Hashed[LogSelection]].state(entries),
         sheet =
           entries.filter(_.key == "sheet").flatMap(entry => Sheet.keyed(entry.text)).lastOption.getOrElse(Sheet.Peek),
-        runs = summon[Hashed[RunSelection]].state(entries)
+        runs = summon[Hashed[RunSelection]].state(entries),
+        detail = entries.filter(_.key == "detail").flatMap(entry => Preview.Item.of(entry.text)).lastOption,
+        bundle = entries
+          .filter(entry => entry.key == "bundle" && entry.text.trim.nonEmpty)
+          .flatMap(entry => summon[DomValue[Bundle.Digest]].read(entry.text.trim).toOption)
+          .lastOption
       )
+
+  private def written(digest: Bundle.Digest): String = summon[DomValue[Bundle.Digest]].write(digest)

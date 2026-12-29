@@ -748,6 +748,34 @@ body {
   font-weight: var(--fw-strong);
 }
 
+.result-detail {
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  overflow-y: auto;
+}
+.detail-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.detail-card .preview-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--fs-lg);
+}
+.detail-card .preview-text {
+  display: block;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+.results-list {
+  display: contents;
+}
+.results-list.is-hidden {
+  display: none;
+}
+
 .preview-text {
   display: -webkit-box;
   margin: var(--gap-inline) 0 0;

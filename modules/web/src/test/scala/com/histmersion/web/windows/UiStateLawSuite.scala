@@ -2,6 +2,9 @@ package com.histmersion
 package web.windows
 
 import api.automation.worklists.QueueItem
+import api.catalogue.events.Event
+import api.catalogue.places.Place
+import api.data.exchange.Bundle
 import api.kernel.time.Year
 import api.library.Citekey
 import api.library.search.Search
@@ -14,6 +17,7 @@ import web.kernel.route.Hashed
 import web.layout.Sheet
 import web.library.LibraryPage
 import web.research.ListState
+import web.shell.Preview
 
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
@@ -126,6 +130,25 @@ final class UiStateLawSuite extends FunSuite:
       val read = hashed.state(Hashed.entries(Hashed.fragment(hashed.entries(state))))
       read.filter == state.filter && read.tab == state.tab
     })
+
+  test("a card shown in the results and a merge's bundle survive a reload, and choosing a card picks its tab"):
+    val items = Vector(
+      Preview.Item.Source(Citekey("smith 2001/x")),
+      Preview.Item.Article(Slug("a b&c")),
+      Preview.Item.Place(Place.Id("pleiades:1")),
+      Preview.Item.Event(Event.Id("ev/9"))
+    )
+    items.foreach { item =>
+      assertEquals(Preview.Item.of(item.address), Some(item))
+      val shown = UiState.none.presenting(item)
+      assertEquals(hashed.state(Hashed.entries(Hashed.fragment(hashed.entries(shown)))), shown)
+      assertEquals(shown.tab, Sidebar.Tab.presenting(item))
+      assertEquals(shown.sheet, Sheet.Half)
+      assertEquals(shown.unpresented.detail, None)
+    }
+    val merging = UiState.none.merging(Some(Bundle.Digest("ab12")))
+    assertEquals(hashed.state(Hashed.entries(Hashed.fragment(hashed.entries(merging)))), merging)
+    assertEquals(hashed.state(Hashed.entries("#bundle=&detail=%2Fnowhere%2Fx")), UiState.none)
 
   test("entries that name no window, and other keys, are dropped"):
     assertEquals(

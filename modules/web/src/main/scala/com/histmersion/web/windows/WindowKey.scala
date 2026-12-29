@@ -9,6 +9,7 @@ import api.library.sources.Source.Title
 import api.research.articles.Slug
 import kernel.Newtype
 import kernel.boundary.dom.DomValue
+import web.shell.Preview
 
 import io.github.iltotore.iron.constraint.any.Pure
 
@@ -33,6 +34,13 @@ enum WindowKey derives CanEqual:
   case Managers
   case Run(id: RunInfo.Id)
   case Manager(id: ManagerInfo.Id)
+
+  def page: Option[String] = this match
+    case Source(citekey) => Some(Preview.Item.Source(citekey).address)
+    case Article(slug)   => Some(Preview.Item.Article(slug).address)
+    case Graph(_) | EditSource(_) | Jobs | Upload | Acquire | Tasks | Log | ApiKey | About | Runs | Models | Approvals |
+        Goals | GoalPage(_) | Merge | Managers | Run(_) | Manager(_) =>
+      None
 
   def wire: String = this match
     case Run(id)             => s"run:${WindowKey.written(id)}"

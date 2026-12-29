@@ -113,16 +113,28 @@ final class Desk(hash: HashState[UiState], contents: WindowKey => HtmlElement):
         Classes.of(Class.WmButtons),
         button(
           typ := "button",
-          Classes.of(Class.Btn, Class.BtnIcon),
+          Classes.of(Class.Btn, Class.BtnBare, Class.BtnIcon, Class.BtnSm),
           title := "Minimise",
           aria.label := "Minimise",
           "−",
           onPointerDown.stopPropagation --> (_ => ()),
           onClick.stopPropagation --> (_ => change(_.minimise(key)))
         ),
+        key.page.fold(emptyNode)(address =>
+          a(
+            Classes.of(Class.Btn, Class.BtnBare, Class.BtnIcon, Class.BtnSm),
+            href := address,
+            target := "_blank",
+            rel := "noopener",
+            title := "Open in a new tab",
+            aria.label := "Open in a new tab",
+            "↗",
+            onPointerDown.stopPropagation --> (_ => ())
+          )
+        ),
         button(
           typ := "button",
-          Classes.of(Class.Btn, Class.BtnIcon, Class.WmClose),
+          Classes.of(Class.Btn, Class.BtnBare, Class.BtnIcon, Class.BtnSm, Class.WmClose),
           title := "Close (Escape)",
           aria.label := "Close",
           "✕",

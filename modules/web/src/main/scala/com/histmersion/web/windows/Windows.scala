@@ -21,7 +21,7 @@ final case class Windows(placed: Vector[Windows.Placed], top: Windows.Rank, area
     if keys.contains(key) then restore(key)
     else
       val rank = top.next
-      val frame = Windows.Frame.opening(area, slot = placed.size)
+      val frame = Windows.Frame.opening(area, slot = placed.size, key = key)
       Windows(placed :+ Windows.Placed(key, frame, rank, Windows.Shown.Open), rank, area)
 
   def focus(key: WindowKey): Windows = changed(key)(placed => placed.ranked(top.next))
@@ -98,12 +98,21 @@ object Windows:
     private def cascadeStep: Px = Px.of(28)
     private def cascadeSlots: Int = 5
 
-    def opening(area: Area, slot: Int): Frame =
-      val width = area.width.scaled(0.7).atMost(maxWidth)
-      val height = area.height.scaled(0.75).atMost(maxHeight)
+    private def mergeMaxWidth: Px = Px.of(1500)
+    private def mergeMaxHeight: Px = Px.of(1000)
+
+    def opening(area: Area, slot: Int, key: WindowKey): Frame =
       val offset = cascadeStep.scaled((slot % cascadeSlots).toDouble)
-      val centred = (area.width - width).scaled(0.5) + offset
-      Frame(left = centred, top = Px.of(60) + offset, width = width, height = height).within(area)
+      if key == WindowKey.Merge then
+        val width = area.width.scaled(0.94).atMost(mergeMaxWidth)
+        val height = area.height.scaled(0.88).atMost(mergeMaxHeight)
+        val centred = ((area.width - width).scaled(0.5) + offset).atLeast(Px.of(8))
+        Frame(left = centred, top = Px.of(30) + offset, width = width, height = height).within(area)
+      else
+        val width = area.width.scaled(0.7).atMost(maxWidth)
+        val height = area.height.scaled(0.75).atMost(maxHeight)
+        val centred = (area.width - width).scaled(0.5) + offset
+        Frame(left = centred, top = Px.of(60) + offset, width = width, height = height).within(area)
 
   final case class Placed(key: WindowKey, frame: Frame, rank: Rank, shown: Shown) derives CanEqual:
     def ranked(raised: Rank): Placed = Placed(key, frame, raised, shown)
