@@ -256,18 +256,13 @@ final class LibraryLists(
       onClick --> { event =>
         if LibraryLists.plain(event) && !LibraryLists.onLink(event.target) then choose(Some(row.key))
       },
-      inContext(element =>
-        Seq(
-          onContextMenu --> { event =>
-            event.preventDefault()
-            LibraryLists.menu(element.ref)
-          },
-          onKeyDown --> { event =>
-            if event.key == "ContextMenu" || (event.key == "F10" && event.shiftKey) then
-              event.preventDefault()
-              event.stopPropagation()
-              LibraryLists.menu(element.ref)
-          }
+      personal.menu.on(
+        s"Actions: ${row.title}",
+        MyLibrary.Item(
+          row.target,
+          row.page,
+          MyLibrary.present[Target.Title](row.title).getOrElse(Target.Title("Item")),
+          MyLibrary.present[MyLibrary.Byline](row.byline)
         )
       ),
       td(
@@ -290,16 +285,7 @@ final class LibraryLists(
               choose(Some(row.key))
           }
         ),
-        Option.when(row.byline.nonEmpty)(div(Classes.of(Class.LibByline), row.byline)),
-        span(
-          Classes.of(Class.LibRowMenu),
-          personal.actions(
-            row.key,
-            MyLibrary.present[Target.Title](row.title).getOrElse(Target.Title("Item")),
-            held,
-            byline = MyLibrary.present[MyLibrary.Byline](row.byline)
-          )
-        )
+        Option.when(row.byline.nonEmpty)(div(Classes.of(Class.LibByline), row.byline))
       ),
       if noun == LibraryLists.Noun.Sources then td(Classes.of(Class.ColYear), row.year) else emptyNode,
       td(
@@ -355,14 +341,6 @@ object LibraryLists:
         case _                 => ()
       }
     case _ => ()
-
-  private def menu(row: Element): Unit = Option(row.querySelector("details")).foreach { menu =>
-    menu.setAttribute("open", "")
-    Option(menu.querySelector("summary")).foreach {
-      case element: HTMLElement => element.focus()
-      case _                    => ()
-    }
-  }
 
   final case class Cursor[N](offset: Option[N], previous: Vector[Option[N]]) derives CanEqual:
     def forward(next: N): Cursor[N] = Cursor(Some(next), previous :+ offset)

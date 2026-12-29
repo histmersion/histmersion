@@ -94,7 +94,10 @@ final class ReadingPane(
     div(
       Classes.of(Class.ReadingActions),
       personal.marking(item, caption, held),
-      personal.actions(key, caption, held, byline),
+      personal.menu.button(
+        s"More: ${LibraryPage.written(caption)}",
+        MyLibrary.Item(item, page, caption, byline)
+      ),
       place match
         case ReadingPane.Place.Pane =>
           button(
@@ -194,6 +197,10 @@ final class ReadingPane(
             .mkString(", ")
           div(
             onMountCallback(_ => named(WindowKey.Source(citekey), WindowKey.Caption.lift.rewrapped(detail.title))),
+            personal.menu.on(
+              s"Actions: ${LibraryPage.written(detail.title)}",
+              MyLibrary.Item(item, page, title, MyLibrary.present[MyLibrary.Byline](byline))
+            ),
             actions(
               WindowKey.Source(citekey),
               item,
@@ -324,6 +331,8 @@ final class ReadingPane(
             .filterNot(found => row.summary.exists(summary => LibraryPage.written(summary).trim == found.text))
           div(
             onMountCallback(_ => named(WindowKey.Article(slug), WindowKey.Caption.lift.rewrapped(row.title))),
+            personal.menu
+              .on(s"Actions: ${LibraryPage.written(row.title)}", MyLibrary.Item(item, page, title, None)),
             actions(WindowKey.Article(slug), item, title, page, held, place, None),
             div(
               Classes.of(Class.ReadingBody),

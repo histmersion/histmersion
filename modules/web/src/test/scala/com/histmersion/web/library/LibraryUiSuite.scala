@@ -12,7 +12,8 @@ import kernel.boundary.dom.DomValue
 import web.kernel.entitlement.Entitlements
 import web.kernel.request.{Call, Fetcher}
 import web.kernel.route.HashState
-import web.windows.{UiState, WindowKey}
+import web.widgets.ContextMenu
+import web.windows.{Px, UiState, WindowKey}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.{div, render, EventBus, EventStream, HtmlElement, Var}
@@ -255,15 +256,44 @@ final class LibraryUiSuite extends FunSuite:
     }
     val held = Entitlements.of(Vector(Permission.Name("personal.read"), Permission.Name("personal.write")))
     val mine = personal(transport)
-    mounted(div(mine.binders(held), mine.actions(WindowKey.Source(key), Target.Title("The book"), held))) { container =>
+    def opened(): Unit = mine.menu.show(
+      ContextMenu.Open(
+        title = "Actions: The book",
+        entries =
+          mine.entries(MyLibrary.Item(MyLibrary.source(key), "/source/smith2001", Target.Title("The book"), None)),
+        x = Px.of(0),
+        y = Px.of(0),
+        back = None
+      )
+    )
+    val item = mine.marking(MyLibrary.source(key), Target.Title("The book"), held)
+    mounted(div(mine.binders(held), item, mine.menu.element)) { container =>
       button(container, "Bookmark").click()
       assert(bookmarked.now().isDefined)
-      button(container, "Remove bookmark").click()
+      button(container, "Bookmarked").click()
       assertEquals(bookmarked.now(), None)
       button(container, "Mark as read").click()
       assertEquals(read.now(), ReadMark.Read(literal = true))
       button(container, "Mark as unread").click()
       assertEquals(read.now(), ReadMark.Read(literal = false))
+      opened()
+      assertEquals(
+        container.querySelectorAll(".context-menu-item").length,
+        5,
+        "copy the text, Markdown and link, bookmark, open in a new tab"
+      )
+      def entry(label: String): HTMLElement =
+        val found = container.querySelectorAll(".context-menu-item")
+        Vector
+          .tabulate(found.length)(found(_))
+          .collectFirst { case element: HTMLElement if element.textContent == label => element }
+          .getOrElse(fail(s"No menu entry '$label'"))
+      entry("Bookmark").click()
+      assert(bookmarked.now().isDefined)
+      assertEquals(container.querySelectorAll(".context-menu").length, 0)
+      opened()
+      entry("Remove the bookmark").click()
+      assertEquals(bookmarked.now(), None)
     }
     assert(calls.result().exists(_.method == Command.Method.Delete))
 
