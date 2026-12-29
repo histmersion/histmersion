@@ -60,6 +60,17 @@ final case class MapPrefs(
 
   def looking(at: Camera): MapPrefs = changed(camera = Some(at))
 
+  def optionsReset: MapPrefs =
+    changed(
+      names = MapPrefs.none.names,
+      depthPhysical = None,
+      depthReadable = None,
+      contours = MapPrefs.none.contours,
+      language = None
+    )
+
+  def optionsDefault: Boolean = optionsReset == this
+
 object MapPrefs:
   enum Shown(val wire: String) derives CanEqual:
     case Visible extends Shown("shown")

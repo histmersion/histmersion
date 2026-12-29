@@ -64,6 +64,23 @@ final class MapPrefsLawSuite extends FunSuite:
     assert(BaseMap.Dark.darkened(MapTone.Light))
     assert(!BaseMap.Dark.darkened(MapTone.Dark))
 
+  test("the options' reset is idempotent and keeps the base map, the camera and the motion"):
+    holds(Prop.forAll(MapPrefsLawSuite.prefs) { prefs =>
+      val reset = prefs.optionsReset
+      reset.optionsReset == reset && reset.optionsDefault && reset.base == prefs.base &&
+      reset.camera == prefs.camera && reset.motion == prefs.motion &&
+      prefs.optionsDefault == (prefs == reset)
+    })
+
+  test("contours are an option of Physical with relief, the sea's depth of the vector maps, each saying why not"):
+    assertEquals(ExplorePage.contoursWhy(BaseMap.Readable, relief = true, "fetch"), Some("Physical draws contours"))
+    assert(
+      ExplorePage.contoursWhy(BaseMap.Physical, relief = false, "fetch").exists(_.contains("fetch --layer terrain"))
+    )
+    assertEquals(ExplorePage.contoursWhy(BaseMap.Physical, relief = true, "fetch"), None)
+    assertEquals(ExplorePage.seaDepthWhy(BaseMap.Readable), None)
+    assertEquals(ExplorePage.seaDepthWhy(BaseMap.Standard), Some("Readable and Physical draw the sea's depth"))
+
   private def otherThan(style: BaseMap.VectorStyle): BaseMap.VectorStyle = style match
     case BaseMap.VectorStyle.Physical => BaseMap.VectorStyle.Readable
     case BaseMap.VectorStyle.Readable => BaseMap.VectorStyle.Physical

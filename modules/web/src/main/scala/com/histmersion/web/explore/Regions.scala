@@ -9,7 +9,7 @@ import web.kernel.map.{JsValue, MapColour, MapSurface}
 import io.github.iltotore.iron.constraint.any.Pure
 
 final case class Regions(from: Year, to: Year) derives CanEqual:
-  def asked: (
+  def asked(states: PointLayers.States): (
       Option[Place.Kind],
       Option[Year],
       Option[PlacesOperations.Limit],
@@ -17,7 +17,14 @@ final case class Regions(from: Year, to: Year) derives CanEqual:
       Option[Year],
       Option[PlacesOperations.Pick]
   ) =
-    (Some(Place.Kind("polity")), None, None, Some(from), Some(to), Some(PlacesOperations.Pick("mid")))
+    (
+      Some(Place.Kind("polity")),
+      None,
+      None,
+      Some(from),
+      Some(to),
+      Some(states.pick)
+    )
 
   def middle: Year = Regions.Signed.year((Regions.Signed.of(from) + Regions.Signed.of(to)) / 2)
 

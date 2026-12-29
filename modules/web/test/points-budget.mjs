@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 export const measurePointHover = async (page, { minimumProxies, maximumMs }) => {
-  for (const name of ["◆ Sources", "● Sites", "■ Events", "▲ Pictures"]) {
+  for (const name of ["Sources", "Sites", "Events", "Media"]) {
     assert.equal(await page.getByRole("button", { name, exact: true }).getAttribute("aria-pressed"), "true", `${name} must be enabled for the budget`);
   }
   const measurements = await page.evaluate(async () => {

@@ -209,10 +209,13 @@ final class MapMenu(
     val asked = (Some(Target.Kind.Point), None, None, Some(Note.Limit.lift.rewrapped(ui.events.mapLimit)))
     div(
       notesChanged.events --> (_ => notes.run(asked)),
-      surface.combineWith(notes.state.map(_.shown.map(MapMenu.markers))) --> { (mounted, shown) =>
+      surface.combineWith(
+        notes.state.map(_.shown.map(MapMenu.markers)),
+        hash.current.map(_.layers.overlaid(PointLayers.Overlay.Notes)).distinct
+      ) --> { (mounted, shown, on) =>
         for
           map <- mounted
-          drawn <- shown
+          drawn <- if on then shown else Some(MapMenu.markers(Vector.empty))
         do
           map.counting(MapMenu.notesLayer)
           map.overlay(
