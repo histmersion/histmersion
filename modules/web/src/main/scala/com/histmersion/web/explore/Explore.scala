@@ -11,10 +11,13 @@ import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
 import web.layout.{Drawer, MobileChrome}
+import web.library.MyLibrary
 import web.shell.Route
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
+
+import java.time.Clock
 
 final class Explore(
     hash: HashState[UiState],
@@ -22,8 +25,11 @@ final class Explore(
     transport: Fetcher,
     map: ExplorePage,
     chrome: MobileChrome,
-    go: Route => Unit
+    go: Route => Unit,
+    clock: Clock
 ):
+  private val personal = MyLibrary(hash, _ => (), () => (), transport, clock)
+
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
 
@@ -82,7 +88,9 @@ final class Explore(
           .element(top = emptyMod, foot = savedViews.element(held))
       ),
       map.element(Val(held)),
-      Sidebar(hash, open, held, transport, settings, go).element,
+      personal.binders(held),
+      personal.menu.element,
+      Sidebar(hash, open, held, transport, settings, go, personal).element,
       held.allowed[Permission.LibraryRead].fold(emptyNode) { allowed =>
         given Allowed[Permission.LibraryRead] = allowed
         Timeline(filter.map(_.asking).distinct, refine, transport, settings, held).element

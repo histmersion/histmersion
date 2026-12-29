@@ -177,6 +177,25 @@ final class MyLibrary(
       )
     }
 
+  def bookmarkIcon(item: MyLibrary.Item, held: Entitlements): Modifier[HtmlElement] =
+    held.allowed[Permission.PersonalWrite].fold(emptyNode) { _ =>
+      val marked =
+        saved.signal.map(
+          _.toVector.flatten.exists(bookmark => MyLibrary.same(left = bookmark.target, right = item.target))
+        )
+      button(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnBare, Class.BtnIcon, Class.BtnSm),
+        Classes.when(marked, Class.IsOn),
+        aria.pressed <-- marked.map(_.toString),
+        title <-- marked.map(on => if on then "Remove the bookmark" else "Bookmark"),
+        aria.label <-- marked
+          .map(on => s"${if on then "Remove the bookmark of" else "Bookmark"} ${LibraryPage.written(item.caption)}"),
+        Icon.Bookmark.element,
+        onClick.stopPropagation --> (_ => toggles.emit(MyLibrary.Toggle(item.target, item.caption)))
+      )
+    }
+
   def marking(target: Target, title: Target.Title, held: Entitlements): HtmlElement =
     held.allowed[Permission.PersonalRead].fold(div()) { allowed =>
       given Allowed[Permission.PersonalRead] = allowed
@@ -523,7 +542,7 @@ final class MyLibrary(
     val key = MyLibrary.Draft(target, note.map(_.id))
     val text: Var[Option[Note.Text]] = Var(drafts.now().get(key).orElse(note.map(_.text)))
     val editing: Var[MyLibrary.Editor] = Var(MyLibrary.Editor.Closed)
-    val preview: Var[MyLibrary.Preview] = Var(MyLibrary.Preview.Write)
+    val preview: Var[MyLibrary.Mode] = Var(MyLibrary.Mode.Write)
     val add = Request.of(PersonalOperations, PersonalOperations.AddNote, transport)
     val edit = Request.of(PersonalOperations, PersonalOperations.EditNote, transport)
     def saved(loaded: Loaded[Note]): Unit = loaded match
@@ -543,7 +562,7 @@ final class MyLibrary(
         if note.isDefined then "Change" else "Add note",
         onClick --> { _ =>
           text.set(drafts.now().get(key).orElse(note.map(_.text)))
-          preview.set(MyLibrary.Preview.Write)
+          preview.set(MyLibrary.Mode.Write)
           editing.set(MyLibrary.Editor.Open)
         }
       ),
@@ -564,18 +583,18 @@ final class MyLibrary(
                 Classes.of(Class.Btn),
                 typ := "button",
                 "Write",
-                onClick --> (_ => preview.set(MyLibrary.Preview.Write))
+                onClick --> (_ => preview.set(MyLibrary.Mode.Write))
               ),
               button(
                 Classes.of(Class.Btn),
                 typ := "button",
                 "Preview",
-                onClick --> (_ => preview.set(MyLibrary.Preview.Preview))
+                onClick --> (_ => preview.set(MyLibrary.Mode.Preview))
               )
             ),
             textArea(
               Classes.of(Class.Field),
-              Classes.when(preview.signal.map(_ == MyLibrary.Preview.Preview), Class.IsHidden),
+              Classes.when(preview.signal.map(_ == MyLibrary.Mode.Preview), Class.IsHidden),
               aria.label := "Your note",
               controlled(
                 value <-- text.signal.map(_.fold("")(LibraryPage.written(_))),
@@ -588,12 +607,12 @@ final class MyLibrary(
             ),
             div(
               Classes.of(Class.ReadingText),
-              Classes.when(preview.signal.map(_ == MyLibrary.Preview.Write), Class.IsHidden),
+              Classes.when(preview.signal.map(_ == MyLibrary.Mode.Write), Class.IsHidden),
               HtmlSink(
                 text.signal
                   .combineWith(preview.signal)
                   .map((text, mode) =>
-                    if mode == MyLibrary.Preview.Write then Html.empty else text.fold(Html.empty)(NoteMarkup.of(_))
+                    if mode == MyLibrary.Mode.Write then Html.empty else text.fold(Html.empty)(NoteMarkup.of(_))
                   )
               ).bound
             ),
@@ -645,7 +664,7 @@ object MyLibrary:
   final case class Draft(target: Target, note: Option[Note.Id])
   enum Editor derives CanEqual:
     case Open, Closed
-  enum Preview derives CanEqual:
+  enum Mode derives CanEqual:
     case Write, Preview
   final case class Toggle(item: Target, caption: Target.Title)
 
@@ -686,6 +705,12 @@ object MyLibrary:
     to = state.filter.to,
     summon[DomValue[Target.State]].read(Hashed.fragment(summon[Hashed[UiState]].entries(state))).toOption
   )
+
+  def presented(item: Preview.Item): Target = item match
+    case Preview.Item.Source(key)  => source(key)
+    case Preview.Item.Article(key) => article(key)
+    case Preview.Item.Place(key)   => target(Target.Kind.Place, Target.Key.lift.rewrapped(key))
+    case Preview.Item.Event(key)   => target(Target.Kind.Event, Target.Key.lift.rewrapped(key))
 
   def source(key: Citekey): Target = target(Target.Kind.Source, Target.Key.lift.rewrapped(key))
   def article(key: Slug): Target = target(Target.Kind.Article, Target.Key.lift.rewrapped(key))
