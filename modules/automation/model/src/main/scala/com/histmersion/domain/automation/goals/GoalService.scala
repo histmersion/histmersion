@@ -7,16 +7,19 @@ import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.{Outcome, Problem, Problems}
+import kernel.Newtype
 import util.data.exchange.{Bundle, Carried}
 import util.database.SharedState
 import util.identity.{IdentityExchange, Record, Tombstone}
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
 
 trait GoalService:
   def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], Goal.Slug]]
   def snapshot: Either[Problems, GoalService.State]
+  def tally: Either[Problems, GoalService.Tally]
   def known(slug: Goal.Slug): Either[Problems, Boolean]
   def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug]
   def queueLinks(slug: Goal.Slug): Either[Problems, Vector[QueueItem.Text]]
@@ -55,6 +58,16 @@ object GoalService:
 
   private enum Provenance:
     case Local, Carried
+  final case class Tally(goals: Tally.Goals, latest: Option[Bundle.Time]) derives CanEqual
+
+  object Tally:
+    type Goals = Goals.T
+    object Goals extends Newtype[Int, Pure]:
+      private[goals] def counted(goals: Int): Goals = carry(goals)
+
+    def of(goals: Vector[StoredGoal]): Tally =
+      Tally(goals = Goals.counted(goals.size), latest = goals.map(_.mark.updated).maxOption)
+
   final case class State(goals: Vector[StoredGoal], aliases: Vector[StoredGoal.Alias])
   object State:
     def empty: State = State(Vector.empty, Vector.empty)
@@ -93,6 +106,7 @@ object GoalService:
     def queueLinks(slug: Goal.Slug)(using ReadTx): Either[Problems, Vector[QueueItem.Text]]
     def worklist(refs: Vector[QueueItem.Text], slugs: Vector[Goal.Slug])(using ReadTx): Either[Problems, Worklist]
     def snapshot(using ReadTx): Either[Problems, State]
+    def tally(using ReadTx): Either[Problems, Tally]
     def known(slug: Goal.Slug)(using ReadTx): Either[Problems, Boolean]
     def put(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
     def carried(value: StoredGoal, expected: Option[Bundle.Time])(using WriteTx): Either[Problems, Unit]
@@ -214,6 +228,7 @@ object GoalService:
     def labels(uids: Set[Id[Record]]): Either[Problems, Map[Id[Record], Goal.Slug]] =
       transactor.read(repository.labels(uids))
     def snapshot: Either[Problems, State] = transactor.read(repository.snapshot)
+    def tally: Either[Problems, Tally] = transactor.read(repository.tally)
     def known(slug: Goal.Slug): Either[Problems, Boolean] = transactor.read(repository.known(slug))
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = snapshot.map(State.canonical(_, slug))
     def queueLinks(slug: Goal.Slug): Either[Problems, Vector[QueueItem.Text]] =
@@ -237,6 +252,7 @@ object GoalService:
         state.get().goals.filter(value => uids(value.mark.uid)).map(value => value.mark.uid -> value.goal.slug).toMap
       )
     def snapshot: Either[Problems, State] = Right(State.ordered(state.get()))
+    def tally: Either[Problems, Tally] = Right(Tally.of(state.get().goals))
     def known(slug: Goal.Slug): Either[Problems, Boolean] = Right(state.get().goals.exists(_.goal.slug == slug))
     def canonical(slug: Goal.Slug): Either[Problems, Goal.Slug] = Right(State.canonical(state.get(), slug))
     def queueLinks(slug: Goal.Slug): Either[Problems, Vector[QueueItem.Text]] = Right(

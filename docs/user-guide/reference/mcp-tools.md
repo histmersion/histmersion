@@ -506,6 +506,7 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>source</code> | the record as JSON serves pages and scripts; an agent reads a source with get&#95;source |
 | <code>source&#95;aliases</code> | the whole list serves pages and scripts; an agent finds a source with search, as on master |
 | <code>source&#95;articles</code> | the reading pane lists a source's citing articles; get&#95;source's view lists them for agents |
+| <code>ui&#95;counters</code> | the web page's header polls the boards' badges; master offered them to no agent and no command |
 
 ### Bundled agent roles and tool grants
 

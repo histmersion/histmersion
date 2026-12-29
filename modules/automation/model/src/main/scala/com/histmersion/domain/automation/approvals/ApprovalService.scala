@@ -25,6 +25,7 @@ trait ApprovalService:
   ): Either[Problems, ApprovalService.Record]
   def found(id: Approval.Id): Either[Problems, ApprovalService.Record]
   def snapshot: Either[Problems, Vector[ApprovalService.Record]]
+  def tally: Either[Problems, ApprovalService.Tally]
   def forRun(run: AgentRun.Id): Either[Problems, Vector[ApprovalService.Record]]
   def forStep(run: AgentRun.Id, seq: Checkpoint.Seq): Either[Problems, Option[ApprovalService.Record]]
   def decide(id: Approval.Id, decision: ApprovalService.Decision, note: Option[ApprovalService.Note])(
@@ -64,6 +65,19 @@ object ApprovalService:
       asked.fold(unwrap(page))(unwrap).max(1).min(unwrap(most).max(1))
     )
     private[approvals] def count(size: Size): Int = unwrap(size)
+
+  final case class Tally(open: Tally.Open, latest: Option[At]) derives CanEqual
+
+  object Tally:
+    type Open = Open.T
+    object Open extends Newtype[Int, Pure]:
+      private[approvals] def counted(records: Int): Open = carry(records)
+
+    def of(records: Vector[Record]): Tally =
+      Tally(
+        open = Open.counted(records.count(_.state == DecisionState.Open)),
+        latest = records.flatMap(record => record.created +: record.decided.toVector).maxOption
+      )
 
   final case class Limits(page: Size, most: Size, note: Size)
   final case class Settings(limits: Limits, autoWait: Option[Duration])
@@ -160,6 +174,7 @@ object ApprovalService:
     def found(id: Approval.Id)(using ReadTx): Either[Problems, Record]
     def locked(id: Approval.Id)(using WriteTx): Either[Problems, Record]
     def snapshot(using ReadTx): Either[Problems, Vector[Record]]
+    def tally(using ReadTx): Either[Problems, Tally]
     def forRun(run: AgentRun.Id)(using ReadTx): Either[Problems, Vector[Record]]
     def forStep(run: AgentRun.Id, seq: Checkpoint.Seq)(using ReadTx): Either[Problems, Option[Record]]
     def settle(record: Record, to: DecisionState, at: At, note: Option[Note], result: Result)(using
@@ -200,6 +215,7 @@ object ApprovalService:
     ): Either[Problems, Record] = shared.atomically(ApprovalService.propose(this, proposed, policy, effects))
     def found(id: Approval.Id): Either[Problems, Record] = transactor.read(repository.found(id))
     def snapshot: Either[Problems, Vector[Record]] = transactor.read(repository.snapshot)
+    def tally: Either[Problems, Tally] = transactor.read(repository.tally)
     def forRun(run: AgentRun.Id): Either[Problems, Vector[Record]] = transactor.read(repository.forRun(run))
     def forStep(run: AgentRun.Id, seq: Checkpoint.Seq): Either[Problems, Option[Record]] =
       transactor.read(repository.forStep(run, seq))
@@ -265,6 +281,7 @@ object ApprovalService:
     def found(id: Approval.Id): Either[Problems, Record] =
       state.get().find(_.id == id).toRight(NonEmptyVector.one(Refused.Missing(id)))
     def snapshot: Either[Problems, Vector[Record]] = Right(ordered(state.get()))
+    def tally: Either[Problems, Tally] = Right(Tally.of(state.get()))
     def forRun(run: AgentRun.Id): Either[Problems, Vector[Record]] =
       Right(ordered(state.get().filter(_.proposed.run.contains(run))).reverse)
     def forStep(run: AgentRun.Id, seq: Checkpoint.Seq): Either[Problems, Option[Record]] = Right(

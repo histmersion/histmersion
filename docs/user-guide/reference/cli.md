@@ -969,6 +969,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>resolve</code> | the page's identifier links ask it; agents read a source or an article by its own tool |
 | <code>run&#95;status</code> | the CLI has dedicated runs, show and compare commands |
 | <code>source&#95;articles</code> | the reading pane lists a source's citing articles; get&#95;source's view lists them for agents |
+| <code>ui&#95;counters</code> | the web page's header polls the boards' badges; master offered them to no agent and no command |
 
 <!-- END CLI REFERENCE -->
 

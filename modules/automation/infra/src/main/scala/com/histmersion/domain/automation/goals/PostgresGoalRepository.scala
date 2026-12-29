@@ -61,6 +61,12 @@ final class PostgresGoalRepository extends GoalService.Repository:
       .query[(Id[Record], Goal.Slug)]
       .rows
       .map(_.toMap)
+  def tally(using ReadTx): Either[Problems, GoalService.Tally] =
+    sql"SELECT count(*)::int, max(updated_at) FROM goals"
+      .query[(GoalService.Tally.Goals, Option[Bundle.Time])]
+      .rows
+      .map(_.headOption.fold(GoalService.Tally.of(Vector.empty))((goals, latest) => GoalService.Tally(goals, latest)))
+
   def snapshot(using ReadTx): Either[Problems, GoalService.State] =
     for
       found <- sql"${GoalRecordRow.selected} ORDER BY g.uid"

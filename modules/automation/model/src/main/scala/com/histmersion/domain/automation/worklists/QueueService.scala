@@ -21,6 +21,7 @@ trait QueueService:
   def put(value: QueueItem, expected: Option[Bundle.Time])(using Creator): Either[Problems, Unit]
   def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit]
   def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]]
+  def tally(list: QueueItem.List): Either[Problems, QueueItem.Tally]
   def scoped(list: QueueItem.List, scope: QueueItem.Scope): Either[Problems, Vector[QueueItem]]
   def logged(page: QueueItem.Page): Either[Problems, QueueItem.Paged]
   def addition(value: QueueItem.Addition)(using Creator): Either[Problems, QueueItem]
@@ -34,6 +35,7 @@ trait QueueService:
 object QueueService:
   trait Repository:
     def listed(list: QueueItem.List)(using ReadTx): Either[Problems, Vector[QueueItem]]
+    def tally(list: QueueItem.List)(using ReadTx): Either[Problems, QueueItem.Tally]
     def cleared(list: QueueItem.List)(using WriteTx): Either[Problems, Vector[QueueItem.Id]]
     def labels(uids: Set[Id[Record]])(using ReadTx): Either[Problems, Map[Id[Record], QueueItem.Text]]
     def snapshot(using ReadTx): Either[Problems, Vector[QueueItem]]
@@ -115,6 +117,7 @@ object QueueService:
     def remove(uid: Id[Record], expected: Bundle.Time)(using Creator): Either[Problems, Unit] =
       transactor.write(repository.remove(uid, expected))
     def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]] = transactor.read(repository.listed(list))
+    def tally(list: QueueItem.List): Either[Problems, QueueItem.Tally] = transactor.read(repository.tally(list))
     def scoped(list: QueueItem.List, scope: QueueItem.Scope): Either[Problems, Vector[QueueItem]] =
       transactor.read(repository.scoped(list, scope))
     def logged(page: QueueItem.Page): Either[Problems, QueueItem.Paged] = transactor.read(repository.logged(page))
@@ -189,6 +192,8 @@ object QueueService:
     )
     def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]] =
       Right(state.get().filter(_.list == list).sortBy(_.id))
+    def tally(list: QueueItem.List): Either[Problems, QueueItem.Tally] =
+      Right(QueueItem.Tally.of(state.get().filter(_.list == list)))
     def scoped(list: QueueItem.List, scope: QueueItem.Scope): Either[Problems, Vector[QueueItem]] =
       Right(state.get().filter(item => item.list == list && QueueItem.Scope.holds(scope)(item)).sortBy(_.id))
     def logged(page: QueueItem.Page): Either[Problems, QueueItem.Paged] =

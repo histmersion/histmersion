@@ -145,6 +145,22 @@ abstract class QueueServiceContract extends FunSuite:
       assertEquals(ids(QueueItem.Scope.ForJob(QueueItem.Job("run-2"))), Vector(second.id))
     }
 
+  test("a list's tally counts its open items and the latest change of an item that is no note, as its listing has it"):
+    withQueues { queues =>
+      def tally: QueueItem.Tally = written(queues.tally(QueueItem.List.Tasks))
+      assertEquals(tally, QueueItem.Tally.of(Vector.empty))
+      val first = written(queues.addition(adding(QueueItem.List.Tasks, QueueItem.Text("first")))(using rest))
+      val second = written(queues.addition(adding(QueueItem.List.Tasks, QueueItem.Text("second")))(using rest))
+      val _ = written(queues.addition(adding(QueueItem.List.Acquire, QueueItem.Text("elsewhere")))(using rest))
+      val _ = written(queues.patched(first.id, patching(status = Some(QueueItem.Status.Done)))(using rest))
+      val _ = written(queues.patched(second.id, patching(status = Some(QueueItem.Status.Note)))(using rest))
+      val listed = written(queues.listed(QueueItem.List.Tasks))
+      assertEquals(tally, QueueItem.Tally.of(listed))
+      assertEquals(tally.open, QueueItem.Tally.Open(0))
+      assertEquals(tally.latest, listed.find(_.id == first.id).map(_.mark.updated))
+      assertEquals(written(queues.tally(QueueItem.List.Acquire)).open, QueueItem.Tally.Open(1))
+    }
+
   test("closing twice keeps the first completion, notes leave open work, and every patch advances the revision"):
     withQueues { queues =>
       val first = written(queues.addition(adding(QueueItem.List.Tasks, QueueItem.Text("One task")))(using rest))

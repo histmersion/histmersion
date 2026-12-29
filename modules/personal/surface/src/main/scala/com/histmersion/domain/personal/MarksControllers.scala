@@ -28,6 +28,7 @@ final class MarksControllers(
     notes: NoteService,
     reading: ReadingService,
     seen: SeenService,
+    tallies: Seen.Tallies,
     listLimit: Live[Paging.Size],
     noteLength: Live[Note.Length]
 ):
@@ -40,8 +41,17 @@ final class MarksControllers(
       _ <- Personal.Owner.of(granted.principal)
       window <- Seen.Window.of(Seen.Board.lift.carried(board))
       _ <- seen.mark(window.board, mark.at.map(Personal.Time.lift.carried(_)))
+      counted <- boards
+    yield counted
+
+  def counters(using granted: Granted.PersonalRead): Either[Problems, WireSeen.Counters] =
+    Personal.Owner.of(granted.principal).flatMap(_ => boards)
+
+  private def boards: Either[Problems, WireSeen.Counters] =
+    for
       marks <- seen.marks()
-    yield WireSeen.Counters(Seen.marked(marks).map(counter))
+      counted <- Seen.counted(marks, tallies)
+    yield WireSeen.Counters(counted.map(counter))
 
   def reading(
       kind: Option[WireTarget.Kind],
@@ -200,10 +210,15 @@ final class MarksControllers(
       .map(bookmark => wire(bookmark, bookmark.target, bookmark.shown))
 
 object MarksControllers:
-  private def counter(marked: Seen.Marked): WireSeen.Counter =
+  private def counter(counted: Seen.Counter): WireSeen.Counter =
     WireSeen.Counter(
-      key = WireSeen.Board.lift.carried(marked.window.board),
-      seen = marked.seen.map(WireSeen.At.lift.carried(_))
+      key = WireSeen.Board.lift.carried(counted.window.board),
+      count = counted.count.map(WireSeen.Count.lift.carried(_)),
+      latest = counted.latest.map(WireSeen.At.lift.carried(_)),
+      seen = counted.seen.map(WireSeen.At.lift.carried(_)),
+      fresh = counted.freshness match
+        case Seen.Freshness.Fresh => WireSeen.Fresh(literal = true)
+        case Seen.Freshness.Read  => WireSeen.Fresh(literal = false)
     )
 
   def shape(kind: WireTarget.Kind): Target.Shape = kind match

@@ -157,6 +157,20 @@ abstract class ApprovalServiceContract extends FunSuite:
       assertEquals(calls.get(), 1)
     }
 
+  test("the tally counts the open approvals and the latest proposal or decision, as the snapshot has them"):
+    withWorld { world =>
+      def tally: ApprovalService.Tally = world.approvals.tally.fold(problems => fail(problems.toString), identity)
+      assertEquals(tally, ApprovalService.Tally.of(Vector.empty))
+      val row = opened(world)
+      assertEquals(tally.open, ApprovalService.Tally.Open(1))
+      val done = world.approvals
+        .decide(row.id, ApprovalService.Decision.Reject, None)(effect(world, AtomicInteger()))
+        .fold(problems => fail(problems.toString), identity)
+      assertEquals(tally.open, ApprovalService.Tally.Open(0))
+      assertEquals(tally, ApprovalService.Tally.of(world.approvals.snapshot.getOrElse(fail("snapshot"))))
+      assertEquals(tally.latest, done.decided)
+    }
+
   test("rejecting publishes no owner effect, and a note is trimmed"):
     withWorld { world =>
       val row = opened(world)

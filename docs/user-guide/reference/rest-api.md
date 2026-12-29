@@ -963,6 +963,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>reocr&#95;source</code> | <code>POST</code> | <code>/api/sources/{citekey}/reocr</code> | <code>library.write</code> | queue OCR of a stored original; quality runs the slow, accurate OCR |
 | <code>get&#95;source</code> | <code>GET</code> | <code>/api/sources/{citekey}/view</code> | <code>library.read</code> | one source as Markdown: its record, one section, or a slice of its body |
 | <code>map&#95;tile</code> | <code>GET</code> | <code>/api/tiles/{layer}/{z}/{x}/{y}</code> | <code>catalogue.read</code> | a vector tile of catalogue sites or events |
+| <code>ui&#95;counters</code> | <code>GET</code> | <code>/api/ui/counters</code> | <code>personal.read</code> | the header's board badges: for each board its count (tasks, approvals, acquire), when it last changed, when the person last opened it and whether it changed since |
 | <code>mark&#95;seen</code> | <code>POST</code> | <code>/api/ui/seen/{board}</code> | <code>personal.write</code> | mark a board's window read at a time, now if none; a mark only moves forward |
 | <code>version</code> | <code>GET</code> | <code>/api/version</code> | <code>instance.read</code> | the server's name and version |
 | <code>iiif&#95;info</code> | <code>GET</code> | <code>/iiif/{citekey}/{name}/info.json</code> | <code>media.read</code> | read IIIF Image API 3 information for a source figure |

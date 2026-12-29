@@ -3424,7 +3424,18 @@
       },
       "Counter": {
         "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "fresh": {
+            "type": "boolean"
+          },
           "key": {
+            "type": "string"
+          },
+          "latest": {
+            "format": "date-time",
             "type": "string"
           },
           "seen": {
@@ -3433,7 +3444,8 @@
           }
         },
         "required": [
-          "key"
+          "key",
+          "fresh"
         ],
         "title": "Counter",
         "type": "object"
@@ -38835,6 +38847,33 @@
               }
             },
             "description": "Invalid value for: path parameter z, Invalid value for: path parameter x, Invalid value for: path parameter y, Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter limit, Invalid value for: query parameter offset, Invalid value for: query parameter context, Invalid value for: query parameter undated"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/ui/counters": {
+      "get": {
+        "operationId": "getApiUiCounters",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Counters"
+                }
+              }
+            },
+            "description": ""
           },
           "default": {
             "content": {

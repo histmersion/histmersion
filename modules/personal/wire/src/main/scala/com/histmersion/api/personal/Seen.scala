@@ -20,6 +20,14 @@ object Seen:
 
   final case class Mark(at: Option[At]) derives KindlingsJsonValueCodec, KindlingsSchema
 
-  final case class Counter(key: Board, seen: Option[At]) derives KindlingsJsonValueCodec, KindlingsSchema
+  type Count = Count.T
+  object Count extends Newtype[Int, Pure]
+
+  type Fresh = Fresh.T
+  object Fresh extends Newtype[Boolean, Pure]
+
+  final case class Counter(key: Board, count: Option[Count], latest: Option[At], seen: Option[At], fresh: Fresh)
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
 
   final case class Counters(boards: Vector[Counter]) derives KindlingsJsonValueCodec, KindlingsSchema

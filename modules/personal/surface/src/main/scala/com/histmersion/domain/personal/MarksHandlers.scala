@@ -17,7 +17,8 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
       case PersonalOperations.Bookmarks | PersonalOperations.EditBookmark | PersonalOperations.RemoveBookmark |
           PersonalOperations.Notes | PersonalOperations.ShowNote | PersonalOperations.EditNote |
           PersonalOperations.RemoveNote | PersonalOperations.Reading | PersonalOperations.MarkRead |
-          PersonalOperations.MarkOpened | PersonalOperations.Unread | PersonalOperations.MarkSeen =>
+          PersonalOperations.MarkOpened | PersonalOperations.Unread | PersonalOperations.MarkSeen |
+          PersonalOperations.Counters =>
         answer(operation, input, caller.principal)
 
   def answer[I, O](operation: PersonalOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
@@ -56,3 +57,5 @@ final class MarksHandlers(controllers: MarksControllers, authorizer: Authorizer)
         authorizer.lend(Grant.PersonalRead, principal)(controllers.unread(input._1, input._2, input._3)).flatten
       case PersonalOperations.MarkSeen =>
         authorizer.lend(Grant.PersonalWrite, principal)(controllers.markSeen(input._1, input._2)).flatten
+      case PersonalOperations.Counters =>
+        authorizer.lend(Grant.PersonalRead, principal)(controllers.counters).flatten
