@@ -37,7 +37,18 @@ final class ReadingPane(
   private def open(key: WindowKey): Unit = personal.pin(key)
   private val pages = PageWindow(transport, personal, named, changed)
 
-  def pane(key: WindowKey, held: Entitlements, row: Option[TableRow]): HtmlElement = key match
+  def pane(key: WindowKey, held: Entitlements, row: Option[TableRow]): HtmlElement =
+    div(
+      button(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm, Class.ReadingBack),
+        "← Back to list",
+        onClick --> (_ => personal.unchoose())
+      ),
+      reading(key, held, row)
+    )
+
+  private def reading(key: WindowKey, held: Entitlements, row: Option[TableRow]): HtmlElement = key match
     case WindowKey.Source(citekey) =>
       held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(source(citekey, held, _, ReadingPane.Place.Pane, row))
     case WindowKey.Article(slug) =>
@@ -106,16 +117,6 @@ final class ReadingPane(
         s"More: ${LibraryPage.written(caption)}",
         MyLibrary.Item(item, page, caption, byline)
       ),
-      place match
-        case ReadingPane.Place.Pane =>
-          button(
-            typ := "button",
-            Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm, Class.ReadingBack),
-            "← Back to list",
-            onClick --> (_ => personal.unchoose())
-          )
-        case ReadingPane.Place.Window => emptyNode
-      ,
       div(
         Classes.of(Class.BtnGroup, Class.ReadingActs),
         a(
