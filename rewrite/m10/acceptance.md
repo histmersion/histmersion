@@ -1089,6 +1089,30 @@ and marks the board seen (`MarkSeen`) when Backlog or To acquire is the page sho
 counters endpoint, so the comparison is master's live screen against `NoticesSuite` (boards per page, badge, spoken
 text, when to mark); proved on a server with #805 by the next rehearsal.
 
+### 18.6 Map regions, the setup page and the credits' base map (branch `web-port-settings`, 2026-12-29)
+
+Master's `MapRegionsView` is ported as `settings/MapRegions`, behind Data › Maps › "Choose the area, the depth and
+detailed relief": what is downloaded (the map's box and zoom with its size, "remove everything"; each relief focus
+with "remove"), the region picker (the configured region, the server's named regions, a box of my own; typing a box
+switches to "a box of my own"), the content (the map, every layer; or detailed relief for a named region), the
+deepest zoom, "check the size" (a dry run whose layer sizes are listed) and "download", which only accepts the query
+just checked and follows the job. Master's `setup/SetupPage` is ported as `setup/Wizard`: the page without the top
+bar, the step list with numbers, ticks and "optional", the note and "Leave the setup without saving", the card with
+"Step N of 7", the area cards with their sizes and free disk space, "Where should the map open?", the background
+data, agents and Calibre steps, Back / "Skip the rest, use the defaults" / Continue / Finish, and the summary of
+what will download; finishing writes only the changed settings plus `setup.completed`, then starts the downloads
+(`Download.Area` fetches the chosen box). Credits shows "The base map shown now" from the credits of the map last
+drawn (the Explore map's sources), or "No base map is drawn."
+
+Side-by-side (live master, read-only, non-GET aborted; next = the `s2_20261228_test` candidate with this branch's
+page swapped in), screenshots in `.claude/notes/web-port/setup/` (`master-stepN*-before.png` against
+`next-stepN*-ported.png`, all seven steps at 1440×900 and 390×844, no step that writes completed), in
+`.claude/notes/web-port/map-regions/` (the fold open, then a typed box and "check the size", whose POST was aborted on
+both sides) and in `.claude/notes/web-port/credits/` (opened directly, and after the map was drawn). They match; the
+remaining differences are data (the copy has no downloaded map region and draws only online tiles) and the
+"Use the map's view now" button, which next shows only when the page knows a map view. Typing a box: 3–4 ms on both
+sides.
+
 ## 18. Web port: foundation and Explore (branch `web-foundation`, 2026-12-29)
 
 The owner's decision of 2026-12-28 (port master's page area by area; done means a side-by-side with the live app).

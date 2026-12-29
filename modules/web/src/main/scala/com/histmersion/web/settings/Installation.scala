@@ -5,23 +5,24 @@ import api.data.backup.{Backup, BackupOperations}
 import api.data.credits.CreditOperations
 import api.data.diagnostics.{AboutOperations, AboutView}
 import api.data.storage.{StorageOperations, StorageReport}
+import api.kernel.Html
 import api.kernel.operation.Permission
 import api.kernel.style.Class
 import api.library.collections.{Collection, CollectionsOperations}
 import api.plugins.{PluginsOperations, PluginsReport}
 import api.settings.instance.{Health, UiConfig}
 import kernel.boundary.text.Show.shown
-import web.explore.Delay
+import web.explore.{Delay, MapFoot}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
-import web.kernel.markup.Classes
+import web.kernel.markup.{Classes, HtmlSink}
 import web.kernel.request.{Encoding, Fetcher, Loaded, Request}
 import web.shell.SettingsSection
 import web.windows.WindowKey
 
 import com.raquo.laminar.api.L.*
 
-final class Installation(transport: Fetcher, open: WindowKey => Unit):
+final class Installation(transport: Fetcher, open: WindowKey => Unit, baseCredits: Signal[Vector[String]]):
   def element(section: SettingsSection, held: Entitlements, config: UiConfig): HtmlElement = section match
     case SettingsSection.Plugins => added(held)
     case SettingsSection.Calibre => collections(held)
@@ -206,6 +207,8 @@ final class Installation(transport: Fetcher, open: WindowKey => Unit):
       given Allowed[Permission.InstanceRead] = allowed
       val listed = Request.of(CreditOperations, CreditOperations.List, transport)
       div(
+        h2(Classes.of(Class.CreditsTitle), "The base map shown now"),
+        p(HtmlSink(baseCredits.map(Installation.drawnNow)).bound),
         h2(Classes.of(Class.CreditsTitle), "Data sources"),
         p(
           Classes.of(Class.Muted),
@@ -268,6 +271,9 @@ final class Installation(transport: Fetcher, open: WindowKey => Unit):
     }
 
 object Installation:
+  def drawnNow(credits: Vector[String]): Html =
+    if credits.isEmpty then Html.sanitised("No base map is drawn.") else MapFoot.markup(credits)
+
   final case class Row(shown: (String, String), detail: Option[String], depth: Int):
     def label: String = shown._1
     def value: String = shown._2

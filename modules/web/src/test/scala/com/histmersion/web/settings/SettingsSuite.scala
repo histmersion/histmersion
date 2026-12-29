@@ -384,3 +384,10 @@ final class SettingsSuite extends FunSuite:
     assertEquals(SettingsSection.values.map(_.slug).toVector.distinct.size, SettingsSection.values.length)
     assertEquals(SettingsSection.Finders.slug, "sources")
     assertEquals(SettingsSection.Agents.slug, "ai")
+
+  test("the credits name the base map drawn now, or say none is drawn"):
+    assertEquals(Installation.drawnNow(Vector.empty).markup, "No base map is drawn.")
+    assertEquals(
+      Installation.drawnNow(Vector("© OpenStreetMap contributors", "Esri")).markup,
+      "© OpenStreetMap contributors · Esri"
+    )

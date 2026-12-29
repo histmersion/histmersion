@@ -30,6 +30,10 @@ final class ExplorePage(
     chrome: MobileChrome,
     go: Route => Unit
 ):
+  private val drawn: Var[Vector[String]] = Var(Vector.empty)
+
+  def baseCredits: Signal[Vector[String]] = drawn.signal
+
   def element(entitlements: Signal[Entitlements]): HtmlElement =
     sectionTag(
       Classes.of(Class.Explore),
@@ -59,7 +63,9 @@ final class ExplorePage(
         .map {
           case Right((ui, basemap)) =>
             ExplorePage
-              .Shown(hash, transport, system, ui, basemap, entitlements, open, chrome, go)(using catalogue)
+              .Shown(hash, transport, system, ui, basemap, entitlements, open, chrome, go, drawn.writer)(using
+                catalogue
+              )
               .element
           case Left(line) => p(Classes.of(Class.Status), line)
         },
@@ -141,7 +147,8 @@ object ExplorePage:
       entitlements: Signal[Entitlements],
       open: WindowKey => Unit,
       chrome: MobileChrome,
-      go: Route => Unit
+      go: Route => Unit,
+      credited: Observer[Vector[String]]
   )(using Allowed[Permission.CatalogueRead]):
     private val surface: Var[Option[MapSurface]] = Var(None)
     private val hovered: Var[Option[HoverCard]] = Var(None)
@@ -164,12 +171,13 @@ object ExplorePage:
     private val configured = style.configured
     private val origin = style.origin
     private val choice: Signal[Choice] = hash.current.map(state => Choice.of(state.map, local)).distinct
+    private val credits: Signal[Vector[String]] = surface.signal
+      .flatMapSwitch(_.fold(EventStream.empty)(_.styles))
+      .map(MapFoot.credits)
+      .startWith(Vector.empty)
+      .distinct
     private val foot = MapFoot(
-      surface.signal
-        .flatMapSwitch(_.fold(EventStream.empty)(_.styles))
-        .map(MapFoot.credits)
-        .startWith(Vector.empty)
-        .distinct,
+      credits,
       choice.map(_.base.online.isDefined).distinct,
       go
     )
@@ -200,6 +208,7 @@ object ExplorePage:
           ),
           zoomControls,
           foot.element(surface.signal.flatMapSwitch(_.fold(EventStream.empty)(_.moved.mapTo(())))),
+          credits --> credited,
           card,
           chosenPlace,
           points.element,
