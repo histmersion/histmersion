@@ -17,49 +17,50 @@ SECTIONS = (
      'sql': 'SELECT id::text AS key, pipeline, pipeline_version::text AS version, status, origin, '
             '(manager_id IS NOT NULL)::text AS managed, (resume_at IS NOT NULL)::text AS timed '
             'FROM jobs WHERE ' + IN_FLIGHT,
-     'moves': {'status': {('running', 'paused')}}},
+     'moves': ({'status': ('running', 'paused')}, {'status': ('running', 'paused'), 'timed': ('false', 'true')})},
     {'name': 'steps',
      'sql': 'SELECT job_id::text AS key, count(*)::text AS checkpoints, max(attempt)::text AS attempt '
             'FROM agent_steps WHERE job_id IN (SELECT id FROM jobs WHERE ' + IN_FLIGHT + ') GROUP BY job_id',
-     'moves': {}},
+     'moves': ()},
     {'name': 'jobs',
      'sql': "SELECT id::text AS key, kind, status FROM jobs WHERE kind <> 'agent' "
             "AND status NOT IN ('done', 'failed', 'cancelled')",
-     'moves': {'status': {('running', 'paused'), ('paused', 'queued'), ('running', 'queued')}}},
+     'moves': ({'status': ('running', 'paused')}, {'status': ('paused', 'queued')}, {'status': ('running', 'queued')})},
     {'name': 'approvals',
      'sql': "SELECT id::text AS key, kind, job_id, subject FROM approvals WHERE state = 'open'",
-     'moves': {}},
+     'moves': ()},
     {'name': 'managers',
      'sql': 'SELECT id::text AS key, kind, goal_slug, state, pause_runs::text AS pause_runs, cron '
             'FROM agent_managers',
-     'moves': {}},
+     'moves': ()},
     {'name': 'items',
      'sql': "SELECT id::text AS key, manager_id::text AS manager, kind, target, status, run_id, "
             "(hold IS NOT NULL)::text AS held FROM manager_items WHERE status IN ('active', 'pending')",
-     'moves': {}},
+     'moves': ()},
     {'name': 'hints',
      'sql': 'SELECT id::text AS key, manager_id::text AS manager, effect FROM manager_hints WHERE retired_at IS NULL',
-     'moves': {}},
+     'moves': ()},
     {'name': 'goals',
      'sql': 'SELECT slug AS key, status, parent_slug FROM goals',
-     'moves': {}},
+     'moves': ()},
     {'name': 'schedules',
      'sql': "SELECT goal_slug || ' ' || kind AS key, cron, enabled::text AS enabled FROM goal_schedules",
-     'moves': {}},
+     'moves': ()},
     {'name': 'focus',
      'sql': 'SELECT slug AS key, active::text AS active, pinned::text AS pinned, priority::text AS priority '
             'FROM goal_focus WHERE left_at IS NULL',
-     'moves': {}},
+     'moves': ()},
     {'name': 'worklists',
      'sql': "SELECT id::text AS key, list, goal_slug FROM queue_items WHERE status = 'open'",
-     'moves': {}},
+     'moves': ()},
     {'name': 'autopilot',
      'sql': "SELECT 'autopilot' AS key, enabled::text AS enabled, paused::text AS paused, "
             '(drain_since IS NOT NULL)::text AS draining, max_active_goals::text AS max_active_goals, '
             'scheduler_strategy FROM agent_autopilot',
-     'moves': {}},
+     'moves': ()},
 )
 TERMINAL = {'done', 'failed', 'cancelled'}
+INTERRUPTED = ('running', 'paused')
 
 
 def rows_of(text):
@@ -88,11 +89,9 @@ def census(psql, dsn, run=subprocess.run):
 
 
 def moved(spec, before, after):
-    for name in set(before) | set(after):
-        if before.get(name) != after.get(name) and (before.get(name), after.get(name)) not in \
-                spec['moves'].get(name, set()):
-            return False
-    return True
+    changed = {name: (before.get(name), after.get(name)) for name in set(before) | set(after)
+               if before.get(name) != after.get(name)}
+    return any(changed == move for move in spec['moves'])
 
 
 def compared(before, after):
@@ -139,7 +138,7 @@ def readable(base, taken, opener=None, token=None):
         status = served.get('status')
         pipeline = served.get('pipeline')
         same = pipeline == run['pipeline'] and status not in TERMINAL and (
-            status == run['status'] or (run['status'], status) in SECTIONS[0]['moves']['status'])
+            status == run['status'] or (run['status'], status) == INTERRUPTED)
         verdicts[key] = {'verdict': 'pass' if same else 'fail', 'pipeline': pipeline, 'status': status,
                          'stored': {'pipeline': run['pipeline'], 'status': run['status']}}
     return verdicts

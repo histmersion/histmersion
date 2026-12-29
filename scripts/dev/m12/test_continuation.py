@@ -132,6 +132,16 @@ class ContinuationTests(unittest.TestCase):
         status, verdicts = self.compare(self.taken('b.json')[0], self.taken('a.json', moved)[0])
         self.assertEqual(status, 0)
         self.assertEqual(verdicts['runs']['moved'], ['r2'])
+        resumed = tables()
+        resumed['runs'] = resumed['runs'].replace('r2,compile-article,2,running,manager,true,false',
+                                                  'r2,compile-article,2,paused,manager,true,true')
+        status, verdicts = self.compare(self.taken('b2.json')[0], self.taken('a2.json', resumed)[0])
+        self.assertEqual((status, verdicts['runs']['moved']), (0, ['r2']), 'paused with its automatic resume')
+        timed = tables()
+        timed['runs'] = timed['runs'].replace('r3,plan-goal,1,waiting,manager,true,false',
+                                              'r3,plan-goal,1,waiting,manager,true,true')
+        status, verdicts = self.compare(self.taken('b3.json')[0], self.taken('a3.json', timed)[0])
+        self.assertEqual(status, 1, 'a resume time alone is no move the start makes')
 
     def test_lost_added_and_changed_rows_fail(self):
         after = tables()
