@@ -5,6 +5,8 @@ import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.worklists.{QueueImported, QueueItem}
 import api.kernel.creator.Creation
+import api.library.Citekey
+import api.library.acquisition.{Rechecked, Worklist}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import web.activity.Activity
@@ -274,3 +276,35 @@ final class ResearchLawSuite extends FunSuite:
     assertEquals(Research.emptyPlan(None), "No steps yet: the goal's agents have not planned its work.")
     assertEquals(Research.items(1), "1 item")
     assertEquals(Research.items(3), "3 items")
+
+  test("a re-check asks for one item or for all, and says what it found"):
+    val one = Lists.recheck(Some(QueueItem.Id(42)))
+    assertEquals(one.id, Some(Worklist.Id(42)))
+    assertEquals(one.all, None)
+    assertEquals(one.by, Some(Worklist.Label("web")))
+    val every = Lists.recheck(None)
+    assertEquals(every.all, Some(Rechecked.All(literal = true)))
+    assertEquals(every.id, None)
+    assertEquals(every.dryRun, None)
+
+  test("linking a source ticks the item off with the ingest tag once"):
+    val tag = QueueItem.Reason("ingested as [[smith2020]]")
+    val citekey = Citekey("smith2020")
+    assertEquals(Lists.fulfilled(None, citekey), Some(tag))
+    assertEquals(
+      Lists.fulfilled(Some(QueueItem.Reason("needed for ch. 2")), citekey),
+      Some(QueueItem.Reason("needed for ch. 2 · ingested as [[smith2020]]"))
+    )
+    assertEquals(Lists.fulfilled(Some(tag), citekey), Some(tag))
+    assertEquals(Lists.fulfilled(Some(QueueItem.Reason("  ")), citekey), Some(tag))
+
+  test("the link picker searches for the item's title, else its author, else its text"):
+    assertEquals(
+      Lists.searchQuery(QueueItem.Text("Bronze Age trade: a survey")),
+      "Bronze Age trade"
+    )
+    assertEquals(
+      Lists.searchQuery(QueueItem.Text("Smith, J. (2020). Bronze Age trade: a survey. Journal of X.")),
+      "J. Smith"
+    )
+    assertEquals(Lists.searchQuery(QueueItem.Text("")), "")

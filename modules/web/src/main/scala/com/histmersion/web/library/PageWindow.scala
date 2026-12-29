@@ -110,10 +110,10 @@ object PageWindow:
   def call(key: WindowKey, query: Query): Option[Call] = key match
     case WindowKey.Source(citekey) => Some(page(Vector("source", LibraryPage.written(citekey)), query))
     case WindowKey.Article(slug)   => Some(page(Vector("article", LibraryPage.written(slug)), query))
-    case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Upload | WindowKey.Merge | WindowKey.Jobs |
-        WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
-        WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Managers |
-        WindowKey.Run(_) | WindowKey.Manager(_) =>
+    case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Merge |
+        WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About |
+        WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) |
+        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
       None
 
   def page(segments: Vector[String], query: Query): Call =

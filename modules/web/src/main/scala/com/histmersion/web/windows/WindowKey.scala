@@ -5,6 +5,7 @@ import api.automation.agents.RunInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.library.Citekey
+import api.library.acquisition.Worklist
 import api.library.sources.Source.Title
 import api.research.articles.Slug
 import kernel.Newtype
@@ -20,6 +21,7 @@ enum WindowKey derives CanEqual:
   case EditSource(citekey: Citekey)
   case Jobs
   case Upload
+  case UploadFor(item: Worklist.Id)
   case Acquire
   case Tasks
   case Log
@@ -38,8 +40,8 @@ enum WindowKey derives CanEqual:
   def page: Option[String] = this match
     case Source(citekey) => Some(Preview.Item.Source(citekey).address)
     case Article(slug)   => Some(Preview.Item.Article(slug).address)
-    case Graph(_) | EditSource(_) | Jobs | Upload | Acquire | Tasks | Log | ApiKey | About | Runs | Models | Approvals |
-        Goals | GoalPage(_) | Merge | Managers | Run(_) | Manager(_) =>
+    case Graph(_) | EditSource(_) | Jobs | Upload | UploadFor(_) | Acquire | Tasks | Log | ApiKey | About | Runs |
+        Models | Approvals | Goals | GoalPage(_) | Merge | Managers | Run(_) | Manager(_) =>
       None
 
   def wire: String = this match
@@ -52,6 +54,7 @@ enum WindowKey derives CanEqual:
     case GoalPage(slug)      => s"goal:${WindowKey.written(slug)}"
     case Jobs                => "jobs"
     case Upload              => "upload"
+    case UploadFor(item)     => s"upload:${WindowKey.written(item)}"
     case Acquire             => "acquire"
     case Tasks               => "tasks"
     case Log                 => "log"
@@ -71,6 +74,7 @@ enum WindowKey derives CanEqual:
     case EditSource(_) => "Edit a source"
     case Jobs          => "Background jobs"
     case Upload        => "Upload for OCR"
+    case UploadFor(_)  => "Upload for OCR"
     case Acquire       => "To acquire"
     case Tasks         => "Backlog"
     case Log           => "Worklog"
@@ -108,6 +112,7 @@ object WindowKey:
       case Vector("goal", slug)      => subject[Goal.Slug](slug).map(GoalPage(_))
       case Vector("jobs")            => Some(Jobs)
       case Vector("upload")          => Some(Upload)
+      case Vector("upload", item)    => subject[Worklist.Id](item).map(UploadFor(_))
       case Vector("acquire")         => Some(Acquire)
       case Vector("tasks")           => Some(Tasks)
       case Vector("log")             => Some(Log)

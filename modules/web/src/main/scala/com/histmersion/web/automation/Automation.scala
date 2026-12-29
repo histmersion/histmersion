@@ -106,8 +106,8 @@ final class Automation(
     case WindowKey.Managers    => managers(held)
     case WindowKey.Manager(id) => manager(id, held)
     case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs |
-        WindowKey.Upload | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About |
-        WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge =>
+        WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log |
+        WindowKey.ApiKey | WindowKey.About | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge =>
       div()
 
   private def configured(build: UiConfig => HtmlElement): HtmlElement =

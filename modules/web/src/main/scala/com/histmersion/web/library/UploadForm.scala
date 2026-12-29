@@ -30,7 +30,8 @@ final class UploadForm(
     held: Entitlements,
     transport: Fetcher,
     open: WindowKey => Unit,
-    suggest: Delay
+    suggest: Delay,
+    preset: Option[Worklist.Id]
 ):
   private given Allowed[Permission.LibraryWrite] = allowed
   private val request: Request[
@@ -190,7 +191,10 @@ final class UploadForm(
       div(
         Classes.of(Class.UploadField),
         listing.state --> {
-          case Loaded.Ready(listed) => openItems.set(listed.items.filter(UploadForm.waiting))
+          case Loaded.Ready(listed) =>
+            val waiting = listed.items.filter(UploadForm.waiting)
+            openItems.set(waiting)
+            if item.now().isEmpty then preset.flatMap(wanted => waiting.find(_.id == wanted)).foreach(fill)
           case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
         },
         label(

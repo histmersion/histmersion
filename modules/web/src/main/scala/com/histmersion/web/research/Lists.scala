@@ -8,17 +8,20 @@ import api.kernel.creator.Creation
 import api.kernel.operation.Permission
 import api.kernel.style.Class
 import api.library.Citekey
-import api.library.acquisition.{AcquisitionOperations, Worklist}
+import api.library.acquisition.{AcquisitionOperations, Rechecked, RecheckOperations, Worklist}
+import api.library.search.{Search, SearchOperations}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
-import web.explore.Delay
+import web.activity.Activity
+import web.explore.{Delay, Filter}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.{Classes, Confirmation}
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
+import web.library.ItemReference
 import web.shell.Route
-import web.windows.UiState
+import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.{input as inputTag, *}
 import hearth.kindlings.optics.syntax.*
@@ -37,6 +40,8 @@ final class Lists(
     ticks: EventStream[Unit] = EventStream.empty
 ):
   private val state: Signal[ListState] = hash.current.map(_.lists).distinct
+
+  private val rechecked: Var[Option[Loaded[Rechecked]]] = Var(None)
 
   def element(kind: ListState.Kind): HtmlElement = kind match
     case ListState.Kind.Acquire => held.allowed[Permission.LibraryRead].fold(Research.refused)(acquire)
@@ -177,11 +182,22 @@ final class Lists(
             onClick --> (_ => addingOpen.update(!_))
           )
         else emptyNode,
+        if kind == ListState.Kind.Acquire then
+          held
+            .allowed[Permission.LibraryWrite]
+            .fold(emptyNode)(write =>
+              div(
+                Classes.when(state.map(_.goal.isDefined), Class.IsHidden),
+                recheckButton(write, None, () => load())
+              )
+            )
+        else emptyNode,
         span(Classes.of(Class.Muted), child.text <-- allRows.signal.map(found => Lists.summary(kind, found))),
         query.field(label = "Filter list", hint = "Filter list"),
         goal.field(label = "Filter by goal", hint = "Goal slug")
       ),
       child <-- addingOpen.signal.map(open => if open then div(adding(() => load())) else emptyNode),
+      child <-- rechecked.signal.map(_.fold(emptyNode)(recheckNote)),
       Research.status(request, (_: O) => ""),
       request.state --> {
         case Loaded.Ready(answer) =>
@@ -304,9 +320,189 @@ final class Lists(
             held
               .allowed[Permission.ResearchWrite]
               .fold(emptyNode)(write => actions(item, write, refresh))
+          ,
+          if kind == ListState.Kind.Acquire && !Lists.done(item) then
+            held.allowed[Permission.LibraryWrite].fold(emptyNode)(write => acquireActions(item, write, refresh))
+          else emptyNode
         )
       ),
       onMountCallback(ctx => if hash.now().lists.target.contains(item.id) then ctx.thisNode.ref.focus())
+    )
+
+  private def recheckButton(
+      allowed: Allowed[Permission.LibraryWrite],
+      item: Option[QueueItem.Id],
+      refresh: () => Unit
+  ): HtmlElement =
+    given Allowed[Permission.LibraryWrite] = allowed
+    val request = Request.of(RecheckOperations, RecheckOperations.Run, transport)
+    button(
+      typ := "button",
+      Classes.of(Class.Btn, Class.BtnSm),
+      if item.isEmpty then "Re-check all" else "Re-check now",
+      title := (if item.isEmpty then
+                  "Look for a legal open copy of every open item naming a DOI, now (a background job)"
+                else "Look for a legal open copy of this one, now"),
+      disabled <-- request.state.map(Sidebar.busy),
+      request.state --> { loaded =>
+        loaded match
+          case Loaded.Ready(_) =>
+            rechecked.set(Some(loaded))
+            refresh()
+          case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => rechecked.set(Some(loaded))
+          case Loaded.Idle | Loaded.Loading(_)                           => ()
+      },
+      onClick --> (_ => request.run(Lists.recheck(item)))
+    )
+
+  private def recheckNote(loaded: Loaded[Rechecked]): Node = loaded match
+    case Loaded.Ready(answer) =>
+      p(
+        Classes.of(Class.Muted),
+        role := "status",
+        answer.job.fold[Modifier[HtmlElement]](Lists.recheckLine(answer))(job =>
+          Seq(
+            span("Re-check running as "),
+            links.routeLink(Route.JobPage(job.id), s"job ${Research.written(job.id).take(8)}"),
+            span(" — it closes what it finds; "),
+            links.routeLink(Route.Activity(Activity.Tab.Jobs), "follow it in Activity"),
+            span(".")
+          )
+        )
+      )
+    case failed @ (Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_)) =>
+      p(
+        Classes.of(Class.Status, Class.StatusFailed),
+        role := "alert",
+        s"Could not re-check: ${Sidebar.line[Rechecked](_ => "")(failed)}"
+      )
+    case Loaded.Idle | Loaded.Loading(_) => emptyNode
+
+  private def acquireActions(
+      item: QueueItem,
+      allowed: Allowed[Permission.LibraryWrite],
+      refresh: () => Unit
+  ): HtmlElement =
+    val linking = Var(false)
+    div(
+      div(
+        Classes.of(Class.BtnGroup, Class.ItemActions),
+        recheckButton(allowed, Some(item.id), refresh),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.BtnSm),
+          "Upload…",
+          onClick --> (_ => links.opening(WindowKey.UploadFor(Worklist.Id.lift.rewrapped(item.id))))
+        ),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.BtnSm),
+          Classes.when(linking.signal, Class.IsCurrent),
+          "Link existing source…",
+          onClick --> (_ => linking.update(!_))
+        )
+      ),
+      child <-- linking.signal.map(open =>
+        if !open then emptyNode
+        else
+          held
+            .allowed[Permission.LibraryRead]
+            .fold(emptyNode)(readable =>
+              held
+                .allowed[Permission.ResearchWrite]
+                .fold(emptyNode)(writable =>
+                  linkPicker(item, readable, writable, close = () => linking.set(false), refresh = refresh)
+                )
+            )
+      )
+    )
+
+  private def linkPicker(
+      item: QueueItem,
+      readable: Allowed[Permission.LibraryRead],
+      writable: Allowed[Permission.ResearchWrite],
+      close: () => Unit,
+      refresh: () => Unit
+  ): HtmlElement =
+    given Allowed[Permission.LibraryRead] = readable
+    given Allowed[Permission.ResearchWrite] = writable
+    val search = Request.of(SearchOperations, SearchOperations.Sources, transport)
+    val patch = Request.of(QueueOperations, QueueOperations.PatchItem, transport)
+    val query = Var(Lists.searchQuery(item.text))
+    def find(text: String): Unit =
+      search.run(
+        (
+          Filter.none
+            .searching(Filter.present[Search.Words](text.trim))
+            .asked(limit = Some(Search.Count(8)), offset = None),
+          None
+        )
+      )
+    div(
+      Classes.of(Class.ResearchForm),
+      inputTag(
+        typ := "search",
+        Classes.of(Class.Field),
+        aria.label := "search the corpus for the source",
+        placeholder := "title, author or DOI of the source",
+        controlled(value <-- query.signal, onInput.mapToValue --> query.writer)
+      ),
+      query.signal.changes.debounce(250) --> (text => find(text)),
+      child <-- search.state.map {
+        case Loaded.Idle | Loaded.Loading(None) => p(Classes.of(Class.Muted), "Searching…")
+        case loaded @ (Loaded.Loading(Some(_)) | Loaded.Ready(_) | Loaded.Failed(_) | Loaded.Garbled |
+            Loaded.Unreachable(_)) =>
+          loaded.shown.fold[HtmlElement](
+            p(Classes.of(Class.Status, Class.StatusFailed), Sidebar.line[Search.Found](_ => "")(loaded))
+          ) { found =>
+            if found.hits.isEmpty then p(Classes.of(Class.Muted), "No source in the corpus matches.")
+            else
+              ul(
+                Classes.of(Class.LinkHits),
+                found.hits.map(hit =>
+                  li(
+                    button(
+                      typ := "button",
+                      Classes.of(Class.Btn, Class.BtnBare),
+                      title := s"tick the item off as ingested as ${Research.written(hit.source.citekey)}",
+                      span(Research.written(hit.source.title)),
+                      hit.source.year.map(year => span(Classes.of(Class.Muted), s" (${Research.written(year)})")),
+                      span(Classes.of(Class.Muted), s" · ${Research.written(hit.source.citekey)}"),
+                      disabled <-- patch.state.map(Sidebar.busy),
+                      onClick --> (_ =>
+                        patch.run(
+                          (
+                            item.id,
+                            QueueItem.Patch(
+                              Some(QueueItem.Status("done")),
+                              None,
+                              None,
+                              Lists.fulfilled(item.reason, hit.source.citekey),
+                              None,
+                              None,
+                              None
+                            )
+                          )
+                        )
+                      )
+                    )
+                  )
+                )
+              )
+          }
+      },
+      child <-- patch.state
+        .map(Lists.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => p(Classes.of(Class.Status, Class.StatusFailed), reason))),
+      Research.after(
+        patch,
+        (_: QueueItem) =>
+          close()
+          refresh()
+      ),
+      div(Classes.of(Class.BtnGroup), Research.button("cancel", close)),
+      onMountCallback(_ => find(query.now()))
     )
 
   private def writable(kind: ListState.Kind): Boolean = kind match
@@ -503,6 +699,37 @@ object Lists:
 
   enum Refresh derives CanEqual:
     case Replace, Merge
+
+  def recheck(item: Option[QueueItem.Id]): Rechecked.Asked =
+    Rechecked.Asked(
+      dryRun = None,
+      all = if item.isEmpty then Some(Rechecked.All(literal = true)) else None,
+      limit = None,
+      id = item.map(Worklist.Id.lift.rewrapped(_)),
+      by = Some(Worklist.Label("web"))
+    )
+
+  def recheckLine(answer: Rechecked): String =
+    s"Re-checked: ${Research.written(answer.closed)} closed, ${Research.written(answer.fetched)} found, " +
+      s"${Research.written(answer.noCopy)} with no legal copy yet."
+
+  def searchQuery(text: QueueItem.Text): String =
+    val written = Research.written(text)
+    val reference = ItemReference.parse(written)
+    reference.title
+      .flatMap(title => title.split("[:.]").headOption.map(_.trim))
+      .filter(_.nonEmpty)
+      .orElse(reference.authors.headOption)
+      .getOrElse(written.take(60).trim)
+
+  def fulfilled(reason: Option[QueueItem.Reason], citekey: Citekey): Option[QueueItem.Reason] =
+    val tag = s"ingested as [[${Research.written(citekey)}]]"
+    val before = reason.map(Research.written(_).trim).filter(_.nonEmpty)
+    val text = before match
+      case Some(written) if written.contains(tag) => written
+      case Some(written)                          => s"$written · $tag"
+      case None                                   => tag
+    summon[DomValue[QueueItem.Reason]].read(text).toOption
 
   def merged(newer: Vector[Row], shown: Vector[Row]): Vector[Row] = (newer ++ shown).distinctBy(_.item.id)
 

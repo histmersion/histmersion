@@ -483,6 +483,8 @@ final class Research(
 
   def goalLink(slug: Goal.Slug, label: String): HtmlElement = routeLink(Route.GoalPage(slug), label)
 
+  def opening(key: WindowKey): Unit = open(key)
+
   def routeLink(route: Route, label: String): HtmlElement =
     a(
       href := Addressed.pathname(summon[Addressed[Route]].path(route)) + window.location.hash,

@@ -4,6 +4,7 @@ package web.windows
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.library.Citekey
+import api.library.acquisition.Worklist
 import api.research.articles.Slug
 import kernel.boundary.dom.DomValue
 
@@ -48,6 +49,12 @@ final class WindowKeySuite extends FunSuite:
         WindowKey.GoalPage(made[Goal.Slug](text))
       )
     yield key
+
+  test("an upload for an acquisition item reads back with its item"):
+    holds(Prop.forAll(Gen.choose(1, 1000000)) { number =>
+      val key = WindowKey.UploadFor(made[Worklist.Id](number.toString))
+      WindowKey.parse(key.wire) == Some(key) && key.wire == s"upload:$number"
+    })
 
   test("every window's wire form reads back as the window"):
     plain.foreach(key => assertEquals(WindowKey.parse(key.wire), Some(key), key.wire))
