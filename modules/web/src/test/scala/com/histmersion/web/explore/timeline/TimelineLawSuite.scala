@@ -4,7 +4,7 @@ package web.explore.timeline
 import api.kernel.time.Year
 import api.library.search.Histogram
 import api.settings.instance.UiConfig
-import web.explore.Filter
+import web.explore.{Delay, Filter}
 import web.windows.Px
 
 import munit.FunSuite
@@ -199,3 +199,15 @@ final class TimelineLawSuite extends FunSuite:
   test("playing stops at the end of time"):
     val last = Interval.of(from = Some(Year(2000L)), to = Some(Year(2026L)), fallback = time, limits = limits)
     assertEquals(last.stepped(last.length, limits), None)
+
+  test("the playback speeds read back from their option values, slowest first, and faster ticks sooner"):
+    assertEquals(
+      Timeline.Speed.values.toVector.map(each => Timeline.Speed.read(each.wire)),
+      Timeline.Speed.values.toVector.map(Some(_))
+    )
+    assertEquals(Timeline.Speed.read("3×"), None)
+    val tick = Delay.seconds(UiConfig.Interval(2.0))
+    val millis = Timeline.Speed.values.toVector.map(each => tick.faster(each.factor).millis)
+    assertEquals(millis, millis.sorted.reverse)
+    assertEquals(tick.faster(Timeline.Speed.Normal.factor).millis, 2000)
+    assertEquals(Timeline.Speed.Normal.words, "Normal speed")
