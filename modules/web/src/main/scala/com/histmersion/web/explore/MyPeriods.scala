@@ -36,6 +36,10 @@ final class MyPeriods(held: Entitlements, transport: Fetcher, filter: Signal[Fil
 
   def binders: Modifier[HtmlElement] = onMountCallback(_ => reload())
 
+  def keepable: Boolean = held.allowed[Permission.PersonalWrite].isDefined
+
+  def name(suggested: String): Unit = naming.set(Some(suggested))
+
   private def row(mark: Bookmark): Option[HtmlElement] =
     MyPeriods.Span.of(mark.target).map { period =>
       li(

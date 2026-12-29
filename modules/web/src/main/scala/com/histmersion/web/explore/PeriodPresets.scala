@@ -23,10 +23,18 @@ final class PeriodPresets(
   private val periods: Request[PeriodPresets.Asked, Vector[HistoricalPeriod]] =
     Request.of(PeriodsOperations, PeriodsOperations.Search, transport)
 
+  private val mine: Option[MyPeriods^{this}] = held.allowed[Permission.PersonalRead].map { reading =>
+    MyPeriods(held, transport, filter, chosen => picked(from = chosen.from, to = chosen.to))(using reading)
+  }
+
+  def keepable: Boolean = mine.exists(_.keepable)
+
+  def keep(suggested: String): Unit =
+    mine.foreach(_.name(suggested))
+    shown.set(true)
+    periods.run((None, None, None, None))
+
   def element: HtmlElement =
-    val mine = held.allowed[Permission.PersonalRead].map { reading =>
-      MyPeriods(held, transport, filter, chosen => picked(from = chosen.from, to = chosen.to))(using reading)
-    }
     val presetRows = periods.state.map(PeriodPresets.of).map(_.map(preset))
     div(
       Classes.of(Class.TlPresetWrap),

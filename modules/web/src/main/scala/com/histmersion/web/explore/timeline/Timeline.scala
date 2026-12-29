@@ -5,6 +5,7 @@ import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
 import api.kernel.time.Year
 import api.library.search.{Histogram, SearchOperations}
+import api.settings.{Change, Field, SettingsOperations, Write, Written}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
@@ -14,7 +15,8 @@ import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.MapColour
 import web.kernel.markup.Classes
-import web.kernel.request.{Fetcher, Request}
+import web.kernel.request.{Fetcher, Loaded, Request}
+import web.widgets.{ContextMenu, Icon}
 import web.windows.Px
 
 import com.raquo.laminar.api.L.*
@@ -26,7 +28,8 @@ final class Timeline(
     transport: Fetcher,
     config: UiConfig,
     held: Entitlements
-)(using Allowed[Permission.LibraryRead]):
+)(using Allowed[Permission.LibraryRead])
+    extends ContextMenu.Actions[Unit, Timeline.Act]:
   private val limits: Interval.Limits = Interval.Limits.configured(config.time)
   private val interval: Signal[Interval] =
     filter.map(Timeline.shownIn(config, limits)).distinct
@@ -46,6 +49,56 @@ final class Timeline(
   private val wheeled: EventBus[Interval] = new EventBus[Interval]
   private val shownInterval: Signal[Interval] =
     interval.combineWith(previewed.signal).map(Timeline.previewing).distinct
+  private val lock: Var[Timeline.Lock] = Var(Timeline.Lock.Free)
+  private val current: Var[Option[Interval]] = Var(None)
+  private val startedAt: Var[Option[Interval]] = Var(None)
+  private val starting: Option[Request[Write, Written]] =
+    held
+      .allowed[Permission.SettingsWrite]
+      .map(allowed => Request.of(SettingsOperations, SettingsOperations.Save, transport)(using allowed))
+  private val presets: Option[PeriodPresets^{this}] =
+    held.allowed[Permission.CatalogueRead].map { allowed =>
+      PeriodPresets(
+        held,
+        transport,
+        filter
+          .combineWith(interval)
+          .map((shown, years) => Timeline.spanned(shown, years)),
+        (from, to) => if free then refine(_.during(start = Some(from), end = Some(to)))
+      )(using allowed)
+    }
+
+  val menu: ContextMenu[Unit, Timeline.Act]^{this} = ContextMenu(this)
+
+  def entries(thing: Unit): Vector[ContextMenu.Entry[Timeline.Act]] =
+    current
+      .now()
+      .fold(Vector.empty)(shown =>
+        Timeline.actions(
+          lock = lock.now(),
+          shown = shown,
+          startable = starting.isDefined,
+          keepable = presets.exists(_.keepable)
+        )
+      )
+
+  def run(chosen: Timeline.Act): Unit = chosen match
+    case Timeline.Act.ToggleLock    => locking(lock.now().toggled)
+    case Timeline.Act.StartAt(from) =>
+      starting.foreach { request =>
+        startedAt.set(Some(from))
+        request.run(Timeline.startWrite(from))
+      }
+    case Timeline.Act.Keep(shown) => presets.foreach(_.keep(Timeline.label(shown)))
+
+  private def locking(chosen: Timeline.Lock): Unit =
+    lock.set(chosen)
+    previewed.set(None)
+    handled.set(None)
+    dragging.set(None)
+    if chosen == Timeline.Lock.Locked then playing.set(false)
+
+  private def free: Boolean = lock.now() == Timeline.Lock.Free
 
   private val detailCurve: Signal[Curve] =
     detail.state
@@ -60,7 +113,11 @@ final class Timeline(
     sectionTag(
       Classes.of(Class.Timeline),
       Classes.when(folded.signal, Class.IsFolded),
+      Classes.when(lock.signal.map(_ == Timeline.Lock.Locked), Class.IsLocked),
       aria.label := "Timeline",
+      menu.element,
+      menu.on(Timeline.menuTitle, ()),
+      interval --> (shown => current.set(Some(shown))),
       onMountCallback { context =>
         measure(context.thisNode.ref)
         ramp.set(PeriodRamp.read(PeriodRamp.tokens.map(token => MapColour.of(token, context.thisNode.ref).css)))
@@ -81,7 +138,7 @@ final class Timeline(
         overviewLabels,
         inContext(element =>
           Seq(
-            onPointerDown.compose(_.withCurrentValueOf(interval)) --> { (event, shown) =>
+            onPointerDown.compose(_.filter(_ => free).withCurrentValueOf(interval)) --> { (event, shown) =>
               element.ref.setPointerCapture(event.pointerId)
               val at = Timeline.fraction(element.ref, event)
               val whole = limits.whole
@@ -126,13 +183,14 @@ final class Timeline(
             onMouseMove --> { event =>
               hovered.set(drawn.now().nearest(Timeline.fraction(element.ref, event)).filter(Timeline.counted))
             },
-            onWheel.preventDefault.compose(_.withCurrentValueOf(shownInterval)) --> { (event, shown) =>
-              val zoom = if event.deltaY > 0 then Interval.Zoom.Out else Interval.Zoom.In
-              val next = shown.zoomed(zoom = zoom, anchor = Timeline.fraction(element.ref, event), limits = limits)
-              previewed.set(Some(next))
-              wheeled.emit(next)
+            onWheel.preventDefault.compose(_.filter(_ => free).withCurrentValueOf(shownInterval)) --> {
+              (event, shown) =>
+                val zoom = if event.deltaY > 0 then Interval.Zoom.Out else Interval.Zoom.In
+                val next = shown.zoomed(zoom = zoom, anchor = Timeline.fraction(element.ref, event), limits = limits)
+                previewed.set(Some(next))
+                wheeled.emit(next)
             },
-            onPointerDown --> { event =>
+            onPointerDown.filter(_ => free) --> { event =>
               element.ref.setPointerCapture(event.pointerId)
               val at = Timeline.fraction(element.ref, event)
               dragging.set(Some((at, at)))
@@ -151,7 +209,32 @@ final class Timeline(
           )
         )
       ),
+      lockNote,
+      starting.fold(emptyNode)(startNote),
       controls
+    )
+
+  private def lockNote: HtmlElement =
+    div(
+      Classes.of(Class.TlLockNote),
+      Classes.when(lock.signal.map(_ == Timeline.Lock.Free), Class.IsHidden),
+      role := "status",
+      Icon.Lock.element,
+      span("The timeline is locked"),
+      button(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnSm),
+        "Unlock",
+        onClick --> (_ => locking(Timeline.Lock.Free))
+      )
+    )
+
+  private def startNote(request: Request[Write, Written]): HtmlElement =
+    p(
+      Classes.bound(request.state.map(Sidebar.statusClasses)),
+      Classes.when(request.state.map(_ == Loaded.Idle), Class.IsHidden),
+      aria.live := "polite",
+      child.text <-- request.state.combineWith(startedAt.signal).map(Timeline.startLine)
     )
 
   private def measure(element: HTMLElement): Unit =
@@ -176,7 +259,8 @@ final class Timeline(
     )
     Timeline.asked(shown, covered, bucket)
 
-  private def commit(chosen: Interval): Unit = refine(_.during(start = Some(chosen.from), end = Some(chosen.to)))
+  private def commit(chosen: Interval): Unit =
+    if free then refine(_.during(start = Some(chosen.from), end = Some(chosen.to)))
 
   private def controls: HtmlElement =
     div(
@@ -188,6 +272,7 @@ final class Timeline(
           Classes.of(Class.Btn, Class.BtnToggle),
           Classes.when(playing.signal, Class.IsCurrent),
           aria.pressed <-- playing.signal.map(_.toString),
+          disabled <-- lock.signal.map(_ == Timeline.Lock.Locked),
           child.text <-- playing.signal.map(on => if on then "■ Stop" else "▸ Play"),
           onClick --> (_ => playing.update(!_))
         ),
@@ -206,11 +291,8 @@ final class Timeline(
         Classes.of(Class.BtnGroup, Class.TlCtlEnd),
         role := "group",
         aria.label := "Time span",
-        held.allowed[Permission.CatalogueRead].fold(emptyNode) { allowed =>
-          PeriodPresets(held, transport, filter, (from, to) => refine(_.during(start = Some(from), end = Some(to))))(
-            using allowed
-          ).element
-        },
+        presets.fold(emptyNode)(_.element),
+        menu.button(Timeline.menuTitle, ()),
         button(
           typ := "button",
           Classes.of(Class.Btn, Class.BtnGhost),
@@ -344,6 +426,76 @@ final class Timeline(
     )
 
 object Timeline:
+  enum Lock derives CanEqual:
+    case Free, Locked
+
+    def toggled: Lock = this match
+      case Free   => Locked
+      case Locked => Free
+
+  enum Act derives CanEqual:
+    case ToggleLock
+    case StartAt(shown: Interval)
+    case Keep(shown: Interval)
+
+  def menuTitle: String = "Timeline actions"
+
+  def spanned(shown: Filter, years: Interval): Filter =
+    shown.during(start = shown.from.orElse(Some(years.from)), end = shown.to.orElse(Some(years.to)))
+
+  def actions(lock: Lock, shown: Interval, startable: Boolean, keepable: Boolean): Vector[ContextMenu.Entry[Act]] =
+    Vector(
+      ContextMenu.Entry.Action(
+        label = if lock == Lock.Locked then "Unlock the timeline" else "Lock the timeline",
+        act = Act.ToggleLock,
+        hint = None,
+        pressed = Some(lock == Lock.Locked),
+        enabled = true
+      ),
+      ContextMenu.Entry.Action(
+        label = s"Start the timeline at ${label(shown)}",
+        act = Act.StartAt(shown),
+        hint = Some(
+          if startable then "The years the timeline opens on, for everyone who opens Histmersion from this server"
+          else "Only someone who may change the settings can choose where the timeline starts"
+        ),
+        pressed = None,
+        enabled = startable
+      ),
+      ContextMenu.Entry.Action(
+        label = "Add these years to my periods…",
+        act = Act.Keep(shown),
+        hint = Option.when(!keepable)("Only someone who may keep periods can add these years"),
+        pressed = None,
+        enabled = keepable
+      )
+    )
+
+  def startKeys: (Field.Key, Field.Key) =
+    (Field.Key("histmersion.ui.time.default-from"), Field.Key("histmersion.ui.time.default-to"))
+
+  def startWrite(shown: Interval): Write =
+    val (fromKey, toKey) = startKeys
+    Write(
+      changes = Vector(Change(fromKey, stored(shown.from)), Change(toKey, stored(shown.to))),
+      version = None,
+      literalConsent = Write.LiteralConsent(literal = false),
+      reload = Write.Reload(literal = true)
+    )
+
+  private def stored(year: Year): Option[Change.Value] =
+    summon[DomValue[Change.Value]].read(summon[DomValue[Year]].write(year)).toOption
+
+  def startLine(saving: Loaded[Written], at: Option[Interval]): String =
+    val years = at.fold("")(label)
+    saving match
+      case Loaded.Ready(_)       => s"The timeline opens on $years from the next visit on."
+      case Loaded.Loading(_)     => s"Saving $years as the timeline's start…"
+      case Loaded.Idle           => ""
+      case Loaded.Failed(error)  => s"The start was not saved: ${Sidebar.problem(error)}"
+      case Loaded.Unreachable(_) => "The start was not saved: the server does not answer."
+      case Loaded.Garbled        => "The start was not saved: the server's answer could not be read."
+
   enum Speed(val factor: Double, val wire: String, val words: String) derives CanEqual:
     case VerySlow extends Speed(0.25, "0.25×", "Very slow")
     case Slow extends Speed(0.5, "0.5×", "Slow")
