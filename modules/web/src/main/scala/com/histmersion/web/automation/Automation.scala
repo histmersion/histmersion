@@ -134,5 +134,5 @@ object Automation:
     case Activity.Tab.Yours   => Some(RunsView.Scope.Yours)
     case Activity.Tab.Runs    => Some(RunsView.Scope.Every)
     case Activity.Tab.Everything | Activity.Tab.Jobs | Activity.Tab.Problems | Activity.Tab.JobList |
-        Activity.Tab.Worklog =>
+        Activity.Tab.Worklog | Activity.Tab.Log =>
       None

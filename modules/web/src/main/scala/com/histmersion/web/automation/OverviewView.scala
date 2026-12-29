@@ -1,6 +1,7 @@
 package com.histmersion
 package web.automation
 
+import api.automation.activity.ActivityPage
 import api.automation.autopilot.{AutopilotInfo, AutopilotOperations}
 import api.automation.goals.Goal
 import api.automation.managers.{ManagerInfo, ManagerOperations}
@@ -11,7 +12,7 @@ import api.kernel.style.{Class, Token}
 import api.library.acquisition.AcquisitionOperations
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
-import web.activity.Activity
+import web.activity.{Activity, Feed}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
@@ -93,7 +94,8 @@ final class OverviewView(
               Route.followed(Route.Activity(Activity.Tab.Everything), router.go),
               "Full history"
             )
-          )
+          ),
+          Feed(router, transport, allowed).recent(None, ActivityPage.Limit(6))
         ),
         sectionTag(
           Classes.of(Class.ResearchManagers),

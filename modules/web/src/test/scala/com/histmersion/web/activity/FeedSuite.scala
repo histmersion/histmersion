@@ -1,0 +1,125 @@
+package com.histmersion
+package web.activity
+
+import api.automation.activity.ActivityPage
+import api.automation.activity.ActivityPage.Entry
+import api.kernel.ApiKey
+import api.kernel.operation.Permission
+import kernel.boundary.dom.DomValue
+import web.activity.Activity.Tab as ActivityTab
+import web.kernel.entitlement.Entitlements
+import web.kernel.request.{Call, Fetcher}
+import web.kernel.route.{HashState, Router}
+import web.shell.Route
+import web.windows.UiState
+
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
+import com.raquo.laminar.api.L.*
+import hearth.kindlings.optics.syntax.*
+import munit.FunSuite
+import org.scalajs.dom.{document, window, Element, HTMLElement}
+
+import scala.scalajs.js.undefined
+
+final class FeedSuite extends FunSuite:
+  import FeedSuite.*
+
+  private val reader = Entitlements.of(Vector(Permission.Name("research.read")))
+
+  private def mounted(transport: Fetcher)(run: Element => Unit): Unit =
+    window.history.replaceState(undefined, "", "/research/activity")
+    val container = document.createElement("div")
+    val _ = document.body.appendChild(container)
+    val view = Activity(HashState[UiState], Router[Route], transport, _ => EventStream.empty)
+    val root = render(container, view.element(ActivityTab.Everything, reader))
+    try run(container)
+    finally
+      val _ = root.unmount()
+      val _ = document.body.removeChild(container)
+
+  test("a run reads as what is going on, a note as its text, a decision as yours; a failure is a problem"):
+    assertEquals(Feed.when(run), "Running")
+    assertEquals(Feed.when(run.modify(_.state).setTo(Some(Entry.State("failed")))), "Problem · 2026-12-23 10:15")
+    assertEquals(Feed.when(run.modify(_.state).setTo(Some(Entry.State("done")))), "Done · 2026-12-23 10:15")
+    assertEquals(Feed.when(note), "Note · 2026-12-23 10:15")
+    assertEquals(Feed.headline(run), "enrich-source — smith2020")
+    assertEquals(Feed.headline(note), "enriched smith2020")
+    assertEquals(Feed.troubled(run.modify(_.state).setTo(Some(Entry.State("failed")))), true)
+    assertEquals(Feed.troubled(run), false)
+
+  test("Everything lists the merged feed and asks for the next older page with the cursor it gave"):
+    val calls = Var(Vector.empty[Call])
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        calls.update(_ :+ call)
+        val body =
+          if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+          else if call.query.contains("before" -> "older") then writeToString(page(Vector(note), None))
+          else writeToString(page(Vector(run), Some(ActivityPage.Cursor("older"))))
+        EventStream.fromValue(Fetcher.Answer.Answered(200, body))
+    mounted(transport) { container =>
+      assert(calls.now().exists(_.segments == Vector("api", "activity")), calls.now().toString)
+      assert(container.textContent.contains("enrich-source — smith2020"), container.textContent)
+      assert(container.textContent.contains("1 running now"), container.textContent)
+      val buttons = container.querySelectorAll("button")
+      Vector.tabulate(buttons.length)(buttons(_)).find(_.textContent == "Show older") match
+        case Some(button: HTMLElement) => button.click()
+        case _                         => fail("no Show older")
+      assert(calls.now().exists(_.query.contains("before" -> "older")), calls.now().toString)
+      assert(container.textContent.contains("enriched smith2020"), container.textContent)
+      assertEquals(container.querySelectorAll(".activity-row").length, 2)
+    }
+
+object FeedSuite:
+  private def at: ActivityPage.At =
+    summon[DomValue[ActivityPage.At]].read("2026-12-23T10:15:30Z").toOption.getOrElse(throw AssertionError("at"))
+
+  def run: Entry = Entry(
+    key = Entry.Key("run:01900000-0000-7000-8000-000000000001"),
+    kind = Entry.Kind.Run,
+    at = at,
+    state = Some(Entry.State("running")),
+    what = Some(Entry.What("enrich-source")),
+    text = None,
+    error = None,
+    endedAt = None,
+    goal = Some(ActivityPage.Goal("rome")),
+    job = Some(Entry.Job("01900000-0000-7000-8000-000000000001")),
+    by = None,
+    citekey = Some(Entry.Citekey("smith2020")),
+    article = None,
+    queueItem = None,
+    queueList = None,
+    approval = None,
+    target = Some(Entry.Target("smith2020")),
+    targetKind = None
+  )
+
+  def note: Entry = Entry(
+    key = Entry.Key("log:4"),
+    kind = Entry.Kind.Log,
+    at = at,
+    state = None,
+    what = None,
+    text = Some(Entry.Text("enriched\nsmith2020")),
+    error = None,
+    endedAt = None,
+    goal = None,
+    job = Some(Entry.Job("01900000-0000-7000-8000-000000000001")),
+    by = Some(Entry.Writer("agent")),
+    citekey = None,
+    article = None,
+    queueItem = Some(Entry.QueueItem(4)),
+    queueList = Some(Entry.QueueList("log")),
+    approval = None,
+    target = None,
+    targetKind = None
+  )
+
+  def page(entries: Vector[Entry], next: Option[ActivityPage.Cursor]): ActivityPage =
+    ActivityPage(
+      entries = entries,
+      next = next,
+      counts = ActivityPage.Counts(running = ActivityPage.Count(1), problemsWeek = ActivityPage.Count(0))
+    )

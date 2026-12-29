@@ -1,6 +1,7 @@
 package com.histmersion
 package web.research
 
+import api.automation.activity.ActivityPage
 import api.automation.agents.{RunInfo, RunOperations}
 import api.automation.goals.{Goal, GoalOperations}
 import api.automation.managers.{ManagerInfo, ManagerOperations}
@@ -16,7 +17,7 @@ import api.research.articles.Slug
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.{DomText, DomValue}
 import kernel.boundary.dom.DomValue.writeProperty
-import web.activity.Activity
+import web.activity.{Activity, Feed}
 import web.explore.Explore
 import web.explore.results.{Paged, Sidebar}
 import web.kernel.entitlement.{Allowed, Entitlements}
@@ -156,7 +157,7 @@ final class Research(
                     backlog = backlogCount.signal,
                     acquire = acquireCount.signal
                   ),
-                  goalHistory(slug)
+                  goalHistory(slug, held)
                 )
               ),
               goalContent(view, held, settings, () => load())
@@ -433,16 +434,21 @@ final class Research(
       )
     )
 
-  private def goalHistory(slug: Goal.Slug): HtmlElement =
+  private def goalHistory(slug: Goal.Slug, held: Entitlements): HtmlElement =
     sectionTag(
       Classes.of(Class.Card, Class.GoalHistory),
       aria.label := "History",
       div(
         Classes.of(Class.CardHead),
         h2("History"),
-        span(Classes.of(Class.Muted), "notes kept for this goal"),
+        span(Classes.of(Class.Muted), "its runs, notes and your decisions"),
         span(Classes.of(Class.CardLink), listLink(ListState.Kind.Log, None, "Full history", Some(slug)))
-      )
+      ),
+      held
+        .allowed[Permission.ResearchRead]
+        .fold(emptyNode)(allowed =>
+          Feed(router, transport, allowed).recent(Some(ActivityPage.Goal.lift.carried(slug)), ActivityPage.Limit(8))
+        )
     )
 
   def lists(
