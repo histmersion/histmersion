@@ -292,7 +292,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | --- | --- | --- |
 | <code>histmersion about</code> | <code>settings.read</code> | the server's build, health, jobs, corpus counts, storage and configuration file, with what went wrong |
 | <code>histmersion acquire add &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | add an item to the acquisition list |
-| <code>histmersion acquire list &#91;--all &lt;value&gt;&#93;</code> | <code>library.read</code> | the acquisition list, with its stored checks |
+| <code>histmersion acquire list &#91;--all &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93;</code> | <code>library.read</code> | the acquisition list, with its stored checks; paged as the log is when limit or before is given: the newest items first, older ones with before set to the answer's older |
 | <code>histmersion acquire recheck &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | recheck acquisition items through the legal chain, or preview the pass without writing |
 | <code>histmersion acquire why &lt;id&gt;</code> | <code>library.read</code> | Why one acquisition-list item is where it is: its verdict and its kept attempts |
 | <code>histmersion activity &#91;--show &lt;value&gt;&#93; &#91;--since &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93;</code> | <code>research.read</code> | runs, jobs, worklog notes and decisions as one list, newest first, a page at a time |
@@ -550,7 +550,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion query &#91;&lt;sql&gt;&#93; &#91;--file &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>library.read</code> | the rows one read-only SQL statement answers |
 | <code>histmersion queue add &lt;list&gt; &#91;--text &lt;value&gt;&#93; &#91;--topic &lt;value&gt;&#93; &#91;--status &lt;value&gt;&#93; &#91;--reason &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--job &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | add an item to the tasks or log list (the acquisition list is acquire&#95;add) under an optional topic; a log item given no topic joins today's entry (the UTC date); an item no caller names is the person's |
 | <code>histmersion queue done &lt;id&gt; &#91;--status &lt;value&gt;&#93; &#91;--text &lt;value&gt;&#93; &#91;--topic &lt;value&gt;&#93; &#91;--reason &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--closed-by &lt;value&gt;&#93; &#91;--actor &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | change an item of any list: status (open&#124;done&#124;note; done keeps the first completion time), text, topic, reason, goal (an empty one clears it), closedBy (the run that closed it), actor (person&#124;agents) |
-| <code>histmersion queue list &lt;list&gt; &#91;--all &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--job &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93;</code> | <code>research.read</code> | a bookkeeping list (tasks or log; the acquisition list is acquire&#95;list): its open items, or every item with all=true; with goal, the items serving that research goal (its own or linked from it); with job, the items that agent run or background job wrote or ticked off; each item with its goals. The log is paged: its newest entries, older ones with before set to the answer's older |
+| <code>histmersion queue list &lt;list&gt; &#91;--all &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93; &#91;--job &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93;</code> | <code>research.read</code> | a bookkeeping list (tasks or log; the acquisition list is acquire&#95;list): its open items, or every item with all=true; with goal, the items serving that research goal (its own or linked from it); with job, the items that agent run or background job wrote or ticked off; each item with its goals. The log is paged, and the tasks list too when limit or before is given: its newest entries, older ones with before set to the answer's older |
 | <code>histmersion queue rm &lt;id&gt;</code> | <code>research.write</code> | remove an item of any list; the answer is the item as it was |
 | <code>histmersion reading &#91;--kind &lt;value&gt;&#93; &#91;--show &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93;</code> | <code>personal.read</code> | what the person has read or opened, the latest first |
 | <code>histmersion reading opened &#91;--body &lt;json&gt;&#93;</code> | <code>personal.write</code> | record that a source or an article was opened |
@@ -576,6 +576,8 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | command | query argument | required | description |
 | --- | --- | --- | --- |
 | <code>acquire list</code> | <code>--all</code> | Optional |  |
+| <code>acquire list</code> | <code>--before</code> | Optional | the items older than this one |
+| <code>acquire list</code> | <code>--limit</code> | Optional | how many items a page holds |
 | <code>activity</code> | <code>--before</code> | Optional | the next older page: the cursor the last page gave |
 | <code>activity</code> | <code>--goal</code> | Optional | one research goal's slug: its runs, notes and decisions |
 | <code>activity</code> | <code>--limit</code> | Optional | entries per page (default 30) |
@@ -941,10 +943,10 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>places tree</code> | <code>--depth</code> | Optional | how many levels of descendants to include |
 | <code>put</code> | <code>--strict</code> | Optional |  |
 | <code>queue list</code> | <code>--all</code> | Optional | include done items and prose blocks |
-| <code>queue list</code> | <code>--before</code> | Optional | the log entries older than this one |
+| <code>queue list</code> | <code>--before</code> | Optional | the entries older than this one |
 | <code>queue list</code> | <code>--goal</code> | Optional | only the items serving this goal |
 | <code>queue list</code> | <code>--job</code> | Optional | only the items this run or job wrote or ticked off |
-| <code>queue list</code> | <code>--limit</code> | Optional | how many log entries a page holds |
+| <code>queue list</code> | <code>--limit</code> | Optional | how many entries a page holds |
 | <code>reading</code> | <code>--kind</code> | Optional | only these: source, article, event, place, picture, goal, view, point, period |
 | <code>reading</code> | <code>--limit</code> | Optional | how many (default 200, at most 1000) |
 | <code>reading</code> | <code>--show</code> | Optional | read (default), opened or all |

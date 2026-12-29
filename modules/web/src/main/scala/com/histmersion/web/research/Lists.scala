@@ -77,7 +77,7 @@ final class Lists(
       ListState.Kind.Acquire,
       Request.of(AcquisitionOperations, AcquisitionOperations.List, transport),
       Request.of(AcquisitionOperations, AcquisitionOperations.List, transport),
-      (shown, _) => Some(Worklist.All.lift.rewrapped(Lists.all(ListState.Kind.Acquire, shown))),
+      (shown, _) => (Some(Worklist.All.lift.rewrapped(Lists.all(ListState.Kind.Acquire, shown))), None, None),
       _ => None,
       answer =>
         answer.items.map { item =>

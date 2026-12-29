@@ -12,6 +12,9 @@ trait WorklistService:
   def list(scope: Worklist.Scope)(using
       Granted[Permission.LibraryRead | Permission.LibraryWrite]
   ): Either[Problems, Vector[Worklist.Item]]
+  def page(window: Worklist.Window)(using
+      Granted[Permission.LibraryRead | Permission.LibraryWrite]
+  ): Either[Problems, Worklist.Page]
   def find(id: Worklist.Id)(using
       Granted[Permission.LibraryRead | Permission.LibraryWrite]
   ): Either[Problems, Worklist.Item]
@@ -33,6 +36,9 @@ object WorklistService:
     def list(scope: Worklist.Scope)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
     ): Either[Problems, Vector[Worklist.Item]] = transactor.read(repository.list(scope))
+    def page(window: Worklist.Window)(using
+        Granted[Permission.LibraryRead | Permission.LibraryWrite]
+    ): Either[Problems, Worklist.Page] = transactor.read(repository.page(window))
     def find(id: Worklist.Id)(using
         Granted[Permission.LibraryRead | Permission.LibraryWrite]
     ): Either[Problems, Worklist.Item] =
@@ -80,6 +86,10 @@ object WorklistService:
             .sortBy(_.id)
         )
       }
+    def page(window: Worklist.Window)(using
+        Granted[Permission.LibraryRead | Permission.LibraryWrite]
+    ): Either[Problems, Worklist.Page] =
+      state.readOnly(Right(Worklist.Page.of(window, state.get().items)))
     def find(
         id: Worklist.Id
     )(using Granted[Permission.LibraryRead | Permission.LibraryWrite]): Either[Problems, Worklist.Item] =

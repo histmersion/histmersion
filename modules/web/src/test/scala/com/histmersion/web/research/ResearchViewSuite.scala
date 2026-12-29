@@ -275,7 +275,8 @@ final class ResearchViewSuite extends FunSuite:
                 Worklist.Id(7),
                 Vector(Worklist.GoalName(Worklist.Goal("bronze"), Worklist.Label("Bronze Age")))
               )
-            )
+            ),
+            None
           )
         )
       )
@@ -376,7 +377,7 @@ final class ResearchViewSuite extends FunSuite:
       else
         Fetcher.Answer.Answered(
           200,
-          writeToString(Worklist.Listed(Worklist.Name("acquire"), Vector(acquired), Vector.empty, Vector.empty))
+          writeToString(Worklist.Listed(Worklist.Name("acquire"), Vector(acquired), Vector.empty, Vector.empty, None))
         )
     mounted("", (_, links) => links.lists(ListState.Kind.Acquire, held), answer) { (container, _) =>
       assert(!buttonLabels(container).contains("edit"))

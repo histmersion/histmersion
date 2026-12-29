@@ -9954,6 +9954,10 @@
           },
           "list": {
             "type": "string"
+          },
+          "older": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "required": [
@@ -36623,6 +36627,26 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "description": "how many items a page holds",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "the items older than this one",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
           }
         ],
         "responses": {
@@ -36644,7 +36668,7 @@
                 }
               }
             },
-            "description": "Invalid value for: query parameter all"
+            "description": "Invalid value for: query parameter all, Invalid value for: query parameter limit, Invalid value for: query parameter before"
           },
           "default": {
             "content": {
@@ -36898,7 +36922,7 @@
             }
           },
           {
-            "description": "how many log entries a page holds",
+            "description": "how many entries a page holds",
             "in": "query",
             "name": "limit",
             "required": false,
@@ -36908,7 +36932,7 @@
             }
           },
           {
-            "description": "the log entries older than this one",
+            "description": "the entries older than this one",
             "in": "query",
             "name": "before",
             "required": false,

@@ -60,9 +60,10 @@ final class QueueControllers(
           goal.flatMap(asked => Goal.Slug.stated(Goal.Slug.lift.carried(asked))) match
             case Some(slug) => goals.queueLinks(slug).map(QueueItem.Scope.ForGoal(slug, _, breadth))
             case None       => Right(QueueItem.Scope.Listed(breadth))
-      paged <- (known, scope) match
-        case (QueueItem.List.Log, QueueItem.Scope.Listed(_)) =>
-          queues.logged(
+      paged <- scope match
+        case QueueItem.Scope.Listed(_) if known == QueueItem.List.Log || limit.nonEmpty || before.nonEmpty =>
+          queues.paged(
+            known,
             QueueItem.Page(
               breadth = breadth,
               size = Paging.Size.capped(
@@ -72,7 +73,8 @@ final class QueueControllers(
               before = before.map(QueueItem.Id.lift.carried(_))
             )
           )
-        case _ => queues.scoped(known, scope).map(QueueItem.Paged(_, None))
+        case QueueItem.Scope.Listed(_) | QueueItem.Scope.ForGoal(_, _, _) | QueueItem.Scope.ForJob(_) =>
+          queues.scoped(known, scope).map(QueueItem.Paged(_, None))
       related <- goals.worklist(paged.items)
     yield WireItem.Listing(
       list = QueueImported.List.lift.carried(known.wire),

@@ -3,6 +3,7 @@ package domain.library.acquisition
 
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
+import domain.kernel.paging.Paging
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import domain.library.Citekey
 import kernel.Newtype
@@ -105,6 +106,19 @@ object Worklist:
   enum Scope derives CanEqual:
     case Open, All
 
+  final case class Window(scope: Scope, size: Paging.Size, before: Option[Id])
+
+  final case class Page(items: Vector[Item], older: Option[Id])
+
+  object Page:
+    def of(window: Window, items: Vector[Item]): Page =
+      val newestFirst = items
+        .filter(item => window.scope == Scope.All || item.status == Status.Open)
+        .filter(item => window.before.forall(before => Ordering[Id].lt(item.id, before)))
+        .sortBy(_.id)(using Ordering[Id].reverse)
+      val kept = window.size.first(newestFirst)
+      Page(kept.sortBy(_.id), Option.when(newestFirst.size > kept.size)(kept.lastOption.map(_.id)).flatten)
+
   enum Field derives CanEqual:
     case Status, Actor, CandidateState, Who, Kind
 
@@ -184,6 +198,7 @@ object Worklist:
   trait Repository:
     def acquiring(doi: Work.Doi)(using WriteTx): Either[Problems, Unit]
     def list(scope: Scope)(using ReadTx): Either[Problems, Vector[Item]]
+    def page(window: Window)(using ReadTx): Either[Problems, Page]
     def find(id: Id)(using ReadTx): Either[Problems, Option[Item]]
     def locked(id: Id)(using WriteTx): Either[Problems, Option[Item]]
     def insert(added: Added, at: Time)(using WriteTx): Either[Problems, Item]

@@ -179,7 +179,7 @@ final class Research(
     div(
       Classes.of(Class.IsHidden),
       request.state.map(_.shown.map(Research.acquiringFor(slug, _))) --> count.writer,
-      onMountCallback(_ => request.run(None))
+      onMountCallback(_ => request.run((None, None, None)))
     )
 
   private def stepLoader(

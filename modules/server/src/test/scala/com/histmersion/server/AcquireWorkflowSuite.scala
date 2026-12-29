@@ -19,8 +19,8 @@ import domain.library.ingest.QueueItemService
 import domain.library.ingest.{AcquisitionItems, Converter, Originals}
 import domain.library.sources.{Body, Source as LibrarySource}
 import kernel.Secret
-import util.database.SharedState
 import util.data.exchange.Carried
+import util.database.SharedState
 import util.database.{Instance, TestDatabase}
 import util.http.Header
 import util.identity.Ids
@@ -344,6 +344,14 @@ final class AcquireWorkflowSuite extends FunSuite:
             assertEquals(outcomes.get(added("Wanted: doi:10.5555/zq.closed")), Some("no-copy"))
             assertEquals(open(checked).sorted, Vector(1, 5, 6))
             assert(!ids(checked).contains(7), "a removed item stays removed")
+            val newest = fetch(200, Verb.Get, "/api/queue/acquire?all=true&limit=2")
+            val newestIds = ids(checked).sorted.takeRight(2)
+            assertEquals(ids(newest), newestIds)
+            val older = number(newest, "older")
+            assertEquals(older, newestIds.headOption)
+            val rest = fetch(200, Verb.Get, s"/api/queue/acquire?all=true&limit=50&before=${older.getOrElse(0)}")
+            assertEquals(ids(rest) ++ ids(newest), ids(checked).sorted)
+            assertEquals(number(rest, "older"), None)
             val (exportStatus, exported) = sent(client, binding.port, "GET", "/api/queue/acquire/export", "")
             assertEquals(exportStatus, 200)
             assert(exported.contains("Find the Zq ledger (no DOI)"), exported)

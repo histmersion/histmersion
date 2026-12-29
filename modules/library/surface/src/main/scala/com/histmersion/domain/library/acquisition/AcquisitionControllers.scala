@@ -29,10 +29,25 @@ final class AcquisitionControllers(
 ):
   import AcquisitionControllers.*
 
-  def list(all: Option[WireWorklist.All])(using Granted.LibraryRead): Either[Problems, WireWorklist.Listed] =
+  def list(
+      all: Option[WireWorklist.All],
+      limit: Option[WireWorklist.Limit],
+      before: Option[WireWorklist.Id]
+  )(using Granted.LibraryRead): Either[Problems, WireWorklist.Listed] =
+    val scope =
+      if all.contains(WireWorklist.All(literal = true)) then Worklist.Scope.All else Worklist.Scope.Open
     for
-      items <- worklist.list(if all.contains(WireWorklist.All(literal = true)) then Worklist.Scope.All
-      else Worklist.Scope.Open)
+      page <-
+        if limit.isEmpty && before.isEmpty then worklist.list(scope).map(Worklist.Page(_, None))
+        else
+          worklist.page(
+            Worklist.Window(
+              scope = scope,
+              size = candidateLimits.current.size(limit.map(Paging.Asked.lift.carried(_))),
+              before = before.map(Worklist.Id.lift.carried(_))
+            )
+          )
+      items = page.items
       checks <- attempts.of(items.map(_.id))
     yield WireWorklist.Listed(
       WireWorklist.Name("acquire"),
@@ -45,7 +60,8 @@ final class AcquisitionControllers(
           WireWorklist.Tries.lift.carried(Attempt.Tries.of(history))
         )
       },
-      Vector.empty
+      Vector.empty,
+      page.older.map(WireWorklist.Id.lift.carried(_))
     )
 
   def add(input: WireWorklist.New, requested: Creator)(using Granted.LibraryWrite): Either[Problems, WireWorklist] =
