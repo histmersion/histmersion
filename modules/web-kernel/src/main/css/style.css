@@ -2129,6 +2129,16 @@ body {
 .side-link.is-current {
   background: var(--accent-soft);
 }
+.side-link.has-news .side-label::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-left: var(--space-3);
+  border-radius: 50%;
+  background: var(--accent);
+  vertical-align: middle;
+}
 .side-label {
   min-width: 0;
   overflow-wrap: anywhere;

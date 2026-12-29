@@ -95,6 +95,8 @@ final class Shell(
 
   private val settings: Preferences = Preferences(transport, desk.open, router.go, topBar.theme, hash)
 
+  private val notices: Notices = Notices(transport)
+
   private val exploreVisited: Var[Boolean] = Var(false)
 
   private val exploreShown: Signal[Boolean] =
@@ -125,6 +127,9 @@ final class Shell(
       desk.taskBar,
       child <-- locked.map(locked => if locked then emptyNode else desk.element),
       child <-- config.state.map(Explore.ready).distinct.map(_.fold(emptyNode)(previews)),
+      child <-- config.state.map(Explore.ready).distinct.combineWith(entitlements).map { (ready, held) =>
+        ready.fold(emptyNode)(settings => notices.element(held, settings, router.current))
+      },
       onMountCallback(_ =>
         session.run(())
         version.run(())
@@ -221,6 +226,7 @@ final class Shell(
       aria.current <-- router.current.map(current => if current == route then "page" else "false"),
       Route.followed(route, router.go),
       span(Classes.of(Class.SideLabel), route.label),
+      Notices.board(route).fold(emptyMod)(notices.news),
       child <-- config.state.map(Explore.ready).distinct.combineWith(entitlements).map { (ready, held) =>
         ready.fold(emptyNode)(settings => automation.sideCount(route, settings, held))
       }
