@@ -2,13 +2,15 @@ package com.histmersion
 package web.kernel.map
 
 import com.raquo.laminar.api.L.{EventBus, EventStream, Var}
-import org.scalajs.dom.HTMLElement
+import org.scalajs.dom.{document, window, CanvasRenderingContext2D, HTMLCanvasElement, HTMLElement}
 
+import scala.compiletime.asMatchable
 import scala.scalajs.js.{undefined, Any as JsAny, Array as JsArray, JavaScriptException, JSON}
 
 final class MapSurface private (private val gl: GlMap):
   private val overlays: Var[Vector[MapSurface.Overlay]] = Var(Vector.empty)
   private val styleReady: Var[Boolean] = Var(false)
+  private val glyphSet: Var[Vector[(MapSurface.Glyph, MapColour)]] = Var(Vector.empty)
   private val cameras: EventBus[Camera] = EventBus()
   private val contourAddresses: Var[Map[String, String]] = Var(Map.empty)
   private val idles: Var[Int] = Var(0)
@@ -167,8 +169,41 @@ final class MapSurface private (private val gl: GlMap):
             val _ = gl.addLayer(layer.toJs)
         )
 
+  def glyphs(drawn: Vector[MapSurface.Glyph], ink: MapColour): Unit =
+    val fresh = drawn.filterNot(glyph => glyphSet.now().exists(_._1 == glyph))
+    glyphSet.update(_ ++ fresh.map(glyph => (glyph, ink)))
+    if styleReady.now() then fresh.foreach(glyph => drawGlyph(glyph, ink))
+
+  private def drawGlyph(glyph: MapSurface.Glyph, ink: MapColour): Unit =
+    if !gl.hasImage(glyph.name) then
+      val ratio = window.devicePixelRatio.max(1.0)
+      val side = (MapSurface.glyphSide * ratio).ceil.toInt
+      val canvas = document.createElement("canvas") match
+        case element: HTMLCanvasElement => Some(element)
+        case _                          => None
+      canvas.foreach { surface =>
+        surface.width = side
+        surface.height = side
+        val raw: Any = surface.getContext("2d")
+        raw.asMatchable match
+          case context: CanvasRenderingContext2D =>
+            context.scale(side / 24.0, side / 24.0)
+            context.strokeStyle = ink.css
+            context.lineWidth = MapSurface.glyphStroke
+            context.lineCap = "round"
+            context.lineJoin = "round"
+            glyph.paths.foreach(path => context.stroke(new PathData(path)))
+            val _ = gl.addImage(
+              glyph.name,
+              context.getImageData(0, 0, side.toDouble, side.toDouble),
+              JsValue.record("pixelRatio" -> JsValue.Number(ratio)).toJs
+            )
+          case _ => ()
+      }
+
   private def styled(): Unit =
     styleReady.set(true)
+    glyphSet.now().foreach((glyph, ink) => drawGlyph(glyph, ink))
     overlays.now().foreach(draw)
     vectors.now().foreach(drawVector)
 
@@ -205,6 +240,12 @@ final class MapSurface private (private val gl: GlMap):
     }
 
 object MapSurface:
+  final case class Glyph(name: String, paths: Vector[String]) derives CanEqual
+
+  def glyphSide: Double = 13.0
+
+  def glyphStroke: Double = 2.2
+
   final case class SourceId(name: String) derives CanEqual
   final case class LayerId(name: String) derives CanEqual
 
