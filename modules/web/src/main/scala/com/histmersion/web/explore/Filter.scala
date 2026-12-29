@@ -124,8 +124,13 @@ final case class Filter(
       limit = limit,
       offset = offset,
       title = title,
-      goal = None
+      goal = goal
     )
+
+  def serving(goal: Search.Goal): Filter =
+    withChips(chips.filter(_.field != Filter.Chip.Field.Goals) :+ Filter.Chip.Goal(goal))
+
+  def goal: Option[Search.Goal] = chips.collect { case Filter.Chip.Goal(goal) => goal }.lastOption
 
   private def withChips(changed: Vector[Filter.Chip]): Filter = rebuilt(chips = changed.distinct)
 
@@ -179,6 +184,7 @@ object Filter:
     case Gazetteer(id: CataloguePlace.Id)
     case Topic(topic: Search.Topic)
     case Status(status: Search.Status)
+    case Goal(goal: Search.Goal)
 
     def field: Chip.Field = this match
       case Tag(_)       => Chip.Field.Tags
@@ -187,6 +193,7 @@ object Filter:
       case Gazetteer(_) => Chip.Field.Gazetteers
       case Topic(_)     => Chip.Field.Topics
       case Status(_)    => Chip.Field.Statuses
+      case Goal(_)      => Chip.Field.Goals
 
     def text: String = this match
       case Tag(tag)       => written(tag)
@@ -195,11 +202,12 @@ object Filter:
       case Gazetteer(id)  => written(id)
       case Topic(topic)   => written(topic)
       case Status(status) => written(status)
+      case Goal(goal)     => written(goal)
 
     def where: Option[Search.Place] = this match
-      case Place(place)                              => Some(place)
-      case Gazetteer(id)                             => Some(Search.Place.lift.rewrapped(id))
-      case Tag(_) | Author(_) | Topic(_) | Status(_) => None
+      case Place(place)                                        => Some(place)
+      case Gazetteer(id)                                       => Some(Search.Place.lift.rewrapped(id))
+      case Tag(_) | Author(_) | Topic(_) | Status(_) | Goal(_) => None
 
   object Chip:
     enum Field derives CanEqual:
@@ -209,6 +217,7 @@ object Filter:
       case Gazetteers
       case Topics
       case Statuses
+      case Goals
 
       def key: String = this match
         case Tags       => "tag"
@@ -217,6 +226,7 @@ object Filter:
         case Gazetteers => "placeId"
         case Topics     => "topic"
         case Statuses   => "status"
+        case Goals      => "goal"
 
       def label: String = this match
         case Tags       => "Tag"
@@ -225,6 +235,7 @@ object Filter:
         case Gazetteers => "Gazetteer place"
         case Topics     => "Topic"
         case Statuses   => "Status"
+        case Goals      => "Goal"
 
       def facet: Facet.Field = this match
         case Tags                => Facet.Field("tags")
@@ -232,6 +243,7 @@ object Filter:
         case Places | Gazetteers => Facet.Field("places")
         case Topics              => Facet.Field("topics")
         case Statuses            => Facet.Field("status")
+        case Goals               => Facet.Field("goals")
 
       def chip(text: String): Option[Chip] = this match
         case Tags       => present[Search.Tag](text).map(Chip.Tag(_))
@@ -240,13 +252,14 @@ object Filter:
         case Gazetteers => present[CataloguePlace.Id](text).map(Chip.Gazetteer(_))
         case Topics     => present[Search.Topic](text).map(Chip.Topic(_))
         case Statuses   => present[Search.Status](text).map(Chip.Status(_))
+        case Goals      => present[Search.Goal](text).map(Chip.Goal(_))
 
       def suggested(value: Facet.Value): Option[Chip] = chip(written(value))
 
     object Field:
       def keyed(key: String): Option[Field] = values.find(_.key == key)
 
-      def facetted: Vector[Field] = values.toVector.filter(_ != Gazetteers)
+      def facetted: Vector[Field] = values.toVector.filter(field => field != Gazetteers && field != Goals)
 
   enum Active derives CanEqual:
     case Period(from: Year, to: Year)

@@ -7,9 +7,11 @@ import api.automation.worklists.{QueueImported, QueueItem}
 import api.kernel.creator.Creation
 import api.library.Citekey
 import api.library.acquisition.{Rechecked, Worklist}
+import api.library.search.Search
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import web.activity.Activity
+import web.explore.Filter
 import web.kernel.route.{Addressed, Hashed}
 import web.shell.Route
 import web.windows.{UiState, WindowKey}
@@ -276,6 +278,13 @@ final class ResearchLawSuite extends FunSuite:
     assertEquals(Research.emptyPlan(None), "No steps yet: the goal's agents have not planned its work.")
     assertEquals(Research.items(1), "1 item")
     assertEquals(Research.items(3), "3 items")
+
+  test("a goal's links narrow the filter to that goal alone"):
+    val trade = Research.toGoal(Goal.Slug("bronze-age-trade"), Filter.none)
+    assertEquals(trade.goal, Some(Search.Goal("bronze-age-trade")))
+    val moved = Research.toGoal(Goal.Slug("norse-religion"), trade)
+    assertEquals(moved.goal, Some(Search.Goal("norse-religion")))
+    assertEquals(moved.chipsOf(Filter.Chip.Field.Goals).size, 1)
 
   test("a re-check asks for one item or for all, and says what it found"):
     val one = Lists.recheck(Some(QueueItem.Id(42)))

@@ -18,13 +18,13 @@ import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.{DomText, DomValue}
 import kernel.boundary.dom.DomValue.writeProperty
 import web.activity.{Activity, Feed}
-import web.explore.Explore
+import web.explore.{Explore, Filter}
 import web.explore.results.{Paged, Sidebar}
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.{Addressed, Hashed, HashState, Router}
-import web.shell.{ResearchSection, Route}
+import web.shell.{LibrarySection, ResearchSection, Route}
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.{button as buttonTag, *}
@@ -420,7 +420,15 @@ final class Research(
       div(
         Classes.of(Class.ProducedRow),
         span(Classes.of(Class.ProducedWhat), "Sources brought in"),
-        span(s"$sources source${if sources == 1 then "" else "s"}")
+        span(
+          goalFiltered(
+            view.goal.slug,
+            Route.Library(LibrarySection.Sources),
+            s"$sources source${if sources == 1 then "" else "s"}"
+          ),
+          " · ",
+          goalFiltered(view.goal.slug, Route.Explore, "on the map")
+        )
       ),
       div(
         Classes.of(Class.ProducedRow),
@@ -484,6 +492,21 @@ final class Research(
   def goalLink(slug: Goal.Slug, label: String): HtmlElement = routeLink(Route.GoalPage(slug), label)
 
   def opening(key: WindowKey): Unit = open(key)
+
+  private def goalFiltered(slug: Goal.Slug, route: Route, label: String): HtmlElement =
+    a(
+      href <-- hash.current.map(shown =>
+        Addressed.pathname(summon[Addressed[Route]].path(route)) + "#" +
+          Hashed.fragment(summon[Hashed[UiState]].entries(shown.filtered(Research.toGoal(slug, _))))
+      ),
+      label,
+      onClick --> { event =>
+        if Research.plain(event) then
+          event.preventDefault()
+          hash.update(_.filtered(Research.toGoal(slug, _)))
+          router.go(route)
+      }
+    )
 
   def routeLink(route: Route, label: String): HtmlElement =
     a(
@@ -935,6 +958,9 @@ object Research:
   def written[A](value: A)(using dom: DomValue[A]): String = dom.write(value)
 
   def present[A](value: A)(using dom: DomValue[A]): Option[A] = Option.when(dom.write(value).trim.nonEmpty)(value)
+
+  def toGoal(slug: Goal.Slug, shown: Filter): Filter =
+    shown.serving(Search.Goal.lift.rewrapped(slug))
 
   def field[A](state: Var[A], label: String)(using dom: DomValue[A]): HtmlElement =
     input(
