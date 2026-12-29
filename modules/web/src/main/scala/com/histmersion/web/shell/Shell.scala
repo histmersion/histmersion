@@ -4,7 +4,6 @@ package web.shell
 import api.kernel.operation.Permission
 import api.kernel.problem.Error
 import api.kernel.style.Class
-import api.settings.{Field, Page as SettingsPage, SettingsOperations}
 import api.settings.instance.{Health, Info, InstanceOperations, Session, UiConfig}
 import kernel.boundary.dom.DomValue
 import web.activity.Activity
@@ -92,7 +91,7 @@ final class Shell(
 
   private val opened: Signal[Shell.Gate] = sessionSeen.signal.map(Shell.gate).distinct
 
-  private val theme: Var[Theme] = Var(Theme.System)
+  private val topBar: TopBar = TopBar(transport, router.current, router.go, entitlements, config.state)
 
   private val exploreVisited: Var[Boolean] = Var(false)
 
@@ -107,7 +106,7 @@ final class Shell(
       windowEvents(_.onResize) --> (_ => screen.set(PageWidth.Screen.measured())),
       session.state --> sessionSeen.writer,
       version.state --> Observer.empty,
-      theme.signal --> Theme.shown,
+      topBar.theme.signal --> Theme.shown,
       updated,
       unreachable,
       bar,
@@ -170,33 +169,12 @@ final class Shell(
     div(child <-- opened.map(shown => Shell.closed(shown).getOrElse(content)))
 
   private def bar: HtmlElement =
-    headerTag(
-      Classes.of(Class.ShellBar),
-      a(
-        Classes.of(Class.ShellBrand),
-        aria.label := "Histmersion — explore",
-        Route.followed(Route.Explore, router.go),
-        span(Classes.of(Class.BrandMark), aria.hidden := true, "H"),
-        span("Histmersion")
-      ),
-      navTag(
-        Classes.of(Class.Places),
-        aria.label := "Main",
-        Route.Tab.values.toVector.map(tab => tabButton(tab))
-      ),
-      child <-- config.state.map(Explore.ready).distinct.map(_.fold(emptyNode)(search)),
-      div(
-        Classes.of(Class.TopStatus),
-        child <-- opened
-          .combineWith(entitlements)
-          .distinct
-          .map((shown, held) => Shell.closed(shown).fold(automation.pills(held))(_ => emptyNode)),
-        child <-- entitlements.map(_.allowed[Permission.SettingsRead]).distinctBy(_.isDefined).map {
-          case Some(reading) => themed(using reading)
-          case None          => emptyNode
-        },
-        child <-- config.state.map(_.shown.flatMap(Shell.help)).distinct.map(_.fold(emptyNode)(helpLink))
-      )
+    topBar.element(
+      search,
+      opened
+        .combineWith(entitlements)
+        .distinct
+        .map((shown, held) => Shell.closed(shown).fold[Node](automation.pills(held))(_ => emptyNode))
     )
 
   private def previews(settings: UiConfig): HtmlElement =
@@ -211,59 +189,6 @@ final class Shell(
     )
     TopSearch(draft, router.current, router.go).element
 
-  private def helpLink(address: String): HtmlElement =
-    a(
-      Classes.of(Class.Btn, Class.BtnGhost, Class.HelpLink),
-      href := address,
-      target := "_blank",
-      rel := "noopener",
-      "Help"
-    )
-
-  private def themed(using Allowed[Permission.SettingsRead]): HtmlElement =
-    val read = Request.of(SettingsOperations, SettingsOperations.Read, transport)
-    span(
-      Classes.of(Class.BtnGroup),
-      read.state --> {
-        case Loaded.Ready(page) => theme.set(Theme.chosen(page))
-        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
-      },
-      child <-- entitlements.map(_.allowed[Permission.SettingsWrite]).distinctBy(_.isDefined).map {
-        case Some(writing) => themeButton(read)(using writing)
-        case None          => emptyNode
-      },
-      onMountCallback(_ => read.run(Some(Theme.key)))
-    )
-
-  private def themeButton(read: Request[Option[Field.Key], SettingsPage])(using
-      Allowed[Permission.SettingsWrite]
-  ): HtmlElement =
-    val save = Request.of(SettingsOperations, SettingsOperations.Save, transport)
-    button(
-      typ := "button",
-      Classes.of(Class.Btn, Class.BtnGhost, Class.BtnIcon, Class.ThemeBtn),
-      Classes.when(theme.signal.map(_ == Theme.System), Class.IsSystem),
-      aria.label <-- theme.signal.map(_.tooltip),
-      title <-- theme.signal.map(_.tooltip),
-      child <-- theme.signal.map(_.icon.element),
-      onClick --> { _ =>
-        val chosen = theme.now().next
-        theme.set(chosen)
-        save.run(Theme.write(chosen))
-      },
-      save.state.changes.collect { case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => () } -->
-        (_ => read.run(Some(Theme.key)))
-    )
-
-  private def tabButton(tab: Route.Tab): HtmlElement =
-    a(
-      Classes.of(Class.PlaceTab),
-      Classes.when(router.current.map(_.tab.contains(tab)), Class.IsCurrent),
-      aria.current <-- router.current.map(route => if route.tab.contains(tab) then "page" else "false"),
-      Route.followed(tab.entry, router.go),
-      tab.label
-    )
-
   private def navigation: HtmlElement =
     navTag(
       Classes.of(Class.ShellNav),
@@ -273,11 +198,15 @@ final class Shell(
     )
 
   private def sectionButton(route: Route): HtmlElement =
-    button(
-      Classes.of(Class.Btn, Class.BtnToggle, Class.BtnBlock),
+    a(
+      Classes.of(Class.SideLink),
       Classes.when(router.current.map(_ == route), Class.IsCurrent),
-      route.label,
-      onClick --> (_ => router.go(route))
+      aria.current <-- router.current.map(current => if current == route then "page" else "false"),
+      Route.followed(route, router.go),
+      span(Classes.of(Class.SideLabel), route.label),
+      child <-- config.state.map(Explore.ready).distinct.combineWith(entitlements).map { (ready, held) =>
+        ready.fold(emptyNode)(settings => automation.sideCount(route, settings, held))
+      }
     )
 
   private def page(route: Route): HtmlElement = route match

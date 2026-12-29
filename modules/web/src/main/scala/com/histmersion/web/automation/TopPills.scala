@@ -11,12 +11,11 @@ import web.activity.Activity
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Request}
-import web.kernel.route.Router
 import web.shell.{ResearchSection, Route}
 
 import com.raquo.laminar.api.L.*
 
-final class TopPills(router: Router[Route], transport: Fetcher, ticks: EventStream[Unit]):
+final class TopPills(go: Route => Unit, transport: Fetcher, ticks: EventStream[Unit]):
   def element(held: Entitlements): HtmlElement =
     held.allowed[Permission.ResearchRead].fold(span()) { allowed =>
       given Allowed[Permission.ResearchRead] = allowed
@@ -41,7 +40,7 @@ final class TopPills(router: Router[Route], transport: Fetcher, ticks: EventStre
           title <-- agents.map(TopPills.agentsLine.tupled),
           span(Classes.of(Class.PillDot), Classes.when(agents.map((_, moving) => TopPills.busy(moving)), Class.IsOn)),
           span(Classes.of(Class.PillText), child.text <-- agents.map(TopPills.agentsLine.tupled)),
-          onClick --> (_ => router.go(Route.Activity(Activity.Tab.Running)))
+          onClick --> (_ => go(Route.Activity(Activity.Tab.Running)))
         ),
         button(
           typ := "button",
@@ -50,7 +49,7 @@ final class TopPills(router: Router[Route], transport: Fetcher, ticks: EventStre
           aria.label <-- open.map(TopPills.decisionsLine),
           title <-- open.map(TopPills.decisionsLine),
           span(Classes.of(Class.PillText), child.text <-- open.map(TopPills.decisionsLine)),
-          onClick --> (_ => router.go(Route.Research(ResearchSection.Decisions)))
+          onClick --> (_ => go(Route.Research(ResearchSection.Decisions)))
         ),
         ticks --> (_ => load()),
         onMountCallback(_ => load())
