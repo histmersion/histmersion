@@ -33,7 +33,14 @@ sealed trait PictureOperations[I, O]
 object PictureOperations extends Catalogue[PictureOperations], Rendered[PictureOperations]:
   private given kinds: Codec[String, Asset.Kind, CodecFormat.TextPlain] = Operation.word(Asset.Kind.values.toVector)
   type Filters =
-    (Option[Picture.Filter], Option[Picture.Filter], Option[Picture.Key], Option[Picture.Key], Option[Picture.Words])
+    (
+        Option[Picture.Filter],
+        Option[Picture.Filter],
+        Option[Picture.Key],
+        Option[Picture.Key],
+        Option[Picture.Words],
+        Option[Picture.Title]
+    )
   type Page = (Option[Picture.Limit], Option[Picture.Offset])
   type Window = (Option[Asset.Kind], Option[Picture.Filter], Option[Picture.Filter], Option[Year], Option[Year])
 
@@ -112,12 +119,13 @@ object PictureOperations extends Catalogue[PictureOperations], Rendered[PictureO
         exchange = Exchange.get(
           Input
             .pair(
-              Input.quintuple(
+              Input.sextuple(
                 Input.query(query[Option[Picture.Filter]]("provider")),
                 Input.query(query[Option[Picture.Filter]]("license")),
                 Input.query(query[Option[Picture.Key]]("place")),
                 Input.query(query[Option[Picture.Key]]("event")),
-                Input.query(query[Option[Picture.Words]]("q"))
+                Input.query(query[Option[Picture.Words]]("q")),
+                Input.query(query[Option[Picture.Title]]("title"))
               ),
               Input.pair(
                 Input.query(query[Option[Picture.Limit]]("limit")),

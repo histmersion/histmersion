@@ -992,7 +992,7 @@ object Sidebar:
     )
 
   def picturesAsked(shown: Filter): PictureOperations.Filters =
-    (None, None, None, None, shown.words.map(words => Picture.Words.lift.rewrapped(words)))
+    (None, None, None, None, shown.words.map(words => Picture.Words.lift.rewrapped(words)), None)
 
   def busy[O](loaded: Loaded[O]): Boolean = loaded match
     case Loaded.Loading(_)                                                                         => true

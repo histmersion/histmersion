@@ -60,6 +60,8 @@ object Picture:
   object Filter extends Newtype[String, Pure]
   type Words = Words.T
   object Words extends Newtype[String, Pure]
+  type Title = Title.T
+  object Title extends Newtype[String, Pure]
   type Limit = Limit.T
   object Limit extends Newtype[Int, Pure]
   type Offset = Offset.T

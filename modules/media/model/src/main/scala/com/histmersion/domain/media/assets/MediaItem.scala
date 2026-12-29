@@ -36,16 +36,22 @@ object MediaItem:
       licence: Option[Facet.Key],
       place: Option[PictureTarget.Id],
       event: Option[PictureTarget.Id],
-      text: Option[Text]
+      text: Option[Text],
+      title: Option[Title]
   )
 
   object Query:
-    def all: Query = Query(provider = None, licence = None, place = None, event = None, text = None)
+    def all: Query = Query(provider = None, licence = None, place = None, event = None, text = None, title = None)
 
   type Text = Text.T
   object Text extends Newtype[String, Pure]:
     private[media] def asked(text: Text): Option[Text] =
       Option.when(unwrap(text).trim.nonEmpty)(carry(unwrap(text).trim))
+
+  type Title = Title.T
+  object Title extends Newtype[String, Pure]:
+    private[media] def asked(title: Title): Option[Title] =
+      Option.when(unwrap(title).trim.nonEmpty)(carry(unwrap(title).trim))
 
   final case class Facet(key: Facet.Key, count: Paging.Total)
 
@@ -129,6 +135,7 @@ object MediaItem:
 
   private[media] def matches(picture: MediaItem, query: Query, folding: Like.Folding): Boolean =
     val pattern = query.text.flatMap(Like.of(_, folding))
+    val titled = query.title.flatMap(Like.of(_, folding))
     val providerKey = picture.origin match
       case Asset.Origin.Source(_, _, _)        => None
       case Asset.Origin.Provider(_, key, _, _) => Some(key)
@@ -137,7 +144,8 @@ object MediaItem:
     query.event.forall(key => picture.targets.exists(_.target == PictureTarget.Event(key))) &&
     pattern.forall(p =>
       p.matches(picture.name) || picture.rights.credit.exists(p.matches(_)) || providerKey.exists(p.matches(_))
-    )
+    ) &&
+    titled.forall(p => picture.caption.fold(p.matches(picture.name))(p.matches(_)))
 
   private[media] def precedes(left: MediaItem, right: MediaItem): Boolean =
     if left.retrieved != right.retrieved then

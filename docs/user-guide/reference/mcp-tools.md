@@ -314,7 +314,7 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>manager&#95;unhint</code> | <code>research.write</code> | <code>hint&#42;</code>, <code>id&#42;</code> | retire one of a manager's hints: no later run reads it |
 | <code>manager&#95;update</code> | <code>research.write</code> | <code>body&#42;</code>, <code>id&#42;</code> | replace a manager's settings (key=value, over its kind's defaults) and/or its cron; an empty cron clears it |
 | <code>managers</code> | <code>research.read</code> |  | the process managers: each one's state, settings, items by status and by kind, runs in flight and last event |
-| <code>media</code> | <code>media.read</code> | <code>event</code>, <code>license</code>, <code>limit</code>, <code>offset</code>, <code>place</code>, <code>provider</code>, <code>q</code> | list stored pictures in retrieval order |
+| <code>media</code> | <code>media.read</code> | <code>event</code>, <code>license</code>, <code>limit</code>, <code>offset</code>, <code>place</code>, <code>provider</code>, <code>q</code>, <code>title</code> | list stored pictures in retrieval order |
 | <code>media&#95;covers</code> | <code>media.write</code> | <code>body&#42;</code> | preview source covers and illustrations or apply one source; bulk applies require a job |
 | <code>media&#95;covers&#95;job</code> | <code>media.write</code> | <code>body&#42;</code> | start a source covers and illustrations job |
 | <code>media&#95;facets</code> | <code>media.read</code> |  | count stored picture providers and licenses |

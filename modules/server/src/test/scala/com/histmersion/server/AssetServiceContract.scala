@@ -2617,6 +2617,16 @@ abstract class AssetServiceContract extends FunSuite:
         Vector(MediaItem.Facet.Key("CC-BY-4.0"), MediaItem.Facet.Key("CC0-1.0"), MediaItem.Facet.Key("none"))
       )
       assert(facets.providers.forall(_.count == Paging.Total(1)))
+      def titled(title: MediaItem.Title): Vector[Id[Asset]] =
+        found(MediaItem.Query.all.modify(_.title).setTo(Some(title))).map(_.uid)
+      assertEquals(titled(MediaItem.Title("PROVIDER-NEXT")), Vector(second.uid))
+      assertEquals(titled(MediaItem.Title("provider")).toSet, Set(first.uid, second.uid))
+      assertEquals(titled(MediaItem.Title("Synthetic")), Vector.empty)
+      assertEquals(titled(MediaItem.Title("  ")).size, 3)
+      val drawn = loaded(world.assets.detail(source, Name("a%c.png")))
+      val _ = loaded(world.assets.patch(source, drawn.figure.name, patch(drawn), creator))
+      assertEquals(titled(MediaItem.Title("a plan")), Vector(drawn.uid))
+      assertEquals(titled(MediaItem.Title("a\\%c")), Vector.empty)
     }
 
   test("geo reads keep point-on-surface metadata, null dates and exclusive window ends"):

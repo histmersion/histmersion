@@ -103,7 +103,8 @@ as HTTP and MCP. Their generated argument names and JSON body form above are the
 
 On `next`, `media list`, `media show --uid <uuid>`, `media facets` and `media geo` require
 `media.read` and support `--json`. List filters are `--provider`, `--license`, `--place`, `--event`,
-`--q`, `--limit` and `--offset`; geo accepts `--kind`, `--provider`, `--license`, `--from`, `--to`
+`--q`, `--title` (a case-insensitive part of the picture's title: its caption, else its file name), `--limit`
+and `--offset`; geo accepts `--kind`, `--provider`, `--license`, `--from`, `--to`
 and `--limit`. All use the server's declared picture operations.
 
 `asset show --citekey <key> --name <name>` reads metadata with `media.read`.
@@ -493,7 +494,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion media geo &#91;--kind &lt;value&gt;&#93; &#91;--provider &lt;value&gt;&#93; &#91;--license &lt;value&gt;&#93; &#91;--from &lt;value&gt;&#93; &#91;--to &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93;</code> | <code>media.read</code> | read located pictures in a signed-year window |
 | <code>histmersion media import &lt;provider&gt; &#91;--apply&#93; &#91;--dry-run&#93; &#91;--follow&#93; &#91;--refresh&#93; &#91;--limit &lt;value&gt;&#93; &#91;--place &lt;value&gt;&#93; &#91;--event &lt;value&gt;&#93; &#91;--refresh &lt;value&gt;&#93; &#91;--dry-run &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>media.write</code> | preview an import or apply one place or event; bulk applies require a job |
 | <code>histmersion media import-job &#91;--body &lt;json&gt;&#93;</code> | <code>media.write</code> | start a media import job; dry runs answer synchronously through media&#95;import |
-| <code>histmersion media list &#91;--provider &lt;value&gt;&#93; &#91;--license &lt;value&gt;&#93; &#91;--place &lt;value&gt;&#93; &#91;--event &lt;value&gt;&#93; &#91;--q &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--offset &lt;value&gt;&#93;</code> | <code>media.read</code> | list stored pictures in retrieval order |
+| <code>histmersion media list &#91;--provider &lt;value&gt;&#93; &#91;--license &lt;value&gt;&#93; &#91;--place &lt;value&gt;&#93; &#91;--event &lt;value&gt;&#93; &#91;--q &lt;value&gt;&#93; &#91;--title &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--offset &lt;value&gt;&#93;</code> | <code>media.read</code> | list stored pictures in retrieval order |
 | <code>histmersion media providers</code> | <code>media.read</code> | list registered media collections and their host licence policies, and every collection with stored checks whose plugin is not installed |
 | <code>histmersion media show &lt;uid&gt;</code> | <code>media.read</code> | read one stored picture and its display targets |
 | <code>histmersion merge apply &lt;bundle&gt; &#91;--plan &lt;value&gt;&#93; &#91;--resolutions &lt;value&gt;&#93; &#91;--resolve &lt;value&gt;&#93; &#91;--editions &lt;value&gt;&#93; &#91;--json&#93; &#91;--yes&#93; &#91;--no-wait&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | apply the expected merge plan after a backup; refuse stale plans or unresolved questions; one apply runs at a time |
@@ -885,6 +886,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>media list</code> | <code>--place</code> | Optional |  |
 | <code>media list</code> | <code>--provider</code> | Optional |  |
 | <code>media list</code> | <code>--q</code> | Optional |  |
+| <code>media list</code> | <code>--title</code> | Optional |  |
 | <code>merge ledger</code> | <code>--limit</code> | Optional |  |
 | <code>merge ledger</code> | <code>--merge</code> | Optional |  |
 | <code>merge ledger</code> | <code>--uid</code> | Optional |  |

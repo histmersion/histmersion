@@ -107,6 +107,13 @@ final class PictureRoutesSuite extends FunSuite:
     assert(text.contains("\"total\":1"), text)
     assert(text.contains("\"offset\":0"), text)
 
+  test("the picture list declares its title filter: a blank one keeps the page, an unmatched one empties it"):
+    val responses =
+      answered(TestComposition.owner, Vector("/api/media?title=%20", "/api/media?title=no-such-picture-title"))
+    assertEquals(responses.map(_._1), Vector(200, 200))
+    assert(String(responses(0)._2.toArray, "UTF-8").contains("\"total\":1"))
+    assert(String(responses(1)._2.toArray, "UTF-8").contains("\"total\":0"))
+
   test("malformed and missing picture identities remain not found"):
     val responses = answered(
       TestComposition.owner,
