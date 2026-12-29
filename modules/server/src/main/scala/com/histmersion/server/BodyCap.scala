@@ -20,6 +20,7 @@ import io.netty.handler.codec.http.{
   QueryStringDecoder
 }
 import io.netty.util.ReferenceCountUtil
+import scribe.Logger
 import sttp.tapir.AnyEndpoint
 import sttp.tapir.server.netty.NettyConfig
 
@@ -53,6 +54,9 @@ final class BodyCap(routes: Vector[BodyCap.Route]) extends ChannelDuplexHandler:
           refused(context, request, route, answered = false)
         else
           val _ = reading.getAndSet(BodyCap.Reading.Counting(route, read = 0L, answered = false))
+          request match
+            case _: LastHttpContent => ()
+            case _                  => if route.pace == BodyCap.Pace.Paced then paced(context, on = true)
           val _ = context.fireChannelRead(request)
 
   private def continued(context: ChannelHandlerContext, content: HttpContent): Unit =
@@ -67,9 +71,21 @@ final class BodyCap(routes: Vector[BodyCap.Route]) extends ChannelDuplexHandler:
             case _: LastHttpContent => BodyCap.Reading.Passing
             case _                  => BodyCap.Reading.Counting(route, total, answered)
           val _ = reading.getAndSet(next)
+          if next == BodyCap.Reading.Passing && route.pace == BodyCap.Pace.Paced then paced(context, on = false)
           val _ = context.fireChannelRead(content)
 
+  override def exceptionCaught(context: ChannelHandlerContext, cause: Throwable): Unit =
+    Logger.root.warn(s"HTTP connection from ${context.channel.remoteAddress.toString} failed: ${cause.toString}")
+    val _ = context.fireExceptionCaught(cause)
+
+  private def paced(context: ChannelHandlerContext, on: Boolean): Unit =
+    val _ = context.channel.config.setAutoRead(!on)
+
   private def refused(context: ChannelHandlerContext, message: Object, route: BodyCap.Route, answered: Boolean): Unit =
+    Logger.root.warn(
+      s"refused a request body over ${route.limit.toString} bytes from ${context.channel.remoteAddress.toString}" +
+        (if answered then " after the answer was sent: connection closed" else "")
+    )
     val _ = reading.getAndSet(BodyCap.Reading.Refused)
     val _ = ReferenceCountUtil.release(message)
     if answered then
@@ -112,11 +128,15 @@ object BodyCap:
       case (One :: more, _ :: rest)            => matches(more, rest)
       case (Fixed(text) :: more, head :: rest) => if text == head then matches(more, rest) else false
 
+  enum Pace derives CanEqual:
+    case Paced, Free
+
   final case class Route(
       method: Option[String],
       path: Vector[Segment],
       limit: Composition.BodyLimit,
-      refusal: Refusal
+      refusal: Refusal,
+      pace: Pace
   ):
     def caps(asked: String, segments: Vector[String]): Boolean =
       method.forall(_.equalsIgnoreCase(asked)) && Segment.matches(path.toList, segments.toList)
@@ -125,7 +145,7 @@ object BodyCap:
 
   object Route:
     def everything(limit: Composition.BodyLimit, refusal: Refusal): Route =
-      Route(None, Vector(Segment.Rest), limit, refusal)
+      Route(None, Vector(Segment.Rest), limit, refusal, Pace.Free)
 
     def of(endpoint: AnyEndpoint, limit: Composition.BodyLimit, refusal: Refusal): Route =
       val template = endpoint.showPathTemplate(
@@ -135,7 +155,7 @@ object BodyCap:
         showPathsAs = Some(Segment.capturedRest),
         showQueryParamsAs = None
       )
-      Route(endpoint.method.map(_.method), segments(template).map(Segment.of), limit, refusal)
+      Route(endpoint.method.map(_.method), segments(template).map(Segment.of), limit, refusal, Pace.Paced)
 
     def segments(path: String): Vector[String] = path.split('/').toVector.filter(_.nonEmpty)
 
