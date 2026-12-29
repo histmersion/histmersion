@@ -1033,7 +1033,7 @@ branch's bundle and stylesheet routed in, every non-GET aborted. Screenshots:
 | Keys and passwords | this browser's key card; plugin keys as references (environment, KeePassXC, 1Password, Bitwarden, the value with consent), Save/Remove, the reference checked; keys kept in the environment | ported | the browser card opens next's key window (next keeps no key in browser storage, §6 row 308) |
 | Calibre and files | Calibre library card, files on the server card | ported, plus next's collections card (reachability) | none |
 | Backups | how many to keep; back up now; the list | ported (Download per backup kept from next) | none |
-| Plugins | built-in plugins as switches with state and what each provides; added to this install | ported | master listed the plugin set's jars; next's plugin report has no jar list, so the card says how many plugins are loaded and which are not installed |
+| Plugins | built-in plugins as switches with state and what each provides; added to this install: the plugin set's line (digest, jar count, mode, jar names, or "first-party plugins only") and one muted line per jar | ported (fix-plugin-set: `GET /api/plugins` carries the set the relink recorded); plus next's warnings and not-installed lines | none |
 | People and access | one person, one key, link to Keys | ported | none |
 | Advanced | lead, find a setting, the settings file, sticky Save/Undo, one folding block per section (count, doc), blocks open on a matching search | ported, plus "Read the settings file again" (next's Reload) | none |
 | Credits and licences | data sources table | ported | "The base map shown now": next's credits carry no current-map line |
