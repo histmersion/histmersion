@@ -200,7 +200,7 @@ final class Shell(
 
   private def previews(settings: UiConfig): HtmlElement =
     val preview = Preview(transport, settings, Preview.Pause.Configured)
-    div(child <-- entitlements.map(preview.element))
+    div(preview.closing(router.current.changes), child <-- entitlements.map(preview.element))
 
   private def search(settings: UiConfig): HtmlElement =
     val draft = SearchDraft(

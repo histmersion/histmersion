@@ -78,7 +78,9 @@ final class PreviewSuite extends FunSuite:
     val _ = container.appendChild(link)
     val host = document.createElement("div")
     val _ = container.appendChild(host)
-    val root = render(host, Preview(transport, ActivitySuite.config, Preview.Pause.Immediate).element(reader))
+    val moves = EventBus[Route]()
+    val shown = Preview(transport, ActivitySuite.config, Preview.Pause.Immediate)
+    val root = render(host, div(shown.closing(moves.events), shown.element(reader)))
     def hover(): Unit =
       val init = new MouseEventInit {}
       init.bubbles = true
@@ -98,6 +100,8 @@ final class PreviewSuite extends FunSuite:
       hover()
       assertEquals(calls.now().size, 1, "the second hover is answered from the cache")
       assert(!preview.classList.contains("is-hidden"))
+      moves.emit(Route.Library(LibrarySection.Sources))
+      assert(preview.classList.contains("is-hidden"), "a route change closes the card")
     finally
       val _ = root.unmount()
       container.remove()
