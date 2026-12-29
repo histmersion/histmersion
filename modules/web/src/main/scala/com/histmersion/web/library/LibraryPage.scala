@@ -66,7 +66,9 @@ final class LibraryPage(
     case LibrarySection.Doi =>
       held.allowed[Permission.LibraryWrite].fold(Sidebar.refused)(allowed => DoiForm(allowed, transport, open).element)
     case LibrarySection.Upload =>
-      held.allowed[Permission.LibraryWrite].fold(Sidebar.refused)(allowed => UploadForm(allowed, transport).element)
+      held
+        .allowed[Permission.LibraryWrite]
+        .fold(Sidebar.refused)(allowed => UploadForm(allowed, held, transport, open).element)
     case LibrarySection.Merge                             => MergeForm(held, transport, settings.jobPollMs).element
     case LibrarySection.Sources | LibrarySection.Articles => div()
 
