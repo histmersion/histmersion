@@ -183,6 +183,25 @@ final class AcquisitionHandlersSuite extends FunSuite:
         assertEquals(result.map(_.items), Right(Vector.empty))
       }
 
+  test("the wire's grouping puts every verdict with the actor the domain gives it, and a step only on the owner's"):
+    val at = Worklist.Time.of(clock)
+    val verdicts = Vector(
+      Verdict.Unchecked(at),
+      Verdict.Converting(Some(Attempt.Provider("archive-org"))),
+      Verdict.Retrying(Verdict.Failures(2), at, Vector.empty),
+      Verdict.Stuck(Verdict.Failures(5), at, Vector.empty),
+      Verdict.ManualDownload(Some(Attempt.Url("https://example.org/a.pdf"))),
+      Verdict.Borrow,
+      Verdict.NoFreeCopy(at),
+      Verdict.NoIdentifier
+    )
+    verdicts.foreach { verdict =>
+      val wire = AcquisitionControllers.wireVerdict(verdict)
+      val owner = verdict.actor == Worklist.Actor.Person
+      assertEquals(wire.who == WireResearch.Actor.Owner, owner, verdict.toString)
+      assertEquals(wire.step.nonEmpty, owner, verdict.toString)
+    }
+
   test("candidate list normalizes a blank goal and a negative offset"):
     val service = handlers(both, Some(Attempt.Generation("fixture")))
     val page = service

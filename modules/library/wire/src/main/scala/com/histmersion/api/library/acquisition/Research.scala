@@ -36,7 +36,28 @@ object Research:
         KindlingsSchema
   final case class State(totals: Totals, items: Vector[Item], at: Worklist.At)
       derives KindlingsJsonValueCodec,
-        KindlingsSchema
+        KindlingsSchema:
+    def taking(step: Step): Vector[Item] = items.filter(_.step.contains(step))
+
+    def due(when: When): Vector[Item] =
+      items.filter(item => item.who == Actor.Agents && When.of(item.next, at) == when)
+
+    def steps: Vector[Step] = Step.values.toVector.filter(step => taking(step).nonEmpty)
+
+    def whens: Vector[When] = When.values.toVector.filter(when => due(when).nonEmpty)
+
+  enum Step derives CanEqual:
+    case Decide, DownloadInBrowser, Borrow, BuyOrBorrow, AddIdentifier, LookAtStuckProvider, ResumeRun, DoTask
+
+  enum When derives CanEqual:
+    case Now, Today, Later
+
+  object When:
+    def of(next: Option[Worklist.At], now: Worklist.At): When = next match
+      case None                                                                => Now
+      case Some(at) if Ordering[Worklist.At].lteq(at, now)                     => Now
+      case Some(at) if Ordering[Worklist.At].lt(at, Worklist.At.dayAfter(now)) => Today
+      case Some(_)                                                             => Later
 
   enum Item derives KindlingsJsonValueCodec, KindlingsSchema:
     case Decision(approval: Approval, actor: Actor)
@@ -63,6 +84,26 @@ object Research:
         resumes: Option[Worklist.At],
         actor: Actor
     )
+
+    def who: Actor = this match
+      case Decision(_, actor)                     => actor
+      case Acquisition(_, _, verdict, _, _, _, _) => verdict.who
+      case Task(_, _, actor, _, _)                => actor
+      case PausedRun(_, _, _, _, actor)           => actor
+
+    def step: Option[Step] =
+      if who != Actor.Owner then None
+      else
+        this match
+          case Decision(_, _)                         => Some(Step.Decide)
+          case Acquisition(_, _, verdict, _, _, _, _) => verdict.step
+          case Task(_, _, _, _, _)                    => Some(Step.DoTask)
+          case PausedRun(_, _, _, _, _)               => Some(Step.ResumeRun)
+
+    def next: Option[Worklist.At] = this match
+      case Acquisition(_, _, verdict, _, _, _, _) => verdict.nextCheck
+      case PausedRun(_, _, _, resumes, _)         => resumes
+      case Decision(_, _) | Task(_, _, _, _, _)   => None
 
   final case class Approval(
       id: ApprovalId,
@@ -238,6 +279,24 @@ object Research:
     case Borrow
     case NoFreeCopy(recheck: Worklist.At)
     case NoIdentifier
+
+    def who: Actor = this match
+      case Unchecked(_) | Converting(_) | Retrying(_, _, _)                           => Actor.Agents
+      case Stuck(_, _, _) | ManualDownload(_) | Borrow | NoFreeCopy(_) | NoIdentifier => Actor.Owner
+
+    def step: Option[Step] = this match
+      case Unchecked(_) | Converting(_) | Retrying(_, _, _) => None
+      case Stuck(_, _, _)                                   => Some(Step.LookAtStuckProvider)
+      case ManualDownload(_)                                => Some(Step.DownloadInBrowser)
+      case Borrow                                           => Some(Step.Borrow)
+      case NoFreeCopy(_)                                    => Some(Step.BuyOrBorrow)
+      case NoIdentifier                                     => Some(Step.AddIdentifier)
+
+    def nextCheck: Option[Worklist.At] = this match
+      case Unchecked(due)                                                             => Some(due)
+      case Retrying(_, next, _)                                                       => Some(next)
+      case NoFreeCopy(recheck)                                                        => Some(recheck)
+      case Converting(_) | Stuck(_, _, _) | ManualDownload(_) | Borrow | NoIdentifier => None
 
   final case class History(item: Worklist.Id, text: Worklist.Text, verdict: Verdict, attempts: Vector[Attempt])
       derives KindlingsJsonValueCodec,

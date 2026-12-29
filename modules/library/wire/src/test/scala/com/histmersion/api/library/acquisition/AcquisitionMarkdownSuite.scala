@@ -127,3 +127,49 @@ final class AcquisitionMarkdownSuite extends FunSuite:
       Worklist.Check.of(Worklist.Id(8), Vector(attempt), Worklist.Tries(1)).map(_.outcome),
       Some(Worklist.Status("unreadable"))
     )
+
+  test("the research state groups the owner's items by what to do and the agents' by when, each item once"):
+    val now = Worklist.At.lift.carried(Moment.at("2026-12-01T12:00:00Z"))
+    val soon = Worklist.At.lift.carried(Moment.at("2026-12-01T14:00:00Z"))
+    val later = Worklist.At.lift.carried(Moment.at("2026-12-05T00:00:00Z"))
+    def acquisition(id: Worklist.Id, verdict: Research.Verdict): Research.Item =
+      Research.Item.Acquisition(
+        id,
+        Worklist.Text("Get a synthetic atlas\nsecond line"),
+        verdict,
+        None,
+        Worklist.Tries(1),
+        None,
+        None
+      )
+    val items = Vector(
+      acquisition(Worklist.Id(1), Research.Verdict.Unchecked(later)),
+      Research.Item.Task(Worklist.Id(2), Worklist.Text("Read the atlas"), Research.Actor.Owner, None, None),
+      acquisition(Worklist.Id(3), Research.Verdict.NoIdentifier),
+      acquisition(Worklist.Id(4), Research.Verdict.Retrying(Candidate.Count(2), soon, Vector.empty)),
+      Research.Item
+        .PausedRun(Worklist.Job("run-7"), Worklist.Label("enrich-source"), None, None, Research.Actor.Agents),
+      Research.Item.Task(Worklist.Id(5), Worklist.Text("Let the agents tidy"), Research.Actor.Agents, None, None)
+    )
+    val state = Research.State(Research.Totals(Candidate.Count(2), Candidate.Count(4)), items, now)
+    val grouped = state.steps.flatMap(state.taking) ++ state.whens.flatMap(state.due)
+    assertEquals(grouped.sortBy(_.toString), items.sortBy(_.toString))
+    assertEquals(state.steps, Vector(Research.Step.AddIdentifier, Research.Step.DoTask))
+    assertEquals(state.whens, Vector(Research.When.Now, Research.When.Today, Research.When.Later))
+    assertEquals(state.due(Research.When.Today).map(_.next), Vector(Some(soon)))
+    val rendered = AcquisitionOperations.markdown(AcquisitionOperations.State, (None, None, None), state).shown
+    val lines = rendered.linesIterator.toVector
+    assertEquals(lines.head, "### Research state: 2 wait for you · 4 the agents will handle")
+    assert(lines.indexOf("#### Waiting for you") < lines.indexOf("**Add an identifier**"), rendered)
+    assert(lines.indexOf("**Do a task**") < lines.indexOf("#### The agents will handle"), rendered)
+    assert(lines.contains("- task #2: Read the atlas"), rendered)
+    assert(lines.contains("- run run-7 (enrich-source) paused"), rendered)
+    assert(lines.exists(_.startsWith("- acquisition #3: Get a synthetic atlas — No DOI")), rendered)
+    assert(!rendered.contains("second line"), rendered)
+    val empty = Research.State(Research.Totals(Candidate.Count(0), Candidate.Count(0)), Vector.empty, now)
+    assert(
+      AcquisitionOperations
+        .markdown(AcquisitionOperations.State, (None, None, None), empty)
+        .shown
+        .contains("_Nothing waits for you._")
+    )

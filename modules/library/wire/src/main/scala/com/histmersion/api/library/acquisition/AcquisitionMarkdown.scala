@@ -15,20 +15,8 @@ object AcquisitionMarkdown:
       Markdown.lines(
         answer.map(w => s"- ${w.index.shown} ${w.kind.shown} `${w.subject.shown}`: ${w.lastFound.shown} found")
       )
-    case AcquisitionOperations.State =>
-      Markdown.lines(
-        Vector(
-          s"### Research state: ${answer.totals.owner.shown} wait for you · ${answer.totals.agents.shown} the agents will handle"
-        ) ++
-          answer.items.map {
-            case Research.Item.Decision(approval, _)     => s"- decision #${approval.id.shown}: ${approval.kind.shown}"
-            case Research.Item.Task(item, text, _, _, _) => s"- task #${item.shown}: ${text.shown}"
-            case Research.Item.PausedRun(run, pipeline, _, _, _) => s"- run ${run.shown} (${pipeline.shown}) paused"
-            case Research.Item.Acquisition(item, text, judged, _, tries, _, _) =>
-              s"- acquisition #${item.shown}: ${text.shown} — ${verdict(judged)} · ${tries.shown} tries"
-          }
-      )
-    case AcquisitionOperations.Why =>
+    case AcquisitionOperations.State => Markdown.lines(stateLines(answer))
+    case AcquisitionOperations.Why   =>
       Markdown.lines(
         Vector(s"### Acquisition #${answer.item.shown}", "", answer.text.shown, "", verdict(answer.verdict)) ++
           answer.attempts.flatMap(a =>
@@ -78,6 +66,47 @@ object AcquisitionMarkdown:
            ) ++
              c.abstractText.map(a => s"  ${a.shown}").toVector
          }) ++ page.next.toVector.flatMap(next => Vector("", s"More: `--offset ${next.shown}`."))
+
+  private def stateLines(state: Research.State): Vector[String] =
+    def group(title: String, items: Vector[Research.Item]): Vector[String] =
+      Vector("", s"**$title**") ++ items.map(item => s"- ${stateLine(item)}")
+    val owners = state.steps.flatMap(step => group(heading(step), state.taking(step)))
+    val agents = state.whens.flatMap(when => group(heading(when), state.due(when)))
+    Vector(
+      s"### Research state: ${state.totals.owner.shown} wait for you · ${state.totals.agents.shown} the agents will handle"
+    ) ++
+      (if owners.isEmpty then Vector("", "_Nothing waits for you._")
+       else Vector("", "#### Waiting for you") ++ owners) ++
+      (if agents.isEmpty then Vector.empty else Vector("", "#### The agents will handle") ++ agents)
+
+  private def stateLine(item: Research.Item): String = item match
+    case Research.Item.Decision(approval, _) =>
+      s"decision #${approval.id.shown}: ${approval.kind.shown}" + approval.subject.fold("")(s => s" (${s.shown})") +
+        s", waiting since ${approval.createdAt.shown}"
+    case Research.Item.Task(item, text, _, _, _)                   => s"task #${item.shown}: ${firstLine(text)}"
+    case Research.Item.PausedRun(run, pipeline, cause, resumes, _) =>
+      s"run ${run.shown} (${pipeline.shown}) paused" + cause.fold("")(c => s": ${c.text.shown}") +
+        resumes.fold("")(at => s"; resumes ${at.shown}")
+    case Research.Item.Acquisition(item, text, judged, last, tries, _, _) =>
+      s"acquisition #${item.shown}: ${firstLine(text)} — ${verdict(judged)}" +
+        last.fold("")(at => s" · last check ${at.shown}") + s" · ${tries.shown} tries"
+
+  private def firstLine(text: Worklist.Text): String = text.shown.linesIterator.take(1).mkString
+
+  private def heading(step: Research.Step): String = step match
+    case Research.Step.Decide              => "Decide"
+    case Research.Step.DownloadInBrowser   => "Download in the browser"
+    case Research.Step.Borrow              => "Borrow"
+    case Research.Step.BuyOrBorrow         => "No free legal copy found: buy or borrow"
+    case Research.Step.AddIdentifier       => "Add an identifier"
+    case Research.Step.LookAtStuckProvider => "Look at a stuck provider"
+    case Research.Step.ResumeRun           => "Resume a paused run"
+    case Research.Step.DoTask              => "Do a task"
+
+  private def heading(when: Research.When): String = when match
+    case Research.When.Now   => "Now"
+    case Research.When.Today => "Today"
+    case Research.When.Later => "Later"
 
   private def verdict(v: Research.Verdict): String = v match
     case Research.Verdict.Unchecked(due)     => s"Not checked under the current providers yet; due ${due.shown}"

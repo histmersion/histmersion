@@ -148,7 +148,12 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
     case State =>
       Operation(
         id = Operation.Id("research_state"),
-        summary = Operation.Summary("The research state: every open acquisition and who acts next"),
+        summary = Operation.Summary(
+          "The research state: every open item and who acts next. Waiting for the owner, grouped by what to do " +
+            "(decide, download in the browser, borrow, buy or borrow, add an identifier, look at a stuck provider, " +
+            "resume a paused run, do a task); what the agents will handle, grouped by when (now, today, later). " +
+            "Filters: who (owner | agents), goal (a goal's slug), kind (decision | acquisition | task | run)"
+        ),
         surfaces = Surfaces.All,
         exchange = Exchange.get(
           Input
