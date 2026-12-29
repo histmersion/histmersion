@@ -228,6 +228,61 @@ class PlanAndApplyTest(unittest.TestCase):
             with self.assertRaises(handoff.Refused):
                 handoff.apply(root / "out", config, plist, Path("/Users/someone"))
 
+    def test_the_candidates_inventory_names_grants_and_the_digest_awaiting_approval(self):
+        digest = "e13818c8" + "0" * 56
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            server = root / "bundle" / "bin" / "histmersion-server"
+            server.parent.mkdir(parents=True)
+            server.write_text("#!/bin/sh\n[ \"$1\" = --plugins ] || exit 1\n"
+                              "if grep -q oabooks \"$HISTMERSION_CONFIG\"; then state=registered; detail=; else "
+                              f"state=refused; detail='the grants of oabooks (sha256:{digest}) are not approved: "
+                              "run `histmersion plugin approve oabooks`'; fi\n"
+                              "printf 'plugin\\toabooks\\t0.5.0\\t26\\t%s\\t%s\\n' \"$state\" \"$detail\" > \"$2\"\n"
+                              "printf 'grant\\toabooks\\thosts\\topenlibrary.org,archive.org\\n' >> \"$2\"\n"
+                              "printf 'bundled\\t31\\nspi\\t26\\n' >> \"$2\"\n")
+            server.chmod(0o755)
+            plan = root / "plan"
+            plan.mkdir()
+            (plan / "plan.json").write_text("{}\n")
+            config = plan / "histmersion.conf"
+            config.write_text('histmersion.ui.title = "owner"\n')
+            (root / "out").mkdir()
+            code, plugins = handoff.inventory(root / "bundle", root / "data", config, root / "out", None, root,
+                                              "grants")
+            self.assertEqual(code, 0)
+            self.assertEqual(plugins["oabooks"]["awaiting"], digest)
+            self.assertEqual(plugins["oabooks"]["grants"], {"hosts": ["openlibrary.org", "archive.org"]})
+            self.assertEqual(handoff.awaiting(plugins)["oabooks"],
+                             {"digest": digest, "grants": "hosts openlibrary.org, archive.org"})
+            with self.assertRaisesRegex(handoff.Refused, "not .* given"):
+                handoff.approve_in_plan(config, {"oabooks": "f" * 64}, plugins)
+            with self.assertRaisesRegex(handoff.Refused, "no grants awaiting"):
+                handoff.approve_in_plan(config, {"scadu": digest}, plugins)
+            handoff.approve_in_plan(config, {"oabooks": digest}, plugins)
+            handoff.approve_in_plan(config, {"oabooks": digest}, plugins)
+            self.assertEqual(config.read_text(), 'histmersion.ui.title = "owner"\n'
+                             f'histmersion.plugin-host.approved-grants."oabooks" = "{digest}"\n')
+            _, after = handoff.inventory(root / "bundle", root / "data", config, root / "out", None, root,
+                                         "grants-approved")
+            self.assertEqual(after["oabooks"]["state"], "registered")
+            self.assertIsNone(after["oabooks"]["awaiting"])
+
+    def test_approvals_go_only_into_a_plan_and_name_a_digest(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            config = Path(temporary) / "histmersion.conf"
+            config.write_text("")
+            with self.assertRaisesRegex(handoff.Refused, "not a planned settings file"):
+                handoff.approve_in_plan(config, {"oabooks": "0" * 64}, {"oabooks": {"awaiting": "0" * 64}})
+            with self.assertRaisesRegex(handoff.Refused, "not a planned settings file"):
+                handoff.rebuild_plugins(Path(temporary), [], Path(temporary) / "out", None, config,
+                                        Path("/Users/someone"), approve=["oabooks=" + "0" * 64])
+            self.assertEqual(config.read_text(), "")
+        for given in ("oabooks", "oabooks=abc", "Oabooks=" + "0" * 64, "=" + "0" * 64):
+            with self.subTest(given=given), self.assertRaises(handoff.Refused):
+                handoff.approvals([given])
+        self.assertEqual(handoff.approvals(["scadu=" + "a" * 64]), {"scadu": "a" * 64})
+
     def test_a_kit_without_settings_is_refused(self):
         with tempfile.TemporaryDirectory() as temporary:
             (Path(temporary) / "lib").mkdir()

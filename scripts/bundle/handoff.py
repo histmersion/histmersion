@@ -26,6 +26,7 @@ DECLARED = re.compile(r"\$\{\?([A-Za-z_][A-Za-z0-9_]*)\}")
 OPENING = re.compile(r"""^\s*((?:"[^"]*"|[A-Za-z0-9_-]+)(?:\.(?:"[^"]*"|[A-Za-z0-9_-]+))*)\s*[=:]?\s*\{\s*$""")
 ASSIGNMENT = re.compile(r"""^\s*((?:"[^"]*"|[A-Za-z0-9_-]+)(?:\.(?:"[^"]*"|[A-Za-z0-9_-]+))*)\s*[=:]\s*(.*?)\s*$""")
 CLOSING = re.compile(r"^\s*\}\s*$")
+UNAPPROVED = re.compile(r"\(sha256:([0-9a-f]{64})\) are not approved")
 
 
 class Refused(Exception):
@@ -462,7 +463,78 @@ def logged(arguments, environment, cwd, log, timeout):
     return answer.returncode
 
 
-def rebuild_plugins(bundle, repositories, out, java_home, config, home, installed_from=None):
+def granted(rows):
+    plugins = {}
+    for row in rows:
+        if row and row[0] == "plugin" and len(row) >= 5:
+            detail = row[5] if len(row) > 5 else ""
+            digest = UNAPPROVED.search(detail)
+            plugins.setdefault(row[1], {"grants": {}})
+            plugins[row[1]].update({"version": row[2], "state": row[4], "detail": detail,
+                                    "awaiting": digest.group(1) if digest else None})
+        elif row and row[0] == "grant" and len(row) == 4:
+            plugins.setdefault(row[1], {"grants": {}})["grants"][row[2]] = row[3].split(",")
+    return plugins
+
+
+def awaiting(plugins):
+    return {plugin: {"digest": found["awaiting"],
+                     "grants": "; ".join(f"{kind} {', '.join(values)}"
+                                         for kind, values in sorted(found["grants"].items())) or "none listed"}
+            for plugin, found in sorted(plugins.items()) if found.get("awaiting")}
+
+
+def inventory(bundle, data, config, out, java_home, home, name):
+    environment = isolated(home, {
+        "HISTMERSION_CONFIG": str(config), "HISTMERSION_CONFIG_DIR": str(config.parent),
+        "HISTMERSION_DATA_DIR": str(data), "HISTMERSION_HOME": str(bundle), "HISTMERSION_INSTALL_DIR": str(bundle),
+        "HISTMERSION_SERVICE": "none", "HISTMERSION_JVM_OPTS": f"-Xmx1g -Duser.home={home}",
+        "GNUPGHOME": str(out / "gnupg"),
+    })
+    if java_home:
+        environment["HISTMERSION_JAVA_HOME"] = str(java_home)
+    report = out / f"{name}.tsv"
+    code = logged([str(bundle / "bin/histmersion-server"), "--plugins", str(report)], environment, home,
+                  out / f"{name}.log", 900)
+    rows = [line.split("\t") for line in report.read_text().splitlines()] if report.is_file() else []
+    return code, granted(rows)
+
+
+def approvals(given):
+    chosen = {}
+    for entry in given:
+        plugin, separator, digest = entry.partition("=")
+        if not separator or not re.fullmatch(r"[a-z][a-z0-9-]*", plugin) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise Refused(f"--approve takes <plugin id>=<sha256 the report named>, not {entry}")
+        chosen[plugin] = digest
+    return chosen
+
+
+def approved_text(text, chosen, plugins):
+    lines = []
+    for plugin, digest in sorted(chosen.items()):
+        named = plugins.get(plugin, {}).get("awaiting")
+        if named is None:
+            raise Refused(f"the candidate names no grants awaiting approval for {plugin}")
+        if named != digest:
+            raise Refused(f"the grants of {plugin} are sha256:{named} now, not the {digest} given: read them again")
+        line = f'histmersion.plugin-host.approved-grants."{plugin}" = "{digest}"'
+        if line not in text.splitlines():
+            lines.append(line)
+    return text if not lines else text.rstrip("\n") + "\n" + "\n".join(lines) + "\n"
+
+
+def approve_in_plan(config, chosen, plugins):
+    if not (config.parent / "plan.json").is_file():
+        raise Refused(f"{config} is not a planned settings file (no plan.json beside it): approvals go into a plan, "
+                      "never into the settings in use")
+    config.write_text(approved_text(config.read_text(), chosen, plugins))
+
+
+def rebuild_plugins(bundle, repositories, out, java_home, config, home, installed_from=None, approve=None):
+    if approve and not (config.parent / "plan.json").is_file():
+        raise Refused(f"{config} is not a planned settings file (no plan.json beside it): approvals go into a plan, "
+                      "never into the settings in use")
     out = fresh_output(out, home)
     out.mkdir(parents=True)
     scratch_home = out / "home"
@@ -516,10 +588,20 @@ def rebuild_plugins(bundle, repositories, out, java_home, config, home, installe
             added = (out / f"{repository.name}-add.log").read_text(errors="replace")
             result["described"] = [line.strip() for line in added.splitlines() if line.strip().startswith("plugin ")]
         results.append(result)
+    inventoried, plugins = inventory(bundle, data, config, out, java_home, scratch_home, "grants")
+    chosen = approvals(approve or [])
+    if chosen:
+        approve_in_plan(config, chosen, plugins)
+        inventoried, plugins = inventory(bundle, data, config, out, java_home, scratch_home, "grants-approved")
+    for result in results:
+        plugin = result["artifact"].removeprefix("histmersion-plugin-")
+        result["grants"] = plugins.get(plugin)
     preflight = logged([histmersion, "plugin", "rebuild", "--check"], cli, scratch_home, out / "preflight.log", 1800)
     listed = sorted(path.name for path in (data / "plugins").glob("*.jar"))
     record = {"bundle": str(bundle), "config": str(config), "plugins": results, "installed": listed,
-              "previous": previous, "removed": removed, "preflight": preflight,
+              "previous": previous, "removed": removed, "preflight": preflight, "inventory": inventoried,
+              "approved": chosen,
+              "awaiting": awaiting(plugins),
               "preflight-said": [line.strip() for line in (out / "preflight.log").read_text(errors="replace")
                                  .splitlines() if line.strip() and not line.startswith("WARNING")][-12:]}
     (out / "plugins.json").write_text(json.dumps(record, indent=2, sort_keys=True) + "\n")
@@ -574,6 +656,9 @@ def main(argv):
     plugins.add_argument("--installed", type=Path,
                          help="a data directory whose plugin jars are copied first, read only, then replaced")
     plugins.add_argument("--out", type=Path, required=True)
+    plugins.add_argument("--approve", action="append", default=[], metavar="ID=SHA256",
+                         help="approve a rebuilt plugin's grants, by the digest a first run reported after you read "
+                              "them; written into the planned settings (--config inside a plan directory)")
     applied = commands.add_parser("apply", help="write a plan over the settings file and service, keeping backups")
     applied.add_argument("--plan", type=Path, required=True)
     applied.add_argument("--config-target", type=Path, required=True)
@@ -591,8 +676,11 @@ def main(argv):
         elif options.command == "plugins":
             record = rebuild_plugins(options.bundle.resolve(), [path.resolve() for path in options.plugin],
                                      options.out, options.java_home, options.config.resolve(), home,
-                                     options.installed.resolve() if options.installed else None)
+                                     options.installed.resolve() if options.installed else None, options.approve)
             print(json.dumps(record, indent=2, sort_keys=True))
+            for plugin, waiting in record["awaiting"].items():
+                print(f"grants of {plugin} await approval ({waiting['grants']}): after reading them, "
+                      f"run again with --approve {plugin}={waiting['digest']}", file=sys.stderr)
             failed = [p["artifact"] for p in record["plugins"]
                       if p.get("test") or p.get("publish") or p.get("add") or not p.get("jar")]
             failed += [r["file"] for r in record["removed"] if r["exit"]]
