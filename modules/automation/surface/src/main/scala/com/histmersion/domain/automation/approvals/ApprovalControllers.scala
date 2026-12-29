@@ -38,7 +38,7 @@ final class ApprovalControllers(
   private val settlement: ApprovalService.Effects = ApprovalSettlement(proposals, effects, answers)
 
   def list(asked: Wire.Query): Either[Problems, Wire.Page] =
-    for
+    (for
       state <- stateOf(asked.state)
       kinds <- words(asked.kind, supportedKinds, Problem.UnknownKind(_))
       by <- words(asked.decidedBy, Set("person", "auto", "autopilot"), Problem.UnknownActor(_))
@@ -46,7 +46,7 @@ final class ApprovalControllers(
       contexts <- runs.facts(rows.flatMap(_.proposed.run).toSet)
       before <- cursor(asked.before, rows)
       upTo <- cursor(asked.upTo, rows)
-      view <- projected(rows, policy.current)
+      view = rows.map(row => outline(row, policy.current))
     yield
       def matching(row: Wire, except: String): Boolean =
         val context = row.runId.flatMap(run => contexts.get(AgentRun.Id.lift.carried(run)))
@@ -79,13 +79,16 @@ final class ApprovalControllers(
       val more = bounded.size > pageSize || upTo.nonEmpty && page.lastOption.exists(last =>
         all.exists(row => order.lt(key(row), key(last)))
       )
-      Wire.Page(
-        approvals = page,
-        next = Option.when(more)(page.lastOption.map(_.id)).flatten,
-        states = facets(view.filter(matching(_, "state")).map(_.state)),
-        kinds = facets(view.filter(matching(_, "kind")).map(_.kind)),
-        decidedBy = facets(view.filter(matching(_, "decidedBy")).flatMap(_.decidedBy))
+      pageOf(rows, page, policy.current).map(shown =>
+        Wire.Page(
+          approvals = shown,
+          next = Option.when(more)(page.lastOption.map(_.id)).flatten,
+          states = facets(view.filter(matching(_, "state")).map(_.state)),
+          kinds = facets(view.filter(matching(_, "kind")).map(_.kind)),
+          decidedBy = facets(view.filter(matching(_, "decidedBy")).flatMap(_.decidedBy))
+        )
       )
+    ).flatten
 
   def decide(id: Wire.Id, decision: Wire.Word, asked: Wire.Decision, caller: Caller)(using
       Granted[Permission.ResearchWrite]
@@ -104,8 +107,10 @@ final class ApprovalControllers(
     yield answer
 
   def digest: Either[Problems, Wire.Digest] =
-    approvals.snapshot.flatMap(rows => projected(rows.filter(_.state == DecisionState.Open), policy.current)).map {
-      rows =>
+    approvals
+      .pending(ApprovalService.At.now(clock))
+      .map(found => found.filter(_.state == DecisionState.Open).map(row => outline(row, policy.current)))
+      .map { rows =>
         val groups =
           rows.groupBy(row => (row.kind, row.actor)).toVector.sortBy((key, _) => (key._1.shown, key._2.shown))
         Wire.Digest(
@@ -122,7 +127,7 @@ final class ApprovalControllers(
             )
           }
         )
-    }
+      }
 
   def decideAll(asked: Wire.Bulk, caller: Caller)(using
       Granted[Permission.ResearchWrite]
@@ -249,20 +254,33 @@ object ApprovalControllers:
     .sortWith((one, other) => one._2 > other._2 || one._2 == other._2 && Text.precedes(one = one._1, other = other._1))
     .map((value, size) => Wire.Facet(value, count(size)))
 
-  private def projected(rows: Vector[ApprovalService.Record], policy: DecisionPolicy): Either[Problems, Vector[Wire]] =
-    rows.foldLeft[Either[Problems, Vector[Wire]]](Right(Vector.empty))((before, row) =>
-      for
-        done <- before
-        view <- wire(row, policy)
-      yield done :+ view
-    )
-
   private def wire(row: ApprovalService.Record, policy: DecisionPolicy): Either[Problems, Wire] =
     val payload = try Right(readFromString[Json](Text.read(row.proposed.payload)))
     catch case _: JsonReaderException => Left(NonEmptyVector.one(ApprovalService.Refused.Unreadable(row.id)))
-    payload.map { json =>
-      def text(name: String): Option[Wire.Word] =
-        json.asObject.flatMap(_(name)).flatMap(_.asString).map(value => Wire.Word.lift.carried(Text.of(value)))
+    payload.map(json => framed(row, policy, json))
+
+  private def outline(row: ApprovalService.Record, policy: DecisionPolicy): Wire = framed(row, policy, Json.Null)
+
+  private def pageOf(
+      rows: Vector[ApprovalService.Record],
+      shown: Vector[Wire],
+      policy: DecisionPolicy
+  ): Either[Problems, Vector[Wire]] =
+    val byId = rows.map(row => Wire.Id.lift.carried(row.id) -> row).toMap
+    shown.foldLeft[Either[Problems, Vector[Wire]]](Right(Vector.empty))((before, row) =>
+      for
+        done <- before
+        record <- byId
+          .get(row.id)
+          .toRight(NonEmptyVector.one(ApprovalService.Refused.Missing(Approval.Id.lift.carried(row.id))))
+        view <- wire(record, policy)
+      yield done :+ view
+    )
+
+  private def framed(row: ApprovalService.Record, policy: DecisionPolicy, json: Json): Wire =
+    def text(name: String): Option[Wire.Word] =
+      json.asObject.flatMap(_(name)).flatMap(_.asString).map(value => Wire.Word.lift.carried(Text.of(value)))
+    locally {
       val by = ApprovalService.Decider.of(row).map(decider => Wire.Word.lift.carried(decider.wire))
       val details = row.proposed.details
       Wire(
