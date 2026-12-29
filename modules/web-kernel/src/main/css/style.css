@@ -2496,6 +2496,39 @@ a.chip:hover {
   gap: var(--gap-inline);
   text-align: left;
 }
+.saved-views {
+  padding-top: var(--gap-group);
+  border-top: 1px solid var(--line);
+}
+
+.saved-views-title {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-strong);
+}
+
+.saved-views .muted {
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+
+.save-view-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-inline);
+}
+
+.saved-view-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-view {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
 .fbar .f > label {
   font-size: var(--fs-sm);
   font-weight: var(--fw-strong);
@@ -2533,6 +2566,12 @@ a.chip:hover {
   gap: var(--space-5);
 }
 .frow-more.is-hidden {
+  display: none;
+}
+.is-narrow .frow-more.is-hidden {
+  display: flex;
+}
+.is-narrow .filters-more-toggle {
   display: none;
 }
 .filter-active {
@@ -2618,7 +2657,7 @@ a.chip:hover {
   height: 100%;
   min-height: 0;
 }
-.library-filtered > .filter-host > .fbar {
+.library-filtered .filter-host > .fbar {
   grid-row: 1;
   grid-column: 1;
   box-shadow: none;
@@ -2640,11 +2679,19 @@ a.chip:hover {
 .is-narrow .fbar .filter-rail {
   display: none;
 }
+.is-narrow .fbar .filter-body {
+  padding: 0;
+}
 .is-narrow .library-filtered {
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
 }
-.is-narrow .library-filtered > .filter-host {
+.library-filters-bar {
   display: none;
+}
+.is-narrow .library-filters-bar {
+  display: flex;
+  padding: var(--bar-px) var(--bar-px) 0;
 }
 .is-narrow .library-filtered-body {
   grid-column: 1;

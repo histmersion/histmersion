@@ -93,7 +93,7 @@ final class FiltersPanel(
         },
         button(
           typ := "button",
-          Classes.of(Class.Btn, Class.BtnGhost, Class.BtnBlock),
+          Classes.of(Class.Btn, Class.BtnGhost, Class.BtnBlock, Class.FiltersMoreToggle),
           aria.expanded <-- moreOpen.signal,
           aria.controls := FiltersPanel.moreId,
           child.text <-- moreOpen.signal.map(open => if open then "Fewer filters ▴" else "More filters ▾"),

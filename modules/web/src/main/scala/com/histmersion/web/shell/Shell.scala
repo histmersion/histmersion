@@ -18,10 +18,11 @@ import web.kernel.map.SystemMotion
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, PageBuild, Reachability, Request}
 import web.kernel.route.{HashState, Router}
-import web.layout.{MobileChrome, PageWidth}
+import web.layout.{Drawer, MobileChrome, PageWidth}
 import web.library.LibraryPage
 import web.research.{ListState, Research}
 import web.settings.Preferences
+import web.widgets.Icon
 import web.windows.{Desk, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
@@ -285,9 +286,25 @@ final class Shell(
     case Route.Library(section @ (LibrarySection.Sources | LibrarySection.Articles)) =>
       div(
         Classes.of(Class.LibraryFiltered),
-        child <-- config.state.map(Explore.ready).distinct.combineWith(entitlements).map { (ready, held) =>
-          ready.fold(emptyNode)(settings => explore.filters(held, settings, top = emptyMod, foot = emptyMod))
-        },
+        chrome.binders,
+        div(
+          Classes.of(Class.LibraryFiltersBar),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn),
+            aria.expanded <-- chrome.drawer.map(_.contains(Drawer.Filters)),
+            Icon.Filter.element,
+            Drawer.Filters.title,
+            onClick --> (_ => chrome.toggle(Drawer.Filters))
+          )
+        ),
+        chrome.scrim,
+        chrome.holding(
+          Drawer.Filters,
+          child <-- config.state.map(Explore.ready).distinct.combineWith(entitlements).map { (ready, held) =>
+            ready.fold(emptyNode)(settings => explore.filters(held, settings, top = emptyMod, foot = emptyMod))
+          }
+        ),
         div(Classes.of(Class.LibraryFilteredBody), child <-- entitlements.map(held => library.element(section, held)))
       )
     case Route.Library(section)  => div(child <-- entitlements.map(held => library.element(section, held)))
