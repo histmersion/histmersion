@@ -1140,7 +1140,7 @@ screenshots are in `.claude/notes/web-port/library/{before,after}/` (git-exclude
 | DOI form: intro, "DOI or arXiv id", "Add"/"Adding…", "Added:"/"Already in the library:" with the source link and whether a legal copy was found | ported | pass; the client no longer refuses what it thinks is not a DOI (the server judges, rule 2) |
 | Merge (master `MergeView`: bundle upload, plan header, issue list by group with the field tables, article diffs and mini maps, decisions, download/upload decisions, apply with its report) | not yet | next's re-made form works (plan, sessions, resolutions, apply); master's review UI is the next chunk |
 | Source and article windows (master `WindowManager`): the server's page fragment, titled by its heading; Graph and Edit above a source; author/topic/tag chips refine the filter; `/source/…` and `/article/…` links open windows, a link to the same page with a query (`?full=true`) reloads it in place; in-page anchors scroll | ported (`PageWindow`) | pass (`window/`); the article window's review/extend/enrich buttons belong to the research lane's article actions |
-| Source editor (master `SourceEditor`) | not yet | next's editor is kept |
+| Source editor (master `SourceEditor`): "Editing … — only what you change is sent", title, authors, year and status side by side, venue, DOI, topics, regions, tags, the period typed in BCE/CE with its echo ("= 1300 BCE"), summary; one patch with only the changes and the loaded version as its guard; "Nothing changed.", "Saved.", errors beside their field; a conflict says so and reloads the current version; save/saving…, revert; the window titled "Edit · title"; saving refreshes the open source window and pane | ported | pass (`editor/`); authors, topics, regions and tags are one per line until a shared chip input exists; next keeps the notes field master's form lacked; the client no longer judges DOIs, year ranges or period order (the server does, rule 2) |
 
 Tests: on the foundation head `d51a22e5bc`, `web/testOnly *` passes 410 tests in 62 suites. They include the new
 `LibraryTableLawSuite` (authors, labels, range lines, a property for digit grouping, sort round trip, shelf rows, the ways
@@ -1153,4 +1153,5 @@ took 313 ms on its first click, then 32–102 ms, before the row's head was show
 and 26–52 ms after. Moving the choice with ↓ takes 4–19 ms on next and 6–25 ms on master.
 
 With the windows (`PageWindowLawSuite`), the menu (`ContextMenuLawSuite`), the map fit (`FindingsViewLawSuite`) and the
-relative times (`AgoLawSuite`, `DateTextLawSuite`), `web/testOnly *` passes 430 tests in 67 suites.
+relative times (`AgoLawSuite`, `DateTextLawSuite`) and the editor's patch (`SourceEditorLawSuite`), `web/testOnly *`
+passes 440 tests in 68 suites.

@@ -851,16 +851,77 @@
   border-bottom: var(--library-line-w) solid var(--line);
 }
 
-.library-editor,
 .note-editor {
   display: grid;
   gap: var(--gap-inline);
 }
 
-.library-editor textarea,
 .note-editor textarea {
   min-height: var(--library-editor-h);
   width: 100%;
+}
+
+.tool-pane {
+  font-size: var(--fs-sm);
+}
+
+.tool-pane p {
+  margin: 6px 0 10px;
+}
+
+.library-editor a {
+  color: var(--accent);
+}
+
+.library-editor .field {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+}
+
+.form-field {
+  margin-bottom: 12px;
+}
+
+.form-field > label,
+.form-field .field-label,
+.form-pair > label {
+  display: block;
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+}
+
+.form-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--gap-group);
+}
+
+.is-narrow .form-pair {
+  grid-template-columns: 1fr;
+}
+
+.form-actions {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.field-error {
+  color: var(--status-failed);
+  font-size: var(--fs-xs);
+  margin-top: 3px;
+}
+
+.form-ok {
+  color: var(--review-passed);
+  font-size: var(--fs-sm);
+}
+
+.year-echo {
+  display: inline-block;
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
 }
 
 .merge-pane {

@@ -62,6 +62,16 @@ final class LibraryUiSuite extends FunSuite:
       Clock.fixed(Instant.parse("2026-12-29T12:00:00Z"), ZoneOffset.UTC)
     )
 
+  private def editor(transport: Fetcher): SourceEditor =
+    val held = Entitlements.of(Vector(Permission.Name("library.read"), Permission.Name("library.write")))
+    SourceEditor(
+      source = source,
+      reading = held.allowed[Permission.LibraryRead].getOrElse(fail("No read grant")),
+      writing = held.allowed[Permission.LibraryWrite].getOrElse(fail("No write grant")),
+      transport = transport,
+      open = _ => ()
+    )
+
   test("merge restores the saved session before planning and holds the plan during apply"):
     val calls = Vector.newBuilder[Call]
     val pending = new EventBus[Fetcher.Answer]
@@ -151,9 +161,7 @@ final class LibraryUiSuite extends FunSuite:
   test("source edits carry the conflict guard and preserve unrelated findings and body"):
     val calls = Vector.newBuilder[Call]
     val transport = Fetcher.scripted { call => calls += call; Fetcher.Answer.Answered(200, writeToString(shown)) }
-    val held = Entitlements.of(Vector(Permission.Name("library.write")))
-    val allowed = held.allowed[Permission.LibraryWrite].getOrElse(fail("No write grant"))
-    mounted(SourceEditor(source, allowed, transport).element) { container =>
+    mounted(editor(transport).element) { container =>
       container.querySelector("input") match
         case input: HTMLInputElement => input.value = "A new title"; val _ = input.dispatchEvent(new Event("input"))
         case _                       => fail("No title input")
@@ -166,8 +174,9 @@ final class LibraryUiSuite extends FunSuite:
     assertEquals(patch.metadata.flatMap(_.title), Some(Some(Source.Title("A new title"))))
     assertEquals(patch.findings, None)
     assertEquals(patch.body, None)
-    assertEquals(patch.period, Some(None))
-    assertEquals(patch.regions, Some(Some(Vector.empty)))
+    assertEquals(patch.period, None)
+    assertEquals(patch.regions, None)
+    assertEquals(patch.metadata.flatMap(_.authors), None)
 
   test("saving an edited source refreshes the matching open reader"):
     val calls = Vector.newBuilder[Call]
@@ -189,21 +198,52 @@ final class LibraryUiSuite extends FunSuite:
         val before = reads
         changed.emit(Citekey("other"))
         assertEquals(reads, before)
-        val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
+        container.querySelector(".library-editor input") match
+          case input: HTMLInputElement => input.value = "A new title"; val _ = input.dispatchEvent(new Event("input"))
+          case _                       => fail("No title input")
+        val _ = container.querySelector(".library-editor").dispatchEvent(new Event("submit"))
         assertEquals(reads, before + 1)
     }
 
   test("an unparseable year cannot silently turn into a source-field clear"):
     val calls = Vector.newBuilder[Call]
     val transport = Fetcher.scripted { call => calls += call; Fetcher.Answer.Answered(200, writeToString(shown)) }
-    val allowed = Entitlements.of(Vector(Permission.Name("library.write"))).allowed[Permission.LibraryWrite].get
-    mounted(SourceEditor(source, allowed, transport).element) { container =>
+    mounted(editor(transport).element) { container =>
       container.querySelectorAll("input")(1) match
         case input: HTMLInputElement => input.value = "not a year"; val _ = input.dispatchEvent(new Event("input"))
         case _                       => fail("No year input")
       val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
       assertEquals(calls.result(), Vector.empty)
-      assert(container.textContent.contains("Enter a signed whole year"))
+      assert(container.textContent.contains("'not a year' is not a publication year"))
+    }
+
+  test("saving an unchanged source sends nothing and says so"):
+    val calls = Vector.newBuilder[Call]
+    val transport = Fetcher.scripted { call => calls += call; Fetcher.Answer.Answered(200, writeToString(shown)) }
+    mounted(editor(transport).element) { container =>
+      val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
+      assertEquals(calls.result(), Vector.empty)
+      assert(container.textContent.contains("Nothing changed."))
+    }
+
+  test("a conflicting save says so and reloads the current version"):
+    val calls = Vector.newBuilder[Call]
+    val refused = """{"outcome":"Conflict","problems":[{"group":"library","case":"Stale","text":"changed"}]}"""
+    val transport = Fetcher.scripted { call =>
+      calls += call
+      if call.method == Command.Method.Patch then Fetcher.Answer.Answered(409, refused)
+      else Fetcher.Answer.Answered(200, writeToString(shown))
+    }
+    mounted(editor(transport).element) { container =>
+      container.querySelector("input") match
+        case input: HTMLInputElement => input.value = "A new title"; val _ = input.dispatchEvent(new Event("input"))
+        case _                       => fail("No title input")
+      val _ = container.querySelector("form").dispatchEvent(new Event("submit"))
+      assert(container.textContent.contains("Someone else changed this source"), container.textContent)
+      assertEquals(calls.result().map(_.method), Vector(Command.Method.Patch, Command.Method.Get))
+      container.querySelector("input") match
+        case input: HTMLInputElement => assertEquals(input.value, LibraryPage.written(source.title))
+        case _                       => fail("No title input")
     }
 
   test("a personal reader has no bookmark, note or reading writes"):
