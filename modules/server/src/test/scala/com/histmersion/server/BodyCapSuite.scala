@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import util.runtime.Scope
+
 import io.netty.buffer.Unpooled
 import io.netty.channel.embedded.EmbeddedChannel
 import io.netty.handler.codec.http.{
@@ -18,11 +20,24 @@ import io.netty.handler.codec.http.{
   HttpVersion
 }
 import munit.FunSuite
-import sttp.tapir.{endpoint, path, query, stringToPath}
+import sttp.client4.{basicRequest, DefaultSyncBackend}
+import sttp.model.Uri
+import sttp.tapir.{endpoint, inputStreamBody, path, query, stringBody, stringToPath}
+import sttp.tapir.server.netty.NettyConfig
+import sttp.tapir.server.netty.sync.{NettySyncServer, NettySyncServerOptions}
 
+import java.io.InputStream
 import java.nio.charset.StandardCharsets.UTF_8
+import java.time.Duration as Pause
+import java.util.Arrays
+import java.util.concurrent.{CountDownLatch, TimeUnit}
+import java.util.concurrent.atomic.AtomicLong
+
+import scala.concurrent.duration.Duration
 
 final class BodyCapSuite extends FunSuite:
+  override def munitTimeout: Duration = Duration(3, "min")
+
   private val refusal = BodyCap.Refusal(413, """{"outcome":"usage"}""".getBytes(UTF_8))
   private val limit: Composition.BodyLimit = Composition.BodyLimit(16L)
 
@@ -113,6 +128,69 @@ final class BodyCapSuite extends FunSuite:
     assert(capped.isOpen)
     assert(capped.finishAndReleaseAll())
 
+  test("an upload route reads its body only as it is asked for, and the connection reads freely again after it"):
+    val paced = channel
+    assert(paced.config.isAutoRead)
+    assert(paced.writeInbound(request("/api/ingest", chunked = true)))
+    assert(!paced.config.isAutoRead, "the body of an upload must be read on demand")
+    assert(paced.writeInbound(chunk(8)))
+    assert(!paced.config.isAutoRead)
+    assert(paced.writeInbound(DefaultLastHttpContent(Unpooled.wrappedBuffer(Array.fill(8)(1.toByte)))))
+    assert(paced.config.isAutoRead)
+    val free = EmbeddedChannel(BodyCap(Vector(upload, BodyCap.Route.everything(limit, refusal))))
+    assert(free.writeInbound(request("/api/sources", chunked = true)))
+    assert(free.config.isAutoRead)
+    assert(paced.finishAndReleaseAll())
+    assert(free.finishAndReleaseAll())
+
+  test("a streamed upload several times larger than what the server keeps in memory is held back, then read whole"):
+    val total = 256L * 1024 * 1024
+    val started = CountDownLatch(1)
+    val release = CountDownLatch(1)
+    val imported = endpoint.post
+      .in("api" / "bundle" / "import")
+      .in(inputStreamBody)
+      .out(stringBody)
+      .handleSuccess { (stream: InputStream) =>
+        val first = stream.readNBytes(1 << 20).length.toLong
+        started.countDown()
+        val _ = release.await(60, TimeUnit.SECONDS)
+        val buffer = new Array[Byte](1 << 16)
+        var read = first
+        var count = stream.read(buffer)
+        while count >= 0 do
+          read += count
+          count = stream.read(buffer)
+        read.toString
+      }
+    val routes = Vector(BodyCap.Route.of(imported.endpoint, Composition.BodyLimit.streamed, refusal))
+    val config =
+      NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio).initPipeline(BodyCap.installed(routes))
+    val server = NettySyncServer(NettySyncServerOptions.default, config).host("127.0.0.1").port(0).addEndpoint(imported)
+    Scope.supervised {
+      val binding = summon[Scope].lending(server.start())
+      try
+        val body = BodyCapSuite.Generated(total)
+        val client = DefaultSyncBackend()
+        val answer = Scope.fork(
+          basicRequest
+            .post(Uri.unsafeParse(s"http://127.0.0.1:${binding.port.toString}/api/bundle/import"))
+            .body(body)
+            .readTimeout(Duration(120, "s"))
+            .send(client)
+        )
+        assert(started.await(30, TimeUnit.SECONDS), "the handler never started reading")
+        Scope.sleep(Pause.ofSeconds(3))
+        val heldBack = body.sent.get()
+        release.countDown()
+        val response = answer.join()
+        client.close()
+        assertEquals(response.code.code, 200)
+        assertEquals(response.body, Right(total.toString))
+        assert(heldBack < 48L * 1024 * 1024, s"the server took ${heldBack.toString} bytes it had not been asked for")
+      finally binding.stop()
+    }
+
   test("once the server has answered, a body that passes the limit only closes the connection"):
     val capped = channel
     assert(capped.writeInbound(request("/api/ingest", chunked = true)))
@@ -122,3 +200,22 @@ final class BodyCapSuite extends FunSuite:
     assert(!capped.writeInbound(chunk(17)))
     assert(Option(capped.readOutbound[Object]()).isEmpty)
     assert(!capped.isOpen)
+
+object BodyCapSuite:
+  final class Generated(total: Long) extends InputStream:
+    val sent: AtomicLong = AtomicLong(0L)
+
+    override def read(): Int =
+      if sent.get() >= total then -1
+      else
+        val _ = sent.incrementAndGet()
+        1
+
+    override def read(into: Array[Byte], offset: Int, length: Int): Int =
+      val left = total - sent.get()
+      if left <= 0L then -1
+      else
+        val count = Math.min(left, length.toLong).toInt
+        Arrays.fill(into, offset, offset + count, 1.toByte)
+        val _ = sent.addAndGet(count.toLong)
+        count
