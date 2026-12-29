@@ -311,6 +311,7 @@ class FixtureDatabase(unittest.TestCase):
     def test_a_jvm_candidate_starts_on_its_java_home_and_stops_by_its_process_group(self):
         scratch = runner.ROOT / 'target/m12' / self.database
         self.addCleanup(shutil.rmtree, scratch, True)
+        self.addCleanup(self.sql, 'postgres', 'DROP DATABASE IF EXISTS ' + self.database)
         shutil.copyfile(HERE / 'fixtures/server.py', self.inputs / 'next-server')
         java = self.inputs / 'jdk/bin/java'
         java.parent.mkdir(parents=True)
