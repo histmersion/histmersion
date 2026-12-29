@@ -2,6 +2,7 @@ package com.histmersion
 package web.research
 
 import api.automation.goals.Goal
+import api.automation.managers.ManagerInfo
 import api.automation.worklists.{QueueImported, QueueItem}
 import api.kernel.operation.{Command, Permission}
 import api.kernel.style.Class
@@ -21,6 +22,8 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import com.raquo.laminar.api.L.*
 import munit.FunSuite
 import org.scalajs.dom.{document, window, Element, Event, HTMLElement, HTMLInputElement}
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 import scala.collection.mutable.ArrayBuffer
 import scala.scalajs.js.undefined
@@ -80,7 +83,13 @@ final class ResearchViewSuite extends FunSuite:
     val transport = Fetcher.scripted(call =>
       if call.path == "/api/config" then Fetcher.Answer.Answered(200, writeToString(settings)) else answer(call)
     )
-    val links = Research(hash, Router[Route], key => hash.update(ui => ui.showing(ui.open :+ key)), transport)
+    val links = Research(
+      hash,
+      Router[Route],
+      key => hash.update(ui => ui.showing(ui.open :+ key)),
+      transport,
+      Clock.fixed(Instant.parse("2026-12-28T12:00:00Z"), ZoneOffset.UTC)
+    )
     val container = document.createElement("div")
     val _ = document.body.appendChild(container)
     val root = render(container, build(hash, links))
@@ -291,8 +300,9 @@ final class ResearchViewSuite extends FunSuite:
       ]
     }""")
     val answer: Call -> Fetcher.Answer = call =>
-      assertEquals(call.path, "/api/goals/bronze/view")
-      Fetcher.Answer.Answered(200, writeToString(view))
+      if call.path == "/api/goals/bronze/view" then Fetcher.Answer.Answered(200, writeToString(view))
+      else if call.path.startsWith("/api/queue") then Fetcher.Answer.Answered(200, writeToString(listing(Vector.empty)))
+      else Fetcher.Answer.Answered(200, writeToString(ManagerInfo.List(Vector.empty)))
     mounted("open=goals&tasksDone=1", (_, links) => links.goal(Goal.Slug("bronze"), reader), answer) {
       (container, hash) =>
         assert(container.textContent.contains("A question"))

@@ -1,17 +1,20 @@
 package com.histmersion
 package web.research
 
+import api.automation.agents.{RunInfo, RunOperations}
 import api.automation.goals.{Goal, GoalOperations}
-import api.automation.worklists.QueueItem
+import api.automation.managers.{ManagerInfo, ManagerOperations}
+import api.automation.worklists.{QueueImported, QueueItem, QueueOperations}
 import api.kernel.creator.Creation
 import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
 import api.kernel.time.Year
 import api.library.Citekey
+import api.library.acquisition.{AcquisitionOperations, Worklist}
 import api.library.search.Search
 import api.research.articles.Slug
 import api.settings.instance.{InstanceOperations, UiConfig}
-import kernel.boundary.dom.DomValue
+import kernel.boundary.dom.{DomText, DomValue}
 import kernel.boundary.dom.DomValue.writeProperty
 import web.activity.Activity
 import web.explore.Explore
@@ -26,6 +29,8 @@ import web.windows.{UiState, WindowKey}
 import com.raquo.laminar.api.L.{button as buttonTag, *}
 import org.scalajs.dom.{window, MouseEvent}
 
+import java.time.{Clock, Instant, ZoneOffset}
+import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 final class Research(
@@ -33,6 +38,7 @@ final class Research(
     router: Router[Route],
     open: WindowKey -> Unit,
     transport: Fetcher,
+    clock: Clock,
     schedules: Option[(Goal.Slug, Entitlements) -> HtmlElement] = None
 ):
   import Research.given
@@ -99,24 +105,345 @@ final class Research(
     held.allowed[Permission.ResearchRead].fold(Research.refused) { allowed =>
       given Allowed[Permission.ResearchRead] = allowed
       val request = Request.of(GoalOperations, GoalOperations.ViewGoal, transport)
-      def load(): Unit = request.run(slug)
+      val listed = Request.of(ManagerOperations, ManagerOperations.ListManagers, transport)
+      val backlog = Request.of(QueueOperations, QueueOperations.ListQueue, transport)
+      val steps = Var(Map.empty[ManagerInfo.Id, Vector[ManagerInfo.Item]])
+      val commands = new EventBus[Research.GoalCommand]
+      val note = Var(Option.empty[String])
+      val editing = Var(false)
+      val managers = listed.state.map(_.shown.fold(Vector.empty[ManagerInfo])(Research.managersOf(slug, _))).distinct
+      def queue(kind: ListState.Kind): (
+          QueueImported.List,
+          Option[QueueItem.All],
+          Option[QueueItem.Goal],
+          Option[QueueItem.Job],
+          Option[QueueItem.Limit],
+          Option[QueueItem.Id]
+      ) = (Lists.name(kind), None, Some(QueueItem.Goal.lift.rewrapped(slug)), None, None, None)
+      def load(): Unit =
+        request.run(slug)
+        listed.run(())
+        backlog.run(queue(ListState.Kind.Tasks))
+      val backlogCount = Var(Option.empty[Int])
+      val acquireCount = Var(Option.empty[Int])
       sectionTag(
         Classes.of(Class.ResearchPane),
-        div(
-          Classes.of(Class.Toolbar),
-          goalLink(slug, "Goal page"),
-          Research.button("Refresh", () => load()),
-          Research.button("Open window", () => open(WindowKey.GoalPage(slug)))
-        ),
+        backlog.state.map(Research.waiting) --> backlogCount.writer,
+        held.allowed[Permission.LibraryRead].fold(emptyNode)(library => acquireCounter(slug, acquireCount, library)),
         Research.status(request, (_: Goal.View) => ""),
         child <-- request.state.map(_.shown).distinct.map {
           case None       => emptyNode
-          case Some(view) => goalContent(view, held, settings, () => load())
+          case Some(view) =>
+            div(
+              Classes.of(Class.GoalPage),
+              goalHead(view, held, managers, steps.signal, note, commands, () => editing.update(!_), () => load()),
+              child <-- editing.signal.map(on =>
+                if on then
+                  held
+                    .allowed[Permission.ResearchWrite]
+                    .fold(emptyNode)(write =>
+                      div(Classes.of(Class.Card, Class.GoalEdit), editGoal(view.goal, write, () => load()))
+                    )
+                else emptyNode
+              ),
+              div(
+                Classes.of(Class.GoalColumns),
+                goalPlan(view, steps.signal, held),
+                div(
+                  Classes.of(Class.GoalSide),
+                  goalProduced(
+                    view,
+                    backlog = backlogCount.signal,
+                    acquire = acquireCount.signal
+                  ),
+                  goalHistory(slug)
+                )
+              ),
+              goalContent(view, held, settings, () => load())
+            )
         },
+        children <-- managers.split(_.id)((_, manager, _) => stepLoader(manager, steps, commands, held, () => load())),
         onMountCallback(_ => load())
       )
     }
   }
+
+  private def acquireCounter(
+      slug: Goal.Slug,
+      count: Var[Option[Int]],
+      allowed: Allowed[Permission.LibraryRead]
+  ): HtmlElement =
+    given Allowed[Permission.LibraryRead] = allowed
+    val request = Request.of(AcquisitionOperations, AcquisitionOperations.List, transport)
+    div(
+      Classes.of(Class.IsHidden),
+      request.state.map(_.shown.map(Research.acquiringFor(slug, _))) --> count.writer,
+      onMountCallback(_ => request.run(None))
+    )
+
+  private def stepLoader(
+      manager: ManagerInfo,
+      steps: Var[Map[ManagerInfo.Id, Vector[ManagerInfo.Item]]],
+      commands: EventBus[Research.GoalCommand],
+      held: Entitlements,
+      changed: () => Unit
+  )(using Allowed[Permission.ResearchRead]): HtmlElement =
+    val items = Request.of(ManagerOperations, ManagerOperations.ListItems, transport)
+    div(
+      Classes.of(Class.IsHidden),
+      items.state --> {
+        case Loaded.Ready(page) => steps.update(_.updated(manager.id, page.items))
+        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+      },
+      held.allowed[Permission.ResearchWrite].fold(emptyNode) { allowed =>
+        given Allowed[Permission.ResearchWrite] = allowed
+        val pause = Request.of(ManagerOperations, ManagerOperations.PauseManager, transport)
+        val resume = Request.of(ManagerOperations, ManagerOperations.ResumeManager, transport)
+        div(
+          commands.events --> {
+            case Research.GoalCommand.Pause  => pause.run((manager.id, None))
+            case Research.GoalCommand.Resume => resume.run(manager.id)
+          },
+          Research.after(pause, (_: ManagerInfo) => changed()),
+          Research.after(resume, (_: ManagerInfo) => changed())
+        )
+      },
+      onMountCallback(_ => items.run((manager.id, None, Some(ManagerInfo.Count(0)), Some(Research.stepLimit))))
+    )
+
+  private def goalHead(
+      view: Goal.View,
+      held: Entitlements,
+      managers: Signal[Vector[ManagerInfo]],
+      steps: Signal[Map[ManagerInfo.Id, Vector[ManagerInfo.Item]]],
+      note: Var[Option[String]],
+      commands: EventBus[Research.GoalCommand],
+      edit: () => Unit,
+      changed: () => Unit
+  ): HtmlElement =
+    val goal = view.goal
+    div(
+      div(
+        Classes.of(Class.ItemHead),
+        h1(Classes.of(Class.PageTitle), Research.written(goal.title)),
+        buttonTag(
+          typ := "button",
+          Classes.of(Class.Btn, Class.BtnGhost),
+          "Pin as window",
+          onClick --> (_ => open(WindowKey.GoalPage(goal.slug)))
+        )
+      ),
+      goalFacts(goal, held, managers, steps, note, commands, edit = edit, changed = changed)
+    )
+
+  private def goalFacts(
+      goal: Goal,
+      held: Entitlements,
+      managers: Signal[Vector[ManagerInfo]],
+      steps: Signal[Map[ManagerInfo.Id, Vector[ManagerInfo.Item]]],
+      note: Var[Option[String]],
+      commands: EventBus[Research.GoalCommand],
+      edit: () => Unit,
+      changed: () => Unit
+  ): HtmlElement =
+    div(
+      Classes.of(Class.GoalHead),
+      div(
+        Classes.of(Class.GoalHeadText),
+        div(
+          Classes.of(Class.Muted, Class.GoalCrumbs),
+          routeLink(Route.Research(ResearchSection.Goals), "Goals"),
+          s" › ${Research.written(goal.title)}",
+          goal.parentSlug.map(parent =>
+            span(" · part of ", goalLink(parent, Research.humanize(Research.written(parent))))
+          )
+        ),
+        goal.notes
+          .filter(notes => Research.written(notes).trim.nonEmpty)
+          .map(notes => p(Classes.of(Class.GoalQuestion), Research.written(notes))),
+        p(Classes.of(Class.ItemProvenance, Class.Muted), goal.creator.line(Some(Research.written(goal.createdAt)))),
+        div(
+          Classes.of(Class.Muted, Class.GoalState),
+          Research.badge(goal.status),
+          child.text <-- managers
+            .combineWith(steps)
+            .map((found, items) => Research.stateLine(goal.slug, found, items.values.flatten.toVector, clock.instant()))
+        ),
+        child <-- note.signal.map(
+          _.fold(emptyNode)(text => p(Classes.of(Class.Muted, Class.GoalNote), role := "status", text))
+        )
+      ),
+      div(
+        Classes.of(Class.BtnGroup, Class.GoalActions),
+        held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => checkNow(goal.slug, note, write, changed)),
+        held
+          .allowed[Permission.ResearchWrite]
+          .fold(emptyNode)(_ =>
+            buttonTag(
+              typ := "button",
+              Classes.of(Class.Btn),
+              disabled <-- managers.map(_.isEmpty),
+              title <-- managers.map(found => if found.isEmpty then "This goal has no agents working for it" else ""),
+              child.text <-- managers
+                .map(found => if Research.paused(found) then "Resume this goal" else "Pause this goal"),
+              onClick(_.sample(managers)) --> { found =>
+                if Research.paused(found) then
+                  note.set(Some("The goal goes on."))
+                  commands.emit(Research.GoalCommand.Resume)
+                else
+                  note.set(Some("The goal is paused: its agents start nothing new for it."))
+                  commands.emit(Research.GoalCommand.Pause)
+              }
+            )
+          ),
+        held
+          .allowed[Permission.ResearchWrite]
+          .fold(emptyNode)(_ =>
+            buttonTag(typ := "button", Classes.of(Class.Btn, Class.BtnGhost), "Edit", onClick --> (_ => edit()))
+          )
+      )
+    )
+
+  private def checkNow(
+      slug: Goal.Slug,
+      note: Var[Option[String]],
+      allowed: Allowed[Permission.ResearchWrite],
+      changed: () => Unit
+  ): HtmlElement =
+    given Allowed[Permission.ResearchWrite] = allowed
+    val start = Request.of(RunOperations, RunOperations.Start, transport)
+    buttonTag(
+      typ := "button",
+      Classes.of(Class.Btn),
+      "Check for new publications now",
+      onClick --> (_ => start.run(Research.currencyCheck(slug))),
+      start.state --> {
+        case Loaded.Ready(run) =>
+          note.set(
+            Some(s"Checking for new publications: agent work ${Research.written(run.id).take(8)} started.")
+          )
+          changed()
+        case failed @ (Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_)) =>
+          note.set(Some(s"Could not start the check: ${Sidebar.line[RunInfo](_ => "")(failed)}"))
+        case Loaded.Idle | Loaded.Loading(_) => ()
+      }
+    )
+
+  private def goalPlan(
+      view: Goal.View,
+      steps: Signal[Map[ManagerInfo.Id, Vector[ManagerInfo.Item]]],
+      held: Entitlements
+  ): HtmlElement =
+    sectionTag(
+      Classes.of(Class.Card, Class.GoalPlan),
+      aria.label := "Plan",
+      div(
+        Classes.of(Class.CardHead),
+        h2("Plan"),
+        span(Classes.of(Class.Muted), "each step links to the agent work that did it")
+      ),
+      child <-- steps.map(found => Research.planSteps(found.values.flatten.toVector)).distinct.map { shown =>
+        if shown.isEmpty then div(Classes.of(Class.CardRow, Class.Muted), Research.emptyPlan(view.plan))
+        else
+          ol(
+            Classes.of(Class.GoalStepsList),
+            shown.zipWithIndex.map((item, index) => goalStep(item, index + 1, held))
+          )
+      }
+    )
+
+  private def goalStep(item: ManagerInfo.Item, position: Int, held: Entitlements): HtmlElement =
+    val mark = Research.Mark.of(item)
+    li(
+      Classes.of(Class.Step, mark.step),
+      span(Classes.of(Class.StepMark, mark.badge), aria.hidden := true, mark.symbol(position)),
+      div(
+        Classes.of(Class.StepMain),
+        strong(Research.stepName(item)),
+        div(
+          Classes.of(Class.Muted),
+          Research.stepLine(item, mark),
+          item.run.map(run => span(" · ", routeLink(Route.RunPage(run), "see what it did")))
+        )
+      ),
+      (mark, item.run) match
+        case (Research.Mark.Going, Some(run)) =>
+          held.allowed[Permission.ResearchWrite].fold(span(Classes.of(Class.Muted), mark.word(item))) { allowed =>
+            given Allowed[Permission.ResearchWrite] = allowed
+            val pause = Request.of(RunOperations, RunOperations.Pause, transport)
+            buttonTag(
+              typ := "button",
+              Classes.of(Class.Btn, Class.BtnSm),
+              disabled <-- pause.state.map(Activity.loading),
+              "Pause",
+              onClick --> (_ => pause.run(run))
+            )
+          }
+        case _ => span(Classes.of(Class.Muted, Class.StepState), mark.word(item))
+    )
+
+  private def goalProduced(
+      view: Goal.View,
+      backlog: Signal[Option[Int]],
+      acquire: Signal[Option[Int]]
+  ): HtmlElement =
+    val articles = view.links.filter(_.kind == Goal.Link.Kind.Article)
+    val sources = view.links.count(_.kind == Goal.Link.Kind.Source)
+    def counted(found: Signal[Option[Int]], kind: ListState.Kind): HtmlElement =
+      span(child <-- found.map(count => listLink(kind, None, count.fold("…")(Research.items), Some(view.goal.slug))))
+    sectionTag(
+      Classes.of(Class.Card, Class.GoalProduced),
+      aria.label := "What this goal produced",
+      div(Classes.of(Class.CardHead), h2("What it produced")),
+      div(
+        Classes.of(Class.ProducedRow),
+        span(Classes.of(Class.ProducedWhat), "Articles"),
+        if articles.isEmpty then span(Classes.of(Class.Muted), "none yet")
+        else
+          span(
+            articles
+              .take(Research.articlesShown)
+              .zipWithIndex
+              .flatMap((link, index) =>
+                Option.when(index > 0)(span(" · ")).toVector :+
+                  windowLink(
+                    WindowKey.Article(Slug.lift.rewrapped(link.ref)),
+                    link.title.fold(Research.written(link.ref))(Research.written(_))
+                  )
+              ),
+            if articles.size > Research.articlesShown then
+              span(Classes.of(Class.Muted), s" and ${articles.size - Research.articlesShown} more")
+            else emptyNode
+          )
+      ),
+      div(
+        Classes.of(Class.ProducedRow),
+        span(Classes.of(Class.ProducedWhat), "Sources brought in"),
+        span(s"$sources source${if sources == 1 then "" else "s"}")
+      ),
+      div(
+        Classes.of(Class.ProducedRow),
+        span(Classes.of(Class.ProducedWhat), "Open backlog items"),
+        counted(backlog, ListState.Kind.Tasks)
+      ),
+      div(
+        Classes.of(Class.ProducedRow),
+        span(Classes.of(Class.ProducedWhat), "Waiting for you to acquire"),
+        counted(acquire, ListState.Kind.Acquire)
+      )
+    )
+
+  private def goalHistory(slug: Goal.Slug): HtmlElement =
+    sectionTag(
+      Classes.of(Class.Card, Class.GoalHistory),
+      aria.label := "History",
+      div(
+        Classes.of(Class.CardHead),
+        h2("History"),
+        span(Classes.of(Class.Muted), "notes kept for this goal"),
+        span(Classes.of(Class.CardLink), listLink(ListState.Kind.Log, None, "Full history", Some(slug)))
+      )
+    )
 
   def lists(
       kind: ListState.Kind,
@@ -230,9 +557,8 @@ final class Research(
   private def goalContent(view: Goal.View, held: Entitlements, settings: UiConfig, refresh: () => Unit): HtmlElement =
     val goal = view.goal
     div(
-      h2(Classes.of(Class.PanelTitle), Research.written(goal.title)),
-      Research.badge(goal.status),
-      goal.notes.map(notes => p(Classes.of(Class.QueueText), Research.written(notes))),
+      Classes.of(Class.GoalDetails),
+      h3("About this goal"),
       dl(
         Classes.of(Class.Facts),
         dt("Identifier"),
@@ -258,7 +584,6 @@ final class Research(
         listLink(ListState.Kind.Acquire, None, "To acquire", Some(goal.slug)),
         listLink(ListState.Kind.Log, None, "Worklog", Some(goal.slug))
       ),
-      held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => editGoal(goal, write, refresh)),
       h3("Sub-goals"),
       ul(Classes.of(Class.GoalTree), GoalTree.ordered(view.children).map(treeRow)),
       h3("Links"),
@@ -435,6 +760,169 @@ final class Research(
 
 object Research:
   given Paged.Keyed[Goal, Goal.Slug] = _.slug
+
+  enum GoalCommand derives CanEqual:
+    case Pause, Resume
+
+  enum Mark(val step: Class, val badge: Class) derives CanEqual:
+    case Done extends Mark(Class.StepDone, Class.StepMarkDone)
+    case Going extends Mark(Class.StepGoing, Class.StepMarkGoing)
+    case Todo extends Mark(Class.StepTodo, Class.StepMarkTodo)
+    case Stopped extends Mark(Class.StepStopped, Class.StepMarkStopped)
+
+    def symbol(position: Int): String = this match
+      case Done    => "✓"
+      case Going   => "●"
+      case Stopped => "!"
+      case Todo    => position.toString
+
+    def word(item: ManagerInfo.Item): String = this match
+      case Done    => "done"
+      case Going   => "running"
+      case Stopped => "stopped"
+      case Todo    => if item.hold.isDefined then "blocked" else "to do"
+
+    def rank: Int = this match
+      case Going   => 0
+      case Todo    => 1
+      case Stopped => 2
+      case Done    => 3
+
+  object Mark:
+    def of(item: ManagerInfo.Item): Mark = written(item.status) match
+      case "done"                             => Done
+      case "active"                           => Going
+      case "failed" | "stopped" | "cancelled" => Stopped
+      case _                                  => Todo
+
+  def stepLimit: ManagerInfo.Count = ManagerInfo.Count(12)
+
+  def articlesShown: Int = 4
+
+  def outcomeShown: Int = 160
+
+  def managersOf(slug: Goal.Slug, listed: ManagerInfo.List): Vector[ManagerInfo] =
+    listed.managers.filter(_.goal.contains(slug)).sortBy(manager => written(manager.id))
+
+  def waiting(state: Loaded[QueueItem.Listing]): Option[Int] =
+    state.shown.map(_.items.count(item => written(item.status) != "note" && written(item.status) != "done"))
+
+  def acquiringFor(slug: Goal.Slug, listed: Worklist.Listed): Int =
+    val goal = written(slug)
+    listed.items.count(item =>
+      written(item.status) != "done" &&
+        (item.goal.exists(found => written(found) == goal) ||
+          listed.goals.exists(ref => ref.item == item.id && ref.goals.exists(named => written(named.slug) == goal)))
+    )
+
+  def items(count: Int): String = if count == 1 then "1 item" else s"$count items"
+
+  def humanize(id: String): String =
+    val words = id.trim.replace(':', '\u0000').replaceAll("[_-]+", " ").replace("\u0000", ": ").replaceAll("\\s+", " ")
+    words.headOption.fold(words)(first => s"${first.toUpper}${words.drop(1)}")
+
+  def paused(managers: Vector[ManagerInfo]): Boolean =
+    managers.nonEmpty && managers.forall(manager => written(manager.state) == "paused")
+
+  def progress(slug: Goal.Slug, managers: Vector[ManagerInfo]): Option[String] =
+    val mine = managers.filter(_.goal.contains(slug))
+    val total = mine.map(manager => written(manager.counts.total).toIntOption.getOrElse(0)).sum
+    val done = mine
+      .flatMap(_.counts.byStatus.filter(tally => written(tally.status) == "done"))
+      .map(tally => written(tally.count).toIntOption.getOrElse(0))
+      .sum
+    Option.when(total > 0)(s"$done of $total steps done")
+
+  def days(at: Instant, now: Instant): String =
+    val between = ChronoUnit.DAYS.between(at.atZone(ZoneOffset.UTC).toLocalDate, now.atZone(ZoneOffset.UTC).toLocalDate)
+    if between == 0 then "today"
+    else if between == 1 then "yesterday"
+    else if between > 1 then s"$between days ago"
+    else if between == -1 then "tomorrow"
+    else s"in ${-between} days"
+
+  def instant(text: String): Option[Instant] = summon[DomText[Instant]].read(text).toOption
+
+  def stateLine(slug: Goal.Slug, managers: Vector[ManagerInfo], items: Vector[ManagerInfo.Item], now: Instant): String =
+    val lastCheck = items
+      .filter(item => written(item.kind) == "currency-check" && written(item.status) == "done")
+      .flatMap(item => instant(written(item.updatedAt)))
+      .maxOption
+    val nextCheck = managers
+      .find(manager => written(manager.id) == s"watch:${written(slug)}")
+      .flatMap(_.nextTick)
+      .flatMap(at => instant(written(at)))
+    val parts = Vector(
+      Option.when(paused(managers))("Paused"),
+      progress(slug, managers),
+      lastCheck.map(last => s"checked for new publications ${days(at = last, now = now)}"),
+      nextCheck.map(next => s"next check ${days(at = next, now = now)}")
+    ).flatten
+    if parts.isEmpty then "" else parts.mkString(" · ", " · ", "")
+
+  def currencyCheck(slug: Goal.Slug): RunInfo.Start =
+    RunInfo.Start(
+      pipeline = RunInfo.Pipeline("currency-check"),
+      target = RunInfo.Target.lift.rewrapped(slug),
+      params = None,
+      dryRun = None,
+      model = None,
+      budgetUsd = None,
+      budgetTokens = None,
+      acquireItem = None,
+      goal = Some(RunInfo.Goal.lift.rewrapped(slug)),
+      parent = None,
+      createdBy = None,
+      via = Some(Creation.Via.Web),
+      fix = None,
+      rounds = None,
+      title = None,
+      kind = None,
+      query = None,
+      topics = None,
+      tags = None,
+      modelFor = None
+    )
+
+  def planSteps(items: Vector[ManagerInfo.Item]): Vector[ManagerInfo.Item] =
+    items
+      .distinctBy(_.id)
+      .sortBy(item => (written(item.updatedAt), written(item.id)))
+      .reverse
+      .sortBy(item => Mark.of(item).rank)
+      .take(written(stepLimit).toIntOption.getOrElse(0))
+
+  def emptyPlan(plan: Option[Goal.Plan]): String =
+    plan.fold("No steps yet: the goal's agents have not planned its work.")(found =>
+      s"Approved plan: ${counted(found.subGoals.size, one = "sub-goal", many = "sub-goals")}, " +
+        s"${counted(found.queries.size, one = "query", many = "queries")}, " +
+        s"${counted(found.works.size, one = "work", many = "works")} to read."
+    )
+
+  def counted(count: Int, one: String, many: String): String = s"$count ${if count == 1 then one else many}"
+
+  def stepName(item: ManagerInfo.Item): String =
+    val kind = written(item.kind) match
+      case "currency-check"               => "Check sources are current"
+      case "acquisition-sweep" | "sweep"  => "Look for copies to fetch"
+      case "propose" | "propose-articles" => "Propose articles"
+      case "goal-plan" | "plan-goal"      => "Plan a goal"
+      case "article-compile"              => "Article compile"
+      case "article-review"               => "Review an article"
+      case other                          => humanize(other)
+    val target = written(item.target)
+    if target.isEmpty || target == written(item.manager) then kind else s"$kind — $target"
+
+  def stepLine(item: ManagerInfo.Item, mark: Mark): String =
+    val outcome = item.outcome.map(written(_)).filter(_.nonEmpty).map(text => s" · ${text.take(outcomeShown)}")
+    mark match
+      case Mark.Done    => outcome.fold("Done")(text => s"Done$text")
+      case Mark.Going   => "Running now"
+      case Mark.Stopped => outcome.fold("Stopped")(text => s"Stopped$text")
+      case Mark.Todo    =>
+        item.hold.fold("To do")(hold =>
+          s"Waiting: ${Option(written(hold.reason)).filter(_.nonEmpty).getOrElse("held")}"
+        )
 
   def written[A](value: A)(using dom: DomValue[A]): String = dom.write(value)
 

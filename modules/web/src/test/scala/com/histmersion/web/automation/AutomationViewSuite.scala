@@ -247,7 +247,8 @@ final class AutomationViewSuite extends FunSuite:
       }
     )
     mounted(automation(transport).manager(ManagerInfo.Id("seed:bronze-age"), writer)) { container =>
-      assert(container.textContent.contains("seed:bronze-age"), container.textContent)
+      assert(container.textContent.contains("Seeding manager · Bronze age"), container.textContent)
+      assert(container.querySelector("[title='seed:bronze-age']") != null, container.textContent)
       assert(container.textContent.contains("Nothing in flight."), container.textContent)
       assert(
         transport.calls.now().exists(_.path == "/api/agents/managers/seed%3Abronze-age"),

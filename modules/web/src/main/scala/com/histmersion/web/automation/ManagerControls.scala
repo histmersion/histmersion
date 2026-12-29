@@ -25,22 +25,43 @@ final class ManagerControls(transport: Fetcher, held: Entitlements):
         )
       span(
         Classes.of(Class.BtnGroup),
-        ManagersView.actions(state).map {
+        ManagersView.actions(state).flatMap {
           case ManagersView.Action.Stop =>
-            Confirmation(
-              action = "Stop",
-              question = "Stop this manager and cancel its open items?",
-              act = () => stop.run(id)
-            ).element
-          case action @ (ManagersView.Action.Pause | ManagersView.Action.Resume) =>
-            button(
-              typ := "button",
-              Classes.of(Class.Btn),
-              action.label,
-              disabled <-- busy,
-              onClick --> { _ =>
-                if action == ManagersView.Action.Pause then pause.run((id, None)) else resume.run(id)
-              }
+            Vector(
+              Confirmation(
+                action = "Stop",
+                question = "Stop this manager: cancel its runs in flight and its open items?",
+                act = () => stop.run(id)
+              ).element
+            )
+          case ManagersView.Action.Pause =>
+            Vector(
+              button(
+                typ := "button",
+                Classes.of(Class.Btn),
+                title := "Start no new runs; its runs in flight go on",
+                ManagersView.Action.Pause.label,
+                disabled <-- busy,
+                onClick --> (_ => pause.run((id, None)))
+              ),
+              button(
+                typ := "button",
+                Classes.of(Class.Btn),
+                title := "Also pause its runs in flight",
+                "Pause + runs",
+                disabled <-- busy,
+                onClick --> (_ => pause.run((id, Some(ManagerInfo.Flag(literal = true)))))
+              )
+            )
+          case ManagersView.Action.Resume =>
+            Vector(
+              button(
+                typ := "button",
+                Classes.of(Class.Btn, Class.BtnPrimary),
+                ManagersView.Action.Resume.label,
+                disabled <-- busy,
+                onClick --> (_ => resume.run(id))
+              )
             )
         },
         Vector(pause.state, resume.state, stop.state).map(state =>

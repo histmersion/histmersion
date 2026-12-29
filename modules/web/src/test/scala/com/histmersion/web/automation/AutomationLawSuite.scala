@@ -217,6 +217,49 @@ final class AutomationLawSuite extends FunSuite:
       ModelsView.windowWord(s"${hours}d") == ModelsView.windowWord(s"${hours * 24}h")
     })
 
+  test("the run page names its pipeline and state as master does and reads its parameters"):
+    assertEquals(RunPage.pipelineLabel(RunInfo.Pipeline("compile-article")), "Write an article")
+    assertEquals(RunPage.pipelineLabel(RunInfo.Pipeline("brand-new")), "Brand new")
+    assertEquals(RunPage.stateLabel(RunInfo.Status("waiting")), "Waiting for a decision")
+    assertEquals(RunPage.title(None), "Agent run")
+    assertEquals(RunPage.usd("0.000000"), "0.0000")
+    assertEquals(RunPage.usd("2"), "2.0000")
+    assertEquals(RunPage.moment("2026-12-28T02:55:34.665230Z"), "2026-12-28 02:55")
+    assertEquals(RunPage.moment("soon"), "soon")
+    assertEquals(RunPage.parameters("""{"query":"a b","rounds":2}""").keySet, Set("query", "rounds"))
+    assertEquals(RunPage.parameters("not json"), Map.empty)
+    assertEquals(RunPage.parameters("[1]"), Map.empty)
+    holds(Prop.forAll(Gen.choose(0L, 1000000L)) { cents =>
+      val shown = RunPage.usd(BigDecimal(cents, 2).toString)
+      shown.split('.').lift(1).exists(_.length == 4)
+    })
+
+  test("a manager page names its manager, counts and settings in master's words"):
+    assertEquals(ManagerPage.title(ManagerInfo.Id("review")), "Review manager")
+    assertEquals(ManagerPage.title(ManagerInfo.Id("seed:bronze-age")), "Seeding manager · Bronze age")
+    assertEquals(ManagerPage.title(ManagerInfo.Id("odd")), "Odd")
+    assertEquals(
+      ManagerPage.describe(
+        Vector(
+          ManagerInfo.Spec("maxRuns=4"),
+          ManagerInfo.Spec("rounds=3"),
+          ManagerInfo.Spec("cooldownMinutes=30"),
+          ManagerInfo.Spec("dailyUsd=0"),
+          ManagerInfo.Spec("other=1")
+        )
+      ),
+      "4 at once · 3 rounds · cooldown 30 min"
+    )
+    assertEquals(ManagerPage.runs("1"), "1 run")
+    assertEquals(ManagerPage.runs("5"), "5 runs")
+    val dated = ManagerPage.patch(ManagerPage.hold, None, " 2026-11-01 ")
+    assertEquals(dated.until, Some(ManagerInfo.Text("2026-11-01")))
+    assertEquals(dated.untilSource, None)
+    val sourced = ManagerPage.patch(ManagerPage.hold, None, "10.1000/xyz")
+    assertEquals(sourced.until, None)
+    assertEquals(sourced.untilSource, Some(ManagerInfo.Text("10.1000/xyz")))
+    assertEquals(ManagerPage.patch(ManagerPage.skip, None, "").untilSource, None)
+
   test("a plan's floors read as limits, and a role name reads as words"):
     assertEquals(
       ModelsView.floorsText(read[QuotaInfo.Floors]("five_hour=25, seven_day=40")),
