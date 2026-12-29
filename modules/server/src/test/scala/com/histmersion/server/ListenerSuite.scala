@@ -192,7 +192,13 @@ final class ListenerSuite extends FunSuite:
     assert(body.contains(""""time":{"min":-12000,"max":2026,"defaultFrom":-3500,"defaultTo":-500}"""), body)
     assert(body.contains(""""keyRequired":false"""), body)
     assert(body.contains(""""mapStart":{"mode":"last","lat":37.0,"lon":30.0,"zoom":5.0,"label":"Anatolia"}"""), body)
-    assert(body.endsWith(""""setupDue":true,"buildId":"0123456789abcdef0123456789abcdef"}"""), body)
+    assert(
+      body.endsWith(
+        """"setupDue":true,"buildId":"0123456789abcdef0123456789abcdef",""" +
+          """"baseMapSource":"online","mapLanguage":"el","agentsEnabled":false}"""
+      ),
+      body
+    )
 
   test("every answer names the server's web build, so an open page of another build asks to reload"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition
