@@ -7,9 +7,9 @@ import api.kernel.time.Year
 import api.library.Citekey
 import api.library.acquisition.{AcquisitionOperations, Worklist}
 import api.library.ingest.{Ingest, IngestOperations}
+import api.library.search.Facet
 import api.library.sources.Source
 import kernel.boundary.dom.DomValue
-import api.library.search.Facet
 import web.explore.{Delay, Filter}
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
@@ -225,7 +225,7 @@ final class UploadForm(
             )
           )
         ),
-        onMountCallback(_ => listing.run(None))
+        onMountCallback(_ => listing.run((None, None, None)))
       )
     }
 

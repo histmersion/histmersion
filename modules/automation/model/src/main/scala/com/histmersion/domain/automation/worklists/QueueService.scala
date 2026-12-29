@@ -23,7 +23,8 @@ trait QueueService:
   def listed(list: QueueItem.List): Either[Problems, Vector[QueueItem]]
   def tally(list: QueueItem.List): Either[Problems, QueueItem.Tally]
   def scoped(list: QueueItem.List, scope: QueueItem.Scope): Either[Problems, Vector[QueueItem]]
-  def logged(page: QueueItem.Page): Either[Problems, QueueItem.Paged]
+  def paged(list: QueueItem.List, page: QueueItem.Page): Either[Problems, QueueItem.Paged]
+  final def logged(page: QueueItem.Page): Either[Problems, QueueItem.Paged] = paged(QueueItem.List.Log, page)
   def addition(value: QueueItem.Addition)(using Creator): Either[Problems, QueueItem]
   def patched(id: QueueItem.Id, patch: QueueItem.Patch)(using Creator): Either[Problems, QueueItem]
   def removed(id: QueueItem.Id)(using Creator): Either[Problems, QueueItem]
@@ -44,7 +45,7 @@ object QueueService:
     def remove(uid: Id[Record], expected: Bundle.Time)(using WriteTx): Either[Problems, Unit]
     def mentioning(needles: Vector[QueueItem.Needle])(using ReadTx): Either[Problems, Vector[QueueItem]]
     def scoped(list: QueueItem.List, scope: QueueItem.Scope)(using ReadTx): Either[Problems, Vector[QueueItem]]
-    def logged(page: QueueItem.Page)(using ReadTx): Either[Problems, QueueItem.Paged]
+    def paged(list: QueueItem.List, page: QueueItem.Page)(using ReadTx): Either[Problems, QueueItem.Paged]
     def located(id: QueueItem.Id)(using WriteTx): Either[Problems, Option[QueueItem]]
     def changed(value: QueueItem)(using WriteTx): Either[Problems, Unit]
     def deleted(id: QueueItem.Id)(using WriteTx): Either[Problems, Unit]
@@ -120,7 +121,8 @@ object QueueService:
     def tally(list: QueueItem.List): Either[Problems, QueueItem.Tally] = transactor.read(repository.tally(list))
     def scoped(list: QueueItem.List, scope: QueueItem.Scope): Either[Problems, Vector[QueueItem]] =
       transactor.read(repository.scoped(list, scope))
-    def logged(page: QueueItem.Page): Either[Problems, QueueItem.Paged] = transactor.read(repository.logged(page))
+    def paged(list: QueueItem.List, page: QueueItem.Page): Either[Problems, QueueItem.Paged] =
+      transactor.read(repository.paged(list, page))
     def addition(value: QueueItem.Addition)(using creator: Creator): Either[Problems, QueueItem] =
       val mark = site.fresh(QueueItem.queuedBy(creator))
       QueueItem
@@ -196,8 +198,8 @@ object QueueService:
       Right(QueueItem.Tally.of(state.get().filter(_.list == list)))
     def scoped(list: QueueItem.List, scope: QueueItem.Scope): Either[Problems, Vector[QueueItem]] =
       Right(state.get().filter(item => item.list == list && QueueItem.Scope.holds(scope)(item)).sortBy(_.id))
-    def logged(page: QueueItem.Page): Either[Problems, QueueItem.Paged] =
-      Right(QueueItem.Paged.logged(state.get(), page))
+    def paged(list: QueueItem.List, page: QueueItem.Page): Either[Problems, QueueItem.Paged] =
+      Right(QueueItem.Paged.listed(state.get(), list, page))
     def addition(value: QueueItem.Addition)(using creator: Creator): Either[Problems, QueueItem] = state.atomically {
       val mark = site.fresh(QueueItem.queuedBy(creator))
       QueueItem.added(sequence.get(), mark, value, site.clock).map { row =>

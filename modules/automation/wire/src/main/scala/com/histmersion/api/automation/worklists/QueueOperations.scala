@@ -170,7 +170,8 @@ object QueueOperations extends Catalogue[QueueOperations], Rendered[QueueOperati
           "a bookkeeping list (tasks or log; the acquisition list is acquire_list): its open items, or every item " +
             "with all=true; with goal, the items serving that research goal (its own or linked from it); with " +
             "job, the items that agent run or background job wrote or ticked off; each item with its goals. The log " +
-            "is paged: its newest entries, older ones with before set to the answer's older"
+            "is paged, and the tasks list too when limit or before is given: its newest entries, older ones with " +
+            "before set to the answer's older"
         ),
         surfaces = Surfaces.All,
         exchange = Exchange.get(
@@ -182,9 +183,9 @@ object QueueOperations extends Catalogue[QueueOperations], Rendered[QueueOperati
               Input.query(
                 query[Option[QueueItem.Job]]("job").description("only the items this run or job wrote or ticked off")
               ),
-              Input.query(query[Option[QueueItem.Limit]]("limit").description("how many log entries a page holds")),
+              Input.query(query[Option[QueueItem.Limit]]("limit").description("how many entries a page holds")),
               Input.query(
-                query[Option[QueueItem.Id]]("before").description("the log entries older than this one")
+                query[Option[QueueItem.Id]]("before").description("the entries older than this one")
               )
             )
             .at("api", "queue"),

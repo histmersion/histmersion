@@ -3,6 +3,7 @@ package domain.library.acquisition
 
 import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
+import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import util.database.SharedTransactor
 import util.runtime.Scope
@@ -110,6 +111,23 @@ abstract class WorklistServiceContract extends FunSuite:
       val closed = service.edit(first.item.id, done).getOrElse(fail("done"))
       assertEquals(service.acquire(doi, other), Right(Worklist.Acquired(closed, Worklist.Arrival.Existing)))
       assertEquals(service.list(Worklist.Scope.All), Right(Vector(closed)))
+    }
+
+  test("a page holds the newest items of its scope, and before reaches the older ones until none remain"):
+    withService(clock) { service =>
+      val texts = Vector(Worklist.Text("one"), Worklist.Text("two"), Worklist.Text("three"), Worklist.Text("four"))
+      val items = texts.map(text => service.add(added(text)).getOrElse(fail("add")))
+      val closed = service.edit(items(2).id, done).getOrElse(fail("done"))
+      def page(scope: Worklist.Scope, before: Option[Worklist.Id]) =
+        service.page(Worklist.Window(scope, Paging.Size(2), before))
+      assertEquals(page(Worklist.Scope.All, None), Right(Worklist.Page(Vector(closed, items(3)), Some(closed.id))))
+      assertEquals(page(Worklist.Scope.All, Some(closed.id)), Right(Worklist.Page(items.take(2), None)))
+      assertEquals(page(Worklist.Scope.Open, None), Right(Worklist.Page(Vector(items(1), items(3)), Some(items(1).id))))
+      assertEquals(page(Worklist.Scope.Open, Some(items(1).id)), Right(Worklist.Page(items.take(1), None)))
+      assertEquals(
+        service.page(Worklist.Window(Worklist.Scope.All, Paging.Size(4), None)),
+        service.list(Worklist.Scope.All).map(Worklist.Page(_, None))
+      )
     }
 
   test("competing workflow acquisitions publish one item and return the same owner row"):

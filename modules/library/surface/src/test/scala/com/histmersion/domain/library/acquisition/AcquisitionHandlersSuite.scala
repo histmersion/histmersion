@@ -28,6 +28,8 @@ final class AcquisitionHandlersSuite extends FunSuite:
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-06T10:15:30Z"), ZoneOffset.UTC)
   private def input: WireWorklist.New =
     WireWorklist.New(WireWorklist.Text("Get 10.5555/example"), None, None, None, None, None, None)
+  private def unpaged: (Option[WireWorklist.All], Option[WireWorklist.Limit], Option[WireWorklist.Id]) =
+    (None, None, None)
   private def handlers(grants: Set[Grant.Name], generation: Option[Attempt.Generation]): AcquisitionHandlers =
     val worklist = WorklistService.InMemory(SharedState(WorklistService.State.empty), clock)
     val candidates = CandidateService.InMemory(SharedState(CandidateService.State.empty), clock)
@@ -79,10 +81,10 @@ final class AcquisitionHandlersSuite extends FunSuite:
       service.answer(AcquisitionOperations.Add, input, Principal.Local).left.toOption.map(_.toVector.map(_.outcome)),
       Some(Vector(Outcome.Refused))
     )
-    assertEquals(service.answer(AcquisitionOperations.List, None, Principal.Local).map(_.items), Right(Vector.empty))
+    assertEquals(service.answer(AcquisitionOperations.List, unpaged, Principal.Local).map(_.items), Right(Vector.empty))
     val denied = handlers(Set.empty, None)
     assertEquals(
-      denied.answer(AcquisitionOperations.List, None, Principal.Local).left.toOption.map(_.toVector.map(_.outcome)),
+      denied.answer(AcquisitionOperations.List, unpaged, Principal.Local).left.toOption.map(_.toVector.map(_.outcome)),
       Some(Vector(Outcome.Refused))
     )
 
@@ -90,7 +92,31 @@ final class AcquisitionHandlersSuite extends FunSuite:
     val service = handlers(both, Some(Attempt.Generation("fixture")))
     val added = service.answer(AcquisitionOperations.Add, input, Principal.Local).getOrElse(fail("add"))
     assertEquals(added.status, WireWorklist.Status("open"))
-    assertEquals(service.answer(AcquisitionOperations.List, None, Principal.Local).map(_.items), Right(Vector(added)))
+    assertEquals(
+      service.answer(AcquisitionOperations.List, unpaged, Principal.Local).map(_.items),
+      Right(Vector(added))
+    )
+
+  test("a limit pages the list as the log is paged: newest first, older ones through before"):
+    val service = handlers(both, Some(Attempt.Generation("fixture")))
+    val added = Vector(WireWorklist.Text("a"), WireWorklist.Text("b"), WireWorklist.Text("c")).map(text =>
+      val asked = WireWorklist.New(text, None, None, None, None, None, None)
+      service.answer(AcquisitionOperations.Add, asked, Principal.Local).getOrElse(fail("add"))
+    )
+    val first = service
+      .answer(AcquisitionOperations.List, (None, Some(WireWorklist.Limit(2)), None), Principal.Local)
+      .getOrElse(fail("first page"))
+    assertEquals(first.items, added.drop(1))
+    assertEquals(first.older, Some(added(1).id))
+    val second = service
+      .answer(AcquisitionOperations.List, (None, Some(WireWorklist.Limit(2)), first.older), Principal.Local)
+      .getOrElse(fail("second page"))
+    assertEquals(second.items, added.take(1))
+    assertEquals(second.older, None)
+    assertEquals(
+      service.answer(AcquisitionOperations.List, unpaged, Principal.Local).map(listed => (listed.items, listed.older)),
+      Right((added, None))
+    )
 
   test("unknown candidate states are rejected before writes"):
     val service = handlers(both, Some(Attempt.Generation("fixture")))

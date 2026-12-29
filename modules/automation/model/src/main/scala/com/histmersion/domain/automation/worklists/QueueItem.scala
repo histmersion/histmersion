@@ -164,8 +164,8 @@ object QueueItem:
         older = Option.when(newestFirst.size > kept.size)(kept.lastOption.map(_.id)).flatten
       )
 
-    private[worklists] def logged(items: Vector[QueueItem], page: Page): Paged =
-      val logged = items.filter(item => item.list == List.Log)
+    private[worklists] def listed(items: Vector[QueueItem], list: List, page: Page): Paged =
+      val logged = items.filter(item => item.list == list)
       val log = logged.filter(Scope.holds(Scope.Listed(page.breadth)))
       val entries = log.filter(_.status != Status.Note).sorted(using chronological.reverse)
       val cursor = page.before.map(id => logged.find(item => item.id == id && item.status != Status.Note))

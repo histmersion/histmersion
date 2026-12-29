@@ -26,6 +26,18 @@ final class PostgresWorklistRepository extends Worklist.Repository:
       .map(_.map(WorklistRow.fromTuple))
       .flatMap(WorklistRow.decoded)
 
+  def page(window: Worklist.Window)(using ReadTx): Either[Problems, Worklist.Page] =
+    val all = window.scope == Worklist.Scope.All
+    val older = window.before.fold(sql"")(before => sql" AND id < $before")
+    sql"""SELECT ${WorklistRow.columns} FROM queue_items
+      WHERE list = ${WorklistRow.acquire} AND ($all OR status = ${Worklist.Status.Open.wire})$older
+      ORDER BY id DESC LIMIT ${window.size} + 1"""
+      .query[WorklistRow.Tuple]
+      .rows
+      .map(_.map(WorklistRow.fromTuple))
+      .flatMap(WorklistRow.decoded)
+      .map(Worklist.Page.of(window, _))
+
   def find(id: Worklist.Id)(using ReadTx): Either[Problems, Option[Worklist.Item]] =
     sql"SELECT ${WorklistRow.columns} FROM queue_items WHERE id = $id AND list = ${WorklistRow.acquire} ORDER BY id"
       .query[WorklistRow.Tuple]

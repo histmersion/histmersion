@@ -28,7 +28,10 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
     AcquisitionMarkdown.of(declared, answer)
 
   case object List
-      extends AcquisitionOperations[Option[Worklist.All], Worklist.Listed]
+      extends AcquisitionOperations[
+        (Option[Worklist.All], Option[Worklist.Limit], Option[Worklist.Id]),
+        Worklist.Listed
+      ]
       with Requires[Permission.LibraryRead]
   case object Add extends AcquisitionOperations[Worklist.New, Worklist] with Requires[Permission.LibraryWrite]
   case object Candidates
@@ -74,10 +77,19 @@ object AcquisitionOperations extends Catalogue[AcquisitionOperations], Rendered[
     case List =>
       Operation(
         id = Operation.Id("acquire_list"),
-        summary = Operation.Summary("the acquisition list, with its stored checks"),
+        summary = Operation.Summary(
+          "the acquisition list, with its stored checks; paged as the log is when limit or before is given: the " +
+            "newest items first, older ones with before set to the answer's older"
+        ),
         surfaces = Surfaces.All,
         exchange = Exchange.get(
-          Input.query(query[Option[Worklist.All]]("all")).at("api", "queue", "acquire"),
+          Input
+            .triple(
+              Input.query(query[Option[Worklist.All]]("all")),
+              Input.query(query[Option[Worklist.Limit]]("limit").description("how many items a page holds")),
+              Input.query(query[Option[Worklist.Id]]("before").description("the items older than this one"))
+            )
+            .at("api", "queue", "acquire"),
           Output.body(Operation.json[Worklist.Listed])
         )
       )

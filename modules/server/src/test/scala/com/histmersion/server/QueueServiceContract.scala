@@ -51,6 +51,27 @@ abstract class QueueServiceContract extends FunSuite:
       )
     }
 
+  test("the tasks list pages as the log does, holding only its own items"):
+    withQueues { queues =>
+      def task(text: QueueItem.Text): QueueItem =
+        written(queues.addition(adding(QueueItem.List.Tasks, text))(using rest))
+      val one = task(QueueItem.Text("one"))
+      val _ = written(queues.addition(adding(QueueItem.List.Log, QueueItem.Text("a log line")))(using rest))
+      val two = task(QueueItem.Text("two"))
+      val three = task(QueueItem.Text("three"))
+      val first =
+        written(queues.paged(QueueItem.List.Tasks, QueueItem.Page(QueueItem.Breadth.Open, Paging.Size(2), None)))
+      assertEquals(first.items.map(_.id), Vector(two.id, three.id))
+      assertEquals(first.older, Some(two.id))
+      val second =
+        written(queues.paged(QueueItem.List.Tasks, QueueItem.Page(QueueItem.Breadth.Open, Paging.Size(2), first.older)))
+      assertEquals(second, QueueItem.Paged(Vector(one), None))
+      assertEquals(
+        written(queues.paged(QueueItem.List.Tasks, QueueItem.Page(QueueItem.Breadth.All, Paging.Size(9), None))).items,
+        written(queues.listed(QueueItem.List.Tasks))
+      )
+    }
+
   test("an addition no caller names is the person's on its surface; a log item without a topic joins today's entry"):
     withQueues { queues =>
       val task = written(queues.addition(adding(QueueItem.List.Tasks, QueueItem.Text("Fixture task")))(using rest))

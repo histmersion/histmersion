@@ -72,6 +72,8 @@ object Worklist:
   object Actor extends Newtype[String, Pure]
   type All = All.T
   object All extends Newtype[Boolean, Pure]
+  type Limit = Limit.T
+  object Limit extends Newtype[Int, Pure]
   type Label = Label.T
   object Label extends Newtype[String, Pure]
 
@@ -98,8 +100,13 @@ object Worklist:
       job: Option[Job]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
-  final case class Listed(list: Name, items: Vector[Worklist], checks: Vector[Check], goals: Vector[GoalRef])
-      derives KindlingsJsonValueCodec,
+  final case class Listed(
+      list: Name,
+      items: Vector[Worklist],
+      checks: Vector[Check],
+      goals: Vector[GoalRef],
+      older: Option[Id]
+  ) derives KindlingsJsonValueCodec,
         KindlingsSchema
   final case class Check(item: Id, checkedAt: At, outcome: Status, reason: Reason, checks: Tries)
       derives KindlingsJsonValueCodec,
