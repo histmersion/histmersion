@@ -11,7 +11,7 @@ import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
 import web.kernel.entitlement.{Allowed, Entitlements}
-import web.kernel.map.{JsValue, Latitude, Longitude, MapColour, MapSurface, Position, Zoom}
+import web.kernel.map.{JsValue, Latitude, Longitude, MapColour, MapSurface, Position, Viewport, Zoom}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
@@ -36,6 +36,23 @@ final class MapMenu(
   private val hold: Var[MapSurface.Hold] = Var(MapSurface.Hold.Free)
   private val said: Var[Option[String]] = Var(None)
   private val notesChanged: EventBus[Unit] = EventBus()
+
+  val holding: Signal[MapSurface.Hold] = hold.signal
+
+  def actions(): Unit =
+    mounted.now().foreach { map =>
+      val view = map.viewport
+      composing.set(None)
+      pressed.set(
+        Some(
+          MapSurface.Pressed(
+            map.camera.centre,
+            x = Viewport.Pixels.of(view.width.inPixels / 2),
+            y = Viewport.Pixels.of(view.height.inPixels / 2)
+          )
+        )
+      )
+    }
 
   def element(held: Entitlements): HtmlElement =
     div(

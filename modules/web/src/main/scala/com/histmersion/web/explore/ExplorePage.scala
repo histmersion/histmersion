@@ -191,6 +191,7 @@ object ExplorePage:
                 mounted.foreach(_.remove())
             )
           ),
+          zoomControls,
           card,
           chosenPlace,
           points.element,
@@ -416,6 +417,54 @@ object ExplorePage:
                 case _                                                       => ()
             }
           )
+        )
+      )
+
+    private def zoomControls: HtmlElement =
+      val motion: Var[SystemMotion] = Var(SystemMotion.Full)
+      val locked = menu.holding.map(_ == MapSurface.Hold.Locked)
+      def zoomBy(levels: Double): Unit =
+        surface.now().foreach { mounted =>
+          val at = mounted.camera
+          mounted.jump(
+            Camera(at.centre, Zoom.level((at.zoom.inLevels + levels).max(0.0).min(deepest.inLevels))),
+            hash.now().map.motion.moves(motion.now())
+          )
+        }
+      div(
+        Classes.of(Class.MapControls),
+        system --> motion.writer,
+        div(
+          Classes.of(Class.MapZoom),
+          role := "group",
+          aria.label := "zoom",
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnIcon),
+            aria.label := "Zoom in",
+            title := "Zoom in",
+            disabled <-- locked,
+            "+",
+            onClick --> (_ => zoomBy(1.0))
+          ),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnIcon),
+            aria.label := "Zoom out",
+            title := "Zoom out",
+            disabled <-- locked,
+            "−",
+            onClick --> (_ => zoomBy(-1.0))
+          )
+        ),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.BtnIcon, Class.MapActionsButton),
+          aria.label := "Map actions",
+          title := "Map actions",
+          aria.hasPopup := true,
+          Icon.More.element,
+          onClick --> (_ => menu.actions())
         )
       )
 
