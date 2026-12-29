@@ -39,6 +39,9 @@ final class MarksHandlersSuite extends FunSuite:
   private val readers = new Authorizer.Policy:
     def permits(principal: Principal): Set[Grant.Name] = Set(Grant.PersonalRead.name)
 
+  private val nobody = new Authorizer.Policy:
+    def permits(principal: Principal): Set[Grant.Name] = Set.empty
+
   private def unread(key: Target.Key, title: Target.Label): Readable.Unread =
     Readable.Unread(
       reference = Reference(Reference.Kind.Source, key, None),
@@ -48,6 +51,16 @@ final class MarksHandlersSuite extends FunSuite:
       status = None,
       period = None
     )
+
+  private def time(text: String): Personal.Time = Personal.Time.of(Clock.fixed(Instant.parse(text), ZoneOffset.UTC))
+
+  private def tallies: Seen.Tallies = window =>
+    Right(window match
+      case Seen.Window.Goals     => Seen.Tally(Seen.Count(3), Some(time("2026-12-04T09:00:00Z")))
+      case Seen.Window.Tasks     => Seen.Tally(Seen.Count(5), Some(time("2026-12-06T09:00:00Z")))
+      case Seen.Window.Approvals => Seen.Tally(Seen.Count(2), None)
+      case Seen.Window.Acquire   => Seen.Tally(Seen.Count(7), Some(time("2026-12-01T09:00:00Z")))
+      case Seen.Window.Log       => Seen.Tally(Seen.Count(100), Some(time("2026-12-07T09:00:00Z"))))
 
   private def handlers(policy: Authorizer.Policy, limit: Paging.Size): MarksHandlers =
     referring(policy, limit, Referables.none)
@@ -90,6 +103,7 @@ final class MarksHandlersSuite extends FunSuite:
           )
         ),
         seen = SeenService.InMemory(state = SharedState(Map.empty[Seen.Board, Personal.Time]), clock = clock),
+        tallies = tallies,
         listLimit = Live.fixed(limit),
         noteLength = Live.fixed(Note.Length(40))
       ),
@@ -360,11 +374,23 @@ final class MarksHandlersSuite extends FunSuite:
       now,
       Right(
         Vector(
-          WireSeen.Counter(key = WireSeen.Board("goals"), seen = None),
-          WireSeen.Counter(key = WireSeen.Board("tasks"), seen = Some(at("2026-12-05T10:15:30Z"))),
-          WireSeen.Counter(key = WireSeen.Board("approvals"), seen = None),
-          WireSeen.Counter(key = WireSeen.Board("acquire"), seen = None),
-          WireSeen.Counter(key = WireSeen.Board("log"), seen = None)
+          counter(WireSeen.Board("goals"), None, latest = Some("2026-12-04T09:00:00Z"), seen = None, fresh),
+          counter(
+            tasksBoard,
+            Some(WireSeen.Count(5)),
+            latest = Some("2026-12-06T09:00:00Z"),
+            seen = Some("2026-12-05T10:15:30Z"),
+            fresh
+          ),
+          counter(WireSeen.Board("approvals"), Some(WireSeen.Count(2)), latest = None, seen = None, read),
+          counter(
+            WireSeen.Board("acquire"),
+            Some(WireSeen.Count(7)),
+            latest = Some("2026-12-01T09:00:00Z"),
+            seen = None,
+            fresh
+          ),
+          counter(WireSeen.Board("log"), None, latest = Some("2026-12-07T09:00:00Z"), seen = None, fresh)
         )
       )
     )
@@ -377,6 +403,46 @@ final class MarksHandlersSuite extends FunSuite:
     assertEquals(
       later.map(_.find(_.key == WireSeen.Board("tasks")).flatMap(_.seen)),
       Right(Some(at("2026-12-06T08:00:00Z")))
+    )
+
+  private def tasksBoard: WireSeen.Board = WireSeen.Board("tasks")
+  private def fresh: WireSeen.Fresh = WireSeen.Fresh(literal = true)
+  private def read: WireSeen.Fresh = WireSeen.Fresh(literal = false)
+
+  private def counter(
+      key: WireSeen.Board,
+      count: Option[WireSeen.Count],
+      latest: Option[String],
+      seen: Option[String],
+      fresh: WireSeen.Fresh
+  ): WireSeen.Counter =
+    WireSeen.Counter(key = key, count = count, latest = latest.map(at), seen = seen.map(at), fresh = fresh)
+
+  test("the counters give each board its owner's count and change, and whether it changed since it was seen"):
+    val marks = handlers(everyone, Paging.Size(200))
+    def tasks: Either[Problems, Option[WireSeen.Counter]] =
+      marks.answer(PersonalOperations.Counters, (), person).map(_.boards.find(_.key == WireSeen.Board("tasks")))
+    val five = Some(WireSeen.Count(5))
+    assertEquals(
+      tasks,
+      Right(Some(counter(tasksBoard, five, latest = Some("2026-12-06T09:00:00Z"), seen = None, fresh)))
+    )
+    val _ = marks.answer(
+      PersonalOperations.MarkSeen,
+      (WireSeen.Board("tasks"), WireSeen.Mark(at = Some(at("2026-12-06T09:00:00Z")))),
+      person
+    )
+    assertEquals(
+      tasks,
+      Right(
+        Some(
+          counter(tasksBoard, five, latest = Some("2026-12-06T09:00:00Z"), seen = Some("2026-12-06T09:00:00Z"), read)
+        )
+      )
+    )
+    assertEquals(
+      handlers(nobody, Paging.Size(200)).answer(PersonalOperations.Counters, (), person).left.map(_.toVector),
+      Left(Vector(Grant.Problem.NotPermitted(person, Grant.PersonalRead.name)))
     )
 
   test("a board the page does not have is refused, and nothing is marked"):

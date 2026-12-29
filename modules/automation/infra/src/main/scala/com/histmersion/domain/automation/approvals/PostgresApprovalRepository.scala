@@ -56,6 +56,15 @@ final class PostgresApprovalRepository extends ApprovalService.Repository:
   def locked(id: Approval.Id)(using WriteTx): Either[Problems, ApprovalService.Record] =
     sql"$select WHERE id = $id ORDER BY id FOR UPDATE".query[Row].rows.flatMap(one(id, _))
 
+  def tally(using ReadTx): Either[Problems, ApprovalService.Tally] =
+    sql"""SELECT (count(*) FILTER (WHERE state = ${DecisionState.Open.wire}))::int,
+                 max(greatest(created_at, decided_at)) FROM approvals"""
+      .query[(ApprovalService.Tally.Open, Option[ApprovalService.At])]
+      .rows
+      .map(
+        _.headOption.fold(ApprovalService.Tally.of(Vector.empty))((open, latest) => ApprovalService.Tally(open, latest))
+      )
+
   def snapshot(using ReadTx): Either[Problems, Vector[ApprovalService.Record]] =
     sql"$select ORDER BY created_at DESC, id DESC".query[Row].rows.flatMap { found =>
       found.foldLeft[Either[Problems, Vector[ApprovalService.Record]]](Right(Vector.empty))((before, row) =>

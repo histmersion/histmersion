@@ -34,6 +34,19 @@ final case class QueueItem(
 )
 
 object QueueItem:
+  final case class Tally(open: Tally.Open, latest: Option[Bundle.Time]) derives CanEqual
+
+  object Tally:
+    type Open = Open.T
+    object Open extends Newtype[Int, Pure]:
+      private[worklists] def counted(items: Int): Open = carry(items)
+
+    def of(items: Vector[QueueItem]): Tally =
+      Tally(
+        open = Open.counted(items.count(_.status == Status.Open)),
+        latest = items.filter(_.status != Status.Note).map(_.mark.updated).maxOption
+      )
+
   def folded(local: QueueItem, incoming: QueueItem): QueueItem = local
     .modify(_.status)
     .using(status => if incoming.status == Status.Done then Status.Done else status)

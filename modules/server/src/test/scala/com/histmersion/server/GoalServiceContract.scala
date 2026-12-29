@@ -29,6 +29,16 @@ abstract class GoalServiceContract extends FunSuite:
   private def stored(world: World, slug: Goal.Slug): StoredGoal =
     written(world.goals.snapshot).goals.find(_.goal.slug == slug).getOrElse(fail(s"no goal ${slug.toString}"))
 
+  test("the goals' tally counts them and names the latest change, as the snapshot has them"):
+    withWorld { world =>
+      assertEquals(written(world.goals.tally), GoalService.Tally.of(Vector.empty))
+      assertEquals(written(world.records.put(capture, asked)(using rest)), capture)
+      val tally = written(world.goals.tally)
+      assertEquals(tally, GoalService.Tally.of(written(world.goals.snapshot).goals))
+      assertEquals(tally.goals, GoalService.Tally.Goals(1))
+      assertEquals(tally.latest, Some(stored(world, capture).mark.updated))
+    }
+
   test("a put creates a goal attributed to the request, and a second put replaces its fields but not its creator"):
     withWorld { world =>
       assertEquals(written(world.records.put(capture, asked)(using rest)), capture)

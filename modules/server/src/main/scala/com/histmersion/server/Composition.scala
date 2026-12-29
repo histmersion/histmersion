@@ -396,6 +396,7 @@ import domain.personal.{
   Note,
   NoteService,
   ReadingService,
+  Seen,
   SeenService
 }
 import domain.research.agents.ResearchAgentTools
@@ -1137,6 +1138,7 @@ final class Composition(
   lazy val articleHandlers: ArticlesHandlers = DI.wire[ArticlesHandlers]
   lazy val resolveControllers: ResolveControllers = ResolveControllers(sources, articles)
   lazy val resolveHandlers: ResolveHandlers = DI.wire[ResolveHandlers]
+  lazy val boardTallies: Seen.Tallies = BoardTallies(queues, approvals, goals)
   lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
   lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
   lazy val periodsControllers: PeriodsControllers = PeriodsControllers(periods, periodsSources, periodsBounds)

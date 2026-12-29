@@ -19,6 +19,14 @@ import com.augustnagro.magnum.{sql, Frag}
 import hearth.kindlings.optics.syntax.*
 
 final class PostgresQueueRepository extends QueueService.Repository:
+  def tally(list: QueueItem.List)(using ReadTx): Either[Problems, QueueItem.Tally] =
+    sql"""SELECT (count(*) FILTER (WHERE status = ${QueueItem.Status.Open.wire}))::int,
+                 max(updated_at) FILTER (WHERE status <> ${QueueItem.Status.Note.wire})
+            FROM queue_items WHERE list = ${list.wire}"""
+      .query[(QueueItem.Tally.Open, Option[Bundle.Time])]
+      .rows
+      .map(_.headOption.fold(QueueItem.Tally.of(Vector.empty))((open, latest) => QueueItem.Tally(open, latest)))
+
   def remove(uid: Id[Record], expected: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
     val count = sql"DELETE FROM queue_items WHERE uid = $uid AND updated_at = $expected".update.written
     Either.cond(count == 1, (), NonEmptyVector.one(GoalService.Refused.Concurrent))

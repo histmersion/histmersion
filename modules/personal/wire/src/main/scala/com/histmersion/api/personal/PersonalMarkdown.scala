@@ -21,11 +21,14 @@ object PersonalMarkdown:
     case PersonalOperations.MarkOpened     => Markdown.lines(Vector(readLine(answer)))
     case PersonalOperations.Unread         => Markdown.lines(unread(answer))
     case PersonalOperations.MarkSeen       => Markdown.lines(seen(answer))
+    case PersonalOperations.Counters       => Markdown.lines(seen(answer))
 
   private def seen(counters: Seen.Counters): Vector[String] =
-    Vector("**Seen**", "") ++ counters.boards.map(counter =>
-      s"- ${counter.key.shown}: ${counter.seen.fold("not yet")(at => s"seen ${minute(at.shown)}")}"
-    )
+    Vector("**Seen**", "") ++ counters.boards.map { counter =>
+      val count = counter.count.fold("")(n => s" · ${n.shown}")
+      val fresh = if counter.fresh == Seen.Fresh(literal = true) then " · new" else ""
+      s"- ${counter.key.shown}$count: ${counter.seen.fold("not yet")(at => s"seen ${minute(at.shown)}")}$fresh"
+    }
 
   private def reading(found: Vector[ReadMark]): Vector[String] =
     if found.isEmpty then Vector("_Nothing marked._") else found.map(found => s"- ${readLine(found)}")
