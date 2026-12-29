@@ -121,9 +121,9 @@
   --library-line-w: 1px;
   --library-editor-h: 12rem;
   --unread-dot: 0.45rem;
-  --item-menu-w: 16rem;
-  --item-menu-h: 24rem;
   --item-menu-layer: 90;
+  --menu-x: 0;
+  --menu-y: 0;
   --reading-findings: 3;
   --reading-opening: 600;
   --settings-measure: 58rem;
@@ -572,10 +572,6 @@
   color: var(--ink-muted);
 }
 
-.lib-row-menu .item-menu:not([open]) {
-  display: none;
-}
-
 .lib-period {
   color: var(--time);
   font-weight: var(--fw-strong);
@@ -624,7 +620,7 @@
   border-bottom: var(--library-line-w) solid var(--line);
 }
 
-.reading-actions .item-menu {
+.reading-actions .menu-btn {
   margin-right: auto;
 }
 
@@ -833,19 +829,85 @@
   margin-block: var(--gap-inline);
 }
 
-.item-menu {
-  position: relative;
+.context-menu {
+  position: fixed;
+  left: calc(var(--menu-x) * 1px);
+  top: calc(var(--menu-y) * 1px);
+  z-index: var(--item-menu-layer);
+  min-width: 230px;
+  max-width: min(360px, 90vw);
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+  color: var(--ink);
+  background: var(--surface-raised);
+  border: var(--library-line-w) solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 24px var(--shadow);
 }
 
-.item-menu[open] {
-  position: absolute;
-  z-index: var(--item-menu-layer);
-  min-width: var(--item-menu-w);
-  max-height: var(--item-menu-h);
-  overflow: auto;
-  background: var(--surface-raised);
-  padding: var(--gap-inline);
-  border: var(--library-line-w) solid var(--line);
+.context-menu:focus {
+  outline: none;
+}
+
+.context-menu-title {
+  margin: 0;
+  padding: 2px 8px 4px;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.context-menu-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 8px;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+
+.context-menu-item:hover,
+.context-menu-item:focus-visible {
+  background: var(--accent-soft);
+}
+
+.context-menu-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.context-menu-item[aria-checked="true"] .context-menu-label::after {
+  content: " ✓";
+  color: var(--accent);
+}
+
+.context-menu-item:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.context-menu-hint {
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
+.context-menu-sep {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--line);
+}
+
+.context-menu-root {
+  display: contents;
+}
+
+.menu-btn {
+  flex: none;
 }
 
 .unread-dot {

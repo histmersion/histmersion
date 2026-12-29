@@ -52,6 +52,7 @@ final class LibraryPage(
 
   private def configured(shown: LibraryPage.Shown, held: Entitlements): HtmlElement = div(
     Classes.of(Class.LibraryPage),
+    personal.menu.element,
     child <-- config.state.map(_.shown).distinct.map {
       case None =>
         p(Classes.bound(config.state.map(Sidebar.statusClasses)), child.text <-- config.state.map(Explore.settingsLine))

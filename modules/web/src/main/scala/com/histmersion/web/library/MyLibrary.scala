@@ -14,12 +14,12 @@ import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.{Classes, Confirmation, HtmlSink}
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.{Hashed, HashState}
-import web.widgets.Icon
+import web.widgets.{ContextMenu, Icon}
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
 import io.github.iltotore.iron.constraint.any.Pure
-import org.scalajs.dom.{window, Node}
+import org.scalajs.dom.window as browser
 
 import java.time.Clock
 
@@ -31,7 +31,7 @@ final class MyLibrary(
     explore: () => Unit,
     transport: Fetcher,
     clock: Clock
-):
+) extends ContextMenu.Actions[MyLibrary.Item, MyLibrary.Act]:
   def pin(key: WindowKey): Unit = open(key)
   def showMap(): Unit = explore()
   def unchoose(): Unit = hash.update(_.catalogued(_.choosing(None)))
@@ -41,6 +41,7 @@ final class MyLibrary(
   private val saved: Var[Option[Vector[Bookmark]]] = Var(None)
   private val marks: Var[Option[Vector[ReadMark]]] = Var(None)
   private val noted: Var[Option[Int]] = Var(None)
+  private val toggles: EventBus[MyLibrary.Toggle] = new EventBus[MyLibrary.Toggle]
   private val unreadTotal: Var[Option[ListRange.Position]] = Var(None)
 
   def unread(target: Target): Signal[Boolean] =
@@ -99,170 +100,57 @@ final class MyLibrary(
         case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
       },
       changed.events --> (_ => refresh()),
+      held.allowed[Permission.PersonalWrite].fold(emptyNode) { writable =>
+        given Allowed[Permission.PersonalWrite] = writable
+        val add = Request.of(PersonalOperations, PersonalOperations.AddBookmark, transport)
+        val remove = Request.of(PersonalOperations, PersonalOperations.RemoveBookmark, transport)
+        div(
+          mutation(add),
+          mutation(remove),
+          toggles.events --> { toggle =>
+            saved
+              .now()
+              .toVector
+              .flatten
+              .find(bookmark => MyLibrary.same(left = bookmark.target, right = toggle.item))
+              .fold(add.run(Bookmark.New(toggle.item, None, Some(toggle.caption))))(found => remove.run(found.id))
+          }
+        )
+      },
       onMountCallback(_ => refresh())
     )
   }
 
-  def actions(
-      key: WindowKey,
-      title: Target.Title,
-      held: Entitlements,
-      byline: Option[MyLibrary.Byline] = None
-  ): HtmlElement =
-    val reference = key match
-      case WindowKey.Source(citekey) => Some(MyLibrary.source(citekey))
-      case WindowKey.Article(slug)   => Some(MyLibrary.article(slug))
-      case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
-          WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
-          WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
-          WindowKey.Run(_) | WindowKey.Manager(_) =>
-        None
-    val opened: Var[Boolean] = Var(false)
-    detailsTag(
-      Classes.of(Class.ItemMenu),
-      onClick.stopPropagation --> (_ => ()),
-      inContext(element =>
-        Seq(
-          onToggle --> (_ => opened.set(element.ref.hasAttribute("open"))),
-          onKeyDown --> { event =>
-            if event.key == "Escape" then
-              event.preventDefault()
-              event.stopPropagation()
-              element.ref.removeAttribute("open")
-          },
-          child <-- opened.signal.map(open =>
-            if !open then emptyNode
-            else
-              span(documentEvents(_.onPointerDown) --> { event =>
-                event.target match
-                  case node: Node if !element.ref.contains(node) => element.ref.removeAttribute("open")
-                  case _: Node                                   => ()
-                  case _                                         => ()
-              })
-          )
+  def entries(shown: MyLibrary.Item): Vector[ContextMenu.Entry[MyLibrary.Act]] =
+    val MyLibrary.Item(item, page, caption, byline) = shown
+    val marked = saved.now().toVector.flatten.exists(bookmark => MyLibrary.same(left = bookmark.target, right = item))
+    val link = browser.location.origin + page
+    val bylined = byline.map(LibraryPage.written(_))
+    Vector(
+      ContextMenu.Entry
+        .action("Copy the text", MyLibrary.Act.Copy((Vector(LibraryPage.written(caption)) ++ bylined).mkString(" — "))),
+      ContextMenu.Entry.action(
+        "Copy as Markdown",
+        MyLibrary.Act.Copy(
+          MyLibrary.markdown(item = item, caption = LibraryPage.written(caption), link = link, byline = bylined)
         )
       ),
-      summaryTag(
-        Classes.of(Class.Btn),
-        aria.label := s"More actions for ${LibraryPage.written(title)}",
-        Icon.More.element,
-        child <-- marks.signal.map { rows =>
-          val read = reference.exists(target =>
-            rows.toVector.flatten.exists(mark => MyLibrary.matches(mark, target) && MyLibrary.read(mark))
-          )
-          if rows.isDefined && !read then span(Classes.of(Class.UnreadDot), aria.label := "Not read yet") else emptyNode
-        }
+      ContextMenu.Entry.action("Copy the link", MyLibrary.Act.Copy(link)),
+      ContextMenu.Entry.Separator,
+      ContextMenu.Entry.action(
+        if marked then "Remove the bookmark" else "Bookmark",
+        MyLibrary.Act.Bookmark(MyLibrary.Toggle(item, caption))
       ),
-      button(Classes.of(Class.Btn), "Pin as window", onClick --> (_ => open(key))),
-      copying(
-        text = () => (Vector(LibraryPage.written(title)) ++ byline.map(LibraryPage.written(_))).mkString(" — "),
-        caption = "Copy the text"
-      ),
-      (key match
-        case WindowKey.Source(citekey) => Some(ReadingPane.path(citekey))
-        case WindowKey.Article(slug)   => Some(ReadingPane.articlePath(slug))
-        case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.Acquire |
-            WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models |
-            WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
-            WindowKey.Run(_) | WindowKey.Manager(_) =>
-          None
-      ).map(path =>
-        div(
-          a(Classes.of(Class.Btn), href := path, target := "_blank", rel := "noopener", "Open in a new tab"),
-          copying(text = () => window.location.origin + path, caption = "Copy the link"),
-          copying(
-            text = () =>
-              val label = LibraryPage.written(title).replace("[", "\\[").replace("]", "\\]")
-              val citation = reference
-                .filter(_.kind == Target.Kind.Source)
-                .flatMap(_.id)
-                .fold("")(id => s" [[${LibraryPage.written(id)}]]")
-              s"[$label](${window.location.origin + path})" + byline.fold("")(line =>
-                s" — ${LibraryPage.written(line)}"
-              ) + citation
-            ,
-            caption = "Copy as Markdown"
-          )
-        )
-      ),
-      reference.map { target =>
-        div(
-          held.allowed[Permission.PersonalWrite].fold(emptyNode) { allowed =>
-            given Allowed[Permission.PersonalWrite] = allowed
-            val add = Request.of(PersonalOperations, PersonalOperations.AddBookmark, transport)
-            val remove = Request.of(PersonalOperations, PersonalOperations.RemoveBookmark, transport)
-            val mark = Request.of(PersonalOperations, PersonalOperations.MarkRead, transport)
-            val bookmark =
-              saved.signal
-                .map(_.toVector.flatten.find(bookmark => MyLibrary.same(left = bookmark.target, right = target)))
-            div(
-              mutation(add),
-              mutation(remove),
-              mutation(mark),
-              target.id.map(id =>
-                child <-- marks.signal.map { rows =>
-                  val read = rows.toVector.flatten.exists(row => MyLibrary.matches(row, target) && MyLibrary.read(row))
-                  button(
-                    Classes.of(Class.Btn),
-                    if read then "Mark as unread" else "Mark as read",
-                    disabled := rows.isEmpty,
-                    onClick --> (_ =>
-                      mark.run(
-                        ReadMark.Set(
-                          target.kind,
-                          id,
-                          if read then ReadMark.Read(literal = false) else ReadMark.Read(literal = true),
-                          Some(title)
-                        )
-                      )
-                    )
-                  )
-                }
-              ),
-              child <-- bookmark.map { marked =>
-                button(
-                  Classes.of(Class.Btn),
-                  aria.pressed := marked.isDefined.toString,
-                  disabled <-- saved.signal.map(_.isEmpty),
-                  if marked.isDefined then "Remove bookmark" else "Bookmark",
-                  onClick --> { _ =>
-                    marked match
-                      case Some(bookmark) => remove.run(bookmark.id)
-                      case None           => add.run(Bookmark.New(target, None, Some(title)))
-                  }
-                )
-              },
-              editor(target, title, None, allowed)
-            )
-          }
-        )
-      }
+      ContextMenu.Entry.action("Open in a new tab", MyLibrary.Act.NewTab(page))
     )
 
-  private def copying(text: () => String, caption: String): HtmlElement =
-    val state: Var[MyLibrary.Copied] = Var(MyLibrary.Copied.Idle)
-    div(
-      button(
-        Classes.of(Class.Btn),
-        caption,
-        onClick --> { _ =>
-          try
-            val _ = window.navigator.clipboard
-              .writeText(text())
-              .`then`[Unit](_ => state.set(MyLibrary.Copied.Done))
-              .`catch`[Unit](_ => state.set(MyLibrary.Copied.Failed))
-          catch case _: JavaScriptException => state.set(MyLibrary.Copied.Failed)
-        }
-      ),
-      span(
-        Classes.of(Class.Status),
-        child.text <-- state.signal.map {
-          case MyLibrary.Copied.Idle   => ""
-          case MyLibrary.Copied.Done   => "Copied"
-          case MyLibrary.Copied.Failed => "The browser could not copy this text."
-        }
-      )
-    )
+  def run(chosen: MyLibrary.Act): Unit = chosen match
+    case MyLibrary.Act.Copy(text)     => MyLibrary.copy(text)
+    case MyLibrary.Act.Bookmark(item) => toggles.emit(item)
+    case MyLibrary.Act.NewTab(page)   =>
+      val _ = browser.open(page, "_blank", "noopener")
+
+  val menu: ContextMenu[MyLibrary.Item, MyLibrary.Act]^{this} = ContextMenu(this)
 
   def item(target: Target, title: Target.Title, held: Entitlements): HtmlElement =
     div(Classes.of(Class.PersonalItem), marking(target, title, held), notes(target, held))
@@ -750,8 +638,25 @@ object MyLibrary:
     case Open, Closed
   enum Preview derives CanEqual:
     case Write, Preview
-  enum Copied derives CanEqual:
-    case Idle, Done, Failed
+  final case class Toggle(item: Target, caption: Target.Title)
+
+  final case class Item(target: Target, page: String, caption: Target.Title, byline: Option[Byline])
+
+  enum Act derives CanEqual:
+    case Copy(text: String)
+    case Bookmark(item: Toggle)
+    case NewTab(page: String)
+
+  def copy(text: String): Unit =
+    try
+      val _ = browser.navigator.clipboard.writeText(text)
+    catch case _: JavaScriptException => ()
+
+  def markdown(item: Target, caption: String, link: String, byline: Option[String]): String =
+    val label = caption.replace("[", "\\[").replace("]", "\\]")
+    val citation =
+      item.id.filter(_ => item.kind == Target.Kind.Source).fold("")(id => s" [[${LibraryPage.written(id)}]]")
+    s"[$label]($link)" + byline.fold("")(line => s" — $line") + citation
 
   def present[T](text: String)(using dom: DomValue[T]): Option[T] =
     Option(text.trim).filter(_.nonEmpty).flatMap(dom.read(_).toOption)
