@@ -1390,8 +1390,18 @@ object Event:
         title: Option[Filter.Title] = None,
         limit: Option[Filter.Limit] = None,
         offset: Option[Filter.Offset] = None,
-        namedPlaces: Map[Place.Name.Value, Vector[Place.Id]] = Map.empty
+        namedPlaces: Map[Place.Name.Value, Vector[Place.Id]] = Map.empty,
+        authors: Vector[Filter.Author] = Vector.empty,
+        topics: Vector[Filter.Topic] = Vector.empty,
+        statuses: Vector[Filter.Status] = Vector.empty,
+        published: Filter.Published = Filter.Published(),
+        box: Option[Area] = None,
+        goal: Option[Filter.Goal] = None
     ):
+      private[catalogue] def sourced: Boolean =
+        q.nonEmpty || tags.nonEmpty || places.nonEmpty || authors.nonEmpty || topics.nonEmpty || statuses.nonEmpty ||
+          published.from.nonEmpty || published.to.nonEmpty || box.nonEmpty || goal.nonEmpty
+
       def normalized: Filter =
         val (lower, upper) = (from, to) match
           case (Some(a), Some(b)) if Ordering[Year].gt(a, b) => (Some(b), Some(a))
@@ -1413,12 +1423,44 @@ object Event:
           .using(
             _.map(v => Filter.Title.lifted(Filter.Title.rawOf(v).trim)).filter(v => Filter.Title.rawOf(v).nonEmpty)
           )
+          .modify(_.authors)
+          .using(_.flatMap(v => Filter.pieces(Filter.Author.rawOf(v))).map(Filter.Author.lifted))
+          .modify(_.topics)
+          .using(_.flatMap(v => Filter.pieces(Filter.Topic.rawOf(v))).map(Filter.Topic.lifted))
+          .modify(_.statuses)
+          .using(_.flatMap(v => Filter.pieces(Filter.Status.rawOf(v))).map(Filter.Status.lifted))
+          .modify(_.goal)
+          .using(_.map(v => Filter.Goal.lifted(Filter.Goal.rawOf(v).trim)).filter(v => Filter.Goal.rawOf(v).nonEmpty))
 
       private[catalogue] def isEmpty: Boolean =
         q.forall(v => Filter.Q.rawOf(v).trim.isEmpty) && tags.isEmpty && places.isEmpty &&
-          title.forall(v => Filter.Title.rawOf(v).trim.isEmpty) && from.isEmpty && to.isEmpty
+          title.forall(v => Filter.Title.rawOf(v).trim.isEmpty) && from.isEmpty && to.isEmpty && !sourced
 
     object Filter:
+      private def pieces(raw: String): Vector[String] = raw.split(",").toVector.map(_.trim).filter(_.nonEmpty)
+
+      type Author = Author.T
+      object Author extends Newtype[String, Pure]:
+        private[catalogue] def lifted(raw: String): Author = carry(raw)
+        private[catalogue] def rawOf(value: Author): String = unwrap(value)
+
+      type Topic = Topic.T
+      object Topic extends Newtype[String, Pure]:
+        private[catalogue] def lifted(raw: String): Topic = carry(raw)
+        private[catalogue] def rawOf(value: Topic): String = unwrap(value)
+
+      type Status = Status.T
+      object Status extends Newtype[String, Pure]:
+        private[catalogue] def lifted(raw: String): Status = carry(raw)
+        private[catalogue] def rawOf(value: Status): String = unwrap(value)
+
+      type Goal = Goal.T
+      object Goal extends Newtype[String, Pure]:
+        private[catalogue] def lifted(raw: String): Goal = carry(raw)
+        private[catalogue] def rawOf(value: Goal): String = unwrap(value)
+
+      final case class Published(from: Option[Year] = None, to: Option[Year] = None) derives CanEqual
+
       type Q = Q.T
       object Q extends Newtype[String, Pure]:
         private[catalogue] def lifted(raw: String): Q = carry(raw)

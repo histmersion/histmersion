@@ -92,6 +92,9 @@ final class McpContractSuite extends FunSuite:
 object McpContractSuite:
   private def grouping: String = "Grouping is served by histogram with by, depth, asOf and samples"
 
+  private def goalFilter: String =
+    "master's REST filter took goal (only a goal's linked sources); next offers it on the tool too (G4)"
+
   private def statementBody: String = "The statement is the JSON body argument with one sql field"
 
   final case class Inputs(properties: Vector[String], required: Vector[String])
@@ -207,6 +210,10 @@ object McpContractSuite:
     "search: argument place only on next" -> "the REST query parameter's name, place (repeated), is the argument's",
     "search: argument topics only on master" -> "the REST query parameter's name, topic (repeated), is the argument's",
     "search: argument topic only on next" -> "the REST query parameter's name, topic (repeated), is the argument's",
+    "search: argument goal only on next" -> goalFilter,
+    "facets: argument goal only on next" -> goalFilter,
+    "histogram: argument goal only on next" -> goalFilter,
+    "geo_when: argument goal only on next" -> goalFilter,
     "search: argument groupBy only on master" -> grouping,
     "search: argument depth only on master" -> grouping,
     "search: argument asOf only on master" -> grouping,

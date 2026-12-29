@@ -15,7 +15,6 @@ import domain.kernel.entity.IdSource
 import domain.library.citations.{Articles, CitationService, Cited, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.ingest.ConversionService
-import domain.library.search.PostgresEventSourceFilter
 import domain.library.sources.{
   LibraryLinkAliases,
   PostgresCoverSources,
@@ -115,7 +114,7 @@ object MediaOracleServer:
       events = EventService(
         database.transactor,
         EventComponents.repository(eventSettings),
-        PostgresEventSourceFilter(),
+        EventComponents.sources(database.transactor),
         Composition.catalogueInfos(eventSettings),
         GeometryCodec(),
         clock

@@ -38,7 +38,8 @@ object Search:
       sort: Option[Sort],
       limit: Option[Count],
       offset: Option[Count],
-      title: Option[TitlePart]
+      title: Option[TitlePart],
+      goal: Option[Goal]
   )
 
   final case class Found(total: Count, hits: Vector[Hit], offset: Count, next: Option[Count])
@@ -100,6 +101,9 @@ object Search:
 
   type Words = Words.T
   object Words extends Newtype[String, Pure]
+
+  type Goal = Goal.T
+  object Goal extends Newtype[String, Pure]
 
   type Tag = Tag.T
   object Tag extends Newtype[String, Pure]

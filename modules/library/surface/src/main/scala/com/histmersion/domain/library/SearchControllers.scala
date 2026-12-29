@@ -17,6 +17,8 @@ import domain.library.sources.Source
 import kernel.{Newtype, Refusal}
 import util.nonempty.NonEmptyVector
 
+import hearth.kindlings.optics.syntax.*
+
 final class SearchControllers(search: SearchService, limits: Search.Limits, timeline: Histogram.Limits):
   import SearchControllers.*
 
@@ -162,19 +164,8 @@ final class SearchControllers(search: SearchService, limits: Search.Limits, time
         )
 
   def quick(words: Option[Wire.Words], limit: Option[Wire.Count]): Either[Problems, Vector[Wire.Listed]] =
-    val filter = Filter(
-      words = words.map(Filter.Words.lift.carried(_)).flatMap(Filter.Words.trimmed),
-      title = None,
-      tags = Vector.empty,
-      authors = Vector.empty,
-      places = Vector.empty,
-      topics = Vector.empty,
-      statuses = Vector.empty,
-      years = Filter.Bounds.open,
-      span = Filter.Bounds.open,
-      box = None,
-      sort = Filter.Sort.Relevance
-    )
+    val filter =
+      Filter.everything.modify(_.words).setTo(words.map(Filter.Words.lift.carried(_)).flatMap(Filter.Words.trimmed))
     search
       .sources(filter, limits.paging(limit = limit.map(Paging.Asked.lift.carried(_)), from = None))
       .map(_.hits.map(hit => listed(hit.source, hit.text)))
@@ -232,6 +223,7 @@ object SearchControllers:
       years = Filter.Bounds(lower = yearFrom, upper = yearTo),
       span = Filter.Bounds(lower = from, upper = to),
       box = within,
+      goal = asked.goal.map(Filter.Goal.lift.carried(_)).flatMap(Filter.Goal.trimmed),
       sort = order
     )
 
@@ -344,19 +336,7 @@ object SearchControllers:
         .map(Filter.PlaceWord.lift.carried(_))
         .flatMap(Filter.PlaceWord.trimmed)
         .toVector
-      Filter(
-        words = filter.words,
-        title = filter.title,
-        tags = filter.tags,
-        authors = filter.authors,
-        places = filter.places ++ region,
-        topics = filter.topics,
-        statuses = filter.statuses,
-        years = filter.years,
-        span = filter.span,
-        box = filter.box,
-        sort = filter.sort
-      )
+      filter.modify(_.places).using(_ ++ region)
     }
 
   private def facet(found: Facet): WireFacet =

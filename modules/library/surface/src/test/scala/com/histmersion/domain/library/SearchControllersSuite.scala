@@ -7,8 +7,8 @@ import api.library.search.{Facet as WireFacet, Histogram as WireHistogram, Searc
 import domain.catalogue.places.{CatalogueState, PlaceScopeService}
 import domain.kernel.geo.{Latitude, Longitude}
 import domain.kernel.paging.Paging
-import domain.kernel.time.Year
 import domain.kernel.problem.Problems
+import domain.kernel.time.Year
 import domain.library.search.{Facet, Filter, Histogram, Search, SearchService, Spot}
 import domain.library.sources.Source
 import util.database.SharedState
@@ -29,7 +29,8 @@ final class SearchControllersSuite extends FunSuite:
         placed = SharedState(Vector.empty),
         site = SearchService.Site(
           places = PlaceScopeService.InMemory(SharedState(CatalogueState.empty)),
-          snippet = Search.SnippetWords(30)
+          snippet = Search.SnippetWords(30),
+          goals = _ => Right(Vector.empty)
         )
       ),
       Search.Limits(
@@ -66,7 +67,8 @@ final class SearchControllersSuite extends FunSuite:
     sort = Some(Wire.Sort("cited")),
     limit = None,
     offset = None,
-    title = Some(Wire.TitlePart("god"))
+    title = Some(Wire.TitlePart("god")),
+    goal = Some(Wire.Goal(" bronze-age "))
   )
 
   test("every field of a search request reaches the filter the service is asked"):
@@ -87,6 +89,7 @@ final class SearchControllersSuite extends FunSuite:
       )
     )
     assertEquals(parsed.map(_.sort), Right(Filter.Sort.Cited))
+    assertEquals(parsed.map(_.goal), Right(Some(Filter.Goal("bronze-age"))))
 
   test("a histogram is drawn over the asked window in buckets of the asked width"):
     val window = asked
@@ -116,7 +119,8 @@ final class SearchControllersSuite extends FunSuite:
           sort = None,
           limit = None,
           offset = None,
-          title = None
+          title = None,
+          goal = None
         ),
         depth = None,
         asOf = None,
@@ -174,7 +178,8 @@ final class SearchControllersSuite extends FunSuite:
     sort = None,
     limit = None,
     offset = None,
-    title = None
+    title = None,
+    goal = None
   )
 
   test("a search's, a findings page's and a quick search's asked page reach the service"):

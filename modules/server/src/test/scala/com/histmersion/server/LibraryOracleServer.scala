@@ -27,7 +27,7 @@ import domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRe
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.formatting.MarkdownParser
 import domain.library.query.QueryService
-import domain.library.search.{PostgresSearchRepository, SearchService}
+import domain.library.search.{GoalLinks, PostgresSearchRepository, SearchService}
 import domain.library.sources.{
   ArticleMentions,
   AutomationSourceReferrer,
@@ -183,7 +183,8 @@ object LibraryOracleServer:
             repository = PostgresSearchRepository(),
             site = SearchService.Site(
               places = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
-              snippet = library.searching.snippet.words
+              snippet = library.searching.snippet.words,
+              goals = GoalLinks(GoalService(database.transactor, PostgresGoalRepository()))
             )
           )
         )

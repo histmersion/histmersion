@@ -243,8 +243,9 @@ final class DataMergeLawSuite extends FunSuite:
             transactor(world),
             PostgresSearchRepository(),
             SearchService.Site(
-              PlaceScopeService(transactor(world), PostgresPlaceScopeRepository()),
-              TestComposition.searching.snippet.words
+              places = PlaceScopeService(transactor(world), PostgresPlaceScopeRepository()),
+              snippet = TestComposition.searching.snippet.words,
+              goals = _ => Right(Vector.empty)
             )
           )
           val sourceNotes = LibraryControllers(

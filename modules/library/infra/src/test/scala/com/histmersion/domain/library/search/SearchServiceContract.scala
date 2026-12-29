@@ -24,7 +24,8 @@ abstract class SearchServiceContract extends FunSuite:
   protected def site: SearchService.Site =
     SearchService.Site(
       places = PlaceScopeService.InMemory(SharedState(SearchServiceContract.catalogue)),
-      snippet = Search.SnippetWords(30)
+      snippet = Search.SnippetWords(30),
+      goals = goal => Right(SearchServiceContract.linked.getOrElse(goal, Vector.empty))
     )
 
   private def tell = Samples.tell.citekey
@@ -95,7 +96,8 @@ abstract class SearchServiceContract extends FunSuite:
       years: Filter.Bounds = Filter.Bounds.open,
       span: Filter.Bounds = Filter.Bounds.open,
       box: Option[Filter.Box] = None,
-      sort: Filter.Sort = Filter.Sort.Relevance
+      sort: Filter.Sort = Filter.Sort.Relevance,
+      goal: Option[Filter.Goal] = None
   ): Filter =
     Filter(
       words = words,
@@ -108,6 +110,7 @@ abstract class SearchServiceContract extends FunSuite:
       years = years,
       span = span,
       box = box,
+      goal = goal,
       sort = sort
     )
 
@@ -374,6 +377,31 @@ abstract class SearchServiceContract extends FunSuite:
       assertEquals(
         listed(search.sources(asked(words = Some(Filter.Words("tin")), sort = Filter.Sort.Cited), page)),
         Right(Vector(tell -> Vector(Search.Why.TextMatches(Filter.Words("tin")))))
+      )
+    }
+
+  test("a goal keeps only the sources linked to it, in the list, the spots and the facets; an unknown goal keeps none"):
+    withService(library, placed) { search =>
+      val watched = asked(goal = Some(SearchServiceContract.watched))
+      assertEquals(search.sources(watched, page).map(_.hits.map(_.source.citekey)), Right(Vector(cove)))
+      assertEquals(
+        search.sources(asked(goal = Some(Filter.Goal("zq-nobody"))), page).map(_.hits.map(_.source.citekey)),
+        Right(Vector.empty)
+      )
+      assertEquals(
+        search.spots(watched, page).map(found => (found.items.map(_.finding.id), found.total)),
+        Right((Vector(harbour.id), Paging.Total(1)))
+      )
+      assertEquals(facets(search, Facet.Field.Status, filter = watched), Right(counted(Facet.Value("current") -> one)))
+      assertEquals(
+        search
+          .sources(asked(goal = Some(SearchServiceContract.watched), tags = Vector(Filter.Tag("zq-claim"))), page)
+          .map(_.hits.map(_.source.citekey)),
+        Right(Vector.empty)
+      )
+      assertEquals(
+        search.membership(watched, Set(tell, cove, bare)).map(found => (found.total, found.members)),
+        Right((Paging.Total(1), Set(cove)))
       )
     }
 
@@ -733,6 +761,11 @@ abstract class SearchServiceContract extends FunSuite:
     }
 
 object SearchServiceContract:
+  def watched: Filter.Goal = Filter.Goal("zq-watch")
+
+  def linked: Map[Filter.Goal, Vector[Citekey]] =
+    Map(watched -> Vector(Samples.cove.citekey, Citekey("zqghost2020_absent")))
+
   def zqland: Place.Id = Place.Id("zq_land")
   def zqtell: Place.Id = Place.Id("zq_tell")
   def zqtellToo: Place.Id = Place.Id("zq_tell_upper")

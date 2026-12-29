@@ -170,7 +170,7 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
 
   private[catalogue] def listInputs: Input[ListInput] =
     Input
-      .triple(
+      .quadruple(
         Input.sextuple(
           Input.query(query[Option[Q]]("q").description("full-text over the sources the events are linked to")),
           Input.query(
@@ -215,7 +215,8 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
           Input.query(
             query[Option[Area]]("area").description("only events in this lon/lat box: minLon,minLat,maxLon,maxLat")
           )
-        )
+        ),
+        sourceFacets
       )
       .map[ListInput](parts =>
         (
@@ -233,13 +234,71 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
           parts._2._6,
           parts._3._1,
           parts._3._2,
-          parts._3._3
+          parts._3._3,
+          parts._4
         )
       )(fields =>
         (
           (fields._1, fields._2, fields._3, fields._4, fields._5, fields._6),
           (fields._7, fields._8, fields._9, fields._10, fields._11, fields._12),
-          (fields._13, fields._14, fields._15)
+          (fields._13, fields._14, fields._15),
+          fields._16
+        )
+      )
+
+  private def sourceFacets: Input[SourceFacets] =
+    Input
+      .pair(
+        Input.sextuple(
+          Input.query(
+            query[Vector[SourceFacets.Author]]("author")
+              .description("only events linked to sources by ANY of these authors (substring, repeatable)")
+          ),
+          Input.query(
+            query[Vector[SourceFacets.Topic]]("topic")
+              .description("only events linked to sources on ALL of these topics (repeatable)")
+          ),
+          Input.query(
+            query[Vector[SourceFacets.Status]]("status")
+              .description("only events linked to sources of ANY of these statuses (repeatable)")
+          ),
+          Input.query(
+            query[Option[Year]]("yearFrom").description("only events linked to sources published in or after this year")
+          ),
+          Input.query(
+            query[Option[Year]]("yearTo").description("only events linked to sources published in or before this year")
+          ),
+          Input.query(
+            query[Option[SourceFacets.Degrees]]("minLon")
+              .description("only events linked to sources with a finding in this box: west longitude")
+          )
+        ),
+        Input.quadruple(
+          Input.query(query[Option[SourceFacets.Degrees]]("minLat").description("the findings' box: south latitude")),
+          Input.query(query[Option[SourceFacets.Degrees]]("maxLon").description("the findings' box: east longitude")),
+          Input.query(query[Option[SourceFacets.Degrees]]("maxLat").description("the findings' box: north latitude")),
+          Input.query(
+            query[Option[SourceFacets.Goal]]("goal").description("only events linked to this goal's linked sources")
+          )
+        )
+      )
+      .map(parts =>
+        SourceFacets(
+          author = parts._1._1,
+          topic = parts._1._2,
+          status = parts._1._3,
+          yearFrom = parts._1._4,
+          yearTo = parts._1._5,
+          minLon = parts._1._6,
+          minLat = parts._2._1,
+          maxLon = parts._2._2,
+          maxLat = parts._2._3,
+          goal = parts._2._4
+        )
+      )(facets =>
+        (
+          (facets.author, facets.topic, facets.status, facets.yearFrom, facets.yearTo, facets.minLon),
+          (facets.minLat, facets.maxLon, facets.maxLat, facets.goal)
         )
       )
 
@@ -449,8 +508,51 @@ object EventsOperations extends Catalogue[EventsOperations], Rendered[EventsOper
       Option[Place.Id],
       Option[Tier],
       Option[Boolean],
-      Option[Area]
+      Option[Area],
+      SourceFacets
   )
+
+  final case class SourceFacets(
+      author: Vector[SourceFacets.Author],
+      topic: Vector[SourceFacets.Topic],
+      status: Vector[SourceFacets.Status],
+      yearFrom: Option[Year],
+      yearTo: Option[Year],
+      minLon: Option[SourceFacets.Degrees],
+      minLat: Option[SourceFacets.Degrees],
+      maxLon: Option[SourceFacets.Degrees],
+      maxLat: Option[SourceFacets.Degrees],
+      goal: Option[SourceFacets.Goal]
+  ) derives CanEqual
+
+  object SourceFacets:
+    def none: SourceFacets = SourceFacets(
+      author = Vector.empty,
+      topic = Vector.empty,
+      status = Vector.empty,
+      yearFrom = None,
+      yearTo = None,
+      minLon = None,
+      minLat = None,
+      maxLon = None,
+      maxLat = None,
+      goal = None
+    )
+
+    type Author = Author.T
+    object Author extends Newtype[String, Pure]
+
+    type Topic = Topic.T
+    object Topic extends Newtype[String, Pure]
+
+    type Status = Status.T
+    object Status extends Newtype[String, Pure]
+
+    type Degrees = Degrees.T
+    object Degrees extends Newtype[Double, Pure]
+
+    type Goal = Goal.T
+    object Goal extends Newtype[String, Pure]
 
   type Q = Q.T
   object Q extends Newtype[String, Pure]

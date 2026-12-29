@@ -92,7 +92,8 @@ final class EvidenceControllers(
       None,
       None,
       None,
-      None
+      None,
+      EventsOperations.SourceFacets.none
     )
     events.current.leads(mapped).map(page => WireEventLinks.Answer(links = None, leads = Some(page)))
 

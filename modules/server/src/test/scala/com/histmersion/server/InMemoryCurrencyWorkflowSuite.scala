@@ -43,7 +43,11 @@ final class InMemoryCurrencyWorkflowSuite extends CurrencyWorkflowContract, Arti
         search = SearchService.InMemory(
           library,
           memory.cell(Vector.empty),
-          SearchService.Site(PlaceScopeService.InMemory(catalogue), Search.SnippetWords(10))
+          SearchService.Site(
+            places = PlaceScopeService.InMemory(catalogue),
+            snippet = Search.SnippetWords(10),
+            goals = _ => Right(Vector.empty)
+          )
         ),
         places = PlaceService.InMemory(
           catalogue,

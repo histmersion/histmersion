@@ -395,8 +395,13 @@ object PostgresSearchRepository:
           .map(box => sql"""EXISTS (SELECT 1 FROM findings f
                                     WHERE f.citekey = s.citekey AND f.geom IS NOT NULL AND ${envelope(box)})""")
           .toVector ++
-        filter.title.map(part => sql"s.title ILIKE ${like(sql"$part")} ESCAPE '#'").toVector
+        filter.title.map(part => sql"s.title ILIKE ${like(sql"$part")} ESCAPE '#'").toVector ++
+        linked(scope.linked)
     )
+
+  private def linked(restriction: Search.Linked): Vector[Frag] = restriction match
+    case Search.Linked.Anything       => Vector.empty
+    case Search.Linked.Only(citekeys) => Vector(sql"s.citekey = ANY($citekeys::text[])")
 
   private def chunked(words: Filter.Words, chunks: Search.Chunks): Frag = chunks match
     case Search.Chunks.Read(best) =>

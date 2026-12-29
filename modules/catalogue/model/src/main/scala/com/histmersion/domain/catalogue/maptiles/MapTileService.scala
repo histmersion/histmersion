@@ -89,7 +89,21 @@ object MapTileService:
           val tags = filter.tags.map(Event.Query.Filter.Tags.rawOf).mkString("List(", ", ", ")")
           val places = filter.places.map(Event.Query.Filter.Places.rawOf).mkString("List(", ", ", ")")
           val title = filter.title.fold("None")(v => s"Some(${Event.Query.Filter.Title.rawOf(v)})")
-          val legacy = s"Filter($q,$tags,List(),$places,List(),List(),None,$span,None,Relevance,0,0,$title,None)"
+          val authors = filter.authors.map(Event.Query.Filter.Author.rawOf).mkString("List(", ", ", ")")
+          val topics = filter.topics.map(Event.Query.Filter.Topic.rawOf).mkString("List(", ", ", ")")
+          val statuses = filter.statuses.map(Event.Query.Filter.Status.rawOf).mkString("List(", ", ", ")")
+          val years = filter.published match
+            case Event.Query.Filter.Published(None, None) => "None"
+            case Event.Query.Filter.Published(from, to)   =>
+              s"Some(${from.fold("")(_.rawValue.toString)},${to.fold("")(_.rawValue.toString)})"
+          val box = filter.box.fold("None")(area =>
+            Vector(Place.Lon.rawOf(area.minLon), Place.Lat.rawOf(area.minLat), Place.Lon.rawOf(area.maxLon))
+              .appended(Place.Lat.rawOf(area.maxLat))
+              .mkString("Some(", ",", ")")
+          )
+          val goal = filter.goal.fold("None")(v => s"Some(${Event.Query.Filter.Goal.rawOf(v)})")
+          val legacy =
+            s"Filter($q,$tags,$authors,$places,$topics,$statuses,$years,$span,$box,Relevance,0,0,$title,$goal)"
           Vector(
             legacy,
             option(asked.kind)(Event.Query.Kind.rawOf),
@@ -186,7 +200,13 @@ object MapTileService:
   )(cut: => Either[Problems, TileFeatures]): Either[Problems, Answer] =
     val key = query.key(coordinate, versions)
     val tag = writer.etag(key)
-    if Etag.matches(query.ifNoneMatch, tag) then Right(Answer(Vector.empty, tag, Status.NotModified))
+    if query.events.filter.goal.nonEmpty then
+      cut.flatMap(writer.encode(query.layer, _)).map { bytes =>
+        val drawn = writer.etag(CacheKey.lifted(s"${CacheKey.rawOf(key)}|${bytes.hashCode}"))
+        if Etag.matches(query.ifNoneMatch, drawn) then Answer(Vector.empty, drawn, Status.NotModified)
+        else Answer(bytes, drawn, Status.Ok)
+      }
+    else if Etag.matches(query.ifNoneMatch, tag) then Right(Answer(Vector.empty, tag, Status.NotModified))
     else
       cache.get(key) match
         case Some(bytes) => Right(Answer(bytes, tag, Status.Ok))

@@ -262,7 +262,8 @@ object LibraryAgentTools:
       sort = asked.sort,
       limit = asked.limit,
       offset = asked.offset,
-      title = None
+      title = None,
+      goal = None
     )
 
   private def unfiltered: WireSearch.Asked =

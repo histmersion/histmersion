@@ -51,11 +51,28 @@ object MapTilesControllers:
   private def selection(request: MapTilesOperations.Request, layer: MapTileService.Layer): EventsOperations.ListInput =
     if layer == MapTileService.Layer.Events then request.events
     else
-      val (_, _, _, from, to, _, _, _, _, kind, _, _, _, _, _) = request.events
-      (None, Vector.empty, Vector.empty, from, to, None, None, None, None, kind, None, None, None, None, None)
+      val (_, _, _, from, to, _, _, _, _, kind, _, _, _, _, _, _) = request.events
+      (
+        None,
+        Vector.empty,
+        Vector.empty,
+        from,
+        to,
+        None,
+        None,
+        None,
+        None,
+        kind,
+        None,
+        None,
+        None,
+        None,
+        None,
+        EventsOperations.SourceFacets.none
+      )
 
   private def requested(request: MapTilesOperations.Request, query: Event.Query): MapTileService.Requested =
-    val (q, tags, places, _, _, _, _, title, text, kind, historicity, _, tier, context, _) = request.events
+    val (q, tags, places, _, _, _, _, title, text, kind, historicity, _, tier, context, _, _) = request.events
     val original = query
       .modify(_.filter.q)
       .setTo(q.map(Event.Query.Filter.Q.lift.carried(_)))

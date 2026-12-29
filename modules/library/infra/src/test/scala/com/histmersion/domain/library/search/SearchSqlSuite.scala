@@ -36,6 +36,7 @@ final class SearchSqlSuite extends FunSuite:
     years = years,
     span = span,
     box = within,
+    goal = None,
     sort = order
   )
 
@@ -61,6 +62,7 @@ final class SearchSqlSuite extends FunSuite:
         years = Filter.Bounds(lower = Some(Year(1980L)), upper = None),
         span = Filter.Bounds(lower = Some(Year(-1500L)), upper = Some(Year(-1200L))),
         box = box(west = Longitude(170.0), east = Longitude(-170.0)),
+        goal = None,
         sort = Filter.Sort.Relevance
       )
     ) ++ Filter.Sort.values.toVector.flatMap(order =>

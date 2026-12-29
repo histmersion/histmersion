@@ -168,7 +168,8 @@ object CoverageWorld:
         placed = SharedState(Vector.empty),
         site = SearchService.Site(
           places = PlaceScopeService.InMemory(SharedState(CatalogueState.empty)),
-          snippet = Search.SnippetWords(30)
+          snippet = Search.SnippetWords(30),
+          goals = _ => Right(Vector.empty)
         )
       ),
       citations = CitationService.InMemory(
