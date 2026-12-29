@@ -9,6 +9,7 @@ import api.library.Citekey
 import api.library.findings.Finding
 import api.library.search.{Facet, Histogram, Search}
 import api.library.sources.Source
+import api.media.pictures.Picture
 import api.settings.instance.UiConfig
 import web.explore.{ChipField, Filter}
 import web.layout.Sheet
@@ -83,6 +84,9 @@ final class SidebarSuite extends FunSuite:
     assertEquals(asked._8, None)
     val titled = shown.titled(Some(Search.TitlePart("bronze")))
     assertEquals(Sidebar.eventsAsked(titled, limit = None, offset = None)._8, Some(EventsOperations.Title("bronze")))
+    assertEquals(Sidebar.picturesAsked(shown)._6, None)
+    assertEquals(Sidebar.picturesAsked(titled)._6, Some(Picture.Title("bronze")))
+    assertEquals(Sidebar.picturesAsked(titled)._5, Some(Picture.Words("sea peoples")))
 
   test("a source's row names it by its DOI, else its citekey, and says year · status · period"):
     def listedWith(doi: Option[Source.Doi]) = Search.Listed(
