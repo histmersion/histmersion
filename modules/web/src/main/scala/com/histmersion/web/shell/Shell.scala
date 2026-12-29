@@ -73,7 +73,7 @@ final class Shell(
 
   private val settings: Preferences = Preferences(transport, desk.open, router.go)
 
-  private val automation: Automation = Automation(hash, router, desk.open, transport)
+  private val automation: Automation = Automation(hash, router, desk.open, transport, clock)
 
   private val research: Research =
     Research(hash, router, desk.open, transport, Some((slug, held) => automation.schedules(slug, held)))

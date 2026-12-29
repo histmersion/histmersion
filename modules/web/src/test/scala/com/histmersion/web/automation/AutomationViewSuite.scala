@@ -22,6 +22,8 @@ import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalajs.dom.window
 
+import java.time.{Clock, Instant, ZoneOffset}
+
 import scala.scalajs.js.undefined
 
 final class AutomationViewSuite extends FunSuite:
@@ -66,6 +68,7 @@ final class AutomationViewSuite extends FunSuite:
       Router[Route],
       key => hash.update(state => state.showing(state.open :+ key)),
       transport,
+      AutomationViewSuite.clock,
       counters = _ => ticks,
       polls = _ => ticks
     )
@@ -78,6 +81,7 @@ final class AutomationViewSuite extends FunSuite:
       Router[Route],
       _ => (),
       transport,
+      AutomationViewSuite.clock,
       counters = _ => EventStream.empty,
       polls = _ => EventStream.empty
     )
@@ -329,6 +333,7 @@ final class AutomationViewSuite extends FunSuite:
       Router[Route],
       key => hash.update(state => state.showing(state.open :+ key)),
       transport,
+      AutomationViewSuite.clock,
       counters = _ => EventStream.empty,
       polls = _ => EventStream.empty
     )
@@ -336,3 +341,6 @@ final class AutomationViewSuite extends FunSuite:
       button(container, "Open window").foreach(_.click())
       assertEquals(hash.now().open, Vector(WindowKey.Run(AutomationSamples.runId)))
     }
+
+object AutomationViewSuite:
+  def clock: Clock = Clock.fixed(Instant.parse("2026-12-28T12:00:00Z"), ZoneOffset.UTC)

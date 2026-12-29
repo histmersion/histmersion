@@ -6,7 +6,7 @@ import api.automation.approvals.Approval
 import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
-import api.automation.models.ModelsInfo
+import api.automation.models.{ModelsInfo, QuotaInfo}
 import api.samples.automation.AutomationSamples
 import web.activity.{Activity, ActivitySuite}
 import web.automation.AutomationFixtures.read
@@ -200,6 +200,31 @@ final class AutomationLawSuite extends FunSuite:
       ModelsView.chainInput(ModelsView.chainText(AutomationSamples.roleChainOf(models))) == models
     })
     assertEquals(ModelsView.chainInput(" a , b>c ,, "), Vector("a", "b", "c").map(read[ModelsInfo.Model]))
+
+  test("a plan window is named in words as master names it, whatever spelling the provider reports"):
+    assertEquals(ModelsView.windowWord("five_hour"), "5-hour limit")
+    assertEquals(ModelsView.windowWord("seven_day"), "This week's limit")
+    assertEquals(ModelsView.windowWord("10080m"), "This week's limit")
+    assertEquals(ModelsView.windowWord("300m"), "5-hour limit")
+    assertEquals(ModelsView.windowWord("1440m"), "Today's limit")
+    assertEquals(ModelsView.windowWord("2d"), "2-day limit")
+    assertEquals(ModelsView.windowWord("45m"), "45-minute limit")
+    assertEquals(ModelsView.windowWord("claude/seven_day_opus"), "This week's limit (Opus)")
+    assertEquals(ModelsView.windowWord("weird_kind"), "Weird kind")
+    holds(Prop.forAll(Gen.choose(1L, 100000L))(minutes => ModelsView.windowWord(s"${minutes}m").endsWith("limit")))
+    holds(Prop.forAll(Gen.choose(1L, 1000L)) { hours =>
+      ModelsView.windowWord(s"${hours}h") == ModelsView.windowWord(s"${hours * 60}m") &&
+      ModelsView.windowWord(s"${hours}d") == ModelsView.windowWord(s"${hours * 24}h")
+    })
+
+  test("a plan's floors read as limits, and a role name reads as words"):
+    assertEquals(
+      ModelsView.floorsText(read[QuotaInfo.Floors]("five_hour=25, seven_day=40")),
+      "5-hour limit 25 %, this week's limit 40 %"
+    )
+    assertEquals(ModelsView.floorsText(read[QuotaInfo.Floors]("")), "")
+    assertEquals(ModelsView.roleName(read[ModelsInfo.Role]("cold-reader")), "Cold reader")
+    assertEquals(ModelsView.humanize("claude-code:sonnet"), "Claude code: sonnet")
 
   test("the top bar's pills say what the agents do and how many decisions wait"):
     assertEquals(

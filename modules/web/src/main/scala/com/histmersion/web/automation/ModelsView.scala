@@ -1,45 +1,65 @@
 package com.histmersion
 package web.automation
 
-import api.automation.models.{ModelOperations, ModelsInfo, QuotaInfo}
+import api.automation.models.{DoctorInfo, ModelOperations, ModelsInfo, QuotaInfo}
 import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
-import kernel.boundary.dom.DomValue
+import kernel.boundary.dom.{DomText, DomValue}
 import kernel.boundary.dom.DomValue.writeProperty
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.{Classes, Confirmation}
-import web.kernel.request.{Fetcher, Request}
+import web.kernel.request.{Fetcher, Loaded, Request}
 import web.research.Research
+import web.time.Ago
 
-import com.raquo.laminar.api.L.*
+import com.raquo.laminar.api.L.{button as buttonTag, form as formTag, *}
 
-final class ModelsView(transport: Fetcher):
+import java.time.{Clock, Duration, Instant}
+import java.util.Locale
+
+final class ModelsView(transport: Fetcher, clock: Clock):
   def element(held: Entitlements): HtmlElement =
     held.allowed[Permission.SettingsRead].fold(ModelsView.refused) { allowed =>
       given Allowed[Permission.SettingsRead] = allowed
       val models = Request.of(ModelOperations, ModelOperations.Models, transport)
       val quota = Request.of(ModelOperations, ModelOperations.Quota, transport)
+      val doctor = Request.of(ModelOperations, ModelOperations.Doctor, transport)
       def load(): Unit =
         models.run(())
         quota.run(())
       val writer = held.allowed[Permission.SettingsWrite]
       sectionTag(
-        Classes.of(Class.ResearchPane),
+        Classes.of(Class.ResearchPane, Class.ModelsPane),
         h1(Classes.of(Class.PageTitle), "AI models and limits"),
-        div(Classes.of(Class.Toolbar), Research.button("Refresh", () => load())),
+        div(
+          Classes.of(Class.Toolbar),
+          Research.button("Refresh", () => load()),
+          buttonTag(
+            typ := "button",
+            Classes.of(Class.Btn),
+            title := "Keys, the free model listing, prices, the command-line runtimes and their logins — nothing is spent",
+            disabled <-- doctor.state.map(ModelsView.busy),
+            "Check providers",
+            onClick --> (_ => doctor.run(None))
+          )
+        ),
         p(
           Classes.bound(models.state.map(Sidebar.statusClasses)),
           role := "status",
           child.text <-- models.state.map(Sidebar.line[ModelsInfo](_ => ""))
         ),
-        child <-- models.state.map(_.shown).distinct.map(_.fold(emptyNode)(info => body(info, writer, () => load()))),
-        h3("Subscription plans"),
+        p(
+          Classes.bound(doctor.state.map(Sidebar.statusClasses)),
+          child.text <-- doctor.state.map(Sidebar.line[DoctorInfo](_ => ""))
+        ),
+        child <-- doctor.state.map(_.shown).distinct.map(_.fold(emptyNode)(ModelsView.doctorBlock)),
         p(
           Classes.bound(quota.state.map(Sidebar.statusClasses)),
-          child.text <-- quota.state.map(Sidebar.line[QuotaInfo](ModelsView.planLine))
+          child.text <-- quota.state.map(Sidebar.line[QuotaInfo](_ => ""))
         ),
-        child <-- quota.state.map(_.shown).distinct.map(_.fold(emptyNode)(plans)),
+        child <-- quota.state.map(_.shown).distinct.map(_.fold(emptyNode)(info => plans(info, writer, () => load()))),
+        child <-- models.state.map(_.shown).distinct.map(_.fold(emptyNode)(info => body(info, writer, () => load()))),
         onMountCallback(_ => load())
       )
     }
@@ -49,95 +69,172 @@ final class ModelsView(transport: Fetcher):
       writer: Option[Allowed[Permission.SettingsWrite]],
       changed: () => Unit
   ): HtmlElement =
+    val problems = info.roles.flatMap(chain => chain.problems.map(problem => (chain.role, problem)))
     div(
-      h3("Model chains, by step role"),
-      info.roles.map(chain => chainBlock(chain, writer, changed)),
-      h3("Allowances"),
-      if info.allowances.isEmpty then p(Classes.of(Class.Muted), "No allowances.")
-      else
+      h4("Model chains"),
+      p(
+        Classes.of(Class.Muted),
+        "Each role tries its models in order and uses the first with allowance left; " +
+          "when none has, a run pauses and resumes by itself once a window frees."
+      ),
+      div(
+        Classes.of(Class.ModelsChainsWrap),
         table(
-          Classes.of(Class.DataTable),
-          thead(tr(th("For"), th("Limits"), th("Reserve"), th("From"), th(""))),
-          tbody(
-            info.allowances.map(allowance =>
-              tr(
-                td(ModelsView.written(allowance.target)),
-                td(ModelsView.limitsLine(allowance)),
-                td(ModelsView.written(allowance.reservePct), "%"),
-                td(ModelsView.source(allowance.source)),
-                td(writer.fold(emptyNode)(write => removeAllowance(allowance.target, write, changed)))
-              )
-            )
-          )
+          Classes.of(Class.ModelsChains),
+          thead(tr(th("role"), th("chain (tried in order)"), th("next call"), th("from"))),
+          tbody(info.roles.map(chain => chainRow(chain, writer, changed)))
         )
+      ),
+      h4("Allowances"),
+      p(
+        Classes.of(Class.Muted),
+        "Per model, or per provider (provider:*): tokens or USD per rolling window, and a reserve " +
+          "below which the model is passed over."
+      ),
+      if info.allowances.isEmpty then
+        p(Classes.of(Class.Muted), "No allowance: every model may be used up to the runs' and the day's budgets.")
+      else
+        ul(Classes.of(Class.AllowanceList), info.allowances.map(allowance => allowanceRow(allowance, writer, changed)))
       ,
-      writer.fold(emptyNode)(write => allowanceForm(write, changed))
+      writer.fold(emptyNode)(write => allowanceForm(None, write, changed)),
+      if problems.isEmpty then emptyNode
+      else
+        div(
+          Classes.of(Class.ModelsProblems),
+          h4("Problems"),
+          ul(problems.map((role, problem) => li(s"${ModelsView.roleName(role)}: ${ModelsView.written(problem)}")))
+        )
     )
 
-  private def chainBlock(
+  private def chainRow(
       chain: ModelsInfo.RoleChain,
       writer: Option[Allowed[Permission.SettingsWrite]],
       changed: () => Unit
   ): HtmlElement =
-    div(
-      Classes.of(Class.Card),
-      div(
-        Classes.of(Class.CardHead),
-        h2(ModelsView.written(chain.role)),
-        span(Classes.of(Class.Muted), ModelsView.chainLine(chain))
-      ),
-      chain.problems.map(problem =>
-        p(Classes.of(Class.CardRow, Class.Status, Class.StatusFailed), ModelsView.written(problem))
-      ),
-      chain.models.map(entry =>
-        div(
-          Classes.of(Class.CardRow),
+    val editing = Var(false)
+    tr(
+      td(ModelsView.roleName(chain.role)),
+      td(
+        if chain.models.isEmpty then span(Classes.of(Class.Muted), "no model")
+        else
           span(
-            Classes.of(Class.JobState, ModelsView.standingClass(entry.standing)),
-            ModelsView.standing(entry.standing)
-          ),
-          " ",
-          strong(ModelsView.written(entry.model)),
-          entry.freesAt.map(at => span(Classes.of(Class.Muted), s" · frees at ${ModelsView.written(at)}")),
-          if entry.why.isEmpty then emptyNode
-          else span(Classes.of(Class.Muted), s" · ${entry.why.map(ModelsView.written(_)).mkString("; ")}")
+            Classes.of(Class.Chain),
+            chain.models.zipWithIndex.flatMap { (entry, index) =>
+              Option.when(index > 0)(span(Classes.of(Class.ChainSep), " → ")).toList :+
+                span(
+                  Classes.of(Class.ChainEntry, ModelsView.entryClass(entry.standing)),
+                  title := ModelsView.entryTitle(entry),
+                  ModelsView.written(entry.model),
+                  entry.freesAt.map(at => span(Classes.of(Class.Muted), s" until ${ModelsView.written(at)}"))
+                )
+            }
+          )
+        ,
+        writer.fold(emptyNode)(write =>
+          span(
+            " ",
+            child <-- editing.signal.map(open =>
+              if open then chainForm(chain, write, close = () => editing.set(false), changed = changed)
+              else
+                span(
+                  buttonTag(
+                    typ := "button",
+                    Classes.of(Class.Btn, Class.BtnBare, Class.BtnSm),
+                    aria.label := s"Edit the chain of ${ModelsView.roleName(chain.role)}",
+                    "edit",
+                    onClick --> (_ => editing.set(true))
+                  ),
+                  if chain.source == ModelsInfo.Source.Saved then resetChain(chain, write, changed) else emptyNode
+                )
+            )
+          )
         )
       ),
-      writer.fold(emptyNode)(write => chainForm(chain, write, changed))
+      td(chain.active.fold(if chain.models.isEmpty then "—" else "none: would pause")(ModelsView.written(_))),
+      td(Classes.of(Class.Muted), ModelsView.source(chain.source))
     )
 
   private def chainForm(
       chain: ModelsInfo.RoleChain,
       allowed: Allowed[Permission.SettingsWrite],
+      close: () => Unit,
       changed: () => Unit
   ): HtmlElement =
     given Allowed[Permission.SettingsWrite] = allowed
     val set = Request.of(ModelOperations, ModelOperations.SetChain, transport)
-    val reset = Request.of(ModelOperations, ModelOperations.ResetChain, transport)
     val typed = Var(ModelsView.chainText(chain))
-    div(
-      Classes.of(Class.CardRow, Class.Toolbar),
+    formTag(
+      Classes.of(Class.Toolbar, Class.ChainForm),
       input(
         Classes.of(Class.Field),
-        aria.label := s"Model chain of ${ModelsView.written(chain.role)}",
-        placeholder := "model-a > model-b",
+        aria.label := s"Model chain of ${ModelsView.roleName(chain.role)}",
+        placeholder := "claude-code:sonnet > anthropic:claude-sonnet-4-5 > local:qwen3",
         controlled(value <-- typed.signal, onInput.mapToValue --> typed.writer)
       ),
-      Research.button(
-        "Save chain",
-        () => set.run((chain.role, ModelsInfo.ChainSet(ModelsView.chainInput(typed.now()))))
+      buttonTag(typ := "submit", Classes.of(Class.Btn, Class.BtnPrimary, Class.BtnSm), "save"),
+      buttonTag(typ := "button", Classes.of(Class.Btn, Class.BtnSm), "cancel", onClick --> (_ => close())),
+      onSubmit.preventDefault --> (_ => set.run((chain.role, ModelsInfo.ChainSet(ModelsView.chainInput(typed.now()))))),
+      child <-- set.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), reason))),
+      Research.after(
+        set,
+        (_: ModelsInfo.RoleChain) =>
+          close()
+          changed()
+      )
+    )
+
+  private def resetChain(
+      chain: ModelsInfo.RoleChain,
+      allowed: Allowed[Permission.SettingsWrite],
+      changed: () => Unit
+  ): HtmlElement =
+    given Allowed[Permission.SettingsWrite] = allowed
+    val reset = Request.of(ModelOperations, ModelOperations.ResetChain, transport)
+    span(
+      " · ",
+      buttonTag(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnBare, Class.BtnSm),
+        title := "back to the server's config",
+        aria.label := s"Reset the chain of ${ModelsView.roleName(chain.role)}",
+        "reset",
+        onClick --> (_ => reset.run(chain.role))
       ),
-      if chain.source == ModelsInfo.Source.Saved then
-        Confirmation(
-          action = "Use the configured chain",
-          question = "Forget the saved chain of this role?",
-          act = () => reset.run(chain.role)
-        ).element
-      else emptyNode,
-      Research.status(set, (_: ModelsInfo.RoleChain) => "Chain saved."),
-      Research.status(reset, (_: ModelsInfo.RoleChain) => "Configured chain in use."),
-      Research.after(set, (_: ModelsInfo.RoleChain) => changed()),
       Research.after(reset, (_: ModelsInfo.RoleChain) => changed())
+    )
+
+  private def allowanceRow(
+      allowance: ModelsInfo.AllowanceStatus,
+      writer: Option[Allowed[Permission.SettingsWrite]],
+      changed: () => Unit
+  ): HtmlElement =
+    li(
+      Classes.of(Class.Allowance),
+      div(
+        Classes.of(Class.AllowanceHead),
+        code(ModelsView.written(allowance.target)),
+        span(Classes.of(Class.Muted), ModelsView.allowanceLine(allowance)),
+        writer.fold(emptyNode)(write =>
+          if allowance.source == ModelsInfo.Source.Saved then removeAllowance(allowance.target, write, changed)
+          else emptyNode
+        )
+      ),
+      allowance.readable match
+        case ModelsInfo.Readable.Readable =>
+          allowance.limits.map(limit =>
+            div(
+              Classes.of(Class.AllowanceLimit),
+              span(Classes.of(Class.AllowanceName), title := ModelsView.written(limit), ModelsView.limitWindow(limit)),
+              span(Classes.of(Class.Muted), ModelsView.written(limit))
+            )
+          )
+        case ModelsInfo.Readable.Unreadable =>
+          Vector(div(Classes.of(Class.Muted), "These limits cannot be read; set them again."))
+      ,
+      writer.fold(emptyNode)(write => allowanceForm(Some(allowance), write, changed))
     )
 
   private def removeAllowance(
@@ -148,8 +245,9 @@ final class ModelsView(transport: Fetcher):
     given Allowed[Permission.SettingsWrite] = allowed
     val request = Request.of(ModelOperations, ModelOperations.RemoveAllowance, transport)
     span(
+      " · ",
       Confirmation(
-        action = "Remove",
+        action = "remove",
         question = "Remove this saved allowance?",
         act = () => request.run(target)
       ).element,
@@ -160,70 +258,174 @@ final class ModelsView(transport: Fetcher):
         .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), reason)))
     )
 
-  private def allowanceForm(allowed: Allowed[Permission.SettingsWrite], changed: () => Unit): HtmlElement =
+  private def allowanceForm(
+      of: Option[ModelsInfo.AllowanceStatus],
+      allowed: Allowed[Permission.SettingsWrite],
+      changed: () => Unit
+  ): HtmlElement =
     given Allowed[Permission.SettingsWrite] = allowed
     val request = Request.of(ModelOperations, ModelOperations.SetAllowance, transport)
-    val target = Var(ModelsInfo.Target(""))
-    val limits = Var("")
-    val reserve = Var("")
-    detailsTag(
-      Classes.of(Class.ResearchForm),
-      summaryTag("Set an allowance"),
-      Research.field(target, "Model, provider or pool"),
-      input(
-        Classes.of(Class.Field),
-        aria.label := "Limits",
-        placeholder := "2M tokens/5h, 5 usd/day",
-        controlled(value <-- limits.signal, onInput.mapToValue --> limits.writer)
-      ),
-      input(
-        Classes.of(Class.Field),
-        aria.label := "Reserve percent",
-        placeholder := "Reserve %",
-        controlled(value <-- reserve.signal, onInput.mapToValue --> reserve.writer)
-      ),
-      Research.button(
-        "Save allowance",
-        () =>
-          request.run(
-            ModelsInfo.AllowanceSet(
-              target = target.now(),
-              limits = ModelsView.limitsInput(limits.now()),
-              reservePct = RunSelection.entry[ModelsInfo.Reserve](reserve.now().trim)
-            )
-          )
-      ),
-      Research.status(request, (_: ModelsInfo.AllowanceStatus) => "Allowance saved."),
-      Research.after(request, (_: ModelsInfo.AllowanceStatus) => changed())
-    )
-
-  private def plans(info: QuotaInfo): HtmlElement =
+    val target = Var(of.fold(ModelsInfo.Target(""))(_.target))
+    val limits = Var(of.fold("")(ModelsView.limitsText))
+    val reserve = Var(of.fold("")(allowance => ModelsView.written(allowance.reservePct)))
+    val open = Var(false)
     div(
-      info.plans.map(pool =>
-        div(
-          Classes.of(Class.Card),
-          div(
-            Classes.of(Class.CardHead),
-            h2(ModelsView.written(pool.title)),
-            span(Classes.of(Class.JobState, ModelsView.usableClass(pool.usable)), ModelsView.usable(pool)),
-            span(Classes.of(Class.Muted), ModelsView.written(pool.pool))
-          ),
-          pool.reasons.map(reason => p(Classes.of(Class.CardRow, Class.Muted), ModelsView.written(reason))),
-          pool.windows.map(window =>
-            div(
-              Classes.of(Class.CardRow),
-              p(ModelsView.windowLine(window)),
-              div(
-                Classes.of(Class.Meter),
-                role := "meter",
-                aria.label := s"${ModelsView.written(window.kind)}: ${ModelsView.written(window.usedPct)}% used",
-                onMountCallback(ctx => ctx.thisNode.ref.writeProperty(s"--${Token.MeterFill.name}", window.usedPct)),
-                i()
+      Classes.of(Class.AllowanceEdit),
+      child <-- open.signal.map(opened =>
+        if !opened then
+          buttonTag(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnBare, Class.BtnSm),
+            if of.isEmpty then "add an allowance" else "change",
+            onClick --> (_ => open.set(true))
+          )
+        else
+          formTag(
+            Classes.of(Class.Toolbar, Class.AllowanceForm),
+            if of.isEmpty then Research.field(target, "claude-code:* or provider:model") else emptyNode,
+            input(
+              Classes.of(Class.Field, Class.AllowanceLimits),
+              aria.label := "limits",
+              placeholder := "2M tokens/5h, 20M tokens/7d, 5 usd/day",
+              controlled(value <-- limits.signal, onInput.mapToValue --> limits.writer)
+            ),
+            input(
+              Classes.of(Class.Field, Class.AllowanceReserve),
+              aria.label := "reserve in percent",
+              placeholder := "reserve %",
+              controlled(value <-- reserve.signal, onInput.mapToValue --> reserve.writer)
+            ),
+            buttonTag(typ := "submit", Classes.of(Class.Btn, Class.BtnPrimary, Class.BtnSm), "save"),
+            buttonTag(
+              typ := "button",
+              Classes.of(Class.Btn, Class.BtnSm),
+              "cancel",
+              onClick --> (_ => open.set(false))
+            ),
+            onSubmit.preventDefault --> (_ =>
+              request.run(
+                ModelsInfo.AllowanceSet(
+                  target = target.now(),
+                  limits = ModelsView.limitsInput(limits.now()),
+                  reservePct = RunSelection.entry[ModelsInfo.Reserve](reserve.now().trim.stripSuffix("%").trim)
+                )
               )
             )
           )
-        )
+      ),
+      child <-- request.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => p(Classes.of(Class.Status, Class.StatusFailed), role := "alert", reason))),
+      Research.after(
+        request,
+        (_: ModelsInfo.AllowanceStatus) =>
+          open.set(false)
+          changed()
       )
+    )
+
+  private def plans(
+      info: QuotaInfo,
+      writer: Option[Allowed[Permission.SettingsWrite]],
+      changed: () => Unit
+  ): HtmlElement =
+    val now = clock.instant()
+    div(
+      Classes.of(Class.PlanPools),
+      h4("Subscription plans"),
+      p(
+        Classes.of(Class.Muted),
+        "A plan is shared with your own use: a run draws on it only while every window keeps more " +
+          "than its floor left, and pauses until the reset otherwise."
+      ),
+      if info.plans.isEmpty then p(Classes.of(Class.Muted), "No subscription plan reports its limits.")
+      else
+        ul(
+          Classes.of(Class.AllowanceList),
+          info.plans.map(pool =>
+            li(
+              Classes.of(Class.Allowance, ModelsView.poolClass(pool)),
+              div(
+                Classes.of(Class.AllowanceHead),
+                strong(ModelsView.written(pool.title)),
+                span(Classes.of(Class.Muted), title := ModelsView.written(pool.floors), ModelsView.floorsLine(pool)),
+                span(Classes.of(ModelsView.poolStateClass(pool)), ModelsView.poolState(pool)),
+                writer.fold(emptyNode)(write => poolControls(pool, write, changed))
+              ),
+              div(Classes.of(Class.Muted), ModelsView.refreshLine(pool)),
+              if pool.windows.isEmpty then
+                div(Classes.of(Class.Muted), "No reading yet: unknown until a run or a fresh reading reads it.")
+              else div(pool.windows.map(window => windowRow(window, now)))
+            )
+          )
+        )
+      ,
+      p(Classes.of(Class.Muted), ModelsView.fallthroughLine(info))
+    )
+
+  private def windowRow(window: QuotaInfo.WindowStatus, now: Instant): HtmlElement =
+    div(
+      Classes.of(Class.AllowanceLimit),
+      span(
+        Classes.of(Class.AllowanceName),
+        title := s"${ModelsView.written(window.limit)} ${ModelsView.written(window.kind)}",
+        ModelsView.windowName(window)
+      ),
+      div(
+        Classes.of(Class.AllowanceBar, Class.PlanBar),
+        Classes.when(Val(window.usable == QuotaInfo.Usable.Blocked), Class.IsOver),
+        role := "img",
+        aria.label := s"${ModelsView.written(window.usedPct)} % used, floor at ${ModelsView.written(window.floor)} % left",
+        onMountCallback { ctx =>
+          ctx.thisNode.ref.writeProperty(s"--${Token.PlanUsed.name}", window.usedPct)
+          ctx.thisNode.ref.writeProperty(s"--${Token.PlanFloor.name}", window.floor)
+        }
+      ),
+      span(Classes.of(Class.Muted), ModelsView.windowLine(window, now))
+    )
+
+  private def poolControls(
+      pool: QuotaInfo.PoolStatus,
+      allowed: Allowed[Permission.SettingsWrite],
+      changed: () => Unit
+  ): HtmlElement =
+    given Allowed[Permission.SettingsWrite] = allowed
+    val set = Request.of(ModelOperations, ModelOperations.SetPool, transport)
+    val refresh = Request.of(ModelOperations, ModelOperations.Refresh, transport)
+    val held = pool.held == QuotaInfo.Held.Held
+    span(
+      " · ",
+      buttonTag(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnBare, Class.BtnSm),
+        title := (if held then "let agent runs use this plan again" else "pause every agent use of this plan"),
+        if held then "release" else "hold",
+        onClick --> (_ =>
+          set.run(
+            (pool.pool, QuotaInfo.PoolSet(hold = Some(if held then QuotaInfo.Held.Free else QuotaInfo.Held.Held), None))
+          )
+        )
+      ),
+      " · ",
+      buttonTag(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnBare, Class.BtnSm),
+        title := "read the plan now",
+        disabled <-- refresh.state.map(ModelsView.busy),
+        "refresh",
+        onClick --> (_ => refresh.run(QuotaInfo.Refresh(Some(pool.pool))))
+      ),
+      Research.after(set, (_: QuotaInfo.PoolStatus) => changed()),
+      Research.after(refresh, (_: Vector[QuotaInfo.Refreshed]) => changed()),
+      child <-- set.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), reason))),
+      child <-- refresh.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => span(Classes.of(Class.Status, Class.StatusFailed), reason)))
     )
 
 object ModelsView:
@@ -232,28 +434,34 @@ object ModelsView:
   def refused: HtmlElement =
     p(Classes.of(Class.Status, Class.StatusFailed), "Reading the AI models is not permitted.")
 
+  def busy[O](state: Loaded[O]): Boolean = state match
+    case Loaded.Loading(_)                                                                         => true
+    case Loaded.Idle | Loaded.Ready(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => false
+
   def source(found: ModelsInfo.Source): String = found match
-    case ModelsInfo.Source.Config => "configuration"
-    case ModelsInfo.Source.Saved  => "saved here"
+    case ModelsInfo.Source.Config => "Config"
+    case ModelsInfo.Source.Saved  => "Saved"
 
-  def standing(found: ModelsInfo.Standing): String = found match
-    case ModelsInfo.Standing.Usable      => "usable"
-    case ModelsInfo.Standing.Unready     => "not ready"
-    case ModelsInfo.Standing.Unavailable => "unavailable"
-    case ModelsInfo.Standing.Exhausted   => "spent"
+  def humanize(id: String): String =
+    val words = id.trim.replace(':', '\u0000').replaceAll("[_-]+", " ").replace("\u0000", ": ").replaceAll("\\s+", " ")
+    words.headOption.fold(words)(first => s"${first.toUpper}${words.drop(1)}")
 
-  def standingClass(found: ModelsInfo.Standing): Class = found match
-    case ModelsInfo.Standing.Usable      => Class.StateDone
-    case ModelsInfo.Standing.Unready     => Class.StateQueued
-    case ModelsInfo.Standing.Unavailable => Class.StateMajorsOpen
-    case ModelsInfo.Standing.Exhausted   => Class.StateStopped
+  def roleName(role: ModelsInfo.Role): String = humanize(written(role))
 
-  def chainLine(chain: ModelsInfo.RoleChain): String =
-    val active = chain.active.fold("no usable model")(model => s"uses ${written(model)}")
-    val paid = chain.fallthrough match
-      case ModelsInfo.Fallthrough.Allowed => "may fall through to a paid key"
-      case ModelsInfo.Fallthrough.Refused => "never falls through to a paid key"
-    s"$active · ${source(chain.source)} · $paid"
+  def entryClass(found: ModelsInfo.Standing): Class = found match
+    case ModelsInfo.Standing.Usable                                    => Class.IsUsable
+    case ModelsInfo.Standing.Unready | ModelsInfo.Standing.Unavailable => Class.IsUnready
+    case ModelsInfo.Standing.Exhausted                                 => Class.IsPaused
+
+  def entryTitle(entry: ModelsInfo.ChainEntry): String =
+    val why = entry.why.map(written(_))
+    if why.isEmpty then
+      entry.standing match
+        case ModelsInfo.Standing.Usable      => "usable"
+        case ModelsInfo.Standing.Unready     => "not ready"
+        case ModelsInfo.Standing.Unavailable => "unavailable"
+        case ModelsInfo.Standing.Exhausted   => "spent"
+    else why.mkString(" · ")
 
   def chainText(chain: ModelsInfo.RoleChain): String = chain.models.map(entry => written(entry.model)).mkString(" > ")
 
@@ -273,25 +481,147 @@ object ModelsView:
       .filter(_.nonEmpty)
       .flatMap(text => summon[DomValue[ModelsInfo.Limit]].read(text).toOption)
 
-  def limitsLine(allowance: ModelsInfo.AllowanceStatus): String = allowance.readable match
-    case ModelsInfo.Readable.Readable   => allowance.limits.map(written(_)).mkString(", ")
-    case ModelsInfo.Readable.Unreadable => "unreadable"
+  def limitsText(allowance: ModelsInfo.AllowanceStatus): String = allowance.limits.map(written(_)).mkString(", ")
 
-  def usable(pool: QuotaInfo.PoolStatus): String = pool.usable match
-    case QuotaInfo.Usable.Usable  => if pool.held == QuotaInfo.Held.Held then "usable, held" else "usable"
-    case QuotaInfo.Usable.Blocked => pool.until.fold("blocked")(at => s"blocked until ${written(at)}")
+  def allowanceLine(allowance: ModelsInfo.AllowanceStatus): String =
+    val reserve = written(allowance.reservePct)
+    s" · ${source(allowance.source)}" + (if reserve == "0" then "" else s" · reserve $reserve%")
 
-  def usableClass(found: QuotaInfo.Usable): Class = found match
-    case QuotaInfo.Usable.Usable  => Class.StateDone
-    case QuotaInfo.Usable.Blocked => Class.StateStopped
+  def limitWindow(limit: ModelsInfo.Limit): String =
+    written(limit).split('/').toList match
+      case _ :: window :: Nil => windowWord(window.trim)
+      case _                  => written(limit)
 
-  def windowLine(window: QuotaInfo.WindowStatus): String =
+  def windowWord(kind: String): String =
+    def span(window: Duration): String =
+      if window.compareTo(Duration.ofDays(7)) == 0 then "This week's limit"
+      else if window.compareTo(Duration.ofDays(1)) == 0 then "Today's limit"
+      else if window.toHoursPart == 0 && window.toMinutesPart == 0 then s"${window.toDays}-day limit"
+      else if window.toMinutesPart == 0 then s"${window.toHours}-hour limit"
+      else s"${window.toMinutes}-minute limit"
+    val last = kind.trim.toLowerCase(Locale.ROOT).split('/').toList.lastOption.fold("")(part => s"$part")
+    def counted(suffix: Char, unit: Duration): Option[String] =
+      Option
+        .when(last.lastOption.contains(suffix))(last.dropRight(1))
+        .filter(digits => digits.nonEmpty && digits.forall(_.isDigit))
+        .flatMap(_.toLongOption)
+        .map(count => span(unit.multipliedBy(count)))
+    counted('m', Duration.ofMinutes(1))
+      .orElse(counted('h', Duration.ofHours(1)))
+      .orElse(counted('d', Duration.ofDays(1)))
+      .getOrElse(named(last))
+
+  private def named(last: String): String =
+    last match
+      case "five_hour"                     => "5-hour limit"
+      case "seven_day"                     => "This week's limit"
+      case "one_day" | "daily" | "day"     => "Today's limit"
+      case "week"                          => "This week's limit"
+      case s if s.startsWith("seven_day_") => s"This week's limit (${humanize(s.stripPrefix("seven_day_"))})"
+      case s if s.startsWith("five_hour_") => s"5-hour limit (${humanize(s.stripPrefix("five_hour_"))})"
+      case other                           => humanize(other)
+
+  def windowName(window: QuotaInfo.WindowStatus): String =
+    val limit = written(window.limit)
+    val kind = windowWord(written(window.kind))
+    if limit == "claude" || limit == "codex" then kind else s"${humanize(limit)}: ${kind.toLowerCase(Locale.ROOT)}"
+
+  def floorsText(floors: QuotaInfo.Floors): String =
+    written(floors)
+      .split(",")
+      .toList
+      .map(_.trim)
+      .filter(_.nonEmpty)
+      .map(floor =>
+        floor.split("=", 2) match
+          case Array(kind, percent) =>
+            s"${windowWord(kind.trim).toLowerCase(Locale.ROOT)} ${percent.trim.stripSuffix("%")} %"
+          case _ => floor
+      )
+      .mkString(", ")
+
+  def floorsLine(pool: QuotaInfo.PoolStatus): String =
+    val floors = floorsText(pool.floors)
+    s" · floors ${if floors.isEmpty then "none" else floors} (${source(pool.floorsSource).toLowerCase(Locale.ROOT)})"
+
+  def poolClass(pool: QuotaInfo.PoolStatus): Class =
+    if pool.usable == QuotaInfo.Usable.Usable && pool.held == QuotaInfo.Held.Free then Class.IsUsable
+    else Class.IsPaused
+
+  def poolStateClass(pool: QuotaInfo.PoolStatus): Class =
+    if pool.usable == QuotaInfo.Usable.Usable && pool.held == QuotaInfo.Held.Free then Class.Muted
+    else Class.RunPaused
+
+  def poolState(pool: QuotaInfo.PoolStatus): String =
+    val reasons = pool.reasons.map(written(_)).mkString("; ")
+    if pool.held == QuotaInfo.Held.Held then " · held"
+    else
+      pool.usable match
+        case QuotaInfo.Usable.Usable =>
+          if reasons.isEmpty then " · usable" else s" · usable ($reasons)"
+        case QuotaInfo.Usable.Blocked =>
+          val why = if reasons.isEmpty then "below its floor" else reasons
+          s" · paused: $why" + pool.until.fold("")(at => s" until ${written(at)}")
+
+  def refreshLine(pool: QuotaInfo.PoolStatus): String =
+    val count = written(pool.refreshesToday)
+    val login = pool.login match
+      case QuotaInfo.Login.Present => ""
+      case QuotaInfo.Login.Missing => " · no login"
+      case QuotaInfo.Login.Unknown => ""
+    s"Refreshed $count time${if count == "1" then "" else "s"} today" +
+      pool.lastRefresh.fold("")(last => s" · last ${written(last)}") + login
+
+  def windowLine(window: QuotaInfo.WindowStatus, now: Instant): String =
     val stale = window.staleness match
       case QuotaInfo.Staleness.Fresh => ""
-      case QuotaInfo.Staleness.Stale => " · an old reading"
-    s"${written(window.kind)}: ${written(window.leftPct)}% left" +
-      window.resetsAt.fold("")(at => s" · resets ${written(at)}") + stale +
+      case QuotaInfo.Staleness.Stale => " (stale)"
+    val read = summon[DomText[Instant]]
+      .read(written(window.observedAt))
+      .fold(_ => written(window.observedAt), past => Ago.between(past = past, now = now).phrase)
+    s"${written(window.usedPct)} % used · floor ${written(window.floor)} % left" +
+      window.resetsAt.fold("")(at => s" · resets ${written(at)}") +
+      s" · read $read from ${written(window.source)}$stale" +
       window.why.fold("")(why => s" · ${written(why)}")
 
-  def planLine(info: QuotaInfo): String =
-    if info.plans.isEmpty then "No subscription plan reports its limits." else ""
+  def fallthroughLine(info: QuotaInfo): String =
+    val falling = info.fallthrough.filter(_.fallthrough == ModelsInfo.Fallthrough.Allowed)
+    if falling.isEmpty then "No chain falls from a plan below its floor to a paid key."
+    else s"May fall from a plan to a paid key: ${falling.map(role => roleName(role.role)).mkString(", ")}."
+
+  def doctorBlock(doctor: DoctorInfo): HtmlElement =
+    def level(found: DoctorInfo.Level): HtmlElement = found match
+      case DoctorInfo.Level.Ok   => span(Classes.of(Class.DoctorLevel, Class.LevelOk), "ok")
+      case DoctorInfo.Level.Warn => span(Classes.of(Class.DoctorLevel, Class.LevelWarn), "warn")
+      case DoctorInfo.Level.Fail => span(Classes.of(Class.DoctorLevel, Class.LevelFail), "fail")
+    def checks(found: Vector[DoctorInfo.Check]): HtmlElement =
+      ul(
+        Classes.of(Class.DoctorChecks),
+        found.map(check => li(level(check.level), s" ${written(check.name)}: ${written(check.detail)}"))
+      )
+    def worst(provider: DoctorInfo.Provider): DoctorInfo.Level =
+      if provider.checks.exists(_.level == DoctorInfo.Level.Fail) then DoctorInfo.Level.Fail
+      else if provider.checks.exists(_.level == DoctorInfo.Level.Warn) then DoctorInfo.Level.Warn
+      else DoctorInfo.Level.Ok
+    div(
+      Classes.of(Class.Doctor),
+      h4(doctor.reach match
+        case DoctorInfo.Reach.Online  => "Provider check"
+        case DoctorInfo.Reach.Offline => "Provider check (offline)"),
+      checks(doctor.checks),
+      doctor.providers.map(provider =>
+        detailsTag(
+          summaryTag(
+            level(worst(provider)),
+            s" ${written(provider.provider)}",
+            span(
+              Classes.of(Class.Muted),
+              provider.used match
+                case DoctorInfo.Used.Used   => s" · used by ${provider.models.map(written(_)).mkString(", ")}"
+                case DoctorInfo.Used.Unused => " · no role uses it"
+            )
+          ),
+          checks(provider.checks)
+        )
+      )
+    )
