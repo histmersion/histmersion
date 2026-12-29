@@ -1908,9 +1908,11 @@ a.chip:hover {
   --graph-wheel-scale: 1000;
   --graph-zoom-min: 0.2;
   --graph-zoom-max: 5;
-  --point-opacity: 0.85;
-  --point-outline-width: 1.2;
+  --point-opacity: 1;
+  --point-outline-width: 2;
   --point-count-size: 12;
+  --marker-r: 13;
+  --marker-halo: #ffffff;
   --edge-references: var(--accent);
   --edge-challenges: var(--status-contested);
   --edge-refutes: var(--status-debunked);

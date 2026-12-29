@@ -20,6 +20,7 @@ import web.kernel.route.HashState
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
+import org.scalajs.dom.{window as domWindow, Element as DomElement}
 
 import java.util.Locale
 
@@ -50,7 +51,7 @@ final class PointPanel(
   private val period = filter.map(_.span(ui.time)).distinct
   private val view = filter.map(PointLayers.View.of).distinct
   private val surface = mountedSurface.signal
-  private val radius = Viewport.Pixels.of(summon[DomValue[UiConfig.Pixels]].write(ui.markerRadius).toDouble)
+  private val configured = Viewport.Pixels.of(summon[DomValue[UiConfig.Pixels]].write(ui.markerRadius).toDouble)
 
   private def span: Regions = hash.now().filter.span(ui.time)
 
@@ -213,9 +214,12 @@ final class PointPanel(
               )
               .filter(point => view.bounds.contains(point.at))
           drawn.set(points)
+          val radius = PointPanel.markerRadius(mounted.container).getOrElse(configured)
           val grouped = PointCloud.grouped(points, view, radius)
           clouds.set(grouped)
           val ink: MapColour = MapColour.of(Token.Ink, mounted.container)
+          val halo: MapColour = MapColour.of(Token.MarkerHalo, mounted.container)
+          mounted.glyphs(MarkerGlyph.values.toVector.map(_.drawn), halo)
           PointCloud.Paint
             .read(mounted.container)
             .foreach(paint =>
@@ -225,6 +229,7 @@ final class PointPanel(
                 PointCloud.layers(
                   colour = MapColour.of(Token.Accent, mounted.container),
                   ink = ink,
+                  halo = halo,
                   span,
                   Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
                     .map(token => MapColour.of(token, mounted.container)),
@@ -411,6 +416,15 @@ final class PointPanel(
     )
 
 object PointPanel:
+  def markerRadius(element: DomElement): Option[Viewport.Pixels] =
+    domWindow
+      .getComputedStyle(element)
+      .getPropertyValue(s"--${Token.MarkerR.name}")
+      .trim
+      .toDoubleOption
+      .filter(_ > 0)
+      .map(Viewport.Pixels.of)
+
   def countsOnly: EventsOperations.Limit = EventsOperations.Limit(1)
 
   def periodOnlyDated: String = "A chosen period shows only what is dated within it."

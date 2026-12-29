@@ -1,7 +1,7 @@
 package com.histmersion
 package web.kernel.map
 
-import org.scalajs.dom.HTMLElement
+import org.scalajs.dom.{HTMLElement, ImageData}
 
 import scala.scalajs.js.{native, Any as JsAny, Array as JsArray, Function1 as JsFunction1, Object as JsObject, UndefOr}
 import scala.scalajs.js.annotation.{JSGlobal, JSName}
@@ -26,6 +26,8 @@ class GlMap(val options: GlOptions) extends JsObject:
   def removeLayer(id: String): GlMap = native
   def removeSource(id: String): GlMap = native
   def queryRenderedFeatures(options: JsAny): JsArray[JsAny] = native
+  def addImage(id: String, image: ImageData, options: JsAny): GlMap = native
+  def hasImage(id: String): Boolean = native
   val dragPan: GlHandler = native
   val scrollZoom: GlHandler = native
   val boxZoom: GlHandler = native

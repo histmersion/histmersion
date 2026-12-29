@@ -9,7 +9,7 @@ import web.kernel.map.{JsValue, MapColour, MapSurface, ScreenPoint, Viewport}
 import io.github.iltotore.iron.constraint.any.Pure
 import org.scalajs.dom.{window, Element}
 
-import scala.math.{floor, round, sin, Pi}
+import scala.math.{floor, log10, round, sin, Pi}
 
 final case class PointCloud(members: Vector[MapPoints], centre: ScreenPoint) derives CanEqual:
   def key: MapPoints.Key = MapPoints.Key.read(members.map(_.key.text).sorted.mkString("|"))
@@ -20,13 +20,13 @@ final case class PointCloud(members: Vector[MapPoints], centre: ScreenPoint) der
 
   def features(view: Viewport, radius: Viewport.Pixels, expanded: Set[MapPoints.Key]): Vector[JsValue] =
     if members.size > 1 && expanded.contains(key) then
-      members.zip(ScreenPoint.ring(members.size, radius)).flatMap { (point, offset) =>
+      members.zip(ScreenPoint.ring(members.size, Viewport.Pixels.of(radius.inPixels * 2))).flatMap { (point, offset) =>
         val target = centre.shifted(offset)
-        Vector(PointCloud.leg(view, from = centre, to = target), PointCloud.shape(point, view, target, radius))
+        Vector(PointCloud.leg(view, from = centre, to = target), PointCloud.marker(point, view, target, radius))
       }
     else
       members match
-        case Vector(one) => Vector(PointCloud.shape(one, view, centre, radius))
+        case Vector(one) => Vector(PointCloud.marker(one, view, centre, radius))
         case _           =>
           val kinds = members.map(_.kind).distinct
           val dates = members.flatMap(point =>
@@ -47,7 +47,7 @@ final case class PointCloud(members: Vector[MapPoints], centre: ScreenPoint) der
           )
           Vector(
             PointCloud
-              .shape(point, view, centre, radius)
+              .shape(point, view, centre, PointCloud.bubbleRadius(radius, count))
               .updated("properties", point.feature.field("properties").updated("bubble", JsValue.Flag(flag = true)))
           )
 
@@ -113,6 +113,16 @@ object PointCloud:
     )
   )
 
+  def bubbleRadius(radius: Viewport.Pixels, count: MapPoints.Count): Viewport.Pixels =
+    Viewport.Pixels.of(radius.inPixels * 1.1 + 4 * log10(count.number.max(1).toDouble))
+
+  private def marker(point: MapPoints, view: Viewport, centre: ScreenPoint, radius: Viewport.Pixels): JsValue =
+    val drawn = shape(point, view, centre, radius)
+    drawn.updated(
+      "properties",
+      drawn.field("properties").updated("glyph", JsValue.Text(MarkerGlyph.of(point.kind, point.properties).name))
+    )
+
   private def shape(point: MapPoints, view: Viewport, centre: ScreenPoint, radius: Viewport.Pixels): JsValue =
     val r = radius.inPixels.max(1.0)
     val offsets = point.kind match
@@ -143,7 +153,14 @@ object PointCloud:
       "features" -> JsValue.Listed(clouds.flatMap(_.features(view, radius, expanded)))
     )
 
-  def layers(colour: MapColour, ink: MapColour, span: Regions, ramp: Vector[MapColour], paint: Paint): Vector[JsValue] =
+  def layers(
+      colour: MapColour,
+      ink: MapColour,
+      halo: MapColour,
+      span: Regions,
+      ramp: Vector[MapColour],
+      paint: Paint
+  ): Vector[JsValue] =
     Vector(
       JsValue.record(
         "id" -> JsValue.Text(fill.name),
@@ -169,7 +186,26 @@ object PointCloud:
         "id" -> JsValue.Text(outline.name),
         "source" -> JsValue.Text(source.name),
         "type" -> JsValue.Text("line"),
-        "paint" -> JsValue.record("line-color" -> ink.paint, "line-width" -> paint.lineWidth.number)
+        "paint" -> JsValue.record(
+          "line-color" -> JsValue.listed(
+            JsValue.Text("case"),
+            JsValue.listed(JsValue.Text("has"), JsValue.Text("leg")),
+            ink.paint,
+            halo.paint
+          ),
+          "line-width" -> paint.lineWidth.number
+        )
+      ),
+      JsValue.record(
+        "id" -> JsValue.Text("hm-points-glyph"),
+        "source" -> JsValue.Text(source.name),
+        "type" -> JsValue.Text("symbol"),
+        "filter" -> JsValue.listed(JsValue.Text("has"), JsValue.Text("glyph")),
+        "layout" -> JsValue.record(
+          "icon-image" -> JsValue.listed(JsValue.Text("get"), JsValue.Text("glyph")),
+          "icon-allow-overlap" -> JsValue.Flag(flag = true),
+          "icon-ignore-placement" -> JsValue.Flag(flag = true)
+        )
       ),
       JsValue.record(
         "id" -> JsValue.Text("hm-points-count"),
@@ -191,6 +227,6 @@ object PointCloud:
           "text-size" -> paint.countSize.number,
           "text-allow-overlap" -> JsValue.Flag(flag = true)
         ),
-        "paint" -> JsValue.record("text-color" -> ink.paint)
+        "paint" -> JsValue.record("text-color" -> halo.paint)
       )
     )
