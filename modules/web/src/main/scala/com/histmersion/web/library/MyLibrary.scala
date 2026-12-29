@@ -11,6 +11,7 @@ import kernel.Newtype
 import kernel.boundary.dom.DomValue
 import web.explore.Filter
 import web.explore.results.Sidebar
+import web.shell.Preview
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.Camera
 import web.kernel.markup.{Classes, Confirmation, HtmlSink}
@@ -35,8 +36,11 @@ final class MyLibrary(
     clock: Clock
 ) extends ContextMenu.Actions[MyLibrary.Item, MyLibrary.Act]:
   def pin(key: WindowKey): Unit = open(key)
-  def showMap(tab: Sidebar.Tab, at: Option[Camera]): Unit =
-    hash.update(state => at.fold(state)(camera => state.mapped(_.looking(camera))).choosing(tab))
+  def showMap(item: Option[Preview.Item], at: Option[Camera]): Unit =
+    hash.update { state =>
+      val looking = at.fold(state)(camera => state.mapped(_.looking(camera)))
+      item.fold(looking.choosing(Sidebar.Tab.Sources))(looking.presenting)
+    }
     explore()
   def unchoose(): Unit = hash.update(_.catalogued(_.choosing(None)))
   def refine(chip: Filter.Chip): Unit = hash.update(_.filtered(_.adding(chip)))
