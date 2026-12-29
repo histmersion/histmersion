@@ -231,7 +231,9 @@ final class Shell(
         chrome.holding(
           Drawer.Filters,
           child <-- config.state.map(Explore.ready).distinct.combineWith(entitlements).map { (ready, held) =>
-            ready.fold(emptyNode)(settings => explore.filters(held, settings, top = emptyMod, foot = emptyMod))
+            ready.fold(emptyNode)(settings =>
+              explore.filters(held, settings, top = library.top(held, settings), foot = library.foot(held))
+            )
           }
         ),
         div(Classes.of(Class.LibraryFilteredBody), child <-- entitlements.map(held => library.element(section, held)))

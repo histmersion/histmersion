@@ -13,6 +13,7 @@ import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
+import web.widgets.Icon
 import web.windows.WindowKey
 
 import com.raquo.laminar.api.L.*
@@ -74,9 +75,10 @@ final class UploadForm(
           .flatMap(files => Option(files.item(0)))
           .foreach(choose)
       },
+      Icon.Upload.element,
       child.text <-- file.signal.map {
-        case Some(chosen) => s"⤒ ${chosen.name} · ${UploadForm.size(chosen.size)}"
-        case None         => "⤒ drop a PDF or EPUB here, or click to choose one"
+        case Some(chosen) => s" ${chosen.name} · ${UploadForm.size(chosen.size)}"
+        case None         => " drop a PDF or EPUB here, or click to choose one"
       },
       input(
         typ := "file",
