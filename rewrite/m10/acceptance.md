@@ -1069,6 +1069,26 @@ Checked on the copy: 20 open items show the three buttons; "Re-check now" sent o
 `UploadFormSuite`, `WindowKeySuite` (the `upload:<item>` round trip) and `ResearchLawSuite` (the re-check request, the
 ingest tag, the picker's query) pass.
 
+### 18.4 The goal filter and the goal page's links (branch `web-port-settings`, 2026-12-29)
+
+Closes the 18.1 goal-page gap now that the shared search filter takes `goal` (#806). The web filter gains a goal chip
+(`goal=<slug>` in the address, shown as "Goal: <slug>" among the active filters and removable like any chip); the
+source searches send it as `goal` and the events list as its source facets' `goal`. The goal page's "Sources brought
+in" row reads "N sources · on the map" as master's: each link narrows the filter to that goal alone and opens Library or
+Explore. Side-by-side: `.claude/notes/web-port/goal-filter/{master,next}-{goal,map}.png` — both land on
+`/explore#goal=abrahamic-scriptural-folklore-transmission` with the same active chip; next's requests carry `goal=`
+(the copy's Dec-28 server predates #806, so its lists are not narrowed there yet). Tests: `PlacePickerSuite`,
+`ResearchLawSuite`, `ResearchViewSuite`.
+
+### 18.5 Unseen-activity dots and counts (branch `web-port-settings`, 2026-12-29)
+
+Master's side links for Backlog and To acquire carry a dot while their board has something new and the count of what
+waits, and opening the list marks its newest change seen. next now polls `GET /api/ui/counters` (#805) every
+`countersPollSeconds`, shows the dot (`.has-news`, master's rule) and the count (99+ above 99) with a spoken summary,
+and marks the board seen (`MarkSeen`) when Backlog or To acquire is the page shown. The copy's Dec-28 server has no
+counters endpoint, so the comparison is master's live screen against `NoticesSuite` (boards per page, badge, spoken
+text, when to mark); proved on a server with #805 by the next rehearsal.
+
 ## 18. Web port: foundation and Explore (branch `web-foundation`, 2026-12-29)
 
 The owner's decision of 2026-12-28 (port master's page area by area; done means a side-by-side with the live app).
