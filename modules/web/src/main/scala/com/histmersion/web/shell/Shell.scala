@@ -71,8 +71,6 @@ final class Shell(
   private val library: LibraryPage =
     LibraryPage(hash, desk.open, route => router.go(route), transport, desk.retitle, clock, chrome)
 
-  private val settings: Preferences = Preferences(transport, desk.open, router.go)
-
   private val automation: Automation = Automation(hash, router, desk.open, transport, clock)
 
   private val research: Research =
@@ -94,6 +92,8 @@ final class Shell(
   private val opened: Signal[Shell.Gate] = sessionSeen.signal.map(Shell.gate).distinct
 
   private val topBar: TopBar = TopBar(transport, router.current, router.go, entitlements, config.state)
+
+  private val settings: Preferences = Preferences(transport, desk.open, router.go, topBar.theme, hash)
 
   private val exploreVisited: Var[Boolean] = Var(false)
 
@@ -195,8 +195,23 @@ final class Shell(
     navTag(
       Classes.of(Class.ShellNav),
       children <-- router.current.map(current =>
-        if Shell.navigated(current) then current.tab.toVector.flatMap(_.sections).map(sectionButton) else Vector.empty
+        if Shell.navigated(current) then
+          current.tab.toVector
+            .flatMap(_.sections)
+            .flatMap(route =>
+              Shell.groupBefore(route).toVector.map(group => div(Classes.of(Class.SideGroup), group)) :+ sectionButton(
+                route
+              )
+            ) ++ Option.when(current.tab.contains(Route.Tab.Settings))(setupAgain).toVector
+        else Vector.empty
       )
+    )
+
+  private def setupAgain: HtmlElement =
+    a(
+      Classes.of(Class.SideLink, Class.SetupAgain),
+      Route.followed(Route.Setup, router.go),
+      span(Classes.of(Class.SideLabel), "Run the setup again")
     )
 
   private def sectionButton(route: Route): HtmlElement =
@@ -212,8 +227,9 @@ final class Shell(
     )
 
   private def page(route: Route): HtmlElement = route match
-    case Route.Settings(SettingsSection.About) => div(aboutFacts, child <-- entitlements.map(settings.about))
-    case Route.Explore                         => div()
+    case Route.Settings(SettingsSection.About) =>
+      div(child <-- entitlements.map(settings.element(SettingsSection.About, _)), aboutFacts)
+    case Route.Explore                                                               => div()
     case Route.Library(section @ (LibrarySection.Sources | LibrarySection.Articles)) =>
       div(
         Classes.of(Class.LibraryFiltered),
@@ -293,6 +309,16 @@ final class Shell(
 object Shell:
   def navigated(route: Route): Boolean =
     route.tab.exists(tab => tab != Route.Tab.Library && tab.sections.nonEmpty)
+
+  def groupBefore(route: Route): Option[String] = route match
+    case Route.Settings(section) =>
+      Option.when(SettingsSection.values.find(_.rarity == SettingsSection.Rarity.Rare).contains(section))(
+        SettingsSection.rarelyNeeded
+      )
+    case Route.Explore | Route.Library(_) | Route.Research(_) | Route.GoalPage(_) | Route.Activity(_) |
+        Route.PlacePage(_) | Route.EventPage(_) | Route.JobPage(_) | Route.RunPage(_) | Route.ManagerPage(_) |
+        Route.Setup =>
+      None
 
   def flush(route: Route): Boolean = route match
     case Route.Explore | Route.Library(LibrarySection.Sources | LibrarySection.Articles) => true

@@ -1014,6 +1014,44 @@ closes it, add an allowance opens the form (copy only, nothing saved); decisions
 readable" chips show the plan and draft blocks on both sides, a "decided by" chip narrows the list (copy). Writes
 (save chain, hold, pause, approve, tick) were left unclicked.
 
+### 18.2 Settings (branch `web-port-settings`, 2026-12-29)
+
+Live master at :8000 read-only (every non-GET aborted); next = the `s2_20261228_test` candidate at :18800 with this
+branch's bundle and stylesheet routed in, every non-GET aborted. Screenshots:
+`.claude/notes/web-port/settings/<section>/{master,next-before,next-ported}{,-phone}.png` for all twelve sections at
+1440×900 and 390×844, plus `sources/next-typed.png`, `advanced/next-search.png`, `general/next-start-place.png`,
+`keys/next-consent.png`.
+
+| section | master behaviour | next now | left out, with the reason |
+|---|---|---|---|
+| side navigation | master's labels and slugs (`sources`, `ai`), "Rarely needed" group, "Run the setup again" | ported | none |
+| page head | the section's title and one-line lead | ported | none |
+| General | theme and map motion radios; "Where the map opens": last place or a chosen place, place search with hits, "Use the map's view now", the opening described, Save/Undo | ported | the first card is "How the page looks", not "In this browser": next keeps the theme as a server setting and map motion in the address (migration.md §6 rows 551, 557); "Use the map's view now" appears once the page's address holds a camera |
+| Data and downloads | lead with the disk meter; Downloading now (pause, resume, cancel); Maps (background map: check for update, update/download, remove with "sure?"; sea depth); places, periods and events rows (counts, loaded dates, update/load); pictures rows (fetch new pictures, turned-off note) | ported | "Choose the area, the depth and detailed relief" (master's `MapRegionsView`): not ported in this item, listed as open |
+| Where to look for sources | contact e-mail card; finders as plugin switches | ported; a plugin with no `enabled` key in the file gets its switch from its plugin state | none |
+| AI agents | lead linking Research › AI models and Keys; research agents card; AI providers card | ported | none |
+| Keys and passwords | this browser's key card; plugin keys as references (environment, KeePassXC, 1Password, Bitwarden, the value with consent), Save/Remove, the reference checked; keys kept in the environment | ported | the browser card opens next's key window (next keeps no key in browser storage, §6 row 308) |
+| Calibre and files | Calibre library card, files on the server card | ported, plus next's collections card (reachability) | none |
+| Backups | how many to keep; back up now; the list | ported (Download per backup kept from next) | none |
+| Plugins | built-in plugins as switches with state and what each provides; added to this install | ported | master listed the plugin set's jars; next's plugin report has no jar list, so the card says how many plugins are loaded and which are not installed |
+| People and access | one person, one key, link to Keys | ported | none |
+| Advanced | lead, find a setting, the settings file, sticky Save/Undo, one folding block per section (count, doc), blocks open on a matching search | ported, plus "Read the settings file again" (next's Reload) | none |
+| Credits and licences | data sources table | ported | "The base map shown now": next's credits carry no current-map line |
+| About | refresh; server, health, job queue, store, storage sections | ported | master's "Backups" (last backup) and per-plugin rows: not on next's About wire |
+
+Interactions (next, on the copy): typing in the contact e-mail marks the row changed, the button reads "Save the
+change" and Undo restores the value — 18 ms per keystroke at most; "Find a setting" opens the matching blocks — 47 ms
+per keystroke; the place search lists hits (19 ms per keystroke) and picking one describes the new opening; map motion
+writes `#motion=never`; the key form's "value" choice shows the consent box and a password field, and an empty
+reference is refused before anything is sent. No write reached the copy (every non-GET aborted; none was attempted by
+these steps except the refused key, which the page stopped).
+
+Tests: `SettingsSuite` (19: the generic controls on Advanced, save/undo/restart notice, reader, no read, the contact
+card, the finder and plugin cards, the plugin-state default, save labels, block opening, row status, names, key
+references, the start place's settings, geometry to view, the disk share, the side navigation),
+`WizardSuite`, `DraftLawSuite`, `SetupLawSuite` and the shell suites pass; `npm run test:browser` passes 47 (10
+skipped).
+
 ## 18. Web port: foundation and Explore (branch `web-foundation`, 2026-12-29)
 
 The owner's decision of 2026-12-28 (port master's page area by area; done means a side-by-side with the live app).
