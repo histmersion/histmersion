@@ -43,5 +43,16 @@ final class PlacePickerSuite extends FunSuite:
     )
     assertEquals(Filter.Chip.Tag(Search.Tag("palace")).where, None)
 
-  test("the facet menu offers every field but the gazetteer, which has its own picker"):
-    assertEquals(Filter.Chip.Field.facetted.toSet, Filter.Chip.Field.values.toSet - Filter.Chip.Field.Gazetteers)
+  test("the facet menu offers every field but the gazetteer, which has its own picker, and the goal"):
+    assertEquals(
+      Filter.Chip.Field.facetted.toSet,
+      Filter.Chip.Field.values.toSet - Filter.Chip.Field.Gazetteers - Filter.Chip.Field.Goals
+    )
+
+  test("a goal chip narrows the source search to the goal, the last one chosen winning"):
+    val goal = Filter.Chip.Field.Goals.chip("bronze-age-trade").toVector
+    val filter = Filter.none.adding(goal.head)
+    assertEquals(filter.asked(limit = None, offset = None).goal, Some(Search.Goal("bronze-age-trade")))
+    assertEquals(Filter.none.asked(limit = None, offset = None).goal, None)
+    assertEquals(goal.head.where, None)
+    assertEquals(Filter.Chip.Field.keyed("goal"), Some(Filter.Chip.Field.Goals))

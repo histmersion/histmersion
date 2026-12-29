@@ -987,7 +987,7 @@ object Sidebar:
         minLat = None,
         maxLon = None,
         maxLat = None,
-        goal = None
+        goal = shown.goal.map(EventsOperations.SourceFacets.Goal.lift.rewrapped(_))
       )
     )
 

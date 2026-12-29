@@ -165,13 +165,13 @@ object ChipField:
   def mark(chip: Filter.Chip): Option[Source.Status] = chip match
     case Filter.Chip.Status(status) => StatusBadge.read(Sidebar.written(status))
     case Filter.Chip.Tag(_) | Filter.Chip.Author(_) | Filter.Chip.Place(_) | Filter.Chip.Gazetteer(_) |
-        Filter.Chip.Topic(_) =>
+        Filter.Chip.Topic(_) | Filter.Chip.Goal(_) =>
       None
 
   def shown(field: Filter.Chip.Field, text: String): String = field match
     case Filter.Chip.Field.Statuses => StatusBadge.read(text).fold(text)(StatusBadge.label)
     case Filter.Chip.Field.Tags | Filter.Chip.Field.Authors | Filter.Chip.Field.Places | Filter.Chip.Field.Gazetteers |
-        Filter.Chip.Field.Topics =>
+        Filter.Chip.Field.Topics | Filter.Chip.Field.Goals =>
       text
 
   enum Step derives CanEqual:
