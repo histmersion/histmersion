@@ -18,6 +18,7 @@ object VaultProbe:
   final class Vault extends SecretVault:
     def resolve(reference: SecretVault.Reference): Either[Plugin.Failure, SecretVault.Revealed] =
       if reference == SecretVault.Reference("entry") then Right(SecretVault.Revealed("zq-from-vault"))
+      else if reference == SecretVault.Reference("second") then Right(SecretVault.Revealed("zq-second"))
       else Left(Plugin.Failure.NotFound)
 
   final class Holding extends SourceFetcher:

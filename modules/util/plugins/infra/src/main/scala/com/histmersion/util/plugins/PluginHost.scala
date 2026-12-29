@@ -32,7 +32,8 @@ final class PluginHost(
     outbound: Outbound,
     launcher: Launcher,
     names: IdSource,
-    paces: Option[HostPacing.Clock] = None
+    paces: Option[HostPacing.Clock] = None,
+    launches: Option[GrantedProcesses.Bounds] = None
 ):
   private val pacingClock: HostPacing.Clock = paces.getOrElse(HostPacing.Clock.live(guarded.clock))
 
@@ -83,7 +84,14 @@ final class PluginHost(
         admit(later, loader, configuration, previous, rebuild, ready(advanced))
 
   @tailrec private def ready(progress: PluginHost.Progress): PluginHost.Progress =
-    val (resolved, deferred) = pass(waiting = progress.waiting, progress.resolution, deferred = List.empty)
+    val (resolved, deferred) =
+      pass(
+        waiting = progress.waiting,
+        progress.resolution,
+        deferred = List.empty,
+        progress.keyrings,
+        PluginHost.Asking.Registering
+      )
     val next = progress.settled(resolved, deferred)
     if resolved.accepted.size > progress.resolution.accepted.size && deferred.nonEmpty then ready(next)
     else next
@@ -102,7 +110,7 @@ final class PluginHost(
           logs(found.info.id),
           GrantedHttp(granted, keyring, outbound, settings = Some(block.settings)),
           GrantedFiles(granted, block.settings, names),
-          GrantedProcesses(granted, launcher),
+          GrantedProcesses(granted, launcher, block.settings, keyring, launches),
           HostPacing(pacingClock),
           found.info.id,
           granted,
@@ -141,7 +149,7 @@ final class PluginHost(
       refused: Vector[PluginSet.Entry],
       notes: Vector[KernelProblem]
   ): PluginSet =
-    val admitted = settle(progress.waiting, progress.resolution)
+    val admitted = settle(progress.waiting, progress.resolution, progress.keyrings)
     val failed = admitted.failed
     val kept = progress.pending.filter(candidate => admitted.accepted.exists(_.info.id == candidate.info.id))
     PluginSet(
@@ -165,12 +173,32 @@ final class PluginHost(
 
   @tailrec private def settle(
       waiting: List[PluginHost.Candidate],
-      resolution: PluginHost.Resolution
+      resolution: PluginHost.Resolution,
+      keyrings: Vector[Keyring]
   ): PluginHost.Resolution =
-    val (advanced, deferred) = pass(waiting = waiting, resolution, deferred = List.empty)
+    val asked = batched(waiting, resolution)
+    val (advanced, deferred) =
+      pass(waiting = waiting, asked, deferred = List.empty, keyrings, PluginHost.Asking.Settling)
     if deferred.isEmpty then advanced
-    else if advanced.accepted.size == resolution.accepted.size then stuck(deferred, advanced)
-    else settle(deferred, advanced)
+    else if advanced.accepted.size == asked.accepted.size then stuck(deferred, advanced)
+    else settle(deferred, advanced, keyrings)
+
+  private def batched(waiting: List[PluginHost.Candidate], resolution: PluginHost.Resolution): PluginHost.Resolution =
+    resolution.answered(resolution.vaults.map { vault =>
+      val references = waiting
+        .flatMap(_.asked.values.collect {
+          case PluginSet.Reference.Vault(name, inVault) if name == vault.id && !resolution.asked(name, inVault) =>
+            inVault
+        })
+        .distinct
+        .toVector
+      if references.isEmpty then Map.empty
+      else
+        guarded
+          .resolveAll(vault, references)
+          .map((reference, answer) => (vault.id -> reference) -> answer.map(Secret(_)))
+          .toMap
+    })
 
   @tailrec private def stuck(
       waiting: List[PluginHost.Candidate],
@@ -178,38 +206,43 @@ final class PluginHost(
   ): PluginHost.Resolution = waiting match
     case Nil                => resolution
     case candidate :: later =>
-      val problems = credentials(candidate.info.id, candidate.asked, resolution.vaults).left.toOption
+      val problems = credentials(candidate.info.id, candidate.asked, resolution).left.toOption
       stuck(later, problems.fold(resolution)(resolution.refused(candidate.info.id, _)))
 
   @tailrec private def pass(
       waiting: List[PluginHost.Candidate],
       resolution: PluginHost.Resolution,
-      deferred: List[PluginHost.Candidate]
+      deferred: List[PluginHost.Candidate],
+      keyrings: Vector[Keyring],
+      asking: PluginHost.Asking
   ): (PluginHost.Resolution, List[PluginHost.Candidate]) = waiting match
     case Nil                => (resolution, deferred.reverse)
     case candidate :: later =>
       val missing = candidate.asked.values.exists {
-        case PluginSet.Reference.Vault(id, _) => !resolution.vaults.exists(_.id == id)
-        case PluginSet.Reference.Revealed(_)  => false
+        case PluginSet.Reference.Vault(id, _) =>
+          asking == PluginHost.Asking.Registering || !resolution.vaults.exists(_.id == id)
+        case PluginSet.Reference.Revealed(_) => false
       }
-      if missing then pass(waiting = later, resolution, deferred = candidate :: deferred)
+      if missing then pass(waiting = later, resolution, deferred = candidate :: deferred, keyrings, asking)
       else
         val outcome = for
-          held <- credentials(candidate.info.id, candidate.asked, resolution.vaults)
+          held <- credentials(candidate.info.id, candidate.asked, resolution)
           _ <- candidate.added.admissible(candidate.info.id, resolution.accepted.map(_.added))
         yield held
         val advanced = outcome match
           case Left(problems) => resolution.refused(candidate.info.id, problems)
-          case Right(held)    => resolution.admitted(candidate, held)
-        pass(waiting = later, advanced, deferred = deferred)
+          case Right(held)    =>
+            keyrings.foreach(keyring => if keyring.plugin == candidate.info.id then keyring.admitted(held))
+            resolution.admitted(candidate, held)
+        pass(waiting = later, advanced, deferred = deferred, keyrings, asking)
 
   private def credentials(
       plugin: Plugin.Info.Id,
       asked: Map[Credential.Setting, PluginSet.Reference],
-      vaults: Vector[Staged.Contribution[SecretVault]]
+      resolution: PluginHost.Resolution
   ): Either[Problems, Map[PluginSet.Held, Secret[SecretVault.Revealed]]] =
     val answers = asked.toVector.map((setting, reference) =>
-      PluginSet.Held(plugin, setting) -> revealed(plugin, setting, reference, vaults)
+      PluginSet.Held(plugin, setting) -> revealed(plugin, setting, reference, resolution)
     )
     NonEmptyVector.from(answers.flatMap(_._2.left.toOption.toVector.flatMap(_.toVector))) match
       case Some(problems) => Left(problems)
@@ -219,15 +252,18 @@ final class PluginHost(
       plugin: Plugin.Info.Id,
       setting: Credential.Setting,
       reference: PluginSet.Reference,
-      vaults: Vector[Staged.Contribution[SecretVault]]
+      resolution: PluginHost.Resolution
   ): Either[Problems, Secret[SecretVault.Revealed]] =
     reference match
       case PluginSet.Reference.Revealed(secret)     => Right(secret)
       case PluginSet.Reference.Vault(name, inVault) =>
-        vaults.find(_.id == name) match
-          case Some(vault) => guarded.resolve(vault, inVault).map(Secret(_))
-          case None        =>
-            Left(NonEmptyVector.one(PluginSet.Problem.NoVault(plugin, Settings.Key.lift.rewrapped(setting), name)))
+        resolution.answer(name, inVault) match
+          case Some(answer) => answer
+          case None         =>
+            resolution.vaults.find(_.id == name) match
+              case Some(vault) => guarded.resolve(vault, inVault).map(Secret(_))
+              case None        =>
+                Left(NonEmptyVector.one(PluginSet.Problem.NoVault(plugin, Settings.Key.lift.rewrapped(setting), name)))
 
 object PluginHost:
   private[plugins] def approved(
@@ -308,16 +344,29 @@ object PluginHost:
   final private case class Resolution(
       accepted: Vector[Candidate],
       held: Map[PluginSet.Held, Secret[SecretVault.Revealed]],
-      failed: Map[Plugin.Info.Id, Problems]
+      failed: Map[Plugin.Info.Id, Problems],
+      answers: Map[(Registry.Id, SecretVault.Reference), Either[Problems, Secret[SecretVault.Revealed]]]
   ):
     def vaults: Vector[Staged.Contribution[SecretVault]] = accepted.flatMap(_.added.vaults)
     def refused(plugin: Plugin.Info.Id, problems: Problems): Resolution =
-      Resolution(accepted, held, failed.updated(plugin, problems))
+      Resolution(accepted, held, failed.updated(plugin, problems), answers)
     def admitted(candidate: Candidate, credentials: Map[PluginSet.Held, Secret[SecretVault.Revealed]]): Resolution =
-      Resolution(accepted :+ candidate, held ++ candidate.held ++ credentials, failed)
+      Resolution(accepted :+ candidate, held ++ candidate.held ++ credentials, failed, answers)
+    def asked(vault: Registry.Id, reference: SecretVault.Reference): Boolean = answers.contains(vault -> reference)
+    def answer(
+        vault: Registry.Id,
+        reference: SecretVault.Reference
+    ): Option[Either[Problems, Secret[SecretVault.Revealed]]] = answers.get(vault -> reference)
+    def answered(
+        resolved: Vector[Map[(Registry.Id, SecretVault.Reference), Either[Problems, Secret[SecretVault.Revealed]]]]
+    ): Resolution =
+      Resolution(accepted, held, failed, answers ++ resolved.flatten)
 
   private object Resolution:
-    def empty: Resolution = Resolution(Vector.empty, Map.empty, Map.empty)
+    def empty: Resolution = Resolution(Vector.empty, Map.empty, Map.empty, Map.empty)
+
+  private enum Asking derives CanEqual:
+    case Registering, Settling
 
   final private case class Progress(
       entries: Vector[PluginSet.Entry],

@@ -2,8 +2,9 @@ package com.histmersion
 package util.process
 
 import domain.kernel.problem.Problems
-import kernel.Newtype
+import kernel.{Newtype, Secret}
 import kernel.boundary.faults.Faults
+import kernel.boundary.process.SecretInput
 import util.nonempty.NonEmptyVector
 import util.runtime.Scope
 import util.storage.{Directory, Files, Key, Location, Root}
@@ -37,8 +38,14 @@ object Streamed:
       changes: Vector[Change],
       input: Input,
       closing: Closing,
-      limits: Limits
+      limits: Limits,
+      hidden: Hidden = Hidden.none
   )
+
+  final case class Hidden(lines: Vector[Secret[Input]], environment: Vector[(Service.Name, Secret[Service.Value])])
+
+  object Hidden:
+    def none: Hidden = Hidden(Vector.empty, Vector.empty)
 
   enum Closing derives CanEqual:
     case AfterInput, AtEnd
@@ -105,6 +112,9 @@ object Streamed:
           val _ = environment.remove(name.text)
         case Change.Keep(_) => ()
       }
+      launch.hidden.environment.foreach((name, value) =>
+        val _ = environment.put(name.text, SecretInput.revealed(value))
+      )
       val command = launch.tool.text +: launch.arguments.map(_.text)
       val prefix =
         if resolvable(launch.tool, Option(environment.get("PATH"))) then groupPrefix else Vector.empty
@@ -192,6 +202,7 @@ object Streamed:
         val _ = Scope.fork {
           val writer = process.outputWriter(StandardCharsets.UTF_8)
           try
+            launch.hidden.lines.foreach(line => writer.write(SecretInput.revealed(line) + "\n"))
             writer.write(launch.input.text)
             writer.flush()
             if launch.closing == Closing.AtEnd then heldOpen(process, outputDone)

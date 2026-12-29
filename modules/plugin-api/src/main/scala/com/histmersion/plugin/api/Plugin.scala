@@ -42,7 +42,7 @@ object Plugin:
   type Spi = Spi.T
   object Spi extends Value[Int]:
     /** The generation this `plugin-api` defines; a change to its public surface moves it. */
-    def current: Spi = Spi(25)
+    def current: Spi = Spi(26)
 
   trait Generation extends SharedCapability
 

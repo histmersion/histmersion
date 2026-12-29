@@ -18,6 +18,7 @@ import plugin.api.{
   SourceFetcher,
   Year
 }
+import util.nonempty.NonEmptyVector
 import util.plugins.{PluginSet, ProviderCalled, Staged}
 import util.plugins.PluginGeneration.*
 import util.runtime.RateGate
@@ -56,6 +57,24 @@ final class Guarded(limit: Duration, val clock: Clock, journal: ProviderCalled.J
   ): Either[Problems, SecretVault.Revealed] =
     vault.lend([C^] =>
       (value: SecretVault^{C}) => call(vault.plugin).guarded(ProviderCalled.Operation.resolve)(value.resolve(reference))
+    )
+
+  def resolveAll(
+      vault: Staged.Contribution[SecretVault],
+      references: Vector[SecretVault.Reference]
+  ): Vector[(SecretVault.Reference, Either[Problems, SecretVault.Revealed])] =
+    val answered = vault.lend([C^] =>
+      (value: SecretVault^{C}) =>
+        call(vault.plugin).guarded(ProviderCalled.Operation.resolve)(Right(value.resolveAll(references)))
+    )
+    references.map(reference =>
+      reference -> answered.flatMap(answers =>
+        answers
+          .collectFirst { case (asked, answer) if asked == reference => answer }
+          .getOrElse(Left(Plugin.Failure.Broken(Plugin.Failure.Breakage.Internal)))
+          .left
+          .map(failure => NonEmptyVector.one(PluginCall.Problem.Failed(vault.plugin, failure)))
+      )
     )
 
   def access(fetcher: Staged.Contribution[SourceFetcher]): Either[Problems, SourceFetcher.Access] =
@@ -209,7 +228,10 @@ object Guarded:
       Plugin.Info.Id("ai-local") -> "com.histmersion.plugins.aihttp.LocalPlugin",
       Plugin.Info.Id("ai-claude-code") -> "com.histmersion.plugins.aicli.ClaudeCodePlugin",
       Plugin.Info.Id("ai-codex") -> "com.histmersion.plugins.aicli.CodexPlugin",
-      Plugin.Info.Id("ai-opencode") -> "com.histmersion.plugins.aicli.OpencodePlugin"
+      Plugin.Info.Id("ai-opencode") -> "com.histmersion.plugins.aicli.OpencodePlugin",
+      Plugin.Info.Id("keepassxc") -> "com.histmersion.plugins.vaults.KeePassXc$Plugin",
+      Plugin.Info.Id("1password") -> "com.histmersion.plugins.vaults.OnePassword$Plugin",
+      Plugin.Info.Id("bitwarden") -> "com.histmersion.plugins.vaults.Bitwarden$Plugin"
     ).exists((id, name) => id == info.id && provider.getName == name)
     if builtIn && provider.getClassLoader.eq(classOf[Plugin].getClassLoader) then Staged.Ownership.Host
     else Staged.Ownership.External

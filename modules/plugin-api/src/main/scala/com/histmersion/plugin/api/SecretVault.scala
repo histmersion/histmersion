@@ -10,6 +10,16 @@ import scala.language.experimental.safe
 trait SecretVault:
   def resolve(reference: SecretVault.Reference): Either[Plugin.Failure, SecretVault.Revealed]
 
+  /** Every reference naming this vault in one generation, asked at once and each only once, so a vault that must be
+    * unlocked (a password, a hardware key's touch) is unlocked once for all of them. The answer holds one entry per
+    * reference, in the order asked; a reference the answer leaves out is refused as `Broken(Internal)`. The default
+    * asks [[resolve]] for each.
+    */
+  def resolveAll(
+      references: Vector[SecretVault.Reference]
+  ): Vector[(SecretVault.Reference, Either[Plugin.Failure, SecretVault.Revealed])] =
+    references.map(reference => reference -> resolve(reference))
+
 object SecretVault:
   /** What follows the vault's name and the colon, as the user wrote it. */
   type Reference = Reference.T

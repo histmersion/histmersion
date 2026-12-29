@@ -112,3 +112,11 @@ Generation 25 adds `AiFailure.Charged(failure, spent)`: a provider whose call fa
 it into the failure's own problem followed by `ModelClient.Charged`, so the admission reservation settles the tokens
 actually spent instead of releasing them. The HTTP providers (`ai-anthropic`, `ai-openai`, `ai-local`) report it.
 It is a data value only and obtains no authority. Generation 24's record remains unchanged.
+
+Generation 26 gives the secret vaults (`keepassxc`, `1password`, `bitwarden`) what master's had, inside the safety model
+(ADR 0124). `Processes.launch` runs the program one of the plugin's own settings names, only under the manifest's
+`commands` grant, in an empty scratch folder with the host's base environment and the launch's entries; a
+`Processes.Part.Hidden` credential is revealed by the host into the program's standard input or environment only.
+`SecretVault.resolveAll` asks a vault for every reference of a generation at once, and the host asks each vault once,
+after every plugin registered, so a vault behind a password or a hardware key unlocks once. Generation 25's record
+remains unchanged.

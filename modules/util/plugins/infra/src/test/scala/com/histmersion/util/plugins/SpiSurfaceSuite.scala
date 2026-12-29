@@ -55,6 +55,17 @@ final class SpiSurfaceSuite extends FunSuite:
       added
     )
 
+  test("generation 26 keeps every signature of generation 25 and adds the launch and the vault's batch"):
+    val earlier = SpiSurfaceSuite.recorded(Plugin.Spi(25))
+    val current = SpiSurfaceSuite.recorded(Plugin.Spi(26))
+    assertEquals(earlier.filterNot(current.toSet), Vector.empty)
+    val added = current.filterNot(earlier.toSet)
+    assert(
+      added.exists(_.startsWith("method 1025 launch (Lcom/histmersion/plugin/api/Processes$Launch;")),
+      added.take(8)
+    )
+    assert(added.exists(_.startsWith("method 1 resolveAll (Lscala/collection/immutable/Vector;")), added.take(8))
+
   test("the surface reader rejects an invalid classfile"):
     intercept[IllegalArgumentException](SpiSurface.of(Vector[Byte](0, 0, 0, 0)))
 
