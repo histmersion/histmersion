@@ -5,6 +5,7 @@ import api.kernel.Markdown
 import api.kernel.time.Year
 import api.library.Citekey
 import api.library.citations.Edge as WireEdge
+import api.library.search.SearchOperations
 import api.library.sources.Source as WireSource
 import kernel.boundary.text.Show.shown
 
@@ -57,8 +58,25 @@ final class CoverageMarkdownSuite extends FunSuite:
     critiques = Vector.empty
   )
 
-  test("the filter's line quotes its words and states its bounds in master's order"):
-    assertEquals(filter.line.shown, "search {query: \"bronze_age *walls*\", tags: [\"zr-oracle\"], from: -1200}")
+  test("the filter's line quotes its words and states its bounds in master's order, in search's argument names"):
+    assertEquals(filter.line.shown, "search {q: \"bronze_age *walls*\", tag: [\"zr-oracle\"], from: -1200}")
+
+  test("every argument the filter's line names is one the search operation takes, so an agent can run it again"):
+    val everything = Coverage.Filter(
+      query = Some(Coverage.Filter.Query("walls")),
+      topics = Vector(Coverage.Filter.Topic("trade")),
+      tags = Vector(Coverage.Filter.Tag("zr-oracle")),
+      status = Vector(Coverage.Filter.Status("current")),
+      places = Vector(Coverage.Filter.Place("Troy")),
+      authors = Vector(Coverage.Filter.Author("Blegen")),
+      from = Some(Year(-1200L)),
+      to = Some(Year(-1100L)),
+      extraQueries = Vector.empty
+    )
+    val taken = SearchOperations.command(SearchOperations.Sources).parameters.map(_.name.shown).toSet
+    val named = "([A-Za-z]+): ".r.findAllMatchIn(everything.line.shown).map(_.group(1)).toSet
+    assertEquals(named, Set("q", "topic", "tag", "status", "place", "author", "from", "to"))
+    assertEquals(named -- taken, Set.empty[String])
 
   test("export encloses the same generated Not used and Method sections in master's markers"):
     val found = coverage(total = Coverage.Count(0), checked = Coverage.Count(0))
@@ -72,7 +90,7 @@ final class CoverageMarkdownSuite extends FunSuite:
     assertEquals(
       Coverage.sections(coverage(total = Coverage.Count(0), checked = Coverage.Count(0))),
       Markdown(
-        "## Not used\n\n_The filter returns no source._\n\n_Method: search {query: \"bronze\\_age \\*walls\\*\", tags: [\"zr-oracle\"], from: -1200} → 0; no challenges, refutes, updates or superseded_by edge touches a cited source (not evidence of agreement)._"
+        "## Not used\n\n_The filter returns no source._\n\n_Method: search {q: \"bronze\\_age \\*walls\\*\", tag: [\"zr-oracle\"], from: -1200} → 0; no challenges, refutes, updates or superseded_by edge touches a cited source (not evidence of agreement)._"
       )
     )
 
