@@ -15,6 +15,7 @@ final case class PlacesConfig(
     pointToleranceKm: PlacesConfig.PointToleranceKm,
     searchLimit: PlacesConfig.SearchLimit,
     searchCandidates: PlacesConfig.SearchCandidates,
+    shapeCacheBytes: PlacesConfig.ShapeCacheBytes,
     childrenLimit: PlacesConfig.ChildrenLimit,
     treeLimit: PlacesConfig.TreeLimit,
     treeDepth: PlacesConfig.TreeDepth,
@@ -64,6 +65,9 @@ object PlacesConfig:
 
   type SearchCandidates = SearchCandidates.T
   object SearchCandidates extends Newtype[Int, Pure]
+
+  type ShapeCacheBytes = ShapeCacheBytes.T
+  object ShapeCacheBytes extends Newtype[Long, Pure]
 
   type ChildrenLimit = ChildrenLimit.T
   object ChildrenLimit extends Newtype[Int, Pure]

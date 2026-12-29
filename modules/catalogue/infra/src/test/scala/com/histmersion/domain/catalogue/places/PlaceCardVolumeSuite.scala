@@ -53,3 +53,58 @@ final class PlaceCardVolumeSuite extends FunSuite:
         assert(scans <= 2L, s"the card read the parts by their parent $scans times: once for the shape, once listed")
       }
     }
+
+  test("a shapeless place's union is kept until the places change, then made again"):
+    TestDatabase.scratch("place_card_cache") { settings =>
+      TestDatabase.opened(settings, application) { database =>
+        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
+        seed(database)
+        val cached =
+          PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0), None, ShapeCache(ShapeCache.Bytes(1000000L)))
+        def card: (Option[Int], Long) =
+          database.transactor
+            .write {
+              val _ = sql"SET LOCAL enable_seqscan = off".update.written
+              val scanned = sql"SELECT pg_stat_get_xact_numscans('place_relations_parent'::regclass)".query[Long]
+              for
+                before <- scanned.rows
+                entry <- cached.get(Place.Id.lifted("zz_realm"), None, Year(1500))
+                after <- scanned.rows
+              yield (
+                entry.flatMap(_.geometry).map(found => Place.Geometry.rawOf(found).length),
+                after.headOption.getOrElse(0L) - before.headOption.getOrElse(0L)
+              )
+            }
+            .getOrElse(fail("the card failed"))
+        val (first, made) = card
+        val (again, kept) = card
+        assertEquals(again, first)
+        assertEquals((made, kept), (2L, 1L))
+        val _ = database.transactor
+          .write(
+            Right(
+              sql"""INSERT INTO places (id, label, kind, period, geom, dataset, creator)
+                    VALUES ('zz_realm_far', 'Zzrealm far', 'polity', '[1700,1800)',
+                            ST_SetSRID(ST_Buffer(ST_MakePoint(40, 10), 1.0), 4326), 'seed', $creator::jsonb)""".update.written
+            )
+          )
+          .getOrElse(fail("the new place was not written"))
+        val (unlinked, _) = card
+        assertEquals(unlinked, first)
+        val _ = database.transactor
+          .write(
+            Right {
+              val _ = sql"SET LOCAL histmersion.importing = 'on'".update.written
+              sql"""INSERT INTO place_relations (child_id, parent_id, period)
+                    VALUES ('zz_realm_far', 'zz_realm', '[1700,1800)')""".update.written
+            }
+          )
+          .getOrElse(fail("the new part was not linked"))
+        val (grown, remade) = card
+        assert(
+          grown.exists(size => first.forall(_ < size)),
+          s"the union did not grow: ${first.toString} -> ${grown.toString}"
+        )
+        assertEquals(remade, 2L)
+      }
+    }
