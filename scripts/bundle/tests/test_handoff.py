@@ -283,6 +283,38 @@ class PlanAndApplyTest(unittest.TestCase):
                 handoff.approvals([given])
         self.assertEqual(handoff.approvals(["scadu=" + "a" * 64]), {"scadu": "a" * 64})
 
+    def test_the_tailnet_names_and_page_origins_carry_over_and_a_trusted_tailnet_is_flagged(self):
+        text = """histmersion {
+  server.public-url = "https://macbook-chili-piper.taila0b104.ts.net:8443"
+  auth {
+    hosts = [
+      "macbook-chili-piper.taila0b104.ts.net",
+      "cp-m4.mjk-empire"
+    ]
+    trusted-networks = ["127.0.0.0/8", "::1/128", "100.64.0.0/10", "fd7a:115c:a1e0::/48"]
+    proxy-networks = ["127.0.0.0/8", "::1/128"]
+  }
+}
+"""
+        planned = handoff.access_plan(text, {})
+        self.assertEqual(planned["lines"], [
+            'histmersion.auth.origins += "https://macbook-chili-piper.taila0b104.ts.net:8443"',
+            'histmersion.auth.origins += "https://cp-m4.mjk-empire:8443"',
+        ])
+        self.assertEqual(len(planned["flags"]), 1)
+        self.assertIn("100.64.0.0/10, fd7a:115c:a1e0::/48", planned["flags"][0])
+        self.assertIn("authenticated-networks", planned["flags"][0])
+        moved = handoff.access_plan(text.replace('"cp-m4.mjk-empire"', '"cp-m4.mjk-empire"\n    ]\n    origins = [\n'
+                                                 '      "https://cp-m4.mjk-empire:8443"'),
+                                    {"HISTMERSION_PUBLIC_URL": "https://cp-m4.mjk-empire:8443"})
+        self.assertEqual(moved["lines"], ['histmersion.auth.origins += "https://macbook-chili-piper.taila0b104.ts.net:8443"'])
+        bare = handoff.access_plan('histmersion.server.public-url = "http://studio.example:8000"\n', {})
+        self.assertEqual(bare["lines"], ['histmersion.auth.hosts += "studio.example"',
+                                         'histmersion.auth.origins += "http://studio.example:8000"'])
+        self.assertEqual(bare["flags"], [])
+        self.assertEqual(handoff.access_plan('histmersion.server.public-url = "http://localhost:8000"\n', {})["lines"],
+                         [])
+
     def test_a_kit_without_settings_is_refused(self):
         with tempfile.TemporaryDirectory() as temporary:
             (Path(temporary) / "lib").mkdir()

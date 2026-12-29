@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import time
+import urllib.parse
 import zipfile
 
 
@@ -26,6 +27,9 @@ DECLARED = re.compile(r"\$\{\?([A-Za-z_][A-Za-z0-9_]*)\}")
 OPENING = re.compile(r"""^\s*((?:"[^"]*"|[A-Za-z0-9_-]+)(?:\.(?:"[^"]*"|[A-Za-z0-9_-]+))*)\s*[=:]?\s*\{\s*$""")
 ASSIGNMENT = re.compile(r"""^\s*((?:"[^"]*"|[A-Za-z0-9_-]+)(?:\.(?:"[^"]*"|[A-Za-z0-9_-]+))*)\s*[=:]\s*(.*?)\s*$""")
 CLOSING = re.compile(r"^\s*\}\s*$")
+QUOTED = re.compile(r'"([^"]*)"')
+LOOPBACK_NAMES = {"localhost", "127.0.0.1", "::1"}
+LOOPBACK_NETWORKS = {"127.0.0.0/8", "::1/128"}
 UNAPPROVED = re.compile(r"\(sha256:([0-9a-f]{64})\) are not approved")
 
 
@@ -237,6 +241,59 @@ def environment_plan(environment, declared, renames, legacy_enabled):
     return planned, notes
 
 
+def last_setting(text, rows, path):
+    found = None
+    for row in rows:
+        if row["kind"] == "set" and row["path"] == path and not row["value"].strip().startswith("${?"):
+            found = row
+    if found is None:
+        return None
+    value = found["value"]
+    if value.lstrip().startswith("[") and "]" not in value:
+        for line in text.splitlines()[found["line"] + 1:]:
+            value += " " + code_part(line)
+            if "]" in line:
+                break
+    return value
+
+
+def quoted(value):
+    return QUOTED.findall(value or "")
+
+
+def access_plan(text, environment):
+    rows = structure(text)
+    public = environment.get("HISTMERSION_PUBLIC_URL") or next(
+        iter(quoted(last_setting(text, rows, ["histmersion", "server", "public-url"]))), None)
+    hosts = quoted(last_setting(text, rows, ["histmersion", "auth", "hosts"]))
+    origins = quoted(last_setting(text, rows, ["histmersion", "auth", "origins"]))
+    trusted = quoted(last_setting(text, rows, ["histmersion", "auth", "trusted-networks"]))
+    lines, notes, flags = [], [], []
+    url = urllib.parse.urlsplit(public) if public else None
+    names = list(hosts)
+    if url and url.hostname and url.hostname not in LOOPBACK_NAMES and url.hostname not in names:
+        names.append(url.hostname)
+        lines.append(f'histmersion.auth.hosts += "{url.hostname}"')
+        notes.append(f"auth.hosts: {url.hostname} added, the host of public-url (master admitted it by itself, "
+                     "next only by this list)")
+    if url and url.scheme in ("http", "https"):
+        port = f":{url.port}" if url.port and url.port != {"http": 80, "https": 443}[url.scheme] else ""
+        for name in names:
+            origin = f"{url.scheme}://{name}{port}"
+            if origin not in origins:
+                lines.append(f'histmersion.auth.origins += "{origin}"')
+                notes.append(f"auth.origins: {origin} added, so the page served there may send changes (master "
+                             "admitted public-url's origin by itself, next only by this list)")
+    beyond = [network for network in trusted if network not in LOOPBACK_NETWORKS]
+    if beyond:
+        flags.append("auth.trusted-networks lists " + ", ".join(beyond) + ": master let requests from these act "
+                     "as the owner without the key; next admits them only as anonymous (the public operations), "
+                     "and the key or a session it opened is needed for everything else. Nothing is let in more "
+                     "than before; to have them need the key for the public operations too, move them to "
+                     "auth.authenticated-networks")
+    return {"public-url": public, "hosts": names, "lines": lines, "notes": notes, "flags": flags}
+
+
 def kit_resources(kit):
     references = []
     defaults = {}
@@ -344,6 +401,9 @@ def plan(config, environment_file, kit, data, repositories, out, mode, home, ser
     rebuilt_ids = {entry["artifact"].removeprefix("histmersion-plugin-") for entry in rebuilt}
     for jar in installed:
         jar["rebuilt"] = sorted(set(jar["ids"]) & rebuilt_ids) or None
+    access = access_plan(rewritten, environment)
+    if access["lines"]:
+        rewritten = rewritten.rstrip("\n") + "\n" + "\n".join(access["lines"]) + "\n"
     out.mkdir(parents=True)
     (out / "histmersion.conf").write_text(rewritten)
     environment_out = out / "environment.json"
@@ -355,6 +415,7 @@ def plan(config, environment_file, kit, data, repositories, out, mode, home, ser
         "secrets": {"rule": f"env: names start with {SECRET_PREFIX} or are listed in {SECRET_VARIABLES}",
                     "renamed": renames, "listed": listed, "list-setting-available": listed_allowed},
         "oa-index": oa_notes,
+        "access": access,
         "environment": {"source": str(environment_file) if environment_file else None, "label": label,
                         "names": sorted(planned_environment), "notes": environment_notes,
                         "sha256": hashlib.sha256(environment_file.read_bytes()).hexdigest()
@@ -402,6 +463,8 @@ def report(record):
     for name in record["secrets"]["listed"]:
         lines.append(f"  secret variable {name} listed in {SECRET_VARIABLES}")
     lines += ["  " + note for note in record["oa-index"]]
+    lines += ["  " + note for note in record["access"]["notes"]]
+    lines += ["  CHECK: " + flag for flag in record["access"]["flags"]]
     lines.append(f"environment: {len(record['environment']['names'])} variables kept (values in environment.json, "
                  "never printed)")
     lines += ["  " + note for note in record["environment"]["notes"]]
