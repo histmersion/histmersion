@@ -157,7 +157,7 @@ renamed (`geo-when` → `geo when`, `activity` → `log`/`research_state`, `plug
 | what a picture depicts: list, create, delete | `asset_links`, `delete_asset_link` | `asset_links`, `create_asset_link`, `delete_asset_link` | agreed | R= M= | §6 |
 | collection imports, covers, licences fill | `/api/media/import`, `covers`, `fill-licences` | same; MCP `media_covers`, `media_covers_job` added | agreed | C | §6 |
 | IIIF image API | `/iiif/…` | same | present | C | §6 IIIF row |
-| a source's cover: set from a file (`mime`) | `PUT …/cover?mime=` | `?key=&provider=` | different | C | check the owner still sets covers by upload; small |
+| a source's cover: set from a file (`mime`) | `PUT …/cover?mime=` | `?key=&provider=` | present | C | master ignored `mime` and sniffed the bytes; next sniffs them too (`CoverFiles`), so an upload sets the cover without it (G14) |
 
 ### 3.7 Research: articles
 
@@ -166,7 +166,7 @@ renamed (`geo-when` → `geo when`, `activity` → `log`/`research_state`, `plug
 | list and search articles (q, text, kind, filter) | `/api/articles`, `list_articles` | same; master's MCP `query` is next's `text` | present | R= M= | |
 | sort the article list | `sort=` | parameter absent, ignored | different | R | small |
 | one article with backlinks, coverage, formatting, sources cited | `/api/articles/{slug}`, `get_article` | same | present | R M= | |
-| event leads inside the article answer's coverage | 15 | 0 (the coverage read has all 15) | different | R | small |
+| event leads inside the article answer's coverage | 15 | 0 (the coverage read has all 15) | done (G14) | R | the article answer's coverage carries the same leads as the coverage read |
 | coverage, critique, versions, review state, lint, export | `…/coverage`, `article_coverage`, `article_versions`, `article_review`, `export_article` | same | present | R= M= | F10: the coverage filter is rendered in master's argument names |
 | write, patch, rename, delete an article; check edits; lint fix | `put_article`, `patch_article`, `rename_label`, `check_edits` | same; `rename_article` | agreed | C | |
 | import an article note; where a note belongs | `/api/articles/import` | same; `POST /api/articles/note-placement` | present | C | |
@@ -295,7 +295,7 @@ Size: S under a day, M one to three days, L more. Location is where the fix most
 | G11 | Plugin settings are not listed on the Settings page and API | different | S–M | `modules/util/settings/surface`: list each registered plugin's declared settings as master's `plugins` section |
 | G12 | `research_state` is a flat list and counts unchecked acquisitions as the agents' (234/605 against master's 653/194) | done (branch `fix-g12-research-state`): grouped as master did, the owner's items by what to do and the agents' by when; the counts are not a bug: an item not checked under next's provider generation is the agents' on both, so they converge after next's first re-check pass (read again then) | S | group by the owner's action as master did; read again after the first re-check pass |
 | G13 | CLI list commands print raw JSON | different | S–M | the generated CLI's renderers in `modules/cli` |
-| G14 | Small surface faults: `run_status` needs `compare: []` for one run; F9 `queue_list`/`acquire_list` ignore `limit`; F10 coverage filter in master's names; the article answer's coverage lacks event leads; `provides` empty for AI plugins; `plugin api-jar` absent and the local `plugin` commands undocumented; cover upload by `mime` | different | S each | the named operations |
+| G14 | Small surface faults: `run_status` needs `compare: []` for one run; F9 `queue_list`/`acquire_list` ignore `limit`; F10 coverage filter in master's names; the article answer's coverage lacks event leads; `provides` empty for AI plugins; `plugin api-jar` absent and the local `plugin` commands undocumented; cover upload by `mime` | done (branches `fix-f9-list-paging`, `fix-f10-coverage-filter`, `fix-g14-surface-faults`): `compare` is optional; F9 and F10 as the rehearsal says; the article answer's coverage has its event leads; AI providers list `ai-provider:<id>`; `plugin api-jar [--sources]` exists and the CLI reference lists the local `plugin` commands; `mime` was never used by master (it sniffed the bytes, as next does), so nothing to add | S each | the named operations |
 | G15 | Page header reads 15–300× slower than master (scheduler, runs, approvals, digest; F12) | slow | S–M | the automation reads; an index or a narrower query each |
 | G16 | F7 (place search with 1–2 letters, 2–14 s) and F8 (large polity card, 374 ms) | slow | S each | rehearsal recommendations stand |
 | G17 | The schema read hides the personal and log tables | different | – | owner decision: propose a §6 row if intended |

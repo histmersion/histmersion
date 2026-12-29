@@ -56,7 +56,9 @@ final class PluginProjectsSuite extends FunSuite:
     assert(PluginProjects.generated(source, id = "sample", kind = "future-kind", pkg = "sample").isLeft)
 
   test("only local plugin commands are intercepted"):
-    Vector("new", "repo", "kinds").foreach(command => assert(PluginProjects.selected(Vector("plugin", command))))
+    Vector("new", "repo", "kinds", "api-jar").foreach(command =>
+      assert(PluginProjects.selected(Vector("plugin", command)))
+    )
     assert(!PluginProjects.selected(Vector("plugin", "list")))
     assert(!PluginProjects.selected(Vector("plugin")))
 
@@ -89,6 +91,21 @@ final class PluginProjectsSuite extends FunSuite:
         )
     }
     assertEquals(services, Vector("shared.SampleOnePlugin\n", "shared.SampleTwoPlugin\n"))
+
+  test("api-jar names the plugin API jar, or its sources, in the install's Maven repository at the templates' version"):
+    val version = templates
+      .read(Key("build.txt"))
+      .fold(problems => fail(problems.toString), _.text.linesIterator.toVector(1))
+    val jar = s"/opt/hm/maven/com/histmersion/histmersion-plugin-api_3/$version/histmersion-plugin-api_3-$version"
+    assertEquals(
+      PluginProjects.run(Vector("plugin", "api-jar"), install = "/opt/hm", home = ".", loader),
+      Right(s"$jar.jar\n")
+    )
+    assertEquals(
+      PluginProjects.run(Vector("plugin", "api-jar", "--sources"), install = "/opt/hm", home = ".", loader),
+      Right(s"$jar-sources.jar\n")
+    )
+    assert(PluginProjects.run(Vector("plugin", "api-jar", "--bad"), install = "/opt/hm", home = ".", loader).isLeft)
 
   test("unknown and repeated flags are refused"):
     val prefix = Vector("plugin", "new", "sample")

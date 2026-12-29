@@ -1120,7 +1120,7 @@ final class Composition(
       )
     )
   lazy val putControllers: PutControllers =
-    PutControllers(articlesControllers, articleWriting, articleFormattingControllers, coverage)
+    PutControllers(articlesControllers, articleWriting, articleFormattingControllers, coverage, coverageNearby)
   lazy val patchControllers: PatchControllers = PatchControllers(articlesControllers, articleWriting, putControllers)
   lazy val versionsControllers: VersionsControllers = VersionsControllers(articles, research.articleVersions)
   lazy val articleExports: ExportControllers = researchData.renderer

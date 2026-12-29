@@ -6,7 +6,7 @@ import api.kernel.time.Year as WireYear
 import api.library.Citekey as WireCitekey
 import api.library.formatting.FormatIssue
 import api.library.sources.Source as WireSource
-import api.research.articles.{Article as WireArticle, Slug as WireSlug}
+import api.research.articles.{Article as WireArticle, Coverage as WireCoverage, Slug as WireSlug}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
@@ -18,7 +18,8 @@ final class PutControllers(
     articles: ArticlesControllers,
     writing: WritingService,
     formatting: FormattingControllers,
-    coverage: CoverageService
+    coverage: CoverageService,
+    nearby: Coverage.Nearby
 ):
   import PutControllers.*
 
@@ -38,7 +39,10 @@ final class PutControllers(
     for
       issues <- formatting.shown(view.article)
       covered <- coverage.of(view.article)
-    yield wire(view, issues, covered)
+      led <- covered match
+        case Some(found) => CoverageControllers.led(found, view.article.body, nearby).map(Some(_))
+        case None        => Right(None)
+    yield wire(view, issues, led)
 
 object PutControllers:
   private[research] def refused[T](refusal: Refusal[T]): Problems =
@@ -93,13 +97,13 @@ object PutControllers:
       extraQueries = asked.extraQueries.getOrElse(Vector.empty).map(Article.Filter.Query.lift.carried(_))
     )
 
-  def wire(view: Article.View, issues: Vector[FormatIssue], covered: Option[Coverage]): WireArticle.Shown =
+  def wire(view: Article.View, issues: Vector[FormatIssue], covered: Option[WireCoverage]): WireArticle.Shown =
     WireArticle.Shown(
       article = row(view.article),
       backlinks = view.backlinks.map(ArticlesControllers.wire) ++ view.noted.map(ArticlesControllers.wire),
       sourcesCited = view.cited.map(cited),
       formatting = issues,
-      coverage = covered.map(CoverageControllers.wire)
+      coverage = covered
     )
 
   private def row(article: Article): WireArticle.Row =
