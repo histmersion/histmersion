@@ -43,9 +43,15 @@ final class ExploreJoinSuite extends FunSuite:
         (Some(view.west), Some(view.south), Some(view.east), Some(view.north))
       )
       assertEquals((asked.limit, asked.offset), (Some(most), None))
-      assertEquals((asked.from, asked.to), (Some(Year(-3500L)), Some(Year(-500L))))
+      assertEquals((asked.from, asked.to), (None, None))
       assertEquals(asked.q, Filter.words("bronze"))
     }
+
+  test("the map's findings follow the period only once one is chosen, as master's map does"):
+    val view = Filter.Box(Finding.Degrees(20.0), Finding.Degrees(30.0), Finding.Degrees(40.0), Finding.Degrees(45.0))
+    val chosen = Filter.none.during(start = Some(Year(-2000L)), end = None)
+    val asked = PointPanel.spotsAsked(chosen, view, time, Search.Count(2000)).filter
+    assertEquals((asked.from, asked.to), (Some(Year(-2000L)), Some(Year(-500L))))
 
   test("a hovered point's card wins over the region under it"):
     val at = Viewport.Pixels.of(1)

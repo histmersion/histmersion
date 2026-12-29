@@ -220,21 +220,20 @@ final class PointPanel(
           val ink: MapColour = MapColour.of(Token.Ink, mounted.container)
           val halo: MapColour = MapColour.of(Token.MarkerHalo, mounted.container)
           mounted.glyphs(MarkerGlyph.values.toVector.map(_.drawn), halo)
+          val palette = MarkerPalette(
+            PeriodRamp.read(PeriodRamp.tokens.map(token => MapColour.of(token, mounted.container).css)),
+            span,
+            MarkerPalette.pictureTokens.map { (kind, token) =>
+              kind -> PeriodRamp.Colour.written(MapColour.of(token, mounted.container).css)
+            }.toMap
+          )
           PointCloud.Paint
             .read(mounted.container)
             .foreach(paint =>
               mounted.overlay(
                 PointCloud.source,
-                PointCloud.collection(grouped, view, radius, spread).toJs,
-                PointCloud.layers(
-                  colour = MapColour.of(Token.Accent, mounted.container),
-                  ink = ink,
-                  halo = halo,
-                  span,
-                  Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
-                    .map(token => MapColour.of(token, mounted.container)),
-                  paint
-                )
+                PointCloud.collection(grouped, view, radius, spread, palette).toJs,
+                PointCloud.layers(ink = ink, halo = halo, paint)
               )
             )
         }
@@ -437,9 +436,10 @@ object PointPanel:
 
   def spotsAsked(shown: Filter, view: Filter.Box, time: UiConfig.Time, most: Search.Count): Spot.Asked =
     val span = shown.span(time)
+    val chosen = PointLayers.View.of(shown) == PointLayers.View.Period
     Spot.Asked(
       shown
-        .during(start = Some(span.from), end = Some(span.to))
+        .during(start = Option.when(chosen)(span.from), end = Option.when(chosen)(span.to))
         .framed(Some(view))
         .scoped(Filter.Scope.InView)
         .asked(limit = Some(most), offset = None),

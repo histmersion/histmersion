@@ -45,7 +45,11 @@ final class UndatedLawSuite extends FunSuite:
   test("outside a period, asking for the undated adds the sites and events of no known date, and only them"):
     holds(Prop.forAll(points) { shown =>
       val chosen = MapPoints.selected(shown, asked, span, PointLayers.View.Timeless)
-      chosen.forall(point => point.dated(span) || (point.kind.undatable && MapPoints.undated(point.properties))) &&
+      chosen.forall(point =>
+        point.dated(span) || point.kind == PointLayers.Kind.Findings ||
+          (point.kind.undatable && MapPoints.undated(point.properties))
+      ) &&
+      shown.filter(_.kind == PointLayers.Kind.Findings).forall(point => chosen.exists(_.key == point.key)) &&
       shown
         .filter(point => point.kind.undatable && MapPoints.undated(point.properties))
         .forall(point => chosen.exists(_.key == point.key))

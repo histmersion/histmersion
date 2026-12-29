@@ -9,7 +9,9 @@ import io.github.iltotore.iron.constraint.any.Pure
 import scala.math.{max, min, round}
 
 final case class PeriodRamp(stops: Vector[PeriodRamp.Stop]):
-  def at(position: Double): Option[PeriodRamp.Colour] =
+  def at(position: Double): Option[PeriodRamp.Colour] = stopAt(position).map(PeriodRamp.Colour.of)
+
+  def stopAt(position: Double): Option[PeriodRamp.Stop] =
     stops.headOption.map { first =>
       val scaled = max(0.0, min(1.0, position)) * (stops.size - 1)
       val below = scaled.toInt
@@ -19,7 +21,7 @@ final case class PeriodRamp(stops: Vector[PeriodRamp.Stop]):
       val to = stops.lift(above).getOrElse(first)
       def mixed(channel: PeriodRamp.Stop => Int): Int =
         round(channel(from) + (channel(to) - channel(from)) * share).toInt
-      PeriodRamp.Colour.rgb(red = mixed(_.red), green = mixed(_.green), blue = mixed(_.blue))
+      PeriodRamp.Stop(red = mixed(_.red), green = mixed(_.green), blue = mixed(_.blue))
     }
 
   def between(position: Double, first: Double, last: Double): Option[PeriodRamp.Colour] =
@@ -50,6 +52,9 @@ object PeriodRamp:
 
   object Colour extends Newtype[String, Pure]:
     def rgb(red: Int, green: Int, blue: Int): Colour = carry(s"rgb($red,$green,$blue)")
+    def of(stop: Stop): Colour = rgb(red = stop.red, green = stop.green, blue = stop.blue)
+    def written(text: String): Colour = carry(text)
+    extension (colour: Colour) def css: String = unwrap(colour)
 
   def tokens: Vector[Token] = Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
 

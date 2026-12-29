@@ -9,7 +9,7 @@ import web.kernel.map.{JsValue, MapColour, MapSurface, ScreenPoint, Viewport}
 import io.github.iltotore.iron.constraint.any.Pure
 import org.scalajs.dom.{window, Element}
 
-import scala.math.{floor, log10, round, sin, Pi}
+import scala.math.{acos, cos, floor, log10, round, sin, sqrt, Pi}
 
 final case class PointCloud(members: Vector[MapPoints], centre: ScreenPoint) derives CanEqual:
   def key: MapPoints.Key = MapPoints.Key.read(members.map(_.key.text).sorted.mkString("|"))
@@ -18,15 +18,23 @@ final case class PointCloud(members: Vector[MapPoints], centre: ScreenPoint) der
     case Vector(one) => one.title
     case many        => s"${count.number} nearby (${many.map(_.kind.label).distinct.mkString(", ")})"
 
-  def features(view: Viewport, radius: Viewport.Pixels, expanded: Set[MapPoints.Key]): Vector[JsValue] =
+  def features(
+      view: Viewport,
+      radius: Viewport.Pixels,
+      expanded: Set[MapPoints.Key],
+      palette: MarkerPalette
+  ): Vector[JsValue] =
     if members.size > 1 && expanded.contains(key) then
       members.zip(ScreenPoint.ring(members.size, Viewport.Pixels.of(radius.inPixels * 2))).flatMap { (point, offset) =>
         val target = centre.shifted(offset)
-        Vector(PointCloud.leg(view, from = centre, to = target), PointCloud.marker(point, view, target, radius))
+        Vector(
+          PointCloud.leg(view, from = centre, to = target),
+          PointCloud.filled(PointCloud.marker(point, view, target, radius), palette.single(point))
+        )
       }
     else
       members match
-        case Vector(one) => Vector(PointCloud.marker(one, view, centre, radius))
+        case Vector(one) => Vector(PointCloud.filled(PointCloud.marker(one, view, centre, radius), palette.single(one)))
         case _           =>
           val kinds = members.map(_.kind).distinct
           val dates = members.flatMap(point =>
@@ -45,11 +53,22 @@ final case class PointCloud(members: Vector[MapPoints], centre: ScreenPoint) der
               "n" -> JsValue.Number(count.number.toDouble)
             )
           )
-          Vector(
-            PointCloud
-              .shape(point, view, centre, PointCloud.bubbleRadius(radius, count))
-              .updated("properties", point.feature.field("properties").updated("bubble", JsValue.Flag(flag = true)))
-          )
+          val bubble = PointCloud.bubbleRadius(radius, count)
+          val properties = point.feature.field("properties").updated("bubble", JsValue.Flag(flag = true))
+          val drawn = PointCloud.shape(point, view, centre, bubble).updated("properties", properties)
+          palette.ends(members) match
+            case (oldest, newest) if oldest == newest                      => Vector(PointCloud.filled(drawn, oldest))
+            case (oldest, newest) if point.kind == PointLayers.Kind.Events =>
+              Vector(PointCloud.filled(drawn, PointCloud.Band.blend(oldest = oldest, newest = newest, share = 0.5)))
+            case (oldest, newest) =>
+              val shared = properties.updated("n", JsValue.Absent).updated("band", JsValue.Flag(flag = true))
+              PointCloud.filled(
+                drawn.updated("properties", properties.updated("ring", JsValue.Flag(flag = true))),
+                oldest
+              ) +:
+                PointCloud.Band
+                  .across(bubble, oldest = oldest, newest = newest)
+                  .map(band => band.feature(view, centre, bubble, shared))
 
 object PointCloud:
   final case class Paint(opacity: Paint.Scalar, lineWidth: Paint.Scalar, countSize: Paint.Scalar) derives CanEqual
@@ -146,39 +165,78 @@ object PointCloud:
       clouds: Vector[PointCloud],
       view: Viewport,
       radius: Viewport.Pixels,
-      expanded: Set[MapPoints.Key]
+      expanded: Set[MapPoints.Key],
+      palette: MarkerPalette
   ): JsValue =
     JsValue.record(
       "type" -> JsValue.Text("FeatureCollection"),
-      "features" -> JsValue.Listed(clouds.flatMap(_.features(view, radius, expanded)))
+      "features" -> JsValue.Listed(clouds.flatMap(_.features(view, radius, expanded, palette)))
     )
 
-  def layers(
-      colour: MapColour,
-      ink: MapColour,
-      halo: MapColour,
-      span: Regions,
-      ramp: Vector[MapColour],
-      paint: Paint
-  ): Vector[JsValue] =
+  final case class Band(near: Double, far: Double, colour: PeriodRamp.Colour) derives CanEqual:
+    def offsets(radius: Viewport.Pixels): Vector[(Double, Double)] =
+      val r = radius.inPixels.max(1.0)
+      val diagonal = Pi / 4
+      val wide = acos((near / r).max(-1.0).min(1.0))
+      val narrow = acos((far / r).max(-1.0).min(1.0))
+      def arc(from: Double, to: Double): Vector[(Double, Double)] =
+        (0 to Band.steps).toVector.map { step =>
+          val angle = from + (to - from) * step / Band.steps
+          (r * cos(angle), r * sin(angle))
+        }
+      arc(diagonal + narrow, diagonal + wide) ++ arc(diagonal - wide, diagonal - narrow)
+
+    def feature(view: Viewport, centre: ScreenPoint, radius: Viewport.Pixels, properties: JsValue): JsValue =
+      val ring =
+        offsets(radius).map((x, y) => coordinates(view, centre.shifted(ScreenPoint.at(x = x, y = y))))
+      JsValue.record(
+        "type" -> JsValue.Text("Feature"),
+        "properties" -> properties.updated("fill", JsValue.Text(colour.css)),
+        "geometry" -> JsValue.record(
+          "type" -> JsValue.Text("Polygon"),
+          "coordinates" -> JsValue.listed(JsValue.Listed(ring ++ ring.headOption))
+        )
+      )
+
+  object Band:
+    val count: Int = 8
+    val steps: Int = 6
+
+    def across(radius: Viewport.Pixels, oldest: PeriodRamp.Colour, newest: PeriodRamp.Colour): Vector[Band] =
+      val r = radius.inPixels.max(1.0)
+      val width = 2 * r / count
+      (0 until count).toVector.map { index =>
+        val near = -r + width * index
+        val far = near + width
+        Band(
+          near = near,
+          far = far,
+          colour = blend(oldest = oldest, newest = newest, share = 0.5 + (near + far) / 2 / (2 * sqrt(2.0) * r))
+        )
+      }
+
+    def blend(oldest: PeriodRamp.Colour, newest: PeriodRamp.Colour, share: Double): PeriodRamp.Colour =
+      PeriodRamp.Stop
+        .read(oldest.css)
+        .zip(PeriodRamp.Stop.read(newest.css))
+        .fold(oldest)((from, to) => PeriodRamp(Vector(from, to)).at(share).getOrElse(oldest))
+
+  private def filled(feature: JsValue, colour: PeriodRamp.Colour): JsValue =
+    feature.updated("properties", feature.field("properties").updated("fill", JsValue.Text(colour.css)))
+
+  def layers(ink: MapColour, halo: MapColour, paint: Paint): Vector[JsValue] =
     Vector(
       JsValue.record(
         "id" -> JsValue.Text(fill.name),
         "source" -> JsValue.Text(source.name),
         "type" -> JsValue.Text("fill"),
-        "filter" -> JsValue
-          .listed(JsValue.Text("=="), JsValue.listed(JsValue.Text("geometry-type")), JsValue.Text("Polygon")),
+        "filter" -> JsValue.listed(
+          JsValue.Text("all"),
+          JsValue.listed(JsValue.Text("=="), JsValue.listed(JsValue.Text("geometry-type")), JsValue.Text("Polygon")),
+          JsValue.listed(JsValue.Text("!"), JsValue.listed(JsValue.Text("has"), JsValue.Text("ring")))
+        ),
         "paint" -> JsValue.record(
-          "fill-color" -> JsValue.listed(
-            JsValue.Text("case"),
-            JsValue.listed(
-              JsValue.Text("all"),
-              JsValue.listed(JsValue.Text("has"), JsValue.Text("periodStart")),
-              JsValue.listed(JsValue.Text("has"), JsValue.Text("periodEnd"))
-            ),
-            span.colour(ramp),
-            colour.paint
-          ),
+          "fill-color" -> JsValue.listed(JsValue.Text("get"), JsValue.Text("fill")),
           "fill-opacity" -> paint.opacity.number
         )
       ),
@@ -186,6 +244,7 @@ object PointCloud:
         "id" -> JsValue.Text(outline.name),
         "source" -> JsValue.Text(source.name),
         "type" -> JsValue.Text("line"),
+        "filter" -> JsValue.listed(JsValue.Text("!"), JsValue.listed(JsValue.Text("has"), JsValue.Text("band"))),
         "paint" -> JsValue.record(
           "line-color" -> JsValue.listed(
             JsValue.Text("case"),

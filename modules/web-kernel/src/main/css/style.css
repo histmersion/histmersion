@@ -1715,6 +1715,12 @@ a.chip:hover {
   --ramp-2: rgb(33, 145, 140);
   --ramp-3: rgb(94, 201, 98);
   --ramp-4: rgb(253, 231, 37);
+  --media-figure: #6ea8fe;
+  --media-photo: #7dc97d;
+  --media-map: #f0c040;
+  --media-plan: #b060d0;
+  --media-scan: #9aa3b2;
+  --media-default: #9aa3b2;
   --map-label-ink-light: #1b1f27;
   --map-label-halo-light: #ffffff;
   --map-label-ink-dark: #f4f6fa;
