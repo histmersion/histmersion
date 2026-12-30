@@ -88,7 +88,7 @@ object RelinkKit {
 
   def settings(main: String): Seq[Setting[?]] = classpathSettings ++ Seq(
     relinkKit := Def.uncached {
-      val jars = patchedClasspath.value
+      val jars = patchedClasspath.value :+ BuildStamp.buildStamp.value
       val names = checkedNames(jars)
       val converter = fileConverter.value
       val resolver = (LocalProject("plugin-resolver") / Runtime / fullClasspathAsJars).value

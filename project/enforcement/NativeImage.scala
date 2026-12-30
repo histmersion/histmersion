@@ -39,7 +39,7 @@ object NativeImage {
 
   private def binary(base: File, name: String): File = base / "target" / "native" / name
 
-  def settings(name: String, mainClassName: String): Seq[Setting[?]] = Seq(
+  def settings(name: String, mainClassName: String): Seq[Setting[?]] = BuildStamp.settings ++ Seq(
     nativeImageOptions := Seq(
       "--no-fallback",
       "-J-Xmx16g"
@@ -47,8 +47,8 @@ object NativeImage {
     nativeImageProofOptions := proofOptions(sys.env),
     nativeImageArguments := Def.uncached {
       val converter = fileConverter.value
-      val classpath = (Runtime / fullClasspathAsJars).value
-        .map(entry => converter.toPath(entry.data).toString)
+      val classpath = ((Runtime / fullClasspathAsJars).value
+        .map(entry => converter.toPath(entry.data).toString) :+ BuildStamp.buildStamp.value.getAbsolutePath)
         .mkString(java.io.File.pathSeparator)
       val home = file(System.getProperty("java.home"))
       val tool = home / "bin" / "native-image"
