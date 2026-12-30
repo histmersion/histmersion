@@ -1716,7 +1716,13 @@ object Serving:
                                     Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                                   ),
                                   BundleWiring
-                                    .catalogue(transactor, opened.transactor, sources, bundleSettings.current.page),
+                                    .catalogue(
+                                      transactor,
+                                      opened.transactor,
+                                      sources,
+                                      bundleSettings.current.page,
+                                      GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
+                                    ),
                                   BundleWiring
                                     .library(
                                       transactor,

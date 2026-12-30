@@ -299,7 +299,7 @@ object CatalogueContributionSuite extends Assertions:
           PeriodExchange.InMemory(periodState),
           EventExchange.InMemory(state),
           AttestationExchange.InMemory(state),
-          CatalogueAuxiliary.InMemory(state),
+          CatalogueAuxiliary.InMemory(state, GeometryCodec(), GazetteerService.ToleranceKm(10.0)),
           BundleWiring.catalogueReferences(sources),
           Bundle.PageSize(1),
           BundleEncoding.withManifests(ManifestEncoding())
@@ -343,7 +343,7 @@ object CatalogueContributionSuite extends Assertions:
             new SiteTypes:
               def apply(values: Vector[CatalogueAuxiliary.SiteType]): Either[Problems, Unit] =
                 CatalogueAuxiliary
-                  .InMemory(state)
+                  .InMemory(state, GeometryCodec(), GazetteerService.ToleranceKm(10.0))
                   .setSiteTypes(values, Bundle.Time.now(sourceSite.clock))(using new WriteTx {})
             ,
             carried,
@@ -456,10 +456,17 @@ object CatalogueContributionSuite extends Assertions:
                 new SiteTypes:
                   def apply(values: Vector[CatalogueAuxiliary.SiteType]): Either[Problems, Unit] =
                     database.transactor.write(
-                      PostgresCatalogueAuxiliary().setSiteTypes(values, Bundle.Time.now(sourceSite.clock))
+                      PostgresCatalogueAuxiliary(GazetteerService.ToleranceKm(10.0))
+                        .setSiteTypes(values, Bundle.Time.now(sourceSite.clock))
                     )
                 ,
-                BundleWiring.catalogue(database.transactor, database.transactor, sources, Bundle.PageSize(1)),
+                BundleWiring.catalogue(
+                  database.transactor,
+                  database.transactor,
+                  sources,
+                  Bundle.PageSize(1),
+                  GazetteerService.ToleranceKm(10.0)
+                ),
                 database.transactor,
                 None,
                 LibraryExchange(

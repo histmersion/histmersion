@@ -74,7 +74,13 @@ final class MasterArchiveImportSuite extends FunSuite:
           Composition.dataRegistry,
           Vector(
             BundleWiring.automation(database.transactor, database.transactor, sources, articles, site),
-            BundleWiring.catalogue(database.transactor, database.transactor, sources, settings.page),
+            BundleWiring.catalogue(
+              database.transactor,
+              database.transactor,
+              sources,
+              settings.page,
+              GazetteerService.ToleranceKm.lift.carried(places.pointToleranceKm)
+            ),
             BundleWiring.library(database.transactor, assessments, originals, settings, Body.Length(4096)),
             BundleWiring.research(database.transactor, database.transactor, settings.chunk),
             BundleWiring.media(database.transactor, database.transactor, sources, articles, settings),
@@ -257,6 +263,11 @@ final class MasterArchiveImportSuite extends FunSuite:
             accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
           )
           assertEquals(result.applied.shown, "true", writeToString(result))
+          val again = accepted(
+            wiring.planning.service
+              .planFile(Input(written), MergePlans.Resolutions(Vector.empty, None), wiring.planning.settings.current)
+          )
+          assertEquals(again.changes, MergePlanner.Changes(0))
           TestDatabase.contents(settings, Set.empty)
         }
       }
@@ -319,6 +330,59 @@ final class MasterArchiveImportSuite extends FunSuite:
             sql"SELECT status FROM event_link_candidates WHERE event_id = 'zz_event'".query[String].rows
           )
           assertEquals(stored, Right(Vector("confirmed")))
+        }
+      }
+    }
+
+  test("an imported place override re-places the findings already here at that place, and only those"):
+    given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+    val archive = Base64.getEncoder.encodeToString(captured.toArray)
+    val whole = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
+    val since = TestDatabase.scratch("override_placed_from") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("override-placed-from")) { database =>
+        fixture(database, accepted(database.migrate())) { wiring =>
+          assertEquals(importing(wiring)(importer => accepted(importer(whole))).applied.shown, "true")
+          accepted(database.transactor.write(Right(MasterArchiveImportSuite.redated())))
+          val bytes = Vector.newBuilder[Byte]
+          val output = new Bundle.Output:
+            def write(part: Bundle.Part): Either[Problems, Unit] =
+              bytes ++= Bundle.Part.vector(part)
+              Right(())
+          val manifest = accepted(
+            wiring.service.write(Bundle.Scope(Some(Bundle.Time.startOf(LocalDate.of(2030, 1, 8)))), output)
+          )
+          val lines = manifest.files.map(file => file.path -> file.lines.shown).toMap
+          assertEquals(lines.get(Entry.Name("entities/place-overrides.ndjson")), Some("1"))
+          assert(lines.get(Entry.Name("entities/findings.ndjson")).forall(_ == "0"), lines.toString)
+          bytes.result()
+        }
+      }
+    }
+    TestDatabase.scratch("override_placed_to") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("override-placed-to")) { database =>
+        fixture(database, accepted(database.migrate())) { wiring =>
+          def placements(): Vector[String] = accepted(
+            database.transactor.read(
+              sql"""SELECT finding_id || ' ' || place_id FROM finding_places
+                    ORDER BY finding_id COLLATE "C", place_id COLLATE "C"""".query[String].rows
+            )
+          )
+          assertEquals(importing(wiring)(importer => accepted(importer(whole))).applied.shown, "true")
+          accepted(database.transactor.write(Right(MasterArchiveImportSuite.gazetteer())))
+          accepted(database.transactor.write(Right(MasterArchiveImportSuite.found())))
+          val before = placements()
+          assert(!before.exists(_.endsWith(" zz_gazetteer")), before.toString)
+          val encoded = Base64.getEncoder.encodeToString(since.toArray)
+          val result = importing(wiring)(importer =>
+            accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
+          )
+          assertEquals(result.applied.shown, "true", writeToString(result))
+          val after = placements()
+          assertEquals(
+            after.filter(_.endsWith(" zz_gazetteer")).map(_.takeWhile(_ != ' ').takeRight(5)),
+            Vector("#zz91")
+          )
+          assertEquals(after.filterNot(_.endsWith(" zz_gazetteer")), before)
         }
       }
     }
@@ -497,6 +561,24 @@ object MasterArchiveImportSuite:
     val _ = sql"""INSERT INTO place_removals (id, label, reason, removed_at)
                   VALUES ('zz_removed', 'A removed place', 'a duplicate', '2030-01-10T00:00:00Z')""".update.written
 
+  def redated()(using WriteTx): Unit =
+    gazetteer()
+    val _ = sql"""INSERT INTO place_overrides (place_id, period, reason, source_kind, source_period,
+                    source_start_unknown, creator, created_at, updated_at)
+                  SELECT id, int8range(-900, -800, '[]'), 'a later occupation', kind, period, start_unknown,
+                    '{"kind": "manual", "surface": "internal"}'::jsonb, '2030-01-08T12:00:00Z',
+                    '2030-01-09T00:00:00Z'
+                  FROM places WHERE id = 'zz_gazetteer'""".update.written
+    val _ = sql"""UPDATE places SET kind = kind, period = period WHERE id = 'zz_gazetteer'""".update.written
+    val _ = sql"""UPDATE places SET updated_at = '2030-01-01T00:00:00Z' WHERE id = 'zz_gazetteer'""".update.written
+
+  def found()(using WriteTx): Unit =
+    val _ = sql"""INSERT INTO findings (id, citekey, claim, geom, period, creator, updated_at)
+                  SELECT min(citekey) || '#zz91', min(citekey), 'a wall of the later occupation',
+                    ST_SetSRID(ST_MakePoint(35.5, 39.25), 4326), int8range(-850, -850, '[]'),
+                    '{"kind": "unknown"}'::jsonb, '2030-01-02T00:00:00Z'
+                  FROM sources""".update.written
+
   def personal(creator: String)(using WriteTx): Unit =
     val _ = sql"""INSERT INTO notes (id, user_id, target_kind, target_id, target_label, body, origin, created_at,
                     updated_at, creator)
@@ -538,9 +620,17 @@ object MasterArchiveImportSuite:
                   SELECT (SELECT min(slug) FROM articles), min(citekey), max(citekey), 'they disagree on the date',
                          'person', '2030-01-02T00:00:00Z' FROM sources""".update.written
     val _ = sql"""INSERT INTO review_ledgers (slug, ledger, creator, created_at, updated_at)
-                  SELECT min(slug), jsonb_build_object('slug', min(slug), 'task', null, 'entries', '[]'::jsonb,
+                  SELECT min(slug), jsonb_build_object('slug', min(slug), 'entries', '[]'::jsonb,
                          'lessons', '[]'::jsonb), $creator::jsonb, '2030-01-03T00:00:00Z', '2030-01-04T00:00:00Z'
                   FROM articles""".update.written
+    val _ = sql"""INSERT INTO assets (citekey, name, mime, bytes, sha256, license, source_url, original_url, author,
+                    credit, license_url, retrieved_at, creator, updated_at, created_at)
+                  SELECT min(citekey), 'zz-figure.png', 'image/png', decode('0304', 'hex'),
+                    encode(sha256(decode('0304', 'hex')), 'hex'), 'CC BY 4.0', 'https://example.org/plate',
+                    'https://example.org/plate.png', 'B. Author', 'B. Credit',
+                    'https://creativecommons.org/licenses/by/4.0/', '2030-01-05T00:00:00Z', $creator::jsonb,
+                    '2030-01-05T00:00:00Z', ${TestComposition.clock.instant().toString}::timestamptz
+                  FROM sources""".update.written
     val _ = sql"""UPDATE queue_items SET goal_slug = (SELECT min(slug) FROM goals), actor = 'agents'
                   WHERE id = (SELECT min(id) FROM queue_items)""".update.written
     val _ = sql"""INSERT INTO assessments (citekey, checked_at, retracted, notices, cited_by, influential, verdict,
