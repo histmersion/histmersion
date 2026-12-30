@@ -11,38 +11,56 @@ import util.data.registry.{AliasFamily, Contribution, OwnedTable}
 import util.database.Schema
 
 object CatalogueProtocol:
+  private def corrections: OwnedTable.Reason = OwnedTable.Reason(
+    "the owner's corrections of gazetteer rows held here; they travel with this instance's gazetteer, which a " +
+      "bundle does not carry"
+  )
+
+  private def seed: OwnedTable.Reason =
+    OwnedTable.Reason(
+      "gazetteer rows loaded from the seed, the pinned extracts and the drop folder, loaded again there"
+    )
+  private def tiles: OwnedTable.Reason =
+    OwnedTable.Reason("the map's tile caches and their invalidation queue, built again from the carried rows")
+
   def contribution: Contribution = Contribution(
     owner = Contribution.Owner("catalogue"),
     stores = CatalogueData.contribution.stores,
     tables = Vector(
-      OwnedTable(Schema.Table("places")),
-      OwnedTable(Schema.Table("place_aliases")),
-      OwnedTable(Schema.Table("place_descriptions")),
-      OwnedTable(Schema.Table("place_footprints")),
-      OwnedTable(Schema.Table("place_links")),
-      OwnedTable(Schema.Table("place_names")),
-      OwnedTable(Schema.Table("place_overrides")),
-      OwnedTable(Schema.Table("place_relations")),
-      OwnedTable(Schema.Table("place_removals")),
-      OwnedTable(Schema.Table("place_types")),
-      OwnedTable(Schema.Table("gazetteer_sources")),
-      OwnedTable(Schema.Table("land")),
-      OwnedTable(Schema.Table("periods")),
-      OwnedTable(Schema.Table("seed_versions")),
-      OwnedTable(Schema.Table("events")),
-      OwnedTable(Schema.Table("event_aliases")),
-      OwnedTable(Schema.Table("event_catalogue")),
-      OwnedTable(Schema.Table("event_datings")),
-      OwnedTable(Schema.Table("event_edges")),
-      OwnedTable(Schema.Table("event_import_parts")),
-      OwnedTable(Schema.Table("event_link_candidates")),
-      OwnedTable(Schema.Table("event_link_checks")),
-      OwnedTable(Schema.Table("event_participants")),
-      OwnedTable(Schema.Table("corrections")),
-      OwnedTable(Schema.Table("attestations")),
-      OwnedTable(Schema.Table("site_undated_build")),
-      OwnedTable(Schema.Table("site_undated_cells")),
-      OwnedTable(Schema.Table("map_changes"))
+      OwnedTable.carried(Schema.Table("places"), Kind.Place.entry, Entry.Name("entities/site-types.ndjson")),
+      OwnedTable.carried(Schema.Table("place_aliases"), Entry.Name("entities/place-aliases.ndjson")),
+      OwnedTable.rebuildable(Schema.Table("place_descriptions"), CatalogueProtocol.seed),
+      OwnedTable.rebuildable(Schema.Table("place_footprints"), CatalogueProtocol.seed),
+      OwnedTable.rebuildable(Schema.Table("place_links"), CatalogueProtocol.seed),
+      OwnedTable.rebuildable(Schema.Table("place_names"), CatalogueProtocol.seed),
+      OwnedTable.local(Schema.Table("place_overrides"), CatalogueProtocol.corrections),
+      OwnedTable.rebuildable(Schema.Table("place_relations"), CatalogueProtocol.seed),
+      OwnedTable.local(Schema.Table("place_removals"), CatalogueProtocol.corrections),
+      OwnedTable.rebuildable(Schema.Table("place_types"), CatalogueProtocol.seed),
+      OwnedTable.rebuildable(Schema.Table("gazetteer_sources"), CatalogueProtocol.seed),
+      OwnedTable.rebuildable(Schema.Table("land"), CatalogueProtocol.seed),
+      OwnedTable.carried(Schema.Table("periods"), Kind.Period.entry),
+      OwnedTable.local(
+        Schema.Table("seed_versions"),
+        OwnedTable.Reason("which seed versions this instance has loaded")
+      ),
+      OwnedTable.carried(Schema.Table("events"), Kind.Event.entry),
+      OwnedTable.carried(Schema.Table("event_aliases"), Entry.Name("entities/event-aliases.ndjson")),
+      OwnedTable.carried(Schema.Table("event_catalogue"), Entry.Name("entities/event-catalogue.ndjson")),
+      OwnedTable.carried(Schema.Table("event_datings"), Kind.Event.entry),
+      OwnedTable.carried(Schema.Table("event_edges"), Kind.Event.entry),
+      OwnedTable.local(
+        Schema.Table("event_import_parts"),
+        OwnedTable.Reason("the progress of this instance's event catalogue imports")
+      ),
+      OwnedTable.carried(Schema.Table("event_link_candidates"), Entry.Name("entities/event-candidates.ndjson")),
+      OwnedTable.carried(Schema.Table("event_link_checks"), Entry.Name("entities/event-checks.ndjson")),
+      OwnedTable.carried(Schema.Table("event_participants"), Kind.Event.entry),
+      OwnedTable.carried(Schema.Table("corrections"), Entry.Name("entities/corrections.ndjson")),
+      OwnedTable.carried(Schema.Table("attestations"), Kind.Attestation.entry),
+      OwnedTable.derived(Schema.Table("site_undated_build"), CatalogueProtocol.tiles),
+      OwnedTable.derived(Schema.Table("site_undated_cells"), CatalogueProtocol.tiles),
+      OwnedTable.derived(Schema.Table("map_changes"), CatalogueProtocol.tiles)
     ),
     carried = Vector(
       Entry(

@@ -19,6 +19,17 @@ final private[histmersion] class DisplayedRepo extends DisplayedPicture.Reposito
       .map(_.map(DisplayedRow.fromTuple))
       .flatMap(DisplayedRow.decoded)
 
+  def everything(using ReadTx): Either[Problems, Vector[(DisplayedPicture, Asset.Time)]] =
+    sql"""SELECT asset_uid, target_type, target_id, role, property, item, rank, basis, created_at FROM media_links
+          ORDER BY asset_uid, target_type COLLATE "C", target_id COLLATE "C", role COLLATE "C""""
+      .query[(DisplayedRow.Columns, Asset.Time)]
+      .rows
+      .flatMap(found =>
+        DisplayedRow
+          .decoded(found.map(row => DisplayedRow.fromTuple(row._1)))
+          .map(pictures => pictures.zip(found.map(_._2)))
+      )
+
   def displayed(target: PictureTarget, role: Option[MediaRole])(using
       ReadTx
   ): Either[Problems, Vector[DisplayedPicture]] =

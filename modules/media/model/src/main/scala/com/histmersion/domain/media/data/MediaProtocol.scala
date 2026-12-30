@@ -15,10 +15,15 @@ object MediaProtocol:
     owner = Contribution.Owner("media"),
     stores = Vector.empty,
     tables = Vector(
-      OwnedTable(Schema.Table("assets")),
-      OwnedTable(Schema.Table("asset_links")),
-      OwnedTable(Schema.Table("media_links")),
-      OwnedTable(Schema.Table("media_checks"))
+      OwnedTable.carried(Schema.Table("assets"), Kind.Asset.entry, Entry.Name("entities/pictures.ndjson")),
+      OwnedTable.carried(Schema.Table("asset_links"), Kind.AssetLink.entry),
+      OwnedTable.carried(Schema.Table("media_links"), Entry.Name("entities/media-links.ndjson")),
+      OwnedTable.rebuildable(
+        Schema.Table("media_checks"),
+        OwnedTable.Reason(
+          "which collection this instance last asked about a place, event or source; its imports ask again"
+        )
+      )
     ),
     carried = Vector(
       Entry(
@@ -27,6 +32,20 @@ object MediaProtocol:
         Some(Schema.Table("assets")),
         Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(51))),
         Vector(Entry.Blob.Asset)
+      ),
+      Entry(
+        Entry.Name("entities/pictures.ndjson"),
+        None,
+        None,
+        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(53))),
+        Vector(Entry.Blob.Asset)
+      ),
+      Entry(
+        Entry.Name("entities/media-links.ndjson"),
+        None,
+        None,
+        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(54))),
+        Vector.empty
       ),
       Entry(
         Entry.Name("entities/asset-links.ndjson"),

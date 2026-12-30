@@ -12,17 +12,21 @@ import util.database.Schema
 
 object ResearchProtocol:
   def notes: Export = Export(Export.Name("articles"), Export.Placement.ByType)
+  def reviews: Entry.Name = Entry.Name("entities/article-reviews.ndjson")
 
   def contribution: Contribution = Contribution(
     owner = Contribution.Owner("research"),
     stores = Vector.empty,
     tables = Vector(
-      OwnedTable(Schema.Table("articles")),
-      OwnedTable(Schema.Table("article_aliases")),
-      OwnedTable(Schema.Table("article_critique_reasons")),
-      OwnedTable(Schema.Table("article_links")),
-      OwnedTable(Schema.Table("article_versions")),
-      OwnedTable(Schema.Table("review_ledgers"))
+      OwnedTable.carried(Schema.Table("articles"), Kind.Article.entry, reviews),
+      OwnedTable.carried(Schema.Table("article_aliases"), Entry.Name("entities/article-aliases.ndjson")),
+      OwnedTable.carried(Schema.Table("article_critique_reasons"), reviews),
+      OwnedTable.derived(
+        Schema.Table("article_links"),
+        OwnedTable.Reason("read again from each written article's body by the import's derived step")
+      ),
+      OwnedTable.carried(Schema.Table("article_versions"), Kind.ArticleVersion.entry),
+      OwnedTable.carried(Schema.Table("review_ledgers"), reviews)
     ),
     carried = Vector(
       Entry(
@@ -49,7 +53,8 @@ object ResearchProtocol:
         None,
         Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(44))),
         Vector.empty
-      )
+      ),
+      Entry(reviews, None, None, Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(46))), Vector.empty)
     ),
     mergeRules = Vector(
       MergeRule(

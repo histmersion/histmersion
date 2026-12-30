@@ -27,7 +27,7 @@ final class ImportBindingsSuite extends FunSuite:
         Contribution(
           Contribution.Owner("probe"),
           Vector.empty,
-          tables = Vector(OwnedTable(Schema.Table("sources"))),
+          tables = Vector(OwnedTable.carried(Schema.Table("sources"))),
           carried = Rows(Bundle.Payload("probe")).entries
         )
       )
@@ -222,13 +222,13 @@ final class ImportBindingsSuite extends FunSuite:
             Contribution(
               first,
               Vector.empty,
-              tables = Vector(OwnedTable(Schema.Table("sources"))),
+              tables = Vector(OwnedTable.carried(Schema.Table("sources"))),
               carried = Vector(source)
             ),
             Contribution(
               second,
               Vector.empty,
-              tables = Vector(OwnedTable(Schema.Table("findings"))),
+              tables = Vector(OwnedTable.carried(Schema.Table("findings"))),
               carried = Vector(finding)
             )
           )

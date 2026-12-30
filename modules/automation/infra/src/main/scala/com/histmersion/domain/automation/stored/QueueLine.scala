@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.automation.stored
 
+import domain.automation.subjects.Goal
 import domain.automation.worklists.QueueItem
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
@@ -32,8 +33,11 @@ final case class QueueLine(
     doneAt: Option[QueueLine.Time],
     updatedAt: Bundle.Time,
     rev: Option[Bundle.Digest],
-    creator: Option[StoredCreator]
+    creator: Option[StoredCreator],
+    assignment: Option[QueueLine.Assignment]
 ) derives KindlingsJsonValueCodec:
+  def assigned: Boolean = assignment.nonEmpty
+
   def model: Option[QueueItem] =
     for
       knownList <- QueueItem.List.read(list)
@@ -41,6 +45,14 @@ final case class QueueLine(
       by <- creator.fold(Some(Creator.unrecorded))(_.creator)
       created <- createdAt.time
       done <- doneAt.fold[Option[Option[Bundle.Time]]](Some(None))(_.time.map(Some(_)))
+      known <- assignment.fold[Option[Option[QueueItem.Actor]]](
+        Some(
+          Some(
+            if topic.contains(QueueItem.Topic("agent review")) then QueueItem.Actor.Agents
+            else QueueItem.Actor.Person
+          )
+        )
+      )(_.actor.fold(Some(None))(QueueItem.Actor.read(_).map(Some(_))))
     yield this
       .into[QueueItem]
       .withFieldConst(_.id, QueueItem.Id(0))
@@ -49,11 +61,8 @@ final case class QueueLine(
       .withFieldConst(_.status, knownStatus)
       .withFieldConst(_.createdAt, created)
       .withFieldConst(_.doneAt, done)
-      .withFieldConst(
-        _.actor,
-        Some(if topic.contains(QueueItem.Topic("agent review")) then QueueItem.Actor.Agents else QueueItem.Actor.Person)
-      )
-      .withFieldConst(_.goal, None)
+      .withFieldConst(_.actor, known)
+      .withFieldConst(_.goal, assignment.flatMap(_.goal))
       .withFieldConst(_.createdJob, None)
       .withFieldConst(_.closedJob, None)
       .transform
@@ -82,4 +91,7 @@ object QueueLine:
     .withFieldComputed(_.updatedAt, _.mark.updated)
     .withFieldConst(_.rev, None)
     .withFieldComputed(_.creator, row => Some(StoredCreator.of(row.mark.creator)))
+    .withFieldComputed(_.assignment, row => Some(Assignment(row.actor.map(_.wire), row.goal)))
     .transform
+
+  final case class Assignment(actor: Option[QueueItem.Word], goal: Option[Goal.Slug]) derives KindlingsJsonValueCodec

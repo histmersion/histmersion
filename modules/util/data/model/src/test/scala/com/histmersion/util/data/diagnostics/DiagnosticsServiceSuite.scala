@@ -26,20 +26,20 @@ final class DiagnosticsServiceSuite extends FunSuite:
         Contribution(
           catalogue,
           Vector.empty,
-          tables = Vector(OwnedTable(Schema.Table("places")), OwnedTable(Schema.Table("events"))),
+          tables = Vector(OwnedTable.carried(Schema.Table("places")), OwnedTable.carried(Schema.Table("events"))),
           figures = Vector(Figure.Noun("events"), Figure.Noun("places"))
         ),
-        Contribution(media, Vector.empty, tables = Vector(OwnedTable(Schema.Table("assets")))),
+        Contribution(media, Vector.empty, tables = Vector(OwnedTable.carried(Schema.Table("assets")))),
         Contribution(
           library,
           Vector.empty,
-          tables = Vector(OwnedTable(Schema.Table("sources"))),
+          tables = Vector(OwnedTable.carried(Schema.Table("sources"))),
           figures = Vector(Figure.Noun("sources"), Figure.Noun("findings"))
         ),
         Contribution(
           jobs,
           Vector.empty,
-          tables = Vector(OwnedTable(Schema.Table("jobs"))),
+          tables = Vector(OwnedTable.carried(Schema.Table("jobs"))),
           figures = Vector(Figure.Noun("queued")),
           figuresScope = Figure.Scope.Jobs
         )

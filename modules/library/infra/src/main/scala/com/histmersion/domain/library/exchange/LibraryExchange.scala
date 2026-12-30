@@ -1,6 +1,7 @@
 package com.histmersion
 package domain.library.exchange
 
+import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
@@ -34,6 +35,7 @@ import util.data.exchange.{
 }
 import util.data.registry.Contribution
 import util.database.SharedState
+import util.database.stored.StoredCreator
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 import util.storage.{Content, Files, Key}
@@ -311,7 +313,7 @@ final class LibraryExchange private (
     else if entry == Entry.Name("entities/assessments.ndjson") then
       Text.uid(after).flatMap { starting =>
         reader.snapshot(assessments.changed(scope.since, starting, size)).map { found =>
-          val rows = found.map(pair => assessmentRow(pair._1, pair._2))
+          val rows = found.map((uid, recorded, creator) => assessmentRow(uid, recorded, creator))
           Bundle.Page(rows, Option.when(rows.size == Limit.count(size))(rows.lastOption.map(_.cursor)).flatten)
         }
       }
@@ -354,7 +356,7 @@ final class LibraryExchange private (
       }
     }
 
-  private def assessmentRow(uid: Id[Record], recorded: Assessment.Recorded): Bundle.Row =
+  private def assessmentRow(uid: Id[Record], recorded: Assessment.Recorded, creator: Creator): Bundle.Row =
     val record = recorded.record
     val line = LibraryLine.Checked(
       uid,
@@ -363,7 +365,8 @@ final class LibraryExchange private (
       readFromString[StoredNotices](StoredNotices.written(record.notices, record.updates)),
       record.citedBy,
       record.influential,
-      record.verdict.wire
+      record.verdict.wire,
+      Some(StoredCreator.of(creator))
     )
     Bundle.Row(Text.cursor(uid), Text.payload(writeToString(line)), Vector.empty)
 

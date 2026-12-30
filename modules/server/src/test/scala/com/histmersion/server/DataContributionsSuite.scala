@@ -72,12 +72,23 @@ final class DataContributionsSuite extends FunSuite:
   private def sourcePlacesRule: String = ",source-places-current"
   private def cooldownTable: String = ",model_cooldowns"
 
+  private def completeBundleEntries: Set[String] = Set(
+    "  carried\tentities/article-reviews.ndjson\trecord=-\ttable=-\tsteps=Rows@46",
+    "  carried\tentities/pictures.ndjson\trecord=-\ttable=-\tsteps=Rows@53",
+    "  carried\tentities/media-links.ndjson\trecord=-\ttable=-\tsteps=Rows@54"
+  )
+
+  test("next's bundle adds the provider pictures and their display links to master's entries"):
+    val lines = registry.contributions.flatMap(contribution)
+    completeBundleEntries.foreach(entry => assert(lines.contains(entry), lines.mkString("\n")))
+
   private def asMasterHadIt(lines: Vector[String]): Vector[String] =
     lines
-      .filterNot(line => line == sourcePlacesCache || line == sourcePlacesCheck)
+      .filterNot(line => line == sourcePlacesCache || line == sourcePlacesCheck || completeBundleEntries(line))
       .map(line =>
         if line.startsWith("  tables\tsources,") then line.stripSuffix(sourcePlacesTables)
         else if line.startsWith("  tables\tagent_allowances,") then line.stripSuffix(cooldownTable)
+        else if line.startsWith("  carried\tentities/goals.ndjson\t") then line.stripSuffix(",Rows@52")
         else if line.startsWith("lint report\t") || line.startsWith("lint fixes\t") then
           line.stripSuffix(sourcePlacesRule)
         else line
@@ -166,7 +177,11 @@ final class DataContributionsSuite extends FunSuite:
     val blobs = registry.carried.filter(_._2.blobs.nonEmpty).map((owner, entry) => owner.shown -> entry.blobs)
     assertEquals(
       blobs,
-      Vector("media" -> Vector(Entry.Blob.Asset), "library" -> Vector(Entry.Blob.Body, Entry.Blob.Original))
+      Vector(
+        "media" -> Vector(Entry.Blob.Asset),
+        "media" -> Vector(Entry.Blob.Asset),
+        "library" -> Vector(Entry.Blob.Body, Entry.Blob.Original)
+      )
     )
     assertEquals(registry.backups.flatMap(_._2.guarded).map(_.table.shown), Vector("sources"))
     assertEquals(
@@ -174,7 +189,7 @@ final class DataContributionsSuite extends FunSuite:
       Vector("source_places", "source_place_labels", "log_events", "log_writes", "log_counts")
     )
     assertEquals(registry.carried.flatMap(_._2.record).toSet, Kind.values.toSet)
-    assertEquals(registry.carried.size, 26)
+    assertEquals(registry.carried.size, 29)
     assertEquals(
       registry.figures.map((owner, noun) => owner.shown -> noun.shown),
       Vector(

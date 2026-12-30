@@ -7,7 +7,7 @@ import domain.kernel.entity.{Id, Revision}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.kernel.rights.Licence
-import domain.media.assets.{Asset, AssetService, Bytes, Mime, Name, NewFigure}
+import domain.media.assets.{Asset, AssetService, Bytes, DisplayedPicture, Mime, Name, NewFigure, Rights}
 import domain.media.links.AssetLink
 import kernel.Newtype
 import util.data.exchange.{Bundle, Carried, Kind}
@@ -40,8 +40,76 @@ trait MediaExchange:
   def bytes(blob: Bundle.Blob, offset: MediaExchange.Offset, chunk: Bundle.Chunk)(using
       ReadTx
   ): Either[Problems, Option[Vector[Byte]]]
+  def pictures(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
+      ReadTx
+  ): Either[Problems, Vector[MediaExchange.Picture]]
+  def displays(using ReadTx): Either[Problems, Vector[MediaExchange.Display]]
+  def picture(asset: Asset, expected: Option[Revision[Asset]])(using
+      WriteTx,
+      Granted.SettingsWrite
+  ): Either[Problems, Unit]
+  def display(value: MediaExchange.Display)(using WriteTx, Granted.SettingsWrite): Either[Problems, Unit]
 
 object MediaExchange:
+  final case class Picture(
+      mark: Carried.Mark,
+      provider: Asset.Provider,
+      key: Asset.Key,
+      page: Option[Asset.Url],
+      original: Option[Asset.Url],
+      name: Name,
+      mime: Mime,
+      sha256: Bundle.Digest,
+      bytes: Bundle.Bytes,
+      width: Option[NewFigure.Width],
+      height: Option[NewFigure.Height],
+      kind: Option[Asset.Kind],
+      caption: Option[Asset.Caption],
+      rights: Rights,
+      geometry: Option[Asset.Geometry],
+      period: Asset.Period,
+      retrieved: Option[Asset.Retrieved],
+      created: Option[Asset.Time]
+  ) derives CanEqual
+
+  object Picture:
+    def of(asset: Asset): Option[Picture] = asset.origin match
+      case Asset.Origin.Source(_, _, _)                         => None
+      case Asset.Origin.Provider(provider, key, page, original) =>
+        Some(
+          Picture(
+            Carried.Mark(
+              Id.lift[Record].carried(asset.uid),
+              asset.provenance.origin,
+              Bundle.Time.lift.carried(asset.provenance.updated),
+              asset.provenance.creator
+            ),
+            provider,
+            key,
+            page = page,
+            original = original,
+            asset.figure.name,
+            asset.figure.mime,
+            Bundle.Digest.lift
+              .parsed(asset.figure.sha256)
+              .fold(refusal => throw IllegalStateException(refusal.toString), identity),
+            Bundle.Bytes.lift
+              .parsed(Bytes.size(asset.figure.bytes))
+              .fold(refusal => throw IllegalStateException(refusal.toString), identity),
+            asset.figure.width,
+            asset.figure.height,
+            asset.kind,
+            asset.caption,
+            asset.rights,
+            asset.geometry,
+            asset.period,
+            asset.retrieved,
+            asset.provenance.created
+          )
+        )
+
+  final case class Display(picture: DisplayedPicture, created: Asset.Time) derives CanEqual
+
   def carried(existing: Asset, incoming: Asset): Asset =
     val origin = (existing.origin, incoming.origin) match
       case (Asset.Origin.Source(_, page, original), Asset.Origin.Source(source, _, _)) =>
@@ -148,6 +216,16 @@ object MediaExchange:
     def bytes(blob: Bundle.Blob, offset: Offset, chunk: Bundle.Chunk)(using
         ReadTx
     ): Either[Problems, Option[Vector[Byte]]] = repository.bytes(blob, offset, chunk)
+    def pictures(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
+        ReadTx
+    ): Either[Problems, Vector[Picture]] = repository.pictures(scope, after, size)
+    def displays(using ReadTx): Either[Problems, Vector[Display]] = repository.displays
+    def picture(asset: Asset, expected: Option[Revision[Asset]])(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] = repository.picture(asset, expected)
+    def display(value: Display)(using WriteTx, Granted.SettingsWrite): Either[Problems, Unit] =
+      repository.display(value)
 
   final class InMemory[S](state: SharedState[S], memory: AssetService.Memory[S]) extends MediaExchange:
     def store(asset: Asset, expected: Option[Revision[Asset]], creator: Creator)(using
@@ -328,12 +406,12 @@ object MediaExchange:
         .assets
         .values
         .toVector
-        .filter(asset => Figure.of(asset).exists(_.sha256 == blob.sha256))
+        .filter(asset => described(asset).exists(_._1 == blob.sha256))
         .sortWith((a, b) => a.uid.precedes(b.uid))
         .headOption
       found match
-        case None                                                           => Right(None)
-        case Some(asset) if !Figure.of(asset).exists(_.bytes == blob.bytes) =>
+        case None                                                        => Right(None)
+        case Some(asset) if !described(asset).exists(_._2 == blob.bytes) =>
           Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
         case Some(asset) =>
           Right(
@@ -343,6 +421,67 @@ object MediaExchange:
                 .slice(Offset.index(offset), Offset.index(offset) + Count.chunk(chunk))
             )
           )
+
+    private def described(asset: Asset): Option[(Bundle.Digest, Bundle.Bytes)] =
+      Figure
+        .of(asset)
+        .map(figure => figure.sha256 -> figure.bytes)
+        .orElse(Picture.of(asset).map(picture => picture.sha256 -> picture.bytes))
+
+    def pictures(scope: Bundle.Scope, after: Option[Id[Record]], size: Bundle.PageSize)(using
+        ReadTx
+    ): Either[Problems, Vector[Picture]] = Right(
+      Bundle.PageSize.first(
+        size,
+        memory
+          .media(state.get())
+          .assets
+          .values
+          .toVector
+          .flatMap(Picture.of)
+          .filter(value =>
+            after.forall(_.precedes(value.mark.uid)) &&
+              Bundle.Time.newer(value, value.mark.updated, scope.since).nonEmpty
+          )
+          .sortWith((a, b) => a.mark.uid.precedes(b.mark.uid))
+      )
+    )
+
+    def displays(using ReadTx): Either[Problems, Vector[Display]] =
+      val media = memory.media(state.get())
+      Right(
+        media.pictures.flatMap(picture =>
+          media.assets.get(picture.asset).map(asset => Display(picture, asset.provenance.updated))
+        )
+      )
+
+    def picture(asset: Asset, expected: Option[Revision[Asset]])(using
+        WriteTx,
+        Granted.SettingsWrite
+    ): Either[Problems, Unit] = state.joined {
+      val before = state.get()
+      val media = memory.media(before)
+      val held = media.assets.get(asset.uid)
+      if held.map(_.revision) != expected then Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+      else if Picture.of(asset).isEmpty || held.exists(Picture.of(_).isEmpty) then
+        Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+      else
+        state.set(memory.updated(before, media.modify(_.assets).using(_.updated(asset.uid, asset)).after(media)))
+        Right(())
+    }
+
+    def display(value: Display)(using WriteTx, Granted.SettingsWrite): Either[Problems, Unit] = state.joined {
+      val before = state.get()
+      val media = memory.media(before)
+      if !media.assets.contains(value.picture.asset) then Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+      else
+        val picture = value.picture
+        val kept = media.pictures.filterNot(held =>
+          held.asset == picture.asset && held.target == picture.target && held.role == picture.role
+        )
+        state.set(memory.updated(before, media.modify(_.pictures).setTo(kept :+ picture).after(media)))
+        Right(())
+    }
 
   private object Count extends Newtype[Int, Pure]:
     private[MediaExchange] def chunk(value: Bundle.Chunk): Int = unwrap(lift.carried(value))
