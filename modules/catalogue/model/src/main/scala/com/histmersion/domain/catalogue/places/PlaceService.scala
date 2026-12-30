@@ -865,7 +865,15 @@ object PlaceService:
                   case None       => Left(NonEmptyVector.one(Place.Problem.NoOverride(resolved, place.label)))
                   case Some(over) =>
                     val _ = changed { (st: CatalogueState) =>
-                      val dropped = st.modify(_.overrides).using(_.filterNot(_.placeId == resolved))
+                      val dropped = st
+                        .modify(_.overrides)
+                        .using(_.filterNot(_.placeId == resolved))
+                        .modify(_.overrideCreators)
+                        .using(_ - resolved)
+                        .modify(_.overrideCreated)
+                        .using(_ - resolved)
+                        .modify(_.overrideTimes)
+                        .using(_ - resolved)
                       val restored = dropped
                         .modify(_.places)
                         .using(
@@ -942,7 +950,20 @@ object PlaceService:
                   val nextPeriod = next.period.getOrElse(place.period)
                   val beforePoint = geometryOf(place).flatMap(pointOf)
                   val _ = changed { (st: CatalogueState) =>
-                    val replaced = st.modify(_.overrides).using(os => os.filterNot(_.placeId == resolved) :+ next)
+                    val replaced = st
+                      .modify(_.overrides)
+                      .using(os => os.filterNot(_.placeId == resolved) :+ next)
+                      .modify(_.overrideCreators)
+                      .using(kept => if kept.contains(resolved) then kept else kept.updated(resolved, creator))
+                      .modify(_.overrideCreated)
+                      .using(kept =>
+                        exchange.fold(kept)(site =>
+                          if kept.contains(resolved) then kept
+                          else kept.updated(resolved, Bundle.Time.now(site.clock))
+                        )
+                      )
+                      .modify(_.overrideTimes)
+                      .using(kept => exchange.fold(kept)(site => kept.updated(resolved, Bundle.Time.now(site.clock))))
                     val synced = syncExtent(
                       resolved,
                       next.point.orElse(place.geometry),
@@ -1078,7 +1099,21 @@ object PlaceService:
             else
               val mark = current.placeMarks.get(resolved)
               val _ = changed { (st: CatalogueState) =>
-                st
+                val unattributed = st
+                  .modify(_.overrideCreators)
+                  .using(_ - resolved)
+                  .modify(_.overrideCreated)
+                  .using(_ - resolved)
+                  .modify(_.overrideTimes)
+                  .using(_ - resolved)
+                val recorded = unattributed
+                  .modify(_.removalLabels)
+                  .using(_.updated(resolved, place.label))
+                  .modify(_.removalReasons)
+                  .using(kept => reason.fold(kept - resolved)(kept.updated(resolved, _)))
+                  .modify(_.removalTimes)
+                  .using(kept => exchange.fold(kept)(site => kept.updated(resolved, Bundle.Time.now(site.clock))))
+                recorded
                   .modify(_.places)
                   .using(_.removed(resolved))
                   .modify(_.names)

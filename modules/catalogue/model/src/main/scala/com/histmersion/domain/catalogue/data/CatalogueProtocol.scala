@@ -11,10 +11,12 @@ import util.data.registry.{AliasFamily, Contribution, OwnedTable}
 import util.database.Schema
 
 object CatalogueProtocol:
-  private def corrections: OwnedTable.Reason = OwnedTable.Reason(
-    "the owner's corrections of gazetteer rows held here; they travel with this instance's gazetteer, which a " +
-      "bundle does not carry"
-  )
+  def overrides: Entry.Name = Entry.Name("entities/place-overrides.ndjson")
+  def removals: Entry.Name = Entry.Name("entities/place-removals.ndjson")
+  def gazetteerAliases: Entry.Name = Entry.Name("entities/gazetteer-aliases.ndjson")
+
+  private def auxiliary(name: Entry.Name, rank: Entry.Rank): Entry =
+    Entry(name, None, None, Vector(Entry.Step(Entry.Stage.Rows, rank)), Vector.empty)
 
   private def seed: OwnedTable.Reason =
     OwnedTable.Reason(
@@ -27,15 +29,24 @@ object CatalogueProtocol:
     owner = Contribution.Owner("catalogue"),
     stores = CatalogueData.contribution.stores,
     tables = Vector(
-      OwnedTable.carried(Schema.Table("places"), Kind.Place.entry, Entry.Name("entities/site-types.ndjson")),
-      OwnedTable.carried(Schema.Table("place_aliases"), Entry.Name("entities/place-aliases.ndjson")),
+      OwnedTable.carried(
+        Schema.Table("places"),
+        Kind.Place.entry,
+        Entry.Name("entities/site-types.ndjson"),
+        CatalogueProtocol.overrides
+      ),
+      OwnedTable.carried(
+        Schema.Table("place_aliases"),
+        Entry.Name("entities/place-aliases.ndjson"),
+        CatalogueProtocol.gazetteerAliases
+      ),
       OwnedTable.rebuildable(Schema.Table("place_descriptions"), CatalogueProtocol.seed),
       OwnedTable.rebuildable(Schema.Table("place_footprints"), CatalogueProtocol.seed),
       OwnedTable.rebuildable(Schema.Table("place_links"), CatalogueProtocol.seed),
       OwnedTable.rebuildable(Schema.Table("place_names"), CatalogueProtocol.seed),
-      OwnedTable.local(Schema.Table("place_overrides"), CatalogueProtocol.corrections),
+      OwnedTable.carried(Schema.Table("place_overrides"), CatalogueProtocol.overrides),
       OwnedTable.rebuildable(Schema.Table("place_relations"), CatalogueProtocol.seed),
-      OwnedTable.local(Schema.Table("place_removals"), CatalogueProtocol.corrections),
+      OwnedTable.carried(Schema.Table("place_removals"), CatalogueProtocol.removals),
       OwnedTable.rebuildable(Schema.Table("place_types"), CatalogueProtocol.seed),
       OwnedTable.rebuildable(Schema.Table("gazetteer_sources"), CatalogueProtocol.seed),
       OwnedTable.rebuildable(Schema.Table("land"), CatalogueProtocol.seed),
@@ -77,6 +88,9 @@ object CatalogueProtocol:
         Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(33))),
         Vector.empty
       ),
+      auxiliary(CatalogueProtocol.overrides, Entry.Rank(34)),
+      auxiliary(CatalogueProtocol.removals, Entry.Rank(35)),
+      auxiliary(CatalogueProtocol.gazetteerAliases, Entry.Rank(36)),
       Entry(
         Entry.Name("entities/site-types.ndjson"),
         None,

@@ -3,6 +3,7 @@ package domain.catalogue.exchange
 
 import domain.catalogue.events.Event
 import domain.catalogue.places.{CatalogueState, Place}
+import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
@@ -24,6 +25,9 @@ trait CatalogueAuxiliary:
   def corrections(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[CatalogueAuxiliary.Corrected]]
   def candidates(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[CatalogueAuxiliary.Candidate]]
   def checks(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[CatalogueAuxiliary.Check]]
+  def overrides(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[CatalogueAuxiliary.Overridden]]
+  def removals(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[CatalogueAuxiliary.Removal]]
+  def gazetteerAliases(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[CatalogueAuxiliary.GazetteerAlias]]
 
 object CatalogueAuxiliary:
   final case class Import(
@@ -33,8 +37,19 @@ object CatalogueAuxiliary:
       catalogues: Vector[Catalogue] = Vector.empty,
       corrections: Vector[Corrected] = Vector.empty,
       candidates: Vector[Candidate] = Vector.empty,
-      checks: Vector[Check] = Vector.empty
+      checks: Vector[Check] = Vector.empty,
+      overrides: Vector[Overridden] = Vector.empty,
+      removals: Vector[Removal] = Vector.empty,
+      gazetteerAliases: Vector[GazetteerAlias] = Vector.empty
   )
+  final case class Overridden(value: Place.Override, creator: Creator, createdAt: Bundle.Time, updatedAt: Bundle.Time)
+  final case class Removal(
+      placeId: Place.Id,
+      label: Place.Label,
+      reason: Option[Place.Override.Reason],
+      removedAt: Bundle.Time
+  )
+  final case class GazetteerAlias(value: Place.Alias, createdAt: Bundle.Time)
   final case class PlaceAlias(value: Place.Alias, placeUid: Id[Record], createdAt: Bundle.Time)
   final case class EventAlias(alias: Event.Id, eventUid: Id[Record], createdAt: Bundle.Time)
   final case class SiteType(placeId: Place.Id, value: Option[Place.Entry.SiteType], checkedAt: Option[Bundle.Time])
@@ -42,6 +57,64 @@ object CatalogueAuxiliary:
   final case class Corrected(value: Event.Correction, eventUid: Option[Id[Record]], updatedAt: Bundle.Time)
   final case class Candidate(eventUid: Id[Record], value: Event.Candidate, computedAt: Bundle.Time)
   final case class Check(eventUid: Id[Record], checkedAt: Bundle.Time)
+
+  private def applied(place: Place, value: Place.Override): Place =
+    val kinded = place.modify(_.kind).using(kind => value.kind.getOrElse(kind))
+    val dated = kinded.modify(_.period).using(period => value.period.getOrElse(period))
+    dated.modify(_.geometry).using(geometry => geometry.orElse(value.point))
+
+  private def sourced(value: Place.Override, held: Vector[Place.Override]): Place.Override =
+    held
+      .find(_.placeId == value.placeId)
+      .fold(value)(old =>
+        val kinded = value.modify(_.sourceKind).setTo(old.sourceKind)
+        val dated = kinded.modify(_.sourcePeriod).setTo(old.sourcePeriod)
+        dated.modify(_.sourceStartUnknown).setTo(old.sourceStartUnknown)
+      )
+
+  private def overridden(
+      state: CatalogueState,
+      held: Vector[Place.Override],
+      overrides: Vector[Overridden]
+  ): CatalogueState =
+    val placed = state
+      .modify(_.places)
+      .using(kept =>
+        overrides.foldLeft(kept)((done, value) =>
+          done.updated(value.value.placeId, applied(done(value.value.placeId), value.value))
+        )
+      )
+    val kept = placed
+      .modify(_.overrides)
+      .using(old =>
+        old.filterNot(found => overrides.exists(_.value.placeId == found.placeId)) ++
+          overrides.map(value => sourced(value.value, held))
+      )
+    val attributed = kept
+      .modify(_.overrideCreators)
+      .using(old =>
+        overrides.foldLeft(old)((done, value) =>
+          if done.contains(value.value.placeId) then done else done.updated(value.value.placeId, value.creator)
+        )
+      )
+    val created = attributed
+      .modify(_.overrideCreated)
+      .using(old =>
+        overrides.foldLeft(old)((done, value) =>
+          if done.contains(value.value.placeId) then done else done.updated(value.value.placeId, value.createdAt)
+        )
+      )
+    created.modify(_.overrideTimes).using(_ ++ overrides.map(value => value.value.placeId -> value.updatedAt))
+
+  private def removed(state: CatalogueState, removals: Vector[Removal]): CatalogueState =
+    val listed = state.modify(_.removals).using(_ ++ removals.map(_.placeId))
+    val labelled = listed.modify(_.removalLabels).using(_ ++ removals.map(value => value.placeId -> value.label))
+    val reasoned = labelled
+      .modify(_.removalReasons)
+      .using(old =>
+        removals.foldLeft(old)((done, value) => value.reason.fold(done - value.placeId)(done.updated(value.placeId, _)))
+      )
+    reasoned.modify(_.removalTimes).using(_ ++ removals.map(value => value.placeId -> value.removedAt))
 
   final class InMemory(state: SharedState[CatalogueState]) extends CatalogueAuxiliary:
     def imported(value: Import)(using WriteTx): Either[Problems, Unit] = state.joined {
@@ -56,6 +129,18 @@ object CatalogueAuxiliary:
         val eventAliases = value.eventAliases.filter(alias =>
           events.contains(alias.eventUid) && !current.events.contains(alias.alias) &&
             !current.eventAliases.contains(Event.Id.rawOf(alias.alias))
+        )
+        val overrides = value.overrides.filter(value =>
+          current.places.contains(value.value.placeId) &&
+            current.overrideTimes.get(value.value.placeId).forall(_ < value.updatedAt)
+        )
+        val removals = value.removals.filter(value =>
+          !current.places.contains(value.placeId) && current.removalTimes.get(value.placeId).forall(_ < value.removedAt)
+        )
+        val gazetteerAliases = value.gazetteerAliases.filter(alias =>
+          current.places.contains(alias.value.placeId) &&
+            !current.places.contains(Place.Id.lift.carried(alias.value.alias)) &&
+            !current.aliases.contains(alias.value.alias)
         )
         val siteTypes = value.siteTypes.filter(value =>
           current.places.contains(value.placeId) && value.checkedAt.exists(at =>
@@ -90,7 +175,7 @@ object CatalogueAuxiliary:
             )
           value.modify(_.value).setTo(value.value.modify(_.id).setTo(id))
         }
-        current
+        val merged = current
           .modify(_.aliases)
           .using(_ ++ aliases.map(alias => alias.value.alias -> places(alias.placeUid)))
           .modify(_.placeAliasTimes)
@@ -170,6 +255,13 @@ object CatalogueAuxiliary:
           .using(_ ++ checks.map(value => events(value.eventUid)))
           .modify(_.eventCheckTimes)
           .using(_ ++ checks.map(value => events(value.eventUid) -> value.checkedAt))
+        val overridden = CatalogueAuxiliary.overridden(merged, current.overrides, overrides)
+        val removed = CatalogueAuxiliary.removed(overridden, removals)
+        removed
+          .modify(_.aliases)
+          .using(_ ++ gazetteerAliases.map(alias => alias.value.alias -> alias.value.placeId))
+          .modify(_.placeAliasTimes)
+          .using(_ ++ gazetteerAliases.map(alias => alias.value.alias -> alias.createdAt))
       }
       Right(())
     }
@@ -308,6 +400,58 @@ object CatalogueAuxiliary:
           .sortBy(value => (value.eventUid.toString, Bundle.Cursor.lift.carried(value.value.citekey)))(using
             Ordering.Tuple2(using Ordering.String, Bundle.Cursor.codepoint)
           )
+      )
+
+    def overrides(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[Overridden]] =
+      val current = state.get()
+      Right(
+        current.overrides
+          .flatMap { value =>
+            for
+              updated <- current.overrideTimes.get(value.placeId)
+              created <- current.overrideCreated.get(value.placeId)
+              found <- Bundle.Time.newer(
+                Overridden(
+                  value,
+                  current.overrideCreators.getOrElse(value.placeId, Creator.unrecorded),
+                  createdAt = created,
+                  updatedAt = updated
+                ),
+                updated,
+                scope.since
+              )
+            yield found
+          }
+          .sortBy(value => Bundle.Cursor.lift.carried(value.value.placeId))(using Bundle.Cursor.codepoint)
+      )
+
+    def removals(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[Removal]] =
+      val current = state.get()
+      Right(
+        current.removals.toVector
+          .flatMap { id =>
+            for
+              label <- current.removalLabels.get(id)
+              at <- current.removalTimes.get(id)
+              found <- Bundle.Time.newer(Removal(id, label, current.removalReasons.get(id), at), at, scope.since)
+            yield found
+          }
+          .sortBy(value => Bundle.Cursor.lift.carried(value.placeId))(using Bundle.Cursor.codepoint)
+      )
+
+    def gazetteerAliases(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[GazetteerAlias]] =
+      val current = state.get()
+      Right(
+        current.aliases.toVector
+          .flatMap { (alias, id) =>
+            for
+              place <- current.places.get(id)
+              if !place.dataset.contains(Place.Dataset("local"))
+              at <- current.placeAliasTimes.get(alias)
+              found <- Bundle.Time.newer(GazetteerAlias(Place.Alias(alias, id), at), at, scope.since)
+            yield found
+          }
+          .sortBy(value => Bundle.Cursor.lift.carried(value.value.alias))(using Bundle.Cursor.codepoint)
       )
 
     def checks(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[Check]] =

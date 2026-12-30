@@ -78,6 +78,7 @@ final class MasterArchiveImportSuite extends FunSuite:
             BundleWiring.library(database.transactor, assessments, originals, settings, Body.Length(4096)),
             BundleWiring.research(database.transactor, database.transactor, settings.chunk),
             BundleWiring.media(database.transactor, database.transactor, sources, articles, settings),
+            BundleWiring.personal(database.transactor, database.transactor),
             BundleWiring.identity(database.transactor)
           ),
           origins,
@@ -250,6 +251,7 @@ final class MasterArchiveImportSuite extends FunSuite:
     val target = TestDatabase.scratch("bundle_round_to") { settings =>
       TestDatabase.opened(settings, Instance.Holder("round-to")) { database =>
         fixture(database, accepted(database.migrate())) { wiring =>
+          accepted(database.transactor.write(Right(MasterArchiveImportSuite.gazetteer())))
           val encoded = Base64.getEncoder.encodeToString(written.toArray)
           val result = importing(wiring)(importer =>
             accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
@@ -459,10 +461,74 @@ object MasterArchiveImportSuite:
   def identifying: Vector[String] = Vector("citekey", "slug", "id", "name", "label", "title", "text", "kind")
 
   def annotatedTables: Vector[String] =
-    Vector("article_critique_reasons", "review_ledgers", "media_links", "assets", "queue_items", "assessments")
+    Vector(
+      "article_critique_reasons",
+      "review_ledgers",
+      "media_links",
+      "assets",
+      "queue_items",
+      "assessments",
+      "notes",
+      "bookmarks",
+      "read_marks",
+      "place_overrides",
+      "place_removals",
+      "place_aliases"
+    )
+
+  def gazetteer()(using WriteTx): Unit =
+    val _ = sql"""INSERT INTO places (id, label, kind, geom, period, uid, origin, dataset, updated_at, creator,
+                    created_at)
+                  VALUES ('zz_gazetteer', 'Gazetteer place', 'settlement', ST_SetSRID(ST_MakePoint(35.5, 39.25), 4326),
+                    int8range(-2000, -1000, '[]'), '01900000-0000-7000-8000-000000000001',
+                    '01900000-0000-7000-8000-000000000002', 'seed', '2030-01-01T00:00:00Z',
+                    '{"kind": "unknown"}'::jsonb, '2030-01-01T00:00:00Z')""".update.written
+
+  def corrected(creator: String)(using WriteTx): Unit =
+    val _ = sql"""INSERT INTO place_overrides (place_id, kind, period, reason, source_kind, source_period,
+                    source_start_unknown, creator, created_at, updated_at)
+                  SELECT id, 'fortress', int8range(-1500, -1200, '[]'), 'dated by its excavation', kind, period,
+                    start_unknown, $creator::jsonb, '2030-01-08T00:00:00Z', '2030-01-09T00:00:00Z'
+                  FROM places WHERE id = 'zz_gazetteer'""".update.written
+    val _ = sql"""UPDATE places SET kind = kind, period = period WHERE id = 'zz_gazetteer'""".update.written
+    val _ = sql"""UPDATE places SET updated_at = '2030-01-01T00:00:00Z' WHERE id = 'zz_gazetteer'""".update.written
+    val _ = sql"""INSERT INTO place_aliases (alias, place_id, created_at)
+                  VALUES ('zz_old_gazetteer', 'zz_gazetteer', '2030-01-09T00:00:00Z')""".update.written
+    val _ = sql"""INSERT INTO place_removals (id, label, reason, removed_at)
+                  VALUES ('zz_removed', 'A removed place', 'a duplicate', '2030-01-10T00:00:00Z')""".update.written
+
+  def personal(creator: String)(using WriteTx): Unit =
+    val _ = sql"""INSERT INTO notes (id, user_id, target_kind, target_id, target_label, body, origin, created_at,
+                    updated_at, creator)
+                  SELECT '01900000-0000-7000-8000-000000000011', 'local', 'source', min(citekey), 'A source',
+                    'the walls are later than the gate', histmersion_instance_id(), '2030-01-11T00:00:00Z',
+                    '2030-01-12T00:00:00Z', $creator::jsonb FROM sources""".update.written
+    val _ = sql"""INSERT INTO notes (id, user_id, target_kind, lat, lon, body, origin, created_at, updated_at,
+                    deleted_at, creator)
+                  VALUES ('01900000-0000-7000-8000-000000000012', 'local', 'point', 39.25, 35.5, 'a removed note',
+                    histmersion_instance_id(), '2030-01-11T00:00:00Z', '2030-01-13T00:00:00Z',
+                    '2030-01-13T00:00:00Z', $creator::jsonb)""".update.written
+    val _ = sql"""INSERT INTO bookmarks (id, user_id, target_kind, target_id, label, origin, created_at, updated_at,
+                    creator)
+                  SELECT '01900000-0000-7000-8000-000000000021', 'local', 'source', min(citekey), 'walls',
+                    histmersion_instance_id(), '2030-01-11T00:00:00Z', '2030-01-12T00:00:00Z', $creator::jsonb
+                  FROM sources""".update.written
+    val _ = sql"""INSERT INTO bookmarks (id, user_id, target_kind, lat, lon, zoom, period_start, period_end, view,
+                    label, origin, created_at, updated_at, deleted_at, creator)
+                  VALUES ('01900000-0000-7000-8000-000000000022', 'local', 'view', 39.25, 35.5, 6, -1500, -1200,
+                    'map', 'Anatolia', histmersion_instance_id(), '2030-01-11T00:00:00Z', '2030-01-13T00:00:00Z',
+                    '2030-01-13T00:00:00Z', $creator::jsonb)""".update.written
+    val _ = sql"""INSERT INTO read_marks (id, user_id, target_kind, target_id, read_at, opened_at, origin,
+                    created_at, updated_at)
+                  SELECT '01900000-0000-7000-8000-000000000031', 'local', 'source', min(citekey),
+                    '2030-01-14T00:00:00Z', '2030-01-14T00:00:00Z', histmersion_instance_id(),
+                    '2030-01-14T00:00:00Z', '2030-01-14T00:00:00Z' FROM sources""".update.written
 
   def annotated()(using WriteTx): Unit =
     val creator = """{"kind": "manual", "surface": "internal"}"""
+    gazetteer()
+    corrected(creator)
+    personal(creator)
     val filter = """{"query": "walls", "topics": [], "tags": [], "status": [], "places": [], "authors": [],
                      "extraQueries": []}"""
     val _ = sql"""UPDATE articles SET coverage_filter = $filter::jsonb,

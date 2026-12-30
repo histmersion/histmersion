@@ -191,6 +191,7 @@ final class LibraryMergeApplySuite extends FunSuite:
           ),
           world.library,
           BundleWiring.research(transactor(world), world.transaction, Bundle.Chunk(128)),
+          BundleWiring.personal(transactor(world), world.transaction),
           IdentityContribution(world.identities, codec)
         )
         def archives(world: World^, active: SourceService.Site, instance: Bundle.Instance): StoredBundles^ =

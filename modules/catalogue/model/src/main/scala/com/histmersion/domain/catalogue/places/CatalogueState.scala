@@ -5,6 +5,7 @@ import domain.catalogue.events.{Event, EventImportService}
 import domain.catalogue.evidence.Attestation
 import domain.catalogue.gazetteer.GazetteerService
 import domain.catalogue.maptiles.MapTileService
+import domain.kernel.creator.Creator
 import domain.kernel.entity.Id as EntityId
 import domain.kernel.problem.Problems
 import kernel.Newtype
@@ -30,8 +31,14 @@ final case class CatalogueState(
     footprints: Vector[Place.Footprint] = Vector.empty,
     links: Vector[Place.Link] = Vector.empty,
     overrides: Vector[Place.Override] = Vector.empty,
+    overrideCreators: Map[Place.Id, Creator] = Map.empty,
+    overrideCreated: Map[Place.Id, Bundle.Time] = Map.empty,
+    overrideTimes: Map[Place.Id, Bundle.Time] = Map.empty,
     aliases: Map[Place.Alias.Alias, Place.Id] = Map.empty,
     removals: Set[Place.Id] = Set.empty,
+    removalLabels: Map[Place.Id, Place.Label] = Map.empty,
+    removalReasons: Map[Place.Id, Place.Override.Reason] = Map.empty,
+    removalTimes: Map[Place.Id, Bundle.Time] = Map.empty,
     placements: Set[(String, Place.Id)] = Set.empty,
     findings: Vector[FindingPlaces.Finding] = Vector.empty,
     types: Vector[Place.Type] = Vector.empty,

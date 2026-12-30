@@ -70,5 +70,10 @@ final class BundleCompletenessSuite extends FunSuite:
       "media_links",
       "assets",
       "queue_items",
-      "assessments"
+      "assessments",
+      "notes",
+      "bookmarks",
+      "read_marks",
+      "place_overrides",
+      "place_removals"
     ).foreach(table => assert(carried(table), table))

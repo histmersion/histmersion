@@ -266,6 +266,35 @@ final class CatalogueExchange(
       auxiliary
         .checks(scope)
         .map(_.map(value => row(Text.cursor(value.eventUid), Text.payload(writeToString(CatalogueLine.check(value))))))
+    else if entry == CatalogueLine.Override.entry then
+      auxiliary
+        .overrides(scope)
+        .flatMap(values =>
+          traverse(values)(value =>
+            CatalogueLine
+              .overridden(value)
+              .map(line => row(Bundle.Cursor.lift.carried(value.value.placeId), Text.payload(writeToString(line))))
+          )
+        )
+    else if entry == Entry.Name("entities/place-removals.ndjson") then
+      auxiliary
+        .removals(scope)
+        .map(
+          _.map(value =>
+            row(Bundle.Cursor.lift.carried(value.placeId), Text.payload(writeToString(CatalogueLine.removal(value))))
+          )
+        )
+    else if entry == Entry.Name("entities/gazetteer-aliases.ndjson") then
+      auxiliary
+        .gazetteerAliases(scope)
+        .map(
+          _.map(value =>
+            row(
+              Bundle.Cursor.lift.carried(value.value.alias),
+              Text.payload(writeToString(CatalogueLine.gazetteerAlias(value)))
+            )
+          )
+        )
     else refused(Bundle.Refused.UnexpectedEntry(entry))
 
   private def sourceUids(keys: Set[Event.Citekey]): Either[Problems, Map[Event.Citekey, Id[Record]]] =
@@ -318,6 +347,14 @@ final class CatalogueExchange(
         Right(refs(None, Vector(value.eventUid, value.sourceUid)))
       else if entry.name == Entry.Name("entities/event-checks.ndjson") then
         Right(refs(None, Vector(readFromString[CatalogueLine.Check](Text.raw(payload)).eventUid)))
+      else if entry.name == CatalogueLine.Override.entry then
+        readFromString[CatalogueLine.Override](Text.raw(payload)).model(line).map(_ => refs(None, Vector.empty))
+      else if entry.name == Entry.Name("entities/place-removals.ndjson") then
+        val _ = readFromString[CatalogueLine.Removal](Text.raw(payload))
+        Right(refs(None, Vector.empty))
+      else if entry.name == Entry.Name("entities/gazetteer-aliases.ndjson") then
+        val _ = readFromString[CatalogueLine.GazetteerAlias](Text.raw(payload))
+        Right(refs(None, Vector.empty))
       else refused(Bundle.Refused.UnexpectedEntry(entry.name))
     catch case _: JsonReaderException => refused(Bundle.Refused.InvalidRecord(entry.name, line))
 

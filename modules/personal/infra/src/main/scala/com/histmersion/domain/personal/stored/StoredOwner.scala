@@ -1,10 +1,12 @@
-package com.histmersion.domain.personal.stored
+package com.histmersion
+package domain.personal.stored
+
+import domain.kernel.entity.Id
+import domain.kernel.principal.User
+import domain.personal.Personal
+import kernel.boundary.db.NewtypeDb.given
 
 import com.augustnagro.magnum.{sql, Frag}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.principal.User
-import com.histmersion.domain.personal.Personal
-import com.histmersion.kernel.boundary.db.NewtypeDb.given
 
 final case class StoredOwner(text: String, user: Option[Id[User]]):
   def owner: Either[Malformed, Personal.Owner] = (text, user) match
@@ -14,6 +16,10 @@ final case class StoredOwner(text: String, user: Option[Id[User]]):
 
 object StoredOwner:
   private val local = "local"
+
+  def of(owner: Personal.Owner): StoredOwner = owner match
+    case Personal.Owner.Local        => StoredOwner(local, None)
+    case Personal.Owner.Person(user) => StoredOwner(user.toString, Some(user))
 
   def columns: Frag =
     sql"""user_id,

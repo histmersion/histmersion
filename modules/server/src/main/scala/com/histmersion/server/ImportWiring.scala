@@ -23,6 +23,8 @@ import domain.media.{MediaExchange, PostgresMediaExchange}
 import domain.media.assets.{Asset, Bytes}
 import domain.media.data.{MediaCarried, MediaImports}
 import domain.media.links.{AssetLink, MediaReferences}
+import domain.personal.{PersonalExchange, PostgresPersonalExchange}
+import domain.personal.data.{PersonalCarried, PersonalImports}
 import domain.research.articles.{ArticleExchange, PostgresArticleExchange}
 import domain.research.data.ResearchImports
 import server.data.IdentityImports
@@ -164,6 +166,7 @@ object ImportWiring:
     val queue = QueueService(transactor, PostgresQueueRepository(), site)
     val media = MediaExchange(PostgresMediaExchange())
     val findings = FindingExchange(PostgresFindingExchange())
+    val personal = PersonalExchange(PostgresPersonalExchange())
     val derived = new LibraryImports.Derived:
       def rebuilt(sources: Vector[Id[Record]])(using WriteTx): Either[Problems, Unit] =
         PostgresGazetteerRepository().materialiseSources(sources, tolerance)
@@ -212,6 +215,7 @@ object ImportWiring:
           settings.page,
           site
         ),
+        PersonalImports.Preparation(PersonalCarried.Database(transactor, shared), personal),
         IdentityImports.Preparation(site)
       ),
       originals,
@@ -230,6 +234,7 @@ object ImportWiring:
         LibraryImports.Writer(sources, assessments, identity, derived),
         ResearchImports.Writer(articles, sources, identity, site.clock),
         MediaImports.Writer(media, identity),
+        PersonalImports.Writer(personal),
         IdentityImports.Writer(identity)
       ),
       StoredImportModes(),
@@ -267,6 +272,7 @@ object ImportWiring:
     val queue = QueueService(transactor, PostgresQueueRepository(), site)
     val media = MediaExchange(PostgresMediaExchange())
     val findings = FindingExchange(PostgresFindingExchange())
+    val personal = PersonalExchange(PostgresPersonalExchange())
     val derived = new LibraryImports.Derived:
       def rebuilt(sources: Vector[Id[Record]])(using WriteTx): Either[Problems, Unit] =
         PostgresGazetteerRepository().materialiseSources(sources, tolerance)
@@ -315,6 +321,7 @@ object ImportWiring:
           settings.page,
           site
         ),
+        PersonalImports.Preparation(PersonalCarried.Database(transactor, shared), personal),
         IdentityImports.Preparation(site)
       ),
       originals,
@@ -333,6 +340,7 @@ object ImportWiring:
         LibraryImports.Writer(sources, assessments, identity, derived),
         ResearchImports.Writer(articles, sources, identity, site.clock),
         MediaImports.Writer(media, identity),
+        PersonalImports.Writer(personal),
         IdentityImports.Writer(identity)
       ),
       StoredImportModes(),
