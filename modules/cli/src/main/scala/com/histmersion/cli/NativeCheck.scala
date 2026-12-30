@@ -7,11 +7,11 @@ import util.console.Console
 import util.runtime.Startup
 
 object NativeCheck:
-  def run(reference: String)(using console: Console): Exit =
+  def run(reference: String, loader: ClassLoader)(using console: Console): Exit =
     Layers.of(reference, Layers.UserFile.none, Map.empty) match
-      case Right(_) if reference.nonEmpty && Startup.timeZones.isRight =>
-        console.line("JDK tzdb, reference.conf and main-thread config checked")
+      case Right(_) if reference.nonEmpty && Startup.timeZones.isRight && PluginProjects.templatesBundled(loader) =>
+        console.line("JDK tzdb, reference.conf, plugin templates and main-thread config checked")
         Shell.selfCheck
       case _ =>
-        console.problem("native self-check failed: JDK tzdb or reference.conf")
+        console.problem("native self-check failed: JDK tzdb, reference.conf or plugin templates")
         Exit.Fault

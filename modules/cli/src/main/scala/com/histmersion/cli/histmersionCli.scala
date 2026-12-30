@@ -25,7 +25,8 @@ package cli {
   @main def histmersionCli(arguments: String*): Unit = Startup.onMain {
     given console: Console = Console.standard
     val environment = System.getenv().asScala.toMap
-    val settingsFile = Layers.UserFile.located(environment, System.getProperty("user.home"))
+    val home = environment.get("HOME").filter(_.nonEmpty).getOrElse(System.getProperty("user.home"))
+    val settingsFile = Layers.UserFile.located(environment, home)
     val reference = Files
       .resource(Location.Install, classOf[UserSettings].getClassLoader, Key("reference.conf"))
       .map(_.text)
@@ -66,11 +67,11 @@ package cli {
               options.agent.orElse(configured).requested
             )(transport =>
               val chosen = options.modify(_.rest).setTo(rest)
-              if chosen.selfCheck == Shell.Asked.Yes then NativeCheck.run(reference)
+              if chosen.selfCheck == Shell.Asked.Yes then
+                NativeCheck.run(reference, classOf[UserSettings].getClassLoader)
               else if GapsReminder.selected(rest) then GapsReminder(transport, ready.reach).run(chosen)
               else if PluginInstall.selected(rest) then
                 val resolved = ready.layers.resolved
-                val home = System.getProperty("user.home")
                 val mac = System.getProperty("os.name").startsWith("Mac")
                 val install = PluginProjects.installed(
                   configured = resolved.getString("histmersion.cli.plugins.install-dir"),
@@ -130,11 +131,11 @@ package cli {
                   rest,
                   install = PluginProjects.installed(
                     configured = ready.layers.resolved.getString("histmersion.cli.plugins.install-dir"),
-                    home = System.getProperty("user.home"),
+                    home = home,
                     mac = System.getProperty("os.name").startsWith("Mac"),
                     executable = Processes.launching(Map.empty).executable
                   ),
-                  home = System.getProperty("user.home"),
+                  home = home,
                   classOf[UserSettings].getClassLoader
                 ) match
                   case Left(sentence) =>
