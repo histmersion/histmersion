@@ -7,7 +7,7 @@ import api.library.sources.{Patch as WirePatch, Put as WirePut, Rename as WireRe
 import domain.automation.worklists.{MergeFollowUps, PostgresQueueRepository, QueueItem, QueueService}
 import domain.catalogue.gazetteer.GazetteerService
 import domain.kernel.creator.Creator
-import domain.kernel.database.Transactor
+import domain.kernel.database.{Transactor, WriteTx}
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -52,11 +52,13 @@ import util.data.exchange.{
 }
 import util.data.maintenance.Permit
 import util.database.{DatabaseSettings, Schema, SharedMemory, Writes}
+import util.database.Sql.written
 import util.identity.{Ids, Origin, OriginService, PostgresOriginRepository, Record, Tombstone}
 import util.jobs.{JobsControllers, JobService, MergeApplyRuns, PostgresJobRepository}
 import util.runtime.{Live, Scope}
 import util.storage.{Files, Location, Root}
 
+import com.augustnagro.magnum.sql
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
 import hearth.kindlings.optics.syntax.*
@@ -347,6 +349,7 @@ final class LibraryMergeApplySuite extends FunSuite:
         }
         val there = snapshot(lib)
         val here = snapshot(home)
+        accepted(transactor(lib).write(Right(LibraryMergeApplySuite.marked("zxdoi2010_lib"))))
         val bundle = exported(libBundles)
         val historyReader = MergeHistory(transactor(home), StoredPlans())
         val foundation = new MergeRule.Set.Foundation:
@@ -488,6 +491,14 @@ final class LibraryMergeApplySuite extends FunSuite:
           "the works found by DOI and by fingerprint fold into home's"
         )
         assertEquals(merged.keySet, (homeSources.keySet ++ libSources.keySet.map(atHome)).diff(buried))
+        val foldedHome = Vector("zxdoi2010_home", uidOf(homeSources, "zxdoi2010_home"))
+        assertEquals(
+          Vector("notes", "bookmarks", "read_marks").flatMap(table =>
+            rows(home, s"SELECT json_build_array(target_id, target_uid::text)::text FROM $table")
+          ),
+          Vector.fill(3)(foldedHome),
+          "a note, a bookmark and a read mark of a folded work follow it to home's"
+        )
         val issues = DataOracle.array(DataOracle.json(writeToString(firstPlan)), "issues")
         def issueText(issue: Json, field: String): Option[String] = issue.asObject.flatMap(_(field)).flatMap(_.asString)
         def side(issue: Json, which: String): String = DataOracle.text(DataOracle.field(issue, which), "uid")
@@ -675,6 +686,26 @@ object LibraryMergeApplySuite:
       aliases: Set[(String, String)],
       queue: Set[String]
   )
+
+  def marked(citekey: String)(using WriteTx): Unit =
+    val creator = """{"kind": "manual", "surface": "internal"}"""
+    val _ = sql"""INSERT INTO notes (id, user_id, target_kind, target_id, target_uid, target_label, body, origin,
+                    created_at, updated_at, creator)
+                  SELECT '01900000-0000-7000-8000-000000000111', 'local', 'source', citekey, uid, title,
+                    'the gate is older than the walls', histmersion_instance_id(), '2026-01-03T00:00:00Z',
+                    '2026-01-03T00:00:00Z', $creator::jsonb
+                  FROM sources WHERE citekey = $citekey""".update.written
+    val _ = sql"""INSERT INTO bookmarks (id, user_id, target_kind, target_id, target_uid, label, origin, created_at,
+                    updated_at, creator)
+                  SELECT '01900000-0000-7000-8000-000000000121', 'local', 'source', citekey, uid, 'the gate',
+                    histmersion_instance_id(), '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', $creator::jsonb
+                  FROM sources WHERE citekey = $citekey""".update.written
+    val _ = sql"""INSERT INTO read_marks (id, user_id, target_kind, target_id, target_uid, read_at, opened_at, origin,
+                    created_at, updated_at)
+                  SELECT '01900000-0000-7000-8000-000000000131', 'local', 'source', citekey, uid,
+                    '2026-01-03T00:00:00Z', '2026-01-03T00:00:00Z', histmersion_instance_id(), '2026-01-03T00:00:00Z',
+                    '2026-01-03T00:00:00Z'
+                  FROM sources WHERE citekey = $citekey""".update.written
 
   def field(kind: String): Source => String = kind match
     case "summary-differs" => _.summary

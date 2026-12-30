@@ -6,7 +6,7 @@ import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import util.data.exchange.Bundle
 import util.database.SharedState
-import util.identity.Reference
+import util.identity.{Record, Reference}
 
 import hearth.kindlings.optics.syntax.*
 
@@ -31,6 +31,28 @@ object PersonalExchange:
 
   object Rows:
     def empty: Rows = Rows(Vector.empty, Vector.empty, Vector.empty)
+
+    def localized(rows: Rows, mapped: Map[Id[Record], Id[Record]], keys: Map[Id[Record], Target.Key]): Rows =
+      retargeted(rows)(item =>
+        item.uid.flatMap(mapped.get).fold(item)(uid => Target.Item(item.kind, keys.getOrElse(uid, item.key), Some(uid)))
+      )
+
+    def relinked(rows: Rows, citekeys: Map[Target.Key, Target.Key]): Rows =
+      retargeted(rows)(item =>
+        if item.kind != Reference.Kind.Source then item
+        else citekeys.get(item.key).fold(item)(key => Target.Item(item.kind, key, item.uid))
+      )
+
+    def targets(rows: Rows): Vector[Target] =
+      rows.notes.map(_.value.target) ++ rows.bookmarks.map(_.value.target) ++ rows.marks.map(_.item)
+
+    private def retargeted(rows: Rows)(moved: Target.Item => Target.Item): Rows =
+      def target(value: Target): Target = Target.item(value).fold(value)(moved)
+      Rows(
+        rows.notes.map(_.modify(_.value.target).using(target)),
+        rows.bookmarks.map(_.modify(_.value.target).using(target)),
+        rows.marks.map(_.modify(_.item).using(moved))
+      )
 
   def changed[A](kept: Kept[A])(updated: A -> Personal.Time): Personal.Time =
     kept.removed.fold(updated(kept.value))(_.max(updated(kept.value)))
