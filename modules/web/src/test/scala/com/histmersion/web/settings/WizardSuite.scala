@@ -83,7 +83,7 @@ final class WizardSuite extends FunSuite:
     "mapTiles":{"maxZoom":14,"playbackBucketSeconds":1},"countersPollSeconds":30,"jobPollMs":60000,
     "keyRequired":false,"tilesTone":"readable","tilesMuted":"/tiles-muted","docsUrl":"/docs","doiResolver":"https://doi.org/",
     "mapStart":{"mode":"world","lat":0,"lon":0,"zoom":2,"label":"World"},
-    "setupDue":true,"buildId":"test"
+    "setupDue":true,"buildId":"test","baseMapSource":"online","mapLanguage":"en","agentsEnabled":false
   }""")
 
   private def mounted(transport: Fetcher)(run: Element => Unit): Unit =
