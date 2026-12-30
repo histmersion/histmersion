@@ -192,6 +192,27 @@ public class Sloth {
         with self.assertRaisesRegex(ValueError, "only reachability-metadata.json"):
             NATIVE.prepare(self.root, self.exported, self.sloth, traced)
 
+    def test_preparation_refuses_traced_module_resources_the_committed_metadata_lacks(self):
+        self.setup_prepare()
+        migration = self.root / "modules/app/src/main/resources/db/migration/V9__added.sql"
+        migration.parent.mkdir(parents=True)
+        migration.write_text("select 1;")
+        traced = self.root / "trace"
+        traced.mkdir()
+        (traced / "reachability-metadata.json").write_text(
+            '{"resources": [{"glob": "bundled"}, {"glob": "db/migration/V9__added.sql"}]}')
+        with self.assertRaisesRegex(ValueError, "relinked from the kit would lack them; record them: "
+                                                "db/migration/V9__added.sql$"):
+            NATIVE.prepare(self.root, self.exported, self.sloth, traced)
+        self.assertFalse(self.exported.with_suffix(".prepared.command").exists())
+        for committed in ('{"resources": [{"glob": "db/migration/V9__added.sql"}]}',
+                          '{"resources": [{"glob": "db/migration/*"}]}'):
+            with self.subTest(committed=committed):
+                self.metadata.write_text(committed)
+                with patch.dict(os.environ, {"SLOTH_CALLS": str(self.calls)}), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertTrue(NATIVE.prepare(self.root, self.exported, self.sloth, traced).is_file())
+
     def test_patch_failure_publishes_neither_command_nor_cache_receipt(self):
         self.setup_prepare()
         self.exported.with_suffix(".prepared.command").write_text("stale")

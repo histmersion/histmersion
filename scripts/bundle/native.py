@@ -1,4 +1,5 @@
 import argparse
+import fnmatch
 import hashlib
 import json
 import os
@@ -43,6 +44,25 @@ def metadata(root):
     if not found:
         raise ValueError("no module reachability metadata")
     return found
+
+
+def resource_globs(document):
+    return {entry["glob"] for entry in document.get("resources", [])
+            if isinstance(entry, dict) and isinstance(entry.get("glob"), str) and "module" not in entry}
+
+
+def module_resources(root):
+    found = set()
+    for resources in (root / "modules").glob("**/src/main/resources"):
+        found |= {path.relative_to(resources).as_posix() for path in resources.rglob("*") if path.is_file()}
+    return found
+
+
+def uncommitted_resources(root, traced_document):
+    committed = set().union(*(resource_globs(json.loads(path.read_text())) for path in metadata(root)))
+    own = module_resources(root)
+    return sorted(glob for glob in resource_globs(traced_document)
+                  if glob in own and not any(fnmatch.fnmatchcase(glob, pattern) for pattern in committed))
 
 
 def command(path):
@@ -118,6 +138,11 @@ def prepare(root, exported, sloth, traced=None):
         document = json.loads(files[0].read_text())
         if not isinstance(document, dict) or not document:
             raise ValueError("empty or invalid traced metadata")
+        missing = uncommitted_resources(root, document)
+        if missing:
+            raise ValueError("the self-check read module resources that no committed reachability-metadata.json "
+                             "lists, so an image relinked from the kit would lack them; record them: " +
+                             ", ".join(missing))
     home = java_home(arguments)
     pinned(root, home)
     if not sloth.is_file():

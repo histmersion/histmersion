@@ -8180,6 +8180,45 @@
       "glob": "reference.conf"
     },
     {
+      "glob": "plugin-templates/ai-provider.template"
+    },
+    {
+      "glob": "plugin-templates/event-catalogue.template"
+    },
+    {
+      "glob": "plugin-templates/gazetteer-source.template"
+    },
+    {
+      "glob": "plugin-templates/index.txt"
+    },
+    {
+      "glob": "plugin-templates/kinds.tsv"
+    },
+    {
+      "glob": "plugin-templates/media-collection.template"
+    },
+    {
+      "glob": "plugin-templates/plugin.template"
+    },
+    {
+      "glob": "plugin-templates/project.template"
+    },
+    {
+      "glob": "plugin-templates/secret-vault.template"
+    },
+    {
+      "glob": "plugin-templates/site-type-refiner.template"
+    },
+    {
+      "glob": "plugin-templates/source-collection.template"
+    },
+    {
+      "glob": "plugin-templates/source-fetcher.template"
+    },
+    {
+      "glob": "plugin-templates/test.template"
+    },
+    {
       "module": "java.base",
       "glob": "jdk/internal/icu/impl/data/icudt76b/nfc.nrm"
     },
