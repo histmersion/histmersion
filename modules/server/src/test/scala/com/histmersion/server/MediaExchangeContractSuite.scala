@@ -6,10 +6,11 @@ import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
+import domain.kernel.rights.{Attribution, Licence}
 import domain.library.LibraryState
 import domain.library.sources.{PostgresSourceFacts, PostgresSourceRepository, Samples, Source, SourceService}
 import domain.media.{MediaExchange, PostgresMediaExchange}
-import domain.media.assets.{AssetRepo, AssetService, LicenceCheck, Name, PostgresLicenceCheck}
+import domain.media.assets.{Asset, AssetRepo, AssetService, LicenceCheck, Name, PostgresLicenceCheck, Rights}
 import domain.media.links.{AssetLink, AssetLinkRepo, AssetLinkService, LinkAliases}
 import util.data.exchange.{Bundle, Kind}
 import util.database.{Instance, SharedMemory, TestDatabase}
@@ -76,6 +77,79 @@ final class MediaExchangeContractSuite extends FunSuite:
           ),
           Right(())
         )
+      }
+  }
+
+  Twin.values.foreach { twin =>
+    test(s"${twin.toString}: a carried figure's attribution is stored and read back, and a line without it keeps it"):
+      withWorld(twin) { world =>
+        given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+        given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
+        given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+        val creator = AssetServiceContract.creator
+        val source = AssetServiceContract.source
+        val _ = loaded(world.sources.put(AssetServiceContract.key, AssetServiceContract.written, creator))
+        val _ = loaded(world.assets.addFigures(source, Vector(AssetServiceContract.figure(Name("a.png"), 1)), creator))
+        val current = loaded(world.assets.detail(source, Name("a.png")))
+        def moment(text: String): Asset.Time = Asset.Time.of(Clock.fixed(Instant.parse(text), ZoneOffset.UTC))
+        val retrieved = Asset.Retrieved.lift.carried(moment("2030-01-05T00:00:00Z"))
+        val attributedAt = moment("2030-01-06T00:00:00Z")
+        val attributed = current
+          .modify(_.origin)
+          .setTo(
+            Asset.Origin.Source(
+              source,
+              page = Some(Asset.Url("https://example.org/page")),
+              original = Some(Asset.Url("https://example.org/a.png"))
+            )
+          )
+          .modify(_.rights.url)
+          .setTo(Some(Licence.Url("https://creativecommons.org/licenses/by/4.0/")))
+          .modify(_.rights.author)
+          .setTo(Some(Attribution.Author("A. Author")))
+          .modify(_.rights.credit)
+          .setTo(Some(Attribution.Credit("A. Credit")))
+          .modify(_.retrieved)
+          .setTo(Some(retrieved))
+          .modify(_.provenance.updated)
+          .setTo(attributedAt)
+          .modify(_.revision)
+          .setTo(Asset.revision(attributedAt))
+        assertEquals(world.written(world.exchange.store(attributed, Some(current.revision), creator)), Right(()))
+        def attribution(): Vector[MediaExchange.Figure] =
+          loaded(world.written(world.exchange.figures(Bundle.Scope(None), None, Bundle.PageSize(10))))
+        val expected = Vector(
+          (
+            Some(Asset.Url("https://example.org/page")),
+            Some(Asset.Url("https://example.org/a.png")),
+            Some(Licence.Url("https://creativecommons.org/licenses/by/4.0/")),
+            Some(Attribution.Author("A. Author")),
+            Some(Attribution.Credit("A. Credit")),
+            Some(retrieved)
+          )
+        )
+        def shown(figures: Vector[MediaExchange.Figure]) =
+          figures.map(value =>
+            (value.page, value.original, value.licenceUrl, value.author, value.credit, value.retrieved)
+          )
+        assertEquals(shown(attribution()), expected)
+        val laterAt = moment("2030-01-07T00:00:00Z")
+        val bare = attributed
+          .modify(_.origin)
+          .setTo(Asset.Origin.Source(source))
+          .modify(_.rights)
+          .setTo(Rights(attributed.rights.statement, None, None, None))
+          .modify(_.retrieved)
+          .setTo(None)
+          .modify(_.caption)
+          .setTo(Some(Asset.Caption("a later caption")))
+          .modify(_.provenance.updated)
+          .setTo(laterAt)
+          .modify(_.revision)
+          .setTo(Asset.revision(laterAt))
+        assertEquals(world.written(world.exchange.store(bare, Some(Asset.revision(attributedAt)), creator)), Right(()))
+        assertEquals(shown(attribution()), expected)
+        assertEquals(attribution().map(_.caption), Vector(Some(Asset.Caption("a later caption"))))
       }
   }
 

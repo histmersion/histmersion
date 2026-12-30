@@ -4,7 +4,7 @@ package domain.media.stored.exchange
 import domain.catalogue.places.Place
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
-import domain.kernel.rights.Licence
+import domain.kernel.rights.{Attribution, Licence}
 import domain.kernel.time.Year
 import domain.media.MediaExchange
 import domain.media.assets.{Asset, Mime, Name, NewFigure}
@@ -40,7 +40,13 @@ final case class AssetLine(
     period: Option[AssetLine.Range],
     updatedAt: Bundle.Time,
     rev: Option[Bundle.Digest],
-    creator: Option[StoredCreator]
+    creator: Option[StoredCreator],
+    sourceUrl: Option[Asset.Url],
+    originalUrl: Option[Asset.Url],
+    licenseUrl: Option[Licence.Url],
+    author: Option[Attribution.Author],
+    credit: Option[Attribution.Credit],
+    retrievedAt: Option[Asset.Retrieved]
 ) derives KindlingsJsonValueCodec:
   def checked(line: Bundle.File.Lines): Either[Problems, Unit] =
     val invalid = NonEmptyVector.one(Bundle.Refused.InvalidRecord(ExchangeKind.Asset.entry, line))
@@ -124,5 +130,9 @@ object AssetLine:
         .withFieldConst(_.updatedAt, value.mark.updated)
         .withFieldConst(_.rev, None)
         .withFieldConst(_.creator, Some(StoredCreator.of(value.mark.creator)))
+        .withFieldRenamed(_.page, _.sourceUrl)
+        .withFieldRenamed(_.original, _.originalUrl)
+        .withFieldRenamed(_.licenceUrl, _.licenseUrl)
+        .withFieldRenamed(_.retrieved, _.retrievedAt)
         .transform
     }

@@ -39,15 +39,15 @@ object MediaImports:
       Asset(
         uid,
         Asset.revision(at),
-        Asset.Origin.Source(source),
+        Asset.Origin.Source(source, page = row.sourceUrl, original = row.originalUrl),
         NewFigure(row.name, row.mime, content, row.width, row.height),
         row.kind.flatMap(_.model),
         row.caption,
-        Rights(statement = row.license, url = None, author = None, credit = None),
+        Rights(statement = row.license, url = row.licenseUrl, author = row.author, credit = row.credit),
         period,
         geometry,
         None,
-        None,
+        row.retrievedAt,
         Asset.Provenance(by, created = Some(created), updated = at, row.origin)
       )
 
