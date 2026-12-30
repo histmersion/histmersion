@@ -8,7 +8,7 @@ import util.runtime.{Scope, Shutdown}
 import util.storage.{Directory, Files, Key, Location}
 
 import java.time.Duration
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
 import scala.caps.SharedCapability
 
@@ -92,6 +92,12 @@ object ConverterSupervisor:
 
   trait Probe extends SharedCapability:
     def health: Either[Problems, Unit]
+
+  final class Latest:
+    private val held = AtomicReference[Option[Either[Problems, Unit]]](None)
+    def record(result: Either[Problems, Unit]): Unit = held.set(Some(result))
+    def health: Option[Either[Problems, Unit]] = held.get()
+
   trait Reporter extends Io:
     def record(event: Event): Unit
 

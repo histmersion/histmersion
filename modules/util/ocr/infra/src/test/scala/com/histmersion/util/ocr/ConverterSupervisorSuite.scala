@@ -15,6 +15,15 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 final class ConverterSupervisorSuite extends FunSuite:
+  test("the latest probe answer is held until the next one replaces it, and nothing before the first"):
+    val latest = ConverterSupervisor.Latest()
+    assertEquals(latest.health, None)
+    val problem: Problems = NonEmptyVector.one(ProcessProblem.Unbounded(Tool("converter")))
+    latest.record(Left(problem))
+    assertEquals(latest.health, Some(Left(problem)))
+    latest.record(Right(()))
+    assertEquals(latest.health, Some(Right(())))
+
   test("the supervisor restarts an exited converter, appends each output and probes health in its scope"):
     val starts = AtomicInteger(0)
     val restarted = CountDownLatch(2)

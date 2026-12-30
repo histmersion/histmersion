@@ -691,6 +691,7 @@ final class Composition(
     val placeChecks: PlaceCheckService,
     val lintLimit: Live[LintReport.Limit],
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
+    val converterHealth: ConverterSupervisor.Latest = ConverterSupervisor.Latest(),
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
     val liveEvents: Option[Live[EventComponents]] = None,
@@ -1032,6 +1033,10 @@ final class Composition(
     def read: Either[Problems, About.Inspections] = authorizer
       .lend(operations.grant.Grant.LibraryRead, domain.kernel.principal.Principal.Local)(acquisitionAbout.inspect())
       .flatten
+    def converter: Option[InstanceInspections.Converter] =
+      converterHealth.health.map(
+        _.fold(_ => InstanceInspections.Converter.Unreachable, _ => InstanceInspections.Converter.Reachable)
+      )
   lazy val instanceControllers: InstanceControllers = InstanceControllers(
     info,
     build,

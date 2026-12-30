@@ -1,13 +1,16 @@
-package com.histmersion.util.settings.instance
+package com.histmersion
+package util.settings.instance
 
-import com.histmersion.api.settings.Field
-import com.histmersion.api.settings.instance.{About, UiConfig}
-import com.histmersion.domain.kernel.entity.Id
-import com.histmersion.domain.kernel.principal.{Principal, User}
-import com.histmersion.util.jobs.Job
-import com.histmersion.util.settings.{Page, Setting}
-import java.time.Instant
+import api.settings.Field
+import api.settings.instance.{About, Health, UiConfig}
+import domain.kernel.entity.Id
+import domain.kernel.principal.{Principal, User}
+import util.jobs.Job
+import util.settings.{Page, Setting}
+
 import munit.FunSuite
+
+import java.time.Instant
 
 final class InstanceControllersSuite extends FunSuite:
   test("About's configuration file names the path, whether it was read, and every key that is no setting"):
@@ -28,6 +31,23 @@ final class InstanceControllersSuite extends FunSuite:
         unknownKeys = Vector(Field.Key("port"), Field.Key("server.port"))
       )
     )
+
+  test("health names the supervised converter's state and is degraded while it cannot be reached"):
+    val schema = Health.Version("120")
+    val warning = Health.Warning("background task x: 1 failed tick(s); retry in PT1S")
+    def health(converter: Option[InstanceInspections.Converter], warnings: Vector[Health.Warning]) =
+      InstanceControllers.health(schema, converter, warnings)
+    val reachable = health(Some(InstanceInspections.Converter.Reachable), Vector.empty)
+    assertEquals(reachable.status, Health.Status.Ok)
+    assertEquals(reachable.converter, Some(Health.Converter("ok")))
+    assertEquals(reachable.schemaVersion, Some(schema))
+    val unreachable = health(Some(InstanceInspections.Converter.Unreachable), Vector.empty)
+    assertEquals(unreachable.status, Health.Status.Degraded)
+    assertEquals(unreachable.converter, Some(Health.Converter("unreachable")))
+    val unsupervised = health(None, Vector.empty)
+    assertEquals(unsupervised.status, Health.Status.Ok)
+    assertEquals(unsupervised.converter, None)
+    assertEquals(health(Some(InstanceInspections.Converter.Reachable), Vector(warning)).status, Health.Status.Degraded)
 
   test("a configuration file that is not there is shown as not read"):
     assertEquals(

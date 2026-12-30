@@ -43,13 +43,7 @@ final class InstanceControllers(
     val warnings = periodic.statuses
       .filter(_.lastFailure.nonEmpty)
       .map(status => Health.Warning.lift.carried(InstanceControllers.WarningText.of(status)))
-    Health(
-      status = if warnings.isEmpty then Health.Status.Ok else Health.Status.Degraded,
-      db = Health.Database.Ok,
-      schemaVersion = Some(schema.transformInto[Health.Version]),
-      converter = None,
-      warnings = warnings
-    )
+    InstanceControllers.health(schema.transformInto[Health.Version], inspections.converter, warnings)
 
   def session(using grant: Granted.InstanceRead): Session =
     Session(
@@ -89,6 +83,23 @@ object InstanceControllers:
       carry(
         s"background task ${status.name.shown}: ${status.failures.shown} failed tick(s); retry in ${status.retryIn.toString}"
       )
+
+  def health(
+      schema: Health.Version,
+      converter: Option[InstanceInspections.Converter],
+      warnings: Vector[Health.Warning]
+  ): Health =
+    val reachable = !converter.contains(InstanceInspections.Converter.Unreachable)
+    Health(
+      status = if warnings.isEmpty && reachable then Health.Status.Ok else Health.Status.Degraded,
+      db = Health.Database.Ok,
+      schemaVersion = Some(schema),
+      converter = converter.map {
+        case InstanceInspections.Converter.Reachable   => Health.Converter("ok")
+        case InstanceInspections.Converter.Unreachable => Health.Converter("unreachable")
+      },
+      warnings = warnings
+    )
 
   def keyRequired(principal: Principal): UiConfig.KeyRequired = principal match
     case Principal.Local | Principal.Delegated                           => UiConfig.KeyRequired(literal = false)
