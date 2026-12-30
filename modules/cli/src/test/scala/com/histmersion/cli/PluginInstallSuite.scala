@@ -191,6 +191,15 @@ package cli {
       assert(shown.contains("  asks for hosts: example.org, www.example.org"))
       assert(shown.contains("replaces hello-0.0.9.jar"))
       assert(shown.contains("dependency org.example-xml_3-2.4.0.jar"))
+      assertEquals(described.plugins.head.awaiting, None)
+
+    test("a description names the grants awaiting approval with the host's digest and the command"):
+      val waiting = Described.of(hello(state = "failed") :+ "approval\thello\tabc123")
+      assertEquals(waiting.plugins.head.awaiting, Some("abc123"))
+      assertEquals(Described.refusals(waiting), Vector.empty)
+      val shown = Described.lines(waiting, file = "h.jar", sha256 = "s", source = "/x/h.jar", replaced = Vector.empty)
+      assert(shown.contains("  these grants (sha256:abc123) need your approval: histmersion plugin approve hello"))
+      assert(!shown.exists(_.contains("does not register yet")))
 
     test("the data directory follows the setting, then the platform"):
       assertEquals(PluginInstall.dataDirectory(configured = " /d ", home = "/h", mac = true, None), "/d")

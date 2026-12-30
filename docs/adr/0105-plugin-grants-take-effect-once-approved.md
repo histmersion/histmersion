@@ -23,7 +23,11 @@ needs approving again; and that a user jar must not shadow a first-party plugin'
   otherwise it is `PluginSet.Problem.Unapproved(id, digest)`, answered with the digest and
   `histmersion plugin approve <id>`.
 - `histmersion plugin approve <id>` (a CLI command over the plugin list and the settings write) reads the
-  digest the server names and writes it, reloading the plugins.
+  digest the server names and writes it, reloading the plugins. When the server has no such plugin (one
+  added to a native install and not linked yet), the CLI takes the digest from the relink kit's
+  `--inventory`: the server binary's own `--plugins` inventory over the added jars on the JVM, whose
+  `approval` row carries the digest `PluginsConfig.approval` computed. The write is still the server's
+  settings save, so the digest and the approval each keep one implementation.
 - `PluginsConfig.approving`, used by the plugin testkit and the server's media fixture, approves every
   manifest.
 - A grants or defaults file that more than one jar carries is refused (commit "Refuse a plugin's grants

@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import domain.kernel.problem.{Problem, Problems}
+import kernel.boundary.text.Show.shown
 import plugin.api.Plugin
 import util.plugins.{Grants, PluginSet, Staged}
 import util.plugins.guard.Guarded
@@ -24,10 +25,11 @@ object PluginInventory:
     val external = discovered.found.filter(_.ownership == Staged.Ownership.External).map(_.info).distinct
     val bundled = discovered.found.count(_.ownership == Staged.Ownership.Host)
     external.flatMap { info =>
-      val (state, detail) = judged(set.status(info.id))
+      val status = set.status(info.id)
+      val (state, detail) = judged(status)
       val head = row(Vector("plugin", info.id.plain, info.version.plain, info.spi.plain.toString, state.word, detail))
       val granted = grants(info).toOption.toVector.flatMap(granting(info.id, _))
-      head +: (granted ++ provided(set, info.id))
+      head +: (granted ++ awaiting(info.id, status) ++ provided(set, info.id))
     } ++ Vector(row(Vector("bundled", bundled.toString)), row(Vector("spi", Plugin.Spi.current.plain.toString)))
 
   def judged(status: Option[PluginSet.Status]): (State, String) = status match
@@ -51,6 +53,13 @@ object PluginInventory:
       case (kind, values) if values.nonEmpty =>
         row(Vector("grant", plugin.plain, kind, values.mkString(",")))
     }
+
+  def awaiting(plugin: Plugin.Info.Id, status: Option[PluginSet.Status]): Vector[String] = status match
+    case Some(PluginSet.Status.Failed(problems)) =>
+      problems.toVector.collect { case PluginSet.Problem.Unapproved(`plugin`, digest) =>
+        row(Vector("approval", plugin.plain, digest.shown))
+      }
+    case Some(PluginSet.Status.Registered) | Some(PluginSet.Status.Disabled) | None => Vector.empty
 
   def provided(set: PluginSet, plugin: Plugin.Info.Id): Vector[String] =
     def of[A](kind: String, contributions: Vector[Staged.Contribution[A]]): Vector[String] =

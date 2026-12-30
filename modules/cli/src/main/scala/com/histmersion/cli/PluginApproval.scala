@@ -15,7 +15,7 @@ package cli {
   import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
   import sttp.model.Uri
 
-  final class PluginApproval(transport: Transport, reach: Shell.Reach):
+  final class PluginApproval(transport: Transport, reach: Shell.Reach, local: PluginApproval.Local):
     def run(options: Shell.Options)(using console: Console): Exit =
       val result = for
         plugin <- options.rest.lift(2).toRight(Transport.Rejected(Exit.Usage, "name the plugin to approve"))
@@ -24,7 +24,9 @@ package cli {
           .toRight(Transport.Rejected(Exit.Usage, "name the server with --server or cli.server-url"))
         server <- Uri.parse(written).left.map(_ => Transport.Rejected(Exit.Usage, "the server URL cannot be read"))
         report <- listed(server)
-        digest <- PluginApproval.awaiting(report, plugin)
+        digest <- PluginApproval.awaiting(report, plugin) match
+          case Left(Transport.Rejected(Exit.NotFound, _)) => added(plugin)
+          case served                                     => served
         line <- approved(server, plugin = plugin, digest = digest)
       yield line
       result match
@@ -34,6 +36,16 @@ package cli {
         case Right(line) =>
           console.line(line)
           Exit.Done
+
+    private def added(plugin: String)(using console: Console): Either[Transport.Rejected, String] =
+      local
+        .inventory()
+        .flatMap(lines => PluginApproval.unlinked(PluginInstall.Described.of(lines), plugin))
+        .map { (described, digest) =>
+          console.line(s"plugin ${described.id} ${described.version} is added but not linked into the running server")
+          PluginInstall.Described.granted(described).foreach(console.line)
+          digest
+        }
 
     private def listed(server: Uri): Either[Transport.Rejected, PluginsReport] =
       transport
@@ -93,6 +105,47 @@ package cli {
         )
 
   object PluginApproval:
+    trait Local:
+      def inventory(): Either[Transport.Rejected, Vector[String]]
+
+    object Local:
+      def relinked(tools: Either[PluginInstall.Failure, PluginInstall.Tools]): Local = () =>
+        tools.left
+          .map(failure =>
+            Transport.Rejected(Exit.values.find(_.code == failure.exit).getOrElse(Exit.Fault), failure.sentence)
+          )
+          .flatMap(found =>
+            found
+              .relink(Vector("--inventory"), echo = false)
+              .left
+              .map(reason => Transport.Rejected(Exit.Unavailable, reason))
+              .flatMap(answer =>
+                Either.cond(
+                  answer.exit == 0,
+                  answer.lines,
+                  Transport.Rejected(
+                    Exit.Unavailable,
+                    s"the added plugins could not be described: ${answer.diagnostics.trim}".trim
+                  )
+                )
+              )
+          )
+
+    def unlinked(
+        described: PluginInstall.Described,
+        plugin: String
+    ): Either[Transport.Rejected, (PluginInstall.Described.Plugin, String)] =
+      described.plugins
+        .find(_.id == plugin)
+        .toRight(
+          Transport.Rejected(Exit.NotFound, s"no plugin $plugin in the server or among the added plugins")
+        )
+        .flatMap(found =>
+          found.awaiting
+            .map(digest => (found, digest))
+            .toRight(Transport.Rejected(Exit.Usage, s"$plugin has no grants awaiting approval"))
+        )
+
     def selected(arguments: Vector[String]): Boolean =
       arguments.take(2) == Vector("plugin", "approve") && arguments.size == 3 && !arguments(2).startsWith("-")
 

@@ -77,6 +77,30 @@ final class PluginInventorySuite extends FunSuite:
     assertEquals(PluginInventory.judged(None), (PluginInventory.State.Failed, "not admitted"))
     assert(!PluginInventory.judged(Some(failed))._2.contains('\t'))
 
+  test("a plugin whose grants await approval names the host's digest in a row of its own"):
+    val digest = Grants.Digest("abababababababababababababababababababababababababababababababab")
+    val discovered =
+      Guarded.Discovered(getClass.getClassLoader, Vector(found("own", Staged.Ownership.External)), Vector.empty)
+    val waiting = PluginSet.Status.Failed(NonEmptyVector.one(PluginSet.Problem.Unapproved(id("own"), digest)))
+    val set = PluginSet(
+      Vector(PluginSet.Entry(discovered.found.head.info, waiting)),
+      Vector.empty,
+      Vector.empty,
+      Map.empty,
+      Vector.empty
+    )
+    assertEquals(
+      PluginInventory.rows(discovered, set, _ => Right(grants)).take(3),
+      Vector(
+        s"plugin\town\t1.0\t${Plugin.Spi.current.plain.toString}\tfailed\tUnapproved(own,${"ab" * 32})",
+        "grant\town\thosts\texample.org,www.example.org",
+        "grant\town\tendpoints\tbase-url"
+      )
+    )
+    assert(PluginInventory.rows(discovered, set, _ => Right(grants)).contains(s"approval\town\t${"ab" * 32}"))
+    assertEquals(PluginInventory.awaiting(id("own"), Some(PluginSet.Status.Registered)), Vector.empty)
+    assertEquals(PluginInventory.awaiting(id("other"), Some(waiting)), Vector.empty)
+
   test("a field never breaks the table: tabs and line breaks become spaces"):
     val discovered =
       Guarded.Discovered(getClass.getClassLoader, Vector(found("odd", Staged.Ownership.External)), Vector.empty)

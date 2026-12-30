@@ -26,6 +26,7 @@ inventory() {
   local state="$1"
   printf 'plugin\thello\t0.1.0\t24\t%s\t%s\n' "$state" "$([ "$state" = registered ] || echo "UnknownSetting(hello,api-key)")"
   printf 'grant\thello\thosts\texample.org\n'
+  [ -f "$STATE/jvm-plugins-unapproved" ] && printf 'approval\thello\t%s\n' "$(printf 'ab%.0s' $(seq 32))"
   printf 'provides\thello\tsource-fetcher\thello\n'
   printf 'bundled\t30\n'
   printf 'spi\t24\n'
@@ -382,6 +383,26 @@ check "JVM mode: lib/ not resolved from these jars yet: resolved at start, the d
 hk_plugin_inputs "$HISTMERSION_DATA_DIR/plugins" > "$HISTMERSION_DATA_DIR/plugins/lib/inputs"
 jrc=0; HISTMERSION_JAVA_HOME="$graal" "$INSTALL/bin/histmersion-server-jvm" --self-check > "$tmp/jvm.out" 2>&1 || jrc=$?
 check "JVM mode: lib/ current (its inputs are the directory's): not resolved again" '[ "$jrc" = 0 ] && [ "$(grep -c "pluginResolver resolve" "$state/java.calls")" = 1 ]'
+
+new_install
+echo "org.example-xml_3-2.4.0.jar" > "$state/resolve.dep"
+relink --resolve > /dev/null
+: > "$state/java.calls"
+touch "$state/jvm-plugins-fail"
+rc=0; "$INSTALL/bin/histmersion-relink" --inventory > "$tmp/out" 2> "$tmp/err" || rc=$?
+check "--inventory: the installed plugins and their resolved dependencies described on the JVM, failures included" \
+  '[ "$rc" = 0 ] && grep -q "^plugin	hello	0.1.0	24	failed" "$tmp/out" && grep -q "^grant	hello	hosts	example.org$" "$tmp/out" && grep -- "--plugins" "$state/java.calls" | grep -q -- "-cp $INSTALL/kit/lib/a.jar:$HISTMERSION_DATA_DIR/plugins/hello-0.1.0.jar:$HISTMERSION_DATA_DIR/plugins/lib/org.example-xml_3-2.4.0.jar "'
+check "--inventory resolves nothing, builds nothing and swaps nothing" \
+  '! grep -q pluginResolver "$state/java.calls" && [ ! -e "$state/ni.calls" ] && binary_has "# stock" && [ ! -e "$INSTALL/.relink" ]'
+touch "$state/jvm-plugins-unapproved"
+rc="$(relink --check)"
+check "pre-flight: a plugin awaiting approval is refused with its digest and the command that approves it" \
+  '[ "$rc" = 2 ] && grep -q "hello asks for grants awaiting your approval (sha256:abab.*): histmersion plugin approve hello" "$tmp/out"'
+rm -f "$state/jvm-plugins-unapproved" "$state/jvm-plugins-fail"
+touch "$state/jvm-unloadable"
+rc="$(relink --inventory)"
+check "--inventory when the plugins cannot be loaded: exit 3" '[ "$rc" = 3 ]'
+rm -f "$state/jvm-unloadable"
 
 rc="$(relink --bogus)"
 check "an unknown argument: usage (exit 1)" '[ "$rc" = 1 ]'
