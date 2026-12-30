@@ -233,6 +233,68 @@ even for the public operations, move its ranges to `auth.authenticated-networks`
 ### 8.5 Still blocking the cut-over
 
 - B4 and B5 (the bundle import's apply at live density), unless the owner moves the whole-bundle import after it:
-  the cut-over itself restores no bundle.
+  the cut-over itself restores no bundle. Proved fixed in §9 (2026-12-30), pending `fix-bundle-stream` landing.
 - The four queued branches (`fix-b3-backup-lease`, `fix-b1-streamed-upload`, `fix-b2-lost-originals`,
   `fix-bind-every-address`) landing on `next`.
+
+## 9. Proof 2 at live density: **pass** after B4, B5 and B6 (2026-12-30)
+
+Branch `fix-bundle-stream`, stacked on `fix-b2-lost-originals` (`d3c3868c27`); the run also carried B1
+(`16cac8721b`) applied locally. Evidence: `.claude/notes/m12/m12ds-20261230-proof2/` (git-excluded).
+
+### 9.1 The fixes
+
+- **B4, the media import held every picture.** `23116c3808`: the writer contract changed once for every carried kind:
+  `ImportBindings.Writer.write` receives the bundle's `Blobs`, and a preparation only describes a blob (size, digest)
+  instead of reading it. Media reads each picture at write time, library and research read a body or a text only when
+  the row is written. Blob bytes move as `Bundle.Part` (an unboxed `ArraySeq[Byte]`), never `Vector[Byte]`, through
+  the tar reader, the spool, the hash and the originals. `BundleImportVolumeSuite` imports a generated bundle of
+  3,328 pictures of 1 MiB (3.49 GB) in a forked JVM at `-Xmx512m` (the fork from `enf-volume-heap`, #841) and checks
+  every picture byte for byte; peak heap 847 MB across pools, 123 s.
+- **B5, the 500 nobody logged.** `227d00edd2`: an answer of `server.Unclassified` is logged at error with its
+  problem, and a `Fault` now carries the stack of its failure and of every cause (`Fault.Trace`, filled at the one
+  boundary that builds faults). `ServerLogSuite`, `FaultsLawSuite`. With it the 500 showed its cause:
+  `events_place_id_fkey`, `Key (place_id)=(pleiades_599971)`. The bundle's 4,247 events name 26 seed places it does not
+  carry (it carries 2 places); the receiver here held no gazetteer. `4dd047da73`: such a bundle is refused before any
+  write with `MissingReference` (409, "load the same gazetteer first, then import"), not a 500.
+  `BundleImportVolumeSuite` "a bundle whose events point at a place neither carried nor held here is refused".
+- **B6, found by the comparison: goals lost their links to work-list items.** `a193b88497`: the automation
+  preparation resolved a goal's queue-item link only against the receiver's queue before the import, so all 1,240
+  links to items arriving in the same bundle were dropped. Goals now take a third row step after the queue items and
+  resolve the links against the queue as written. `AutomationContributionSuite` "a goal's links to work-list items its
+  bundle brings point at those items once applied" (both twins; red without the change).
+
+### 9.2 The run
+
+- Copy A: `m12b4_master_test`, restored from the live `histmersion-20261228T025740Z.dump` in 6.5 min (history
+  109–116). Master `da330851a5` (JDK 25.5) on it, with one approved read-only APFS clone of `uploads/` (1,186
+  entries, 4.5 GB) as its originals store. Whole bundle: **200, 9,325,709,861 bytes** in 5 min 10 s
+  (sha256 `3c2f6c3a…dedd1`). Master stopped, the clone deleted at once.
+- Next (this branch + B1) on a fresh `m12b4_next_test`:
+  - `-Xmx2g` dry run: out of heap while planning (`ResearchExchange.planned`); planning holds the bundle's records,
+    not its blobs. `-Xmx4g` used from then on.
+  - `-Xmx4g` dry run: 200 in 5 min 13 s, no conflict, issue or problem. The plan: sources 1,464, findings 17,940,
+    articles 1,855, versions 2,980, assets 23,573, attestations 127, events 4,247, goals 214, work-list items 24,503,
+    places 2.
+  - First apply: 500 after 7 min 18 s, now logged (B5's cause above). The seed reference data was copied from copy A
+    (gazetteer sources 3, periods 282, places 1,818,742 with names, descriptions, footprints, links, relations), then
+    `--correct-spans` corrected 49 year-0 spans the copy carried (409 `UncorrectedSpan` before).
+  - **Apply: 200 in 22 min 8 s, `applied: true`, 28,106 blobs, no problem or conflict** (`mergeId 01a2c4d9-…`).
+    Peak RSS 4.82 GB at `-Xmx4g`. Before: out of heap at 4 GB (16 min), and the 10 GB run ended in B5.
+
+### 9.3 The comparison (copy A against the import)
+
+33 of 95 tables are equal (`tables.py`), among them attestations, goals, aliases, article links, asset links, event
+datings, event edges and participants, corrections, source chunks and identifiers, tombstones. Per column, the
+carried tables differ only where expected: `created_at` (findings, events, articles), `calibre_id` (sources), the 49
+corrected spans (periods, places), one article period read without a year 0 (noted by the import), local ids
+(versions, work-list items), `edges` 2,361 against 2,363 (two self-edges dropped by design). Asset bytes are equal; 23,573 of 26,899 assets are carried (provider pictures are not).
+Goal links 3,658 against 4,898: B6, fixed above (not re-run at live density; covered by its suite).
+
+**Not carried by master's bundle format** (so no import can bring them; the cut-over restores a backup, which holds
+them): articles' coverage filters (1,854) and critique reasons (8,580), review ledgers (1,853), media links (4,888),
+the work-list items' goal (`goal_slug`, 9,899), the creators of assessments (94 automated, now unknown). A whole
+bundle is therefore not a full transfer of the live data; a bundle made by next after the cut-over is judged by
+next's own format.
+
+Cleanup: both scratch databases dropped; the bundle, the frozen jars and master's proof worktree deleted.
