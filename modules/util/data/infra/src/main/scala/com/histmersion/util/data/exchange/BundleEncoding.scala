@@ -114,14 +114,16 @@ object BundleEncoding extends Bundle.Codec:
     ).flatten
 
   def stamped(entry: Entry, payload: Bundle.Payload, line: Bundle.File.Lines): Either[Problems, Bundle.Payload] =
+    def kept(written: String): Bundle.Payload = if written == Bundle.Payload.text(payload) then payload
+    else Bundle.Payload.read(written)
     parsed(entry.name, payload, line).flatMap { json =>
-      if entry.record.isEmpty then Right(Bundle.Payload.read(writeToString(canonical(json))))
+      if entry.record.isEmpty then Right(kept(writeToString(canonical(json))))
       else
         json.asObject.toRight(NonEmptyVector.one(Bundle.Refused.InvalidRecord(entry.name, line))).flatMap { obj =>
           envelope(obj)
             .map { _ =>
               val rev = revision(obj)
-              Bundle.Payload.read(
+              kept(
                 writeToString(
                   canonical(Json.fromJsonObject(obj.remove("rev").add("rev", Json.fromString(Hex.text(rev)))))
                 )

@@ -82,6 +82,8 @@ object ResearchLine:
       .withFieldConst(_.rev, None)
       .transform
 
+  final case class Revision(rev: Option[Bundle.Digest]) derives KindlingsJsonValueCodec
+
   final case class Annotation(
       articleUid: Id[Identity],
       filter: Option[CoverageStored],

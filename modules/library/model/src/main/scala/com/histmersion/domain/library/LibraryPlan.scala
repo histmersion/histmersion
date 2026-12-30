@@ -486,7 +486,9 @@ final case class LibraryPlan(
           .getOrElse(candidate.value.citekey)
         for
           found <- done
-          next <- encoding.source(candidate.value.modify(_.uid).setTo(uid).modify(_.citekey).setTo(citekey), candidate)
+          next <-
+            if uid == candidate.value.uid && citekey == candidate.value.citekey then Right(candidate)
+            else encoding.source(candidate.value.modify(_.uid).setTo(uid).modify(_.citekey).setTo(citekey), candidate)
         yield found :+ next
     }
     for
@@ -509,9 +511,14 @@ final case class LibraryPlan(
             .modify(_.id)
             .using(id => id.renamed(from = value.citekey, to = key).getOrElse(id))
         )
+        val localized = preferred.fold(renamed)(id => renamed.modify(_.id).setTo(id))
         for
           found <- done
-          next <- encoding.finding(preferred.fold(renamed)(id => renamed.modify(_.id).setTo(id)), finding, source)
+          next <-
+            if !mapped.contains(finding.value.uid) && source == finding.line.source &&
+              key.forall(_ == finding.value.citekey)
+            then Right(finding)
+            else encoding.finding(localized, finding, source)
         yield found :+ next
       }
       nextRelated <- related.foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, entry) =>
