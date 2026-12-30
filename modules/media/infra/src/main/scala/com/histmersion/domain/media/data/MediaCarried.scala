@@ -124,7 +124,7 @@ final class MediaCarried(
       after: Option[Bundle.Cursor],
       size: Bundle.PageSize
   ): Either[Problems, Bundle.Page] =
-    reader.snapshot(media.displays).map { values =>
+    Text.display(after).flatMap(_ => reader.snapshot(media.displays)).map { values =>
       val rows = values
         .map(DisplayLine.of)
         .filter(line => Bundle.Time.newer(line, Bundle.Time.lift.carried(line.createdAt), scope.since).nonEmpty)
@@ -273,6 +273,16 @@ object MediaCarried:
     def payload(value: String): Bundle.Payload = Bundle.Payload.lift.carried(carry(value))
     def cursor(uid: Id[Record]): Bundle.Cursor = Bundle.Cursor.lift.carried(carry(uid.toString))
     def cursor(line: DisplayLine): Bundle.Cursor = Bundle.Cursor.lift.carried(payload(writeToString(line)))
+    def display(after: Option[Bundle.Cursor]): Either[Problems, Unit] = after match
+      case None        => Right(())
+      case Some(value) =>
+        try
+          Either.cond(
+            readFromString[DisplayLine](unwrap(lift.carried(value))).model.nonEmpty,
+            (),
+            NonEmptyVector.one(Bundle.Refused.InvalidPage)
+          )
+        catch case _: JsonReaderException => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
     def uid(after: Option[Bundle.Cursor]): Either[Problems, Option[Id[Record]]] = after match
       case None        => Right(None)
       case Some(value) =>
