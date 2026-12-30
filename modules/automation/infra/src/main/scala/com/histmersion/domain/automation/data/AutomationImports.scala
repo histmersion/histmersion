@@ -33,7 +33,7 @@ object AutomationImports:
         else uid.flatMap(items.get).map(id => link.modify(_.ref).setTo(Number.subject(id)))
       })
   private enum GoalStep:
-    case Renames, Rows, QueueLinks
+    case Renames, Rows
   private object GoalStep:
     def of(entries: Vector[Entry], step: Entry.Step): Option[GoalStep] =
       val ranked = entries
@@ -44,7 +44,6 @@ object AutomationImports:
       ranked.indexOf(step) match
         case 0 => Some(Renames)
         case 1 => Some(Rows)
-        case 2 => Some(QueueLinks)
         case _ => None
   final private case class Batch(
       goals: Vector[(Linked, Option[Bundle.Time])],
@@ -161,16 +160,6 @@ object AutomationImports:
                     done.flatMap(_ => goals.delete(row._1.record, row._2)).flatMap(_ => identity.bury(row._1))
                   }
                 }
-            case Some(GoalStep.QueueLinks) =>
-              val linked = prepared.goals.map(_._1).filter(_.holdsQueueItems)
-              if linked.isEmpty then Right(())
-              else
-                queue.snapshot.flatMap { items =>
-                  val ids = items.map(item => item.mark.uid -> item.id).toMap
-                  linked.foldLeft[Either[Problems, Unit]](Right(())) { (done, goal) =>
-                    done.flatMap(_ => goals.imported(goal.resolved(ids), Some(goal.goal.mark.updated)))
-                  }
-                }
             case None => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
         case prepared: Batch if dispatch.entry == Kind.QueueItem.entry =>
           prepared.queue
@@ -182,11 +171,23 @@ object AutomationImports:
                 done.flatMap(_ => queue.remove(row._1.record, row._2)).flatMap(_ => identity.bury(row._1))
               }
             }
+            .flatMap(_ => queueLinks(prepared))
         case prepared: Batch =>
           prepared.aliases.foldLeft[Either[Problems, Unit]](Right(())) { (done, alias) =>
             done.flatMap(_ => goals.alias(alias))
           }
         case _ => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+
+    private def queueLinks(prepared: Batch)(using Creator): Either[Problems, Unit] =
+      val linked = prepared.goals.map(_._1).filter(_.holdsQueueItems)
+      if linked.isEmpty then Right(())
+      else
+        queue.snapshot.flatMap { items =>
+          val ids = items.map(item => item.mark.uid -> item.id).toMap
+          linked.foldLeft[Either[Problems, Unit]](Right(())) { (done, goal) =>
+            done.flatMap(_ => goals.imported(goal.resolved(ids), Some(goal.goal.mark.updated)))
+          }
+        }
 
   private def read[A: JsonValueCodec](entries: Vector[PlanMerge.Entry], name: Entry.Name): Either[Problems, Vector[A]] =
     try Right(entries.filter(_.name == name).map(entry => readFromString[A](Text.raw(entry.payload))))

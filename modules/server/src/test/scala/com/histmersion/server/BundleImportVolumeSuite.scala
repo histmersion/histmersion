@@ -63,11 +63,17 @@ final class BundleImportVolumeSuite extends FunSuite:
 
   test("a bundle whose pictures add up to several times the heap imports while holding one picture at a time"):
     given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
-    val generated = BundleImportVolumeSuite.Generated(pictures = 3328, sources = 16, strays = 0)
     val heap = Runtime.getRuntime.maxMemory
+    assume(
+      heap <= BundleImportVolumeSuite.smallHeap,
+      s"runs only in its own small-heap fork (a *VolumeSuite fork of at most ${BundleImportVolumeSuite.smallHeap.toString} " +
+        s"bytes); this JVM's heap is ${heap.toString} bytes"
+    )
+    val generated =
+      BundleImportVolumeSuite.Generated(pictures = (3 * heap / 1048576L).toInt + 1, sources = 16, strays = 0)
     assert(
-      generated.pictureBytes > heap + heap / 2,
-      s"the pictures (${generated.pictureBytes.toString} bytes) must exceed the heap (${heap.toString}) by half"
+      generated.pictureBytes > 3 * heap,
+      s"the pictures (${generated.pictureBytes.toString} bytes) must exceed three heaps (${heap.toString} each)"
     )
     val landed = imported(generated, "bundle_volume", Instance.Holder("bundle-volume"))
     val result = accepted(landed.result)
@@ -187,6 +193,7 @@ final class BundleImportVolumeSuite extends FunSuite:
     }
 
 object BundleImportVolumeSuite:
+  private val smallHeap = 1073741824L
   private val pictureSize = 1048576
   private val originalSize = 1048576
   private val stamp = "2026-12-13T16:43:36.011899Z"
