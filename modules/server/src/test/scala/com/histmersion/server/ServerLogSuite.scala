@@ -2,12 +2,18 @@ package com.histmersion
 package server
 
 import api.kernel.operation.{Command, Operation}
+import domain.kernel.problem.Fault
+import util.database.DatabaseProblem
 import util.runtime.Scope
 import util.settings.Access
 
 import munit.FunSuite
+import scribe.{Level, Logger, LogRecord}
+import scribe.handler.LogHandler
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.util.concurrent.atomic.AtomicReference
 
 final class ServerLogSuite extends FunSuite:
   private val reference = "histmersion { server { port = 8000 } }"
@@ -65,6 +71,42 @@ final class ServerLogSuite extends FunSuite:
     }
     assert(!logged.contains(""""operation":"/api/health""""), logged)
     assert(logged.contains(""""ProblemRaised":{"id":null,"problem":"log.Unrecorded"}"""), logged)
+
+  private def logged[A](work: => A): (A, Vector[String]) =
+    val written = AtomicReference(Vector.empty[String])
+    val handler = LogHandler(Level.Error) { (record: LogRecord) =>
+      val _ = written.updateAndGet(_ :+ record.logOutput.plainText)
+      ()
+    }
+    val _ = Logger.root.withHandler(handler).replace()
+    val result =
+      try work
+      finally
+        val _ = Logger.root.withoutHandler(handler).replace()
+    (result, written.get())
+
+  test("a problem answered as unclassified is logged with its cause and the stack it was met at"):
+    val (answered, written) = logged(
+      TestComposition.log
+        .answers(ServerAnswers())
+        .wire(
+          Fault(
+            Fault.Failure("java.lang.IllegalStateException"),
+            Some(Fault.Detail("stale page")),
+            Fault.Trace("java.lang.IllegalStateException: stale page\n\tat com.histmersion.Where.met(Where.scala:7)")
+          )
+        )
+    )
+    assertEquals(answered.`case`, ServerAnswers.unclassified.`case`)
+    val line = written.find(_.contains("server.Unclassified")).getOrElse(fail(written.mkString("\n")))
+    assert(line.contains("java.lang.IllegalStateException"), line)
+    assert(line.contains("stale page"), line)
+    assert(line.contains("at com.histmersion.Where.met(Where.scala:7)"), line)
+
+  test("a problem the server has words for is answered without an error log"):
+    val (answered, written) = logged(TestComposition.log.answers(ServerAnswers()).wire(DatabaseProblem.Fenced))
+    assertNotEquals(answered.`case`, ServerAnswers.unclassified.`case`)
+    assert(!written.exists(_.contains("Fenced")), written.mkString("\n"))
 
   test("the MCP log tool and the log commands are offered"):
     val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition

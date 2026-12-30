@@ -727,14 +727,16 @@ final class ServerAnswers extends Answers:
             "name a HISTMERSION_PLUGIN_SECRET_ variable, or list it in plugin-host.secret-variables"
         )
       )
-    case _ =>
-      ServerAnswers.entry(
-        WireProblem.Group("server"),
-        WireProblem.Case("Unclassified"),
-        WireProblem.Text("the server met a problem it has no words for")
-      )
+    case _ => ServerAnswers.unclassified
 
 object ServerAnswers:
+  def unclassified: WireProblem =
+    entry(
+      WireProblem.Group("server"),
+      WireProblem.Case("Unclassified"),
+      WireProblem.Text("the server met a problem it has no words for")
+    )
+
   private def runToken(problem: RunToken.Refused): WireProblem =
     val group = WireProblem.Group("agent")
     problem match

@@ -307,7 +307,9 @@ final class BasemapControllersSuite extends FunSuite:
     export delegate.{completed, counts, create, detail, finished, interrupted, output, page, pending, progress}
 
     private def disconnected: Problems =
-      NonEmptyVector.one(DatabaseProblem.Disconnected(Fault(Fault.Failure("temporary ending failure"), None)))
+      NonEmptyVector.one(
+        DatabaseProblem.Disconnected(Fault(Fault.Failure("temporary ending failure"), None, Fault.Trace.none))
+      )
 
     def find(job: Id[Job]): Either[Problems, Job] =
       if unreadable.getAndUpdate(left => (left - 1).max(0)) > 0 then Left(disconnected)

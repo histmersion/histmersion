@@ -1,8 +1,11 @@
-package com.histmersion.kernel.boundary.faults
+package com.histmersion
+package kernel.boundary.faults
 
-import com.histmersion.domain.kernel.problem.{Fault, Outcome}
+import domain.kernel.problem.{Fault, Outcome}
+
 import munit.FunSuite
 import org.scalacheck.{Arbitrary, Prop, Test}
+
 import scala.util.control.Exception.allCatch
 
 final class FaultsLawSuite extends FunSuite:
@@ -65,3 +68,18 @@ final class FaultsLawSuite extends FunSuite:
         assertEquals(fault.outcome, Outcome.Fault)
         assertEquals(failure(fault), "java.lang.NumberFormatException")
       case Right(number) => fail(s"parsed $number")
+
+  test("a Fault carries the stack of its failure and of every cause, once each, so a log can say where it was met"):
+    val root = IllegalArgumentException("root")
+    val outer = IllegalStateException("outer", root)
+    val _ = root.initCause(outer)
+    outer match
+      case Faults.Caught(fault) =>
+        val lines = Fault.Trace.lift.raw(fault.trace).linesIterator.toVector
+        assertEquals(lines.headOption, Some("java.lang.IllegalStateException: outer"))
+        assertEquals(
+          lines.filter(_.startsWith("Caused by:")),
+          Vector("Caused by: java.lang.IllegalArgumentException: root")
+        )
+        assert(lines.exists(_.contains("FaultsLawSuite")), lines.mkString("\n"))
+      case other => fail(s"${other.getClass.getName} was not caught")
