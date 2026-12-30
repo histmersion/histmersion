@@ -8,7 +8,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.sources.{Rename, SourceService}
-import domain.research.articles.{Article, ArticleExchange, ResearchReferrer}
+import domain.research.articles.{Article, ArticleExchange, ResearchReferrer, Slug}
 import domain.research.stored.ResearchLine
 import kernel.Newtype
 import util.data.exchange.{Bundle, BundlePlan, Carried, Entry, ImportBindings, Kind, MergePlanner, PlanMerge}
@@ -32,8 +32,12 @@ object ResearchImports:
     def accepts(article: Article): Boolean =
       exact.contains(article) || referred.exists(_.modify(_.updated).setTo(article.updated) == article)
 
+  private enum Change:
+    case Ready(command: ArticleExchange.Import)
+    case Retained(row: ResearchLine.Version, slug: Slug, updated: Article.Time, by: Creator)
+
   final private case class Batch(
-      commands: Map[ImportBindings.Dispatch, Vector[ArticleExchange.Import]],
+      commands: Map[ImportBindings.Dispatch, Vector[Change]],
       rebuild: Rebuild,
       preimages: Map[Id[Record], Preimage],
       versions: Set[Id[Record]],
@@ -132,34 +136,20 @@ object ResearchImports:
               .modify(_.reasons)
               .setTo(local.fold(Map.empty[Article.Target, Article.Rationale])(_.reasons))
           }
-        texts <- blobs.texts(versions.filter(row => written(row.uid)).map(_.bodySha256).toSet)
+        slugs = (current.articles ++ models.reverse).map(article => article.uid -> article.slug).toMap
         retained <- versions
           .filter(row => written(row.uid))
           .sortBy(row => row.bodySha256 -> row.uid)
-          .foldLeft[Either[Problems, Vector[ArticleExchange.Version]]](Right(Vector.empty)) { (done, row) =>
+          .foldLeft[Either[Problems, Vector[Change]]](Right(Vector.empty)) { (done, row) =>
             val invalid =
               NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.ArticleVersion.entry, Bundle.File.Lines(1)))
             for
               found <- done
-              body <- texts.get(row.bodySha256).toRight(NonEmptyVector.one(Bundle.Refused.MissingBlob(row.bodySha256)))
+              _ <- blobs.describe(row.bodySha256)
               updated <- row.versionOf.time.toRight(invalid)
               by <- row.creator.fold(Some(Creator.unrecorded))(_.creator).toRight(invalid)
-              slug <- (models ++ current.articles).find(_.uid == row.articleUid).map(_.slug).toRight(invalid)
-            yield found :+ ArticleExchange.Version(
-              Carried.Mark(row.uid, row.origin, Bundle.Time.lift.carried(row.updatedAt), by),
-              row.articleUid,
-              Article.Version.Saved(
-                Article.Version.Id.after(None),
-                Article.Version(
-                  slug,
-                  Article.Body.lift.carried(body),
-                  row.summary,
-                  updated = updated,
-                  by,
-                  replaced = row.updatedAt
-                )
-              )
-            )
+              slug <- slugs.get(row.articleUid).toRight(invalid)
+            yield found :+ Change.Retained(row, slug, updated, by)
           }
         extra <- plan.merge.effects.versions
           .foldLeft[Either[Problems, Vector[ArticleExchange.Version]]](Right(Vector.empty)) { (done, version) =>
@@ -207,14 +197,17 @@ object ResearchImports:
         val commands = ResearchProtocol.contribution.carried.flatMap { entry =>
           val first = entry.steps.filter(_.stage == Entry.Stage.Rows).minByOption(_.rank)
           entry.steps.map { step =>
-            val selected: Vector[ArticleExchange.Import] =
+            val selected: Vector[Change] =
               if entry.record.contains(Kind.Article) then
                 if step.stage == Entry.Stage.Derived then Vector.empty
-                else if first.contains(step) then renames
-                else stored ++ removed
+                else if first.contains(step) then renames.map(Change.Ready(_))
+                else (stored ++ removed).map(Change.Ready(_))
               else if entry.record.contains(Kind.ArticleVersion) then
-                (extra ++ retained).map(ArticleExchange.Import.Retained(_))
-              else aliases.map(value => ArticleExchange.Import.Aliased(value.transformInto[ArticleExchange.Alias]))
+                extra.map(version => Change.Ready(ArticleExchange.Import.Retained(version))) ++ retained
+              else
+                aliases.map(value =>
+                  Change.Ready(ArticleExchange.Import.Aliased(value.transformInto[ArticleExchange.Alias]))
+                )
             ImportBindings.Dispatch(ResearchProtocol.contribution.owner, entry.name, step) -> selected
           }
         }.toMap
@@ -249,7 +242,12 @@ object ResearchImports:
   final class Writer(articles: ArticleExchange, sources: SourceService, identity: IdentityExchange, clock: Clock)
       extends ImportBindings.Writer:
     def owner: Contribution.Owner = ResearchProtocol.contribution.owner
-    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+    def write(
+        batch: ImportBindings.Batch,
+        dispatch: ImportBindings.Dispatch,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    )(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
@@ -279,89 +277,120 @@ object ResearchImports:
           articles.snapshot.flatMap { current =>
             prepared.commands
               .getOrElse(dispatch, Vector.empty)
-              .foldLeft[Either[Problems, Unit]](Right(()))((done, change) =>
+              .foldLeft[Either[Problems, Unit]](Right(()))((done, pending) =>
                 done
-                  .flatMap { _ =>
-                    change match
-                      case ArticleExchange.Import.Stored(article, _) =>
-                        val previous = current.articles.find(_.uid == article.uid)
-                        for
-                          _ <- Either.cond(
-                            previous.fold(!prepared.preimages.contains(article.uid))(value =>
-                              prepared.preimages.get(article.uid).exists(_.accepts(value))
-                            ),
-                            (),
-                            NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot)
-                          )
-                          _ <- previous
-                            .zip(prepared.snapshots.get(article.uid))
-                            .filter(_ => dispatch.step.rank == Entry.Rank(43))
-                            .fold[Either[Problems, Unit]](Right(())) { (before, allocated) =>
-                              val at = Article.Time.following(before.updated, clock)
-                              val mark = allocated.modify(_.updated).setTo(Bundle.Time.lift.carried(at))
-                              val version = ArticleExchange.Version(
-                                mark,
-                                before.uid,
-                                Article.Version.Saved(
-                                  Article.Version.Id.after(None),
-                                  Article.Version(
-                                    before.slug,
-                                    before.body,
-                                    before.summary,
-                                    updated = before.updated,
-                                    Creator.unrecorded,
-                                    replaced = at
-                                  )
-                                )
+                  .flatMap(_ => resolved(pending, blobs))
+                  .flatMap(change =>
+                    Right[Problems, Unit](())
+                      .flatMap { _ =>
+                        change match
+                          case ArticleExchange.Import.Stored(article, _) =>
+                            val previous = current.articles.find(_.uid == article.uid)
+                            for
+                              _ <- Either.cond(
+                                previous.fold(!prepared.preimages.contains(article.uid))(value =>
+                                  prepared.preimages.get(article.uid).exists(_.accepts(value))
+                                ),
+                                (),
+                                NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot)
                               )
-                              for
-                                _ <- articles.imported(ArticleExchange.Import.Retained(version), creator)
-                                _ <- identity.revive(mark.uid)
-                              yield ()
-                            }
-                          _ <- articles
-                            .imported(ArticleExchange.Import.Stored(article, previous.map(_.updated)), creator)
-                        yield ()
-                      case ArticleExchange.Import.Retained(incoming) =>
-                        current.versions
-                          .filter(value =>
-                            !prepared.versions(value.mark.uid) && value.mark.uid != incoming.mark.uid &&
-                              value.articleUid == incoming.articleUid &&
-                              value.saved.version.body == incoming.saved.version.body &&
-                              value.saved.version.summary == incoming.saved.version.summary &&
-                              value.saved.version.updated == incoming.saved.version.updated
-                          )
-                          .foldLeft[Either[Problems, Unit]](Right(())) { (done, duplicate) =>
-                            done.flatMap(_ =>
-                              articles.imported(ArticleExchange.Import.RemovedVersion(duplicate.mark.uid), creator)
-                            )
-                          }
-                          .flatMap(_ => articles.imported(change, creator))
-                      case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) |
-                          ArticleExchange.Import.RemovedArticle(_) | ArticleExchange.Import.RemovedVersion(_) =>
-                        articles.imported(change, creator)
-                  }
-                  .flatMap { _ =>
-                    change match
-                      case ArticleExchange.Import.Stored(article, _)  => identity.revive(article.uid)
-                      case ArticleExchange.Import.Retained(version)   => identity.revive(version.mark.uid)
-                      case ArticleExchange.Import.RemovedArticle(uid) =>
-                        prepared.tombstones
-                          .find(_.record == uid)
-                          .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(
-                            identity.bury
-                          )
-                      case ArticleExchange.Import.RemovedVersion(uid) =>
-                        prepared.tombstones
-                          .find(_.record == uid)
-                          .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(
-                            identity.bury
-                          )
-                      case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) => Right(())
-                  }
+                              _ <- previous
+                                .zip(prepared.snapshots.get(article.uid))
+                                .filter(_ => dispatch.step.rank == Entry.Rank(43))
+                                .fold[Either[Problems, Unit]](Right(())) { (before, allocated) =>
+                                  val at = Article.Time.following(before.updated, clock)
+                                  val mark = allocated.modify(_.updated).setTo(Bundle.Time.lift.carried(at))
+                                  val version = ArticleExchange.Version(
+                                    mark,
+                                    before.uid,
+                                    Article.Version.Saved(
+                                      Article.Version.Id.after(None),
+                                      Article.Version(
+                                        before.slug,
+                                        before.body,
+                                        before.summary,
+                                        updated = before.updated,
+                                        Creator.unrecorded,
+                                        replaced = at
+                                      )
+                                    )
+                                  )
+                                  for
+                                    _ <- articles.imported(ArticleExchange.Import.Retained(version), creator)
+                                    _ <- identity.revive(mark.uid)
+                                  yield ()
+                                }
+                              _ <- articles
+                                .imported(ArticleExchange.Import.Stored(article, previous.map(_.updated)), creator)
+                            yield ()
+                          case ArticleExchange.Import.Retained(incoming) =>
+                            current.versions
+                              .filter(value =>
+                                !prepared.versions(value.mark.uid) && value.mark.uid != incoming.mark.uid &&
+                                  value.articleUid == incoming.articleUid &&
+                                  value.saved.version.body == incoming.saved.version.body &&
+                                  value.saved.version.summary == incoming.saved.version.summary &&
+                                  value.saved.version.updated == incoming.saved.version.updated
+                              )
+                              .foldLeft[Either[Problems, Unit]](Right(())) { (done, duplicate) =>
+                                done.flatMap(_ =>
+                                  articles.imported(ArticleExchange.Import.RemovedVersion(duplicate.mark.uid), creator)
+                                )
+                              }
+                              .flatMap(_ => articles.imported(change, creator))
+                          case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) |
+                              ArticleExchange.Import.RemovedArticle(_) | ArticleExchange.Import.RemovedVersion(_) =>
+                            articles.imported(change, creator)
+                      }
+                      .flatMap { _ =>
+                        change match
+                          case ArticleExchange.Import.Stored(article, _)  => identity.revive(article.uid)
+                          case ArticleExchange.Import.Retained(version)   => identity.revive(version.mark.uid)
+                          case ArticleExchange.Import.RemovedArticle(uid) =>
+                            prepared.tombstones
+                              .find(_.record == uid)
+                              .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(
+                                identity.bury
+                              )
+                          case ArticleExchange.Import.RemovedVersion(uid) =>
+                            prepared.tombstones
+                              .find(_.record == uid)
+                              .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(
+                                identity.bury
+                              )
+                          case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) => Right(())
+                      }
+                  )
               )
           }
         case _ => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+
+    private def resolved(pending: Change, blobs: ImportBindings.Blobs^): Either[Problems, ArticleExchange.Import] =
+      pending match
+        case Change.Ready(command)                   => Right(command)
+        case Change.Retained(row, slug, updated, by) =>
+          blobs
+            .texts(Set(row.bodySha256))
+            .flatMap(_.get(row.bodySha256).toRight(NonEmptyVector.one(Bundle.Refused.MissingBlob(row.bodySha256))))
+            .map(body =>
+              ArticleExchange.Import.Retained(
+                ArticleExchange.Version(
+                  Carried.Mark(row.uid, row.origin, Bundle.Time.lift.carried(row.updatedAt), by),
+                  row.articleUid,
+                  Article.Version.Saved(
+                    Article.Version.Id.after(None),
+                    Article.Version(
+                      slug,
+                      Article.Body.lift.carried(body),
+                      row.summary,
+                      updated = updated,
+                      by,
+                      replaced = row.updatedAt
+                    )
+                  )
+                )
+              )
+            )
 
   private def read[A: JsonValueCodec](entries: Vector[PlanMerge.Entry], name: Entry.Name): Either[Problems, Vector[A]] =
     try Right(entries.filter(_.name == name).map(entry => readFromString[A](Text.raw(entry.payload))))

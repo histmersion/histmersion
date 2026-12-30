@@ -470,8 +470,8 @@ final class LibraryExchange private (
       case Some((key, stat)) if Text.size(Number.count(stat.size)) == blob.bytes =>
         originals.chunks(key, Files.Count.lift.carried(Number.of(Limit.chunk(chunk).toLong))).flatMap { chunks =>
           work(new Bundle.Input:
-            def next(): Either[Problems, Option[Vector[Byte]]] =
-              chunks.next().map(_.map(_.toBytes.toVector))).map(Some(_))
+            def next(): Either[Problems, Option[Bundle.Part]] =
+              chunks.next().map(_.map(content => Bundle.Part.of(IArray.wrapByteIArray(content.toBytes))))).map(Some(_))
         }
       case _ =>
         var after = Option.empty[Id[Record]]
@@ -502,7 +502,8 @@ final class LibraryExchange private (
             case Some(bytes) =>
               val read = AtomicBoolean(false)
               work(new Bundle.Input:
-                def next(): Either[Problems, Option[Vector[Byte]]] = Right(Option.when(!read.getAndSet(true))(bytes)))
+                def next(): Either[Problems, Option[Bundle.Part]] =
+                  Right(Option.when(!read.getAndSet(true))(Bundle.Part.from(bytes))))
                 .map(Some(_))
         }
     }

@@ -11,11 +11,14 @@ import io.github.iltotore.iron.constraint.any.Pure
 
 import java.io.{BufferedOutputStream, EOFException, InputStream, OutputStream}
 import java.lang.Long.{parseLong, toOctalString}
+import java.nio.ByteBuffer
+import java.nio.channels.Channels
 import java.nio.charset.StandardCharsets.{US_ASCII, UTF_8}
-import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicLong, AtomicReference}
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicLong, AtomicReference}
 import java.util.zip.{GZIPInputStream, GZIPOutputStream, ZipException}
 
 import scala.caps.SharedCapability
+import scala.collection.immutable.ArraySeq
 import scala.math.min
 import scala.util.Try
 
@@ -52,6 +55,7 @@ private[exchange] object StoredTar:
     reached {
       val gzip = GZIPOutputStream(Sending(output), Bundle.Chunk.count(chunk))
       val packed = BufferedOutputStream(gzip, Bundle.Chunk.count(chunk))
+      val channel = Channels.newChannel(packed)
       try
         headers.foreach { item =>
           val encoded = header(item).fold(problems => throw Problem.Raised(problems), identity)
@@ -65,11 +69,13 @@ private[exchange] object StoredTar:
                 case Left(problems)     => result = Left(problems)
                 case Right(None)        => ended = true
                 case Right(Some(bytes)) =>
-                  if bytes.size.toLong > Size.number(item.bytes) - count then
-                    result = refused(Bundle.Refused.SizeExceeded)
+                  val buffer = Bundle.Part.buffer(bytes)
+                  val size = buffer.remaining().toLong
+                  if size > Size.number(item.bytes) - count then result = refused(Bundle.Refused.SizeExceeded)
                   else
-                    bytes.foreach(byte => packed.write(byte & 255))
-                    count += bytes.size.toLong
+                    while buffer.hasRemaining do
+                      val _ = channel.write(buffer)
+                    count += size
             result.flatMap(_ =>
               if count == Size.number(item.bytes) then Right(()) else refused(Bundle.Refused.Truncated)
             )
@@ -116,7 +122,7 @@ private[exchange] object StoredTar:
             val remaining = AtomicLong(Size.number(header.bytes))
             val active = AtomicBoolean(true)
             val body = new Bundle.Input:
-              def next(): Either[Problems, Option[Vector[Byte]]] =
+              def next(): Either[Problems, Option[Bundle.Part]] =
                 if !active.get() then refused(Bundle.Refused.Closed)
                 else if remaining.get() == 0L then Right(None)
                 else
@@ -124,7 +130,7 @@ private[exchange] object StoredTar:
                     val count = min(remaining.get(), Bundle.Chunk.count(chunk).toLong).toInt
                     val bytes = exact(count)
                     val _ = remaining.addAndGet(-count.toLong)
-                    Right(Some(bytes.toVector))
+                    Right(Some(Bundle.Part.of(ArraySeq.unsafeWrapArray(bytes))))
                   }
             try result = entry(header, body)
             finally active.set(false)
@@ -225,18 +231,25 @@ private[exchange] object StoredTar:
     override def write(value: Int): Unit = write(Array(value.toByte), offset = 0, length = 1)
     override def write(bytes: Array[Byte], offset: Int, length: Int): Unit =
       output
-        .write(bytes.iterator.drop(offset).take(length).toVector)
+        .write(Bundle.Part.of(ArraySeq.unsafeWrapArray(bytes.slice(offset, offset + length))))
         .fold(problems => throw Problem.Raised(problems), identity)
 
   final private class Receiving(input: Bundle.Input) extends InputStream, SharedCapability:
-    private val current: AtomicReference[Vector[Byte]] = AtomicReference(Vector.empty[Byte])
-    private val at = AtomicInteger(0)
+    private val current: AtomicReference[ByteBuffer] = AtomicReference(ByteBuffer.allocate(0))
     private val ended = AtomicBoolean(false)
-    override def read(): Int =
-      while !ended.get() && at.get() >= current.get().size do
+    private def filled(): Boolean =
+      while !ended.get() && !current.get().hasRemaining do
         input.next().fold(problems => throw Problem.Raised(problems), identity) match
           case None       => ended.set(true)
-          case Some(next) =>
-            current.set(next)
-            at.set(0)
-      if ended.get() then -1 else current.get()(at.getAndIncrement()) & 255
+          case Some(next) => current.set(Bundle.Part.buffer(next))
+      !ended.get()
+    override def read(): Int = if filled() then current.get().get() & 255 else -1
+    override def read(into: Array[Byte], offset: Int, length: Int): Int =
+      if length == 0 then 0
+      else if !filled() then -1
+      else
+        val chunk = current.get()
+        val count = min(length, chunk.remaining())
+        System.arraycopy(chunk.array(), chunk.position(), into, offset, count)
+        val _ = chunk.position(chunk.position() + count)
+        count

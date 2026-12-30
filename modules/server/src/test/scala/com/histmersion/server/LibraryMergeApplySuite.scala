@@ -214,8 +214,8 @@ final class LibraryMergeApplySuite extends FunSuite:
         def exported(reader: StoredBundles^): Vector[Byte] =
           val bytes = Vector.newBuilder[Byte]
           val output = new Bundle.Output:
-            def write(part: Vector[Byte]): Either[Problems, Unit] =
-              bytes ++= part
+            def write(part: Bundle.Part): Either[Problems, Unit] =
+              bytes ++= Bundle.Part.vector(part)
               Right(())
           val _ = accepted(reader.write(Bundle.Scope(None), output))
           bytes.result()
@@ -646,13 +646,13 @@ final class LibraryMergeApplySuite extends FunSuite:
 object LibraryMergeApplySuite:
   final private[server] class Input(bytes: Vector[Byte]) extends Bundle.Input:
     private val pending = AtomicReference(bytes)
-    def next(): Either[Problems, Option[Vector[Byte]]] =
+    def next(): Either[Problems, Option[Bundle.Part]] =
       val before = pending.get()
       if before.isEmpty then Right(None)
       else
         val part = before.take(4096)
         pending.set(before.drop(part.size))
-        Right(Some(part))
+        Right(Some(Bundle.Part.from(part)))
 
   final case class Source(
       citekey: String,

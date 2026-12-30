@@ -108,10 +108,16 @@ object AutomationImports:
 
   final class Writer(goals: GoalService, queue: QueueService, identity: IdentityExchange) extends ImportBindings.Writer:
     def owner: Contribution.Owner = AutomationProtocol.contribution.owner
-    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+    def write(
+        batch: ImportBindings.Batch,
+        dispatch: ImportBindings.Dispatch,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    )(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
+      val _ = blobs
       given Creator = creator
       batch match
         case prepared: Batch if dispatch.entry == Kind.Goal.entry =>

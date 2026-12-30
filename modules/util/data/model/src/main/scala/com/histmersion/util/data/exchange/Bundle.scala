@@ -16,11 +16,13 @@ import util.storage.Root
 import io.github.iltotore.iron.constraint.any.Pure
 import io.github.iltotore.iron.constraint.numeric.Positive
 
+import java.nio.ByteBuffer
 import java.time.{Clock, Duration, Instant, LocalDate, ZoneOffset}
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 import scala.caps.SharedCapability
+import scala.collection.immutable.ArraySeq
 
 sealed trait Bundle
 
@@ -186,6 +188,17 @@ object Bundle:
     def bounded(chunk: Chunk): Chunk = chunk
     private[exchange] def count(chunk: Chunk): Int = unwrap(chunk)
 
+  type Part = Part.T
+  object Part extends Newtype[ArraySeq[Byte], Pure]:
+    def of(bytes: ArraySeq[Byte]): Part = carry(bytes)
+    def from(bytes: Vector[Byte]): Part = carry(ArraySeq.from(bytes))
+    def content(part: Part): ArraySeq[Byte] = unwrap(part)
+    def vector(part: Part): Vector[Byte] = unwrap(part).toVector
+    def buffer(part: Part): ByteBuffer =
+      val buffer = ByteBuffer.allocate(unwrap(part).length)
+      val _ = unwrap(part).copyToArray(buffer.array())
+      buffer
+
   enum Check derives CanEqual:
     case Passed, Failed
 
@@ -200,10 +213,10 @@ object Bundle:
   final case class Export(sha256: Digest, bytes: Bytes, manifest: Manifest, problems: Vector[Problems])
 
   trait Input extends SharedCapability:
-    def next(): Either[Problems, Option[Vector[Byte]]]
+    def next(): Either[Problems, Option[Part]]
 
   trait Output extends SharedCapability:
-    def write(bytes: Vector[Byte]): Either[Problems, Unit]
+    def write(bytes: Part): Either[Problems, Unit]
 
   trait Source extends SharedCapability:
     def entries: Vector[(Contribution.Owner, Entry)]

@@ -90,7 +90,7 @@ final class ImportedBundlesContractSuite extends FunSuite:
   private def refused: Problems = NonEmptyVector.one(Bundle.Refused.InvalidPage)
 
   private def input: Bundle.Input = new Bundle.Input:
-    def next(): Either[Problems, Option[Vector[Byte]]] = Right(None)
+    def next(): Either[Problems, Option[Bundle.Part]] = Right(None)
 
   private def reader(validation: Vector[Problems]): MergePlans.Reader = new MergePlans.Reader:
     def read[A](input: Bundle.Input^)(work: (MergePlans.Opened^ -> Either[Problems, A])^): Either[Problems, A] =
@@ -176,11 +176,16 @@ final class ImportedBundlesContractSuite extends FunSuite:
       state.set(state.get() + 1)
       Right(())
     }
-    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+    def write(
+        batch: ImportBindings.Batch,
+        dispatch: ImportBindings.Dispatch,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    )(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
-      val _ = (batch, dispatch, creator)
+      val _ = (batch, dispatch, creator, blobs)
       change().flatMap(_ => written(writing))
     def service(
         snapshots: MergePlanner.Snapshots,
@@ -196,11 +201,16 @@ final class ImportedBundlesContractSuite extends FunSuite:
       val _ = sql"UPDATE import_probe SET n = n + 1".update.written
       Right(())
     }
-    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+    def write(
+        batch: ImportBindings.Batch,
+        dispatch: ImportBindings.Dispatch,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    )(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
-      val _ = (batch, dispatch, creator)
+      val _ = (batch, dispatch, creator, blobs)
       val _ = sql"UPDATE import_probe SET n = n + 1".update.written
       written(writing)
     def service(

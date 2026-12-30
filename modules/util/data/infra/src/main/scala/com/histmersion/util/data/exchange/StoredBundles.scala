@@ -10,6 +10,9 @@ import util.storage.{Content, Files, Key}
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
+import java.io.ByteArrayOutputStream
+import java.nio.channels.Channels
+import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.time.{Clock, Instant}
 import java.time.temporal.ChronoUnit
@@ -72,7 +75,7 @@ final class StoredBundles(
                 source.blob(blob) { input =>
                   val hash = MessageDigest.getInstance("SHA-256")
                   val checked = new Bundle.Input:
-                    def next(): Either[Problems, Option[Vector[Byte]]] = input.next().flatMap {
+                    def next(): Either[Problems, Option[Bundle.Part]] = input.next().flatMap {
                       case Some(bytes) =>
                         BundleEncoding.feed(hash, bytes)
                         Right(Some(bytes))
@@ -358,14 +361,14 @@ final class StoredBundles(
       inspect: (Bundle.Corrected, Bundle.References) => Either[Problems, Unit]
   ): Either[Problems, (Bundle.File.Lines, Bundle.Digest)] =
     val hash = MessageDigest.getInstance("SHA-256")
-    val pending = Vector.newBuilder[Byte]
+    val pending = ByteArrayOutputStream()
     var length = 0
     var lines = 0
     def record(at: Int): Either[Problems, Unit] =
       if length == 0 then Right(())
       else
-        val payload = Bundle.Payload.read(Content.from(pending.result().iterator).text)
-        pending.clear()
+        val payload = Bundle.Payload.read(pending.toString(UTF_8))
+        pending.reset()
         length = 0
         codec
           .checked(entry, payload, Bundle.File.Lines.of(at))
@@ -378,14 +381,14 @@ final class StoredBundles(
     consume(input) { bytes =>
       BundleEncoding.feed(hash, bytes)
       var result: Either[Problems, Unit] = Right(())
-      bytes.foreach { byte =>
+      Bundle.Part.content(bytes).foreach { byte =>
         if result.isRight then
           if byte == '\n'.toByte then
             lines += 1
             result = record(lines)
           else if length.toLong >= Number.size(settings.record) then result = refused(Bundle.Refused.SizeExceeded)
           else
-            pending += byte
+            pending.write(byte.toInt)
             length += 1
       }
       result
@@ -409,7 +412,8 @@ final class StoredBundles(
       val producer = new Files.Producer:
         def produce(writer: Files.Writer^): Either[Problems, Unit] =
           val output = new Bundle.Output:
-            def write(bytes: Vector[Byte]): Either[Problems, Unit] = writer.append(Content.ofVector(bytes))
+            def write(bytes: Bundle.Part): Either[Problems, Unit] =
+              writer.append(Content.from(Bundle.Part.content(bytes)))
           StoredBundles.this.write(scope, output).map(value => manifest.set(Some(value)))
       for
         _ <- staged.writeStreaming(uploadKey, producer)
@@ -518,7 +522,8 @@ final class StoredBundles(
   private def opened[A](files: Files, key: Key)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
     files.chunks(key, fileChunk).flatMap { chunks =>
       val input = new Bundle.Input:
-        def next(): Either[Problems, Option[Vector[Byte]]] = chunks.next().map(_.map(_.toBytes.toVector))
+        def next(): Either[Problems, Option[Bundle.Part]] =
+          chunks.next().map(_.map(part => Bundle.Part.of(IArray.wrapByteIArray(part.toBytes))))
       work(input)
     }
 
@@ -531,7 +536,7 @@ object StoredBundles:
 
   private def refused[A](problem: Problem): Either[Problems, A] = Left(NonEmptyVector.one(problem))
 
-  private def consume(input: Bundle.Input^)(work: Vector[Byte] => Either[Problems, Unit]): Either[Problems, Unit] =
+  private def consume(input: Bundle.Input^)(work: Bundle.Part => Either[Problems, Unit]): Either[Problems, Unit] =
     var result: Either[Problems, Unit] = Right(())
     var ended = false
     while !ended && result.isRight do
@@ -542,8 +547,12 @@ object StoredBundles:
     result
 
   private def collect(input: Bundle.Input^): Either[Problems, Vector[Byte]] =
-    val bytes = Vector.newBuilder[Byte]
-    consume(input) { part => bytes ++= part; Right(()) }.map(_ => bytes.result())
+    val bytes = ByteArrayOutputStream()
+    val channel = Channels.newChannel(bytes)
+    consume(input) { part =>
+      val _ = channel.write(Bundle.Part.buffer(part))
+      Right(())
+    }.map(_ => bytes.toByteArray.toVector)
 
   private def hashed(input: Bundle.Input^): Either[Problems, Bundle.Digest] =
     val hash = MessageDigest.getInstance("SHA-256")
@@ -551,20 +560,22 @@ object StoredBundles:
 
   private def limited(input: Bundle.Input^, limit: Bundle.Bytes): Bundle.Input^ = new Bundle.Input:
     private val size = AtomicReference(0L)
-    def next(): Either[Problems, Option[Vector[Byte]]] = input.next().flatMap {
+    def next(): Either[Problems, Option[Bundle.Part]] = input.next().flatMap {
       case None        => Right(None)
       case Some(bytes) =>
         val before = size.get()
-        if bytes.size.toLong > Number.size(limit) - before then refused(Bundle.Refused.SizeExceeded)
+        val length = Bundle.Part.content(bytes).length.toLong
+        if length > Number.size(limit) - before then refused(Bundle.Refused.SizeExceeded)
         else
-          size.set(before + bytes.size.toLong)
+          size.set(before + length)
           Right(Some(bytes))
     }
 
   private def receiving(input: Bundle.Input^, limit: Bundle.Bytes): Files.Chunks^ =
     val parts = limited(input, limit)
     new Files.Chunks:
-      def next(): Either[Problems, Option[Content]] = parts.next().map(_.map(Content.ofVector))
+      def next(): Either[Problems, Option[Content]] =
+        parts.next().map(_.map(part => Content.from(Bundle.Part.content(part))))
 
   private object Number extends Newtype[Long, Pure]:
     def count(value: Files.Count): Long = unwrap(lift.carried(value))

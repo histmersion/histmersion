@@ -156,9 +156,9 @@ final class LibraryMergePlanSuite extends FunSuite:
 
   final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
     private val at = AtomicInteger(0)
-    def next(): Either[Problems, Option[Vector[Byte]]] =
+    def next(): Either[Problems, Option[Bundle.Part]] =
       val offset = at.getAndAdd(4096)
-      Right(Option.when(offset < bytes.size)(bytes.slice(offset, offset + 4096)))
+      Right(Option.when(offset < bytes.size)(Bundle.Part.from(bytes.slice(offset, offset + 4096))))
 
   private def archives(world: World, instance: Bundle.Instance, clock: Clock): StoredBundles =
     val source = ContributedBundles(
@@ -191,8 +191,8 @@ final class LibraryMergePlanSuite extends FunSuite:
   private def exported(archives: StoredBundles): Vector[Byte] =
     val bytes = Vector.newBuilder[Byte]
     val output = new Bundle.Output:
-      def write(part: Vector[Byte]): Either[Problems, Unit] =
-        bytes ++= part
+      def write(part: Bundle.Part): Either[Problems, Unit] =
+        bytes ++= Bundle.Part.vector(part)
         Right(())
     val _ = accepted(archives.write(Bundle.Scope(None), output))
     bytes.result()

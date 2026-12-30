@@ -42,11 +42,16 @@ object IdentityImports:
 
   final class Writer(service: IdentityExchange) extends ImportBindings.Writer:
     def owner: Contribution.Owner = IdentityProtocol.contribution.owner
-    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+    def write(
+        batch: ImportBindings.Batch,
+        dispatch: ImportBindings.Dispatch,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    )(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
-      val _ = dispatch
+      val _ = (dispatch, blobs)
       given Creator = creator
       batch match
         case prepared: Batch =>

@@ -14,15 +14,15 @@ final class StoredTarSuite extends FunSuite:
 
   final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
     private val at = AtomicInteger(0)
-    def next(): Either[Problems, Option[Vector[Byte]]] =
+    def next(): Either[Problems, Option[Bundle.Part]] =
       val offset = at.getAndAdd(29)
-      Right(Option.when(offset < bytes.size)(bytes.slice(offset, offset + 29)))
+      Right(Option.when(offset < bytes.size)(Bundle.Part.from(bytes.slice(offset, offset + 29))))
 
   private def archive(entries: Vector[(StoredTar.Header, Vector[Byte])]): Either[Problems, Vector[Byte]] =
     val collected = AtomicReference(Vector.empty[Byte])
     val sink = new Bundle.Output:
-      def write(bytes: Vector[Byte]): Either[Problems, Unit] =
-        val _ = collected.updateAndGet(_ ++ bytes)
+      def write(bytes: Bundle.Part): Either[Problems, Unit] =
+        val _ = collected.updateAndGet(_ ++ Bundle.Part.vector(bytes))
         Right(())
     val sources = new StoredTar.Sources:
       def open[A](header: StoredTar.Header)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
@@ -44,7 +44,7 @@ final class StoredTarSuite extends FunSuite:
           input.next() match
             case Left(problems)    => result = Left(problems)
             case Right(None)       => ended = true
-            case Right(Some(next)) => body ++= next
+            case Right(Some(next)) => body ++= Bundle.Part.vector(next)
         result.map { _ =>
           val kept = body.result()
           val _ = collected.updateAndGet(_ :+ (header, kept))

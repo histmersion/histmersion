@@ -176,8 +176,8 @@ final class MediaCarriedContractSuite extends FunSuite:
       loaded(input.next()) match
         case None        => ended = true
         case Some(bytes) =>
-          assert(bytes.size <= 113)
-          found ++= bytes
+          assert(Bundle.Part.content(bytes).size <= 113)
+          found ++= Bundle.Part.vector(bytes)
     Right(found.result())
 
   private def figureLine(row: Bundle.Row): AssetLine = readFromString[AssetLine](raw(row.payload))

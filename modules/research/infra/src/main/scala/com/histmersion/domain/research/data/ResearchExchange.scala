@@ -198,7 +198,8 @@ final class ResearchExchange(
           else
             val remaining = AtomicReference(bytes.grouped(Number.chunk(chunk)).toList)
             val input = new Bundle.Input:
-              def next(): Either[Problems, Option[Vector[Byte]]] = Right(remaining.getAndUpdate(_.drop(1)).headOption)
+              def next(): Either[Problems, Option[Bundle.Part]] =
+                Right(remaining.getAndUpdate(_.drop(1)).headOption.map(Bundle.Part.from))
             work(input).map(Some(_))
     }
 

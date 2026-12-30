@@ -64,14 +64,15 @@ final class StoredImports[C^](
                 blobs
                   .blob(original.blob) { input =>
                     val chunks = new Files.Chunks:
-                      def next(): Either[Problems, Option[Content]] = input.next().map(_.map(Content.ofVector))
+                      def next(): Either[Problems, Option[Content]] =
+                        input.next().map(_.map(part => Content.from(Bundle.Part.content(part))))
                     reservations.stage(key = original.key, pending = original.pending, chunks)
                   }
                   .flatMap(_ => verified(original.pending, original.blob))
             }
           }
           .flatMap(_ => reservations.publish())
-          .flatMap(_ => work(StoredImports.DatabaseWrites(batches, registry.importSteps)))
+          .flatMap(_ => work(StoredImports.DatabaseWrites(batches, registry.importSteps, blobs)))
     }
 
   private def verified(key: Key, blob: Bundle.Blob): Either[Problems, Unit] =
@@ -93,8 +94,11 @@ object StoredImports:
     def size(value: Bundle.Bytes): Long = unwrap(lift.carried(value))
     def chunk(value: Bundle.Chunk): Files.Count = Files.Count.lift.carried(carry(Bundle.Chunk.count(value).toLong))
 
-  final private class DatabaseWrites(batches: Vector[ImportBindings.Batch], registered: Vector[Registry.Import])
-      extends ImportBindings.Prepared:
+  final private class DatabaseWrites(
+      batches: Vector[ImportBindings.Batch],
+      registered: Vector[Registry.Import],
+      opened: ImportBindings.Blobs^
+  ) extends ImportBindings.Prepared:
     def blobs: Report.Count = Report.Count.of(batches.flatMap(_.blobs).toSet.size)
     def write[W^](writers: Vector[ImportBindings.Writer^{W}], creator: Creator, modes: ImportBindings.Modes)(using
         WriteTx,
@@ -118,7 +122,7 @@ object StoredImports:
               if writer.owner != dispatch.owner then written
               else
                 batches.filter(_.owner == dispatch.owner).foldLeft(written) { (completed, batch) =>
-                  completed.flatMap(_ => writer.write(batch, dispatch, creator))
+                  completed.flatMap(_ => writer.write(batch, dispatch, creator, opened))
                 }
             }
           }

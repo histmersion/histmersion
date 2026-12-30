@@ -318,7 +318,7 @@ final class MergeApplyContractSuite extends FunSuite:
     val permit = Permit()
     val service = world.service(captured, staging(world, fault, backups), backup, fault, permit)
     val input = new Bundle.Input:
-      def next(): Either[Problems, Option[Vector[Byte]]] = Right(None)
+      def next(): Either[Problems, Option[Bundle.Part]] = Right(None)
     val result =
       service.applyFile(input, digest, expected.getOrElse(plan.hash), Resolution.empty, settings, Creator.unrecorded)
     assertEquals(permit.active, None)

@@ -76,7 +76,7 @@ final class BundleControllers(
           input.next() match
             case Left(problems)     => result = Left(problems)
             case Right(None)        => ended = true
-            case Right(Some(bytes)) => result = response.write(bytes)
+            case Right(Some(bytes)) => result = response.write(Bundle.Part.vector(bytes))
         result
       }
     }
@@ -95,4 +95,5 @@ final class BundleControllers(
 
   private def input(request: Request^): Bundle.Input^ =
     new Bundle.Input:
-      def next(): Either[Problems, Option[Vector[Byte]]] = request.next()
+      def next(): Either[Problems, Option[Bundle.Part]] =
+        request.next().map(_.map(Bundle.Part.from))

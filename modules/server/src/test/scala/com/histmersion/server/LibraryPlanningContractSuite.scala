@@ -268,10 +268,10 @@ final class LibraryPlanningContractSuite extends FunSuite:
 
   final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
     private val at = AtomicInteger(0)
-    def next(): Either[Problems, Option[Vector[Byte]]] =
+    def next(): Either[Problems, Option[Bundle.Part]] =
       val offset = at.getAndAdd(4096)
       val part = bytes.slice(offset, offset + 4096)
-      Right(Option.when(part.nonEmpty)(part))
+      Right(Option.when(part.nonEmpty)(Bundle.Part.from(part)))
 
   private def insert(world: World, key: Citekey, value: Put): Source =
     result(world.sources.put(key, value, Samples.bare.creator)(using writeGrant))
@@ -433,8 +433,8 @@ final class LibraryPlanningContractSuite extends FunSuite:
               )
               val bytes = Vector.newBuilder[Byte]
               val output = new Bundle.Output:
-                def write(part: Vector[Byte]): Either[Problems, Unit] =
-                  bytes ++= part
+                def write(part: Bundle.Part): Either[Problems, Unit] =
+                  bytes ++= Bundle.Part.vector(part)
                   Right(())
               val _ = result(archives.write(Bundle.Scope(None), output))
               val archive = bytes.result()

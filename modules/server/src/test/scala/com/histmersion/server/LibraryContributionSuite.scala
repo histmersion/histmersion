@@ -303,7 +303,7 @@ final class LibraryContributionSuite extends FunSuite:
                 var ended = false
                 while !ended do
                   input.next() match
-                    case Right(Some(bytes)) => found ++= bytes
+                    case Right(Some(bytes)) => found ++= Bundle.Part.vector(bytes)
                     case Right(None)        => ended = true
                     case Left(problems)     => fail(problems.toString)
                 Right(found.result())
@@ -409,7 +409,8 @@ final class LibraryContributionSuite extends FunSuite:
         val downloaded = archives.download(exported.sha256)(collect).fold(problems => fail(problems.toString), identity)
         val read = AtomicBoolean(false)
         val input = new Bundle.Input:
-          def next(): Either[Problems, Option[Vector[Byte]]] = Right(Option.when(!read.getAndSet(true))(downloaded))
+          def next(): Either[Problems, Option[Bundle.Part]] =
+            Right(Option.when(!read.getAndSet(true))(Bundle.Part.from(downloaded)))
         val verified = archives.verify(input).fold(problems => fail(problems.toString), identity)
         assertEquals(verified.ok, Bundle.Check.Passed)
         assertEquals(exported.manifest.blobs.count, Bundle.Blobs.Count(2))
@@ -441,7 +442,7 @@ final class LibraryContributionSuite extends FunSuite:
     var result: Either[Problems, Unit] = Right(())
     while !ended && result.isRight do
       result = input.next().map {
-        case Some(bytes) => found ++= bytes; ()
+        case Some(bytes) => found ++= Bundle.Part.vector(bytes); ()
         case None        => ended = true
       }
     result.map(_ => found.result())
