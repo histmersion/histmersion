@@ -190,8 +190,8 @@ final class CatalogueMergeApplySuite extends FunSuite:
     def exported(reader: StoredBundles^): Vector[Byte] =
       val bytes = Vector.newBuilder[Byte]
       val output = new Bundle.Output:
-        def write(part: Vector[Byte]): Either[Problems, Unit] =
-          bytes ++= part
+        def write(part: Bundle.Part): Either[Problems, Unit] =
+          bytes ++= Bundle.Part.vector(part)
           Right(())
       val _ = accepted(reader.write(Bundle.Scope(None), output))
       bytes.result()

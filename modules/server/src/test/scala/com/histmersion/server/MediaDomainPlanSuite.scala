@@ -271,16 +271,16 @@ final class MediaDomainPlanSuite extends FunSuite:
   private def exported(archives: StoredBundles): Vector[Byte] =
     val found = Vector.newBuilder[Byte]
     val output = new Bundle.Output:
-      def write(bytes: Vector[Byte]): Either[Problems, Unit] =
-        found ++= bytes
+      def write(bytes: Bundle.Part): Either[Problems, Unit] =
+        found ++= Bundle.Part.vector(bytes)
         Right(())
     val _ = accepted(archives.write(Bundle.Scope(None), output))
     found.result()
   final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
     private val at = AtomicInteger(0)
-    def next(): Either[Problems, Option[Vector[Byte]]] =
+    def next(): Either[Problems, Option[Bundle.Part]] =
       val start = at.getAndAdd(4096)
-      Right(Option.when(start < bytes.size)(bytes.slice(start, start + 4096)))
+      Right(Option.when(start < bytes.size)(Bundle.Part.from(bytes.slice(start, start + 4096))))
   private def request(reader: StoredBundles, bytes: Vector[Byte]): MergePlanner.Request = accepted(
     reader.read(Input(bytes))(opened =>
       Right(

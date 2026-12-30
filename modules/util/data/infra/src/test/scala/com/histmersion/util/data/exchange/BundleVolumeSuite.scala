@@ -31,6 +31,7 @@ final class BundleVolumeSuite extends FunSuite:
         val total = 262144
         val bodySize = 268435456
         val part = Vector.fill(65536)(51.toByte)
+        val chunk = Bundle.Part.from(part)
         val hash = MessageDigest.getInstance("SHA-256")
         (0 until bodySize / part.size).foreach(_ => part.foreach(hash.update))
         val shared = Bundle.Blob(Text.digest(hash.digest()), Bundle.Bytes(268435456L))
@@ -82,8 +83,8 @@ final class BundleVolumeSuite extends FunSuite:
             val _ = blob
             val at = AtomicInteger(0)
             work(new Bundle.Input:
-              def next(): Either[Problems, Option[Vector[Byte]]] =
-                Right(Option.when(at.getAndAdd(part.size) < bodySize)(part)))
+              def next(): Either[Problems, Option[Bundle.Part]] =
+                Right(Option.when(at.getAndAdd(part.size) < bodySize)(chunk)))
         val settings = Bundle.Settings(
           Root("bundles"),
           Duration.ofHours(1),
@@ -95,8 +96,8 @@ final class BundleVolumeSuite extends FunSuite:
         )
         val output = AtomicLong(0L)
         val sink = new Bundle.Output:
-          def write(bytes: Vector[Byte]): Either[Problems, Unit] =
-            val _ = output.addAndGet(bytes.size.toLong)
+          def write(bytes: Bundle.Part): Either[Problems, Unit] =
+            val _ = output.addAndGet(Bundle.Part.content(bytes).length.toLong)
             Right(())
         val result = StoredBundles(
           summon[Files],

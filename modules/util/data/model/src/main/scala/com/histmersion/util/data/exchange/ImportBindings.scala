@@ -31,7 +31,7 @@ object ImportBindings:
 
   trait Writer extends SharedCapability:
     def owner: Contribution.Owner
-    def write(batch: Batch, dispatch: Dispatch, creator: Creator)(using
+    def write(batch: Batch, dispatch: Dispatch, creator: Creator, blobs: Blobs^)(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit]

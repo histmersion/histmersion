@@ -242,8 +242,8 @@ final class MasterArchiveImportSuite extends FunSuite:
           )
           val bytes = Vector.newBuilder[Byte]
           val output = new Bundle.Output:
-            def write(part: Vector[Byte]): Either[Problems, Unit] =
-              bytes ++= part
+            def write(part: Bundle.Part): Either[Problems, Unit] =
+              bytes ++= Bundle.Part.vector(part)
               Right(())
           val manifest = accepted(
             wiring.service.write(Bundle.Scope(Some(Bundle.Time.startOf(LocalDate.of(2029, 1, 1)))), output)
@@ -402,9 +402,9 @@ final class MasterArchiveImportSuite extends FunSuite:
 
   final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
     private val pending = AtomicReference(bytes)
-    def next(): Either[Problems, Option[Vector[Byte]]] =
+    def next(): Either[Problems, Option[Bundle.Part]] =
       val before = pending.getAndSet(Vector.empty)
-      Right(Option.when(before.nonEmpty)(before))
+      Right(Option.when(before.nonEmpty)(Bundle.Part.from(before)))
 
 object MasterArchiveImportSuite:
   def identifying: Vector[String] = Vector("citekey", "slug", "id", "name", "label", "title", "text", "kind")

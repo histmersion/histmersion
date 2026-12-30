@@ -170,7 +170,7 @@ final class MediaCarried(
         val input = new Bundle.Input:
           private val position: AtomicReference[(MediaExchange.Offset, Option[Vector[Byte]])] =
             AtomicReference((MediaExchange.Offset.start, Option(first)))
-          def next(): Either[Problems, Option[Vector[Byte]]] =
+          def next(): Either[Problems, Option[Bundle.Part]] =
             val (offset, pending) = position.get()
             val found = pending match
               case Some(bytes) => Right(Some(bytes))
@@ -180,7 +180,7 @@ final class MediaCarried(
               case Some(bytes) if bytes.isEmpty => Right(None)
               case Some(bytes)                  =>
                 position.set((MediaExchange.Offset.advanced(offset, bytes), None))
-                Right(Some(bytes))
+                Right(Some(Bundle.Part.from(bytes)))
             }
         work(input).map(Some(_))
     }

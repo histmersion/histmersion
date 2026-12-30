@@ -41,12 +41,12 @@ final class BundleImportControllers(
           WireMerge.Imported.Archive
             .decoded(archive)
             .toRight(NonEmptyVector.one(MergeControllers.Refused.ArchiveEncoding))
-            .flatMap(bytes => streamed(SharedState(Some(bytes)), selected, asked.dryRun, creator))
+            .flatMap(bytes => streamed(SharedState(Some(Bundle.Part.from(bytes))), selected, asked.dryRun, creator))
         case (None, None) | (Some(_), Some(_)) => Left(NonEmptyVector.one(MergeControllers.Refused.ImportChoice))
     }
 
   private def streamed(
-      pending: SharedState[Option[Vector[Byte]]],
+      pending: SharedState[Option[Bundle.Part]],
       selected: Resolution,
       dryRun: Option[WireMerge.Imported.DryRun],
       creator: Creator
@@ -54,14 +54,15 @@ final class BundleImportControllers(
       Granted.SettingsWrite
   ): Either[Problems, WireMerge.Imported] =
     val input = new Bundle.Input:
-      def next(): Either[Problems, Option[Vector[Byte]]] = pending.atomically(Right(pending.getAndSet(None)))
+      def next(): Either[Problems, Option[Bundle.Part]] = pending.atomically(Right(pending.getAndSet(None)))
     run(input, selected, dryRun, creator)
 
   def direct(dryRun: Option[WireMerge.Imported.DryRun], request: Request^, creator: Creator)(using
       Granted.SettingsWrite
   ): Either[Problems, WireMerge.Imported] =
     val input = new Bundle.Input:
-      def next(): Either[Problems, Option[Vector[Byte]]] = request.next()
+      def next(): Either[Problems, Option[Bundle.Part]] =
+        request.next().map(_.map(Bundle.Part.from))
     run(input, Resolution.empty, dryRun, creator)
 
   private def run(

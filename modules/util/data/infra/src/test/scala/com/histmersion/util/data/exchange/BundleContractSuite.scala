@@ -72,9 +72,9 @@ final class BundleContractSuite extends FunSuite:
 
   final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
     private val at = AtomicInteger(0)
-    def next(): Either[Problems, Option[Vector[Byte]]] =
+    def next(): Either[Problems, Option[Bundle.Part]] =
       val offset = at.getAndAdd(4096)
-      Right(Option.when(offset < bytes.size)(bytes.slice(offset, offset + 4096)))
+      Right(Option.when(offset < bytes.size)(Bundle.Part.from(bytes.slice(offset, offset + 4096))))
 
   private def source: Bundle.Source = checkedSource(Decoding.Records)
 
@@ -143,7 +143,7 @@ final class BundleContractSuite extends FunSuite:
       input.next() match
         case Left(problems)    => status = Left(problems)
         case Right(None)       => ended = true
-        case Right(Some(part)) => bytes ++= part
+        case Right(Some(part)) => bytes ++= Bundle.Part.vector(part)
     status.map(_ => bytes.result())
 
   private def unpack(bytes: Vector[Byte]): Vector[(StoredTar.Header, Vector[Byte])] =
@@ -165,8 +165,8 @@ final class BundleContractSuite extends FunSuite:
           .toRight(NonEmptyVector.one(Bundle.Refused.MissingEntry(header.path)))
           .flatMap(body => work(Input(body)))
     val output = new Bundle.Output:
-      def write(part: Vector[Byte]): Either[Problems, Unit] =
-        bytes ++= part
+      def write(part: Bundle.Part): Either[Problems, Unit] =
+        bytes ++= Bundle.Part.vector(part)
         Right(())
     StoredTar.write(parts.map(_._1), source, output, settings.chunk).fold(problems => fail(problems.toString), identity)
     bytes.result()
@@ -456,7 +456,7 @@ final class BundleContractSuite extends FunSuite:
         assert(bundles.upload(Input(Vector[Byte](1, 2, 3)))(using writeGrant).isLeft)
         assertEquals(files.list(Key.Root), Right(Vector.empty))
         val sink = new Bundle.Output:
-          def write(bytes: Vector[Byte]): Either[Problems, Unit] =
+          def write(bytes: Bundle.Part): Either[Problems, Unit] =
             val _ = bytes
             Left(NonEmptyVector.one(Bundle.Refused.Closed))
         assert(bundles.write(Bundle.Scope(None), sink)(using readGrant).isLeft)

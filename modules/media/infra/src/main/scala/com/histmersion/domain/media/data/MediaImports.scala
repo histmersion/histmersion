@@ -19,13 +19,43 @@ import util.nonempty.NonEmptyVector
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException, JsonValueCodec}
 import io.github.iltotore.iron.constraint.any.Pure
 
+import scala.collection.immutable.ArraySeq
+
 object MediaImports:
   final private case class Local(figures: Vector[MediaExchange.Figure], links: Vector[MediaExchange.Link])
+  final private case class Incoming(
+      uid: Id[Asset],
+      source: Asset.Source,
+      row: AssetLine,
+      blob: Bundle.Blob,
+      geometry: Option[Asset.Geometry],
+      period: Asset.Period,
+      by: Creator,
+      created: Asset.Time
+  ):
+    def asset(content: Bytes): Asset =
+      val at = Asset.Time.lift.carried(row.updatedAt)
+      Asset(
+        uid,
+        Asset.revision(at),
+        Asset.Origin.Source(source),
+        NewFigure(row.name, row.mime, content, row.width, row.height),
+        row.kind.flatMap(_.model),
+        row.caption,
+        Rights(statement = row.license, url = None, author = None, credit = None),
+        period,
+        geometry,
+        None,
+        None,
+        Asset.Provenance(by, created = Some(created), updated = at, row.origin)
+      )
+
   final private case class Batch(
-      assets: Vector[(Asset, Option[Revision[Asset]])],
+      assets: Vector[(Incoming, Option[Revision[Asset]])],
       links: Vector[(AssetLink.Prepared, Option[Bundle.Time])],
       removed: Vector[(Tombstone, Bundle.Time)],
-      blobs: Set[Bundle.Digest]
+      blobs: Set[Bundle.Digest],
+      limit: Bytes.Limit
   ) extends ImportBindings.Batch:
     def owner: Contribution.Owner = MediaProtocol.contribution.owner
     def entries: Vector[Entry] = MediaProtocol.contribution.carried
@@ -50,37 +80,39 @@ object MediaImports:
         .map(_.line.uid)
         .toSet
       val unchanged = plan.rows.filter(_.decision == BundlePlan.Decision.Unchanged).map(_.line.uid).toSet
+      val labels = plan.lines.map(line => (line.kind, line.uid) -> line.label).toMap
       for
         local <- reader.snapshot(snapshot(exchange, page))
+        figures = local.figures.map(value => value.mark.uid -> value).toMap
+        kept = local.links.map(value => Id.lift[Record].carried(value.prepared.uid) -> value).toMap
         incoming <- read[AssetLine](plan.preview, Kind.Asset.entry)
         links <- read[AssetLinkLine](plan.preview, Kind.AssetLink.entry)
         sources <- incoming.foldLeft[Either[Problems, Map[Id[Record], Asset.Source]]](Right(Map.empty)) { (done, row) =>
           for
             found <- done
-            source <- plan.lines.find(line => line.kind == Kind.Source && line.uid == row.sourceUid) match
-              case Some(line) => Right(Some(Asset.Source.lift.carried(line.label)))
-              case None       => references.source(row.sourceUid)
+            source <- labels.get((Kind.Source, row.sourceUid)) match
+              case Some(label) => Right(Some(Asset.Source.lift.carried(label)))
+              case None        => references.source(row.sourceUid)
             key <- source.toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
           yield found.updated(row.sourceUid, key)
         }
         assets <- incoming
           .filter(row =>
-            written(row.uid) || (unchanged(row.uid) && local.figures.exists(value =>
-              value.mark.uid == row.uid && Bundle.Time.newer(row, row.updatedAt, Some(value.mark.updated)).nonEmpty
-            ))
+            written(row.uid) || (unchanged(row.uid) && figures
+              .get(row.uid)
+              .exists(value => Bundle.Time.newer(row, row.updatedAt, Some(value.mark.updated)).nonEmpty))
           )
-          .foldLeft[Either[Problems, Vector[Asset]]](Right(Vector.empty)) { (done, row) =>
+          .foldLeft[Either[Problems, Vector[Incoming]]](Right(Vector.empty)) { (done, row) =>
             for
               found <- done
               _ <- row.checked(Bundle.File.Lines(1))
               source <- sources.get(row.sourceUid).toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
               blob <- blobs.describe(row.sha256)
               _ <- Either.cond(
-                Number.size(blob.bytes) <= Number.limit(limit),
+                Number.size(blob.bytes) <= Number.limit(limit) && Number.size(blob.bytes) <= Int.MaxValue.toLong,
                 (),
                 NonEmptyVector.one(Bundle.Refused.SizeExceeded)
               )
-              content <- blobs.blob(blob)(input => bytes(input, blob, limit))
               geometry <- row.geom.fold[Either[Problems, Option[Asset.Geometry]]](Right(None))(value =>
                 AssetLine.Geometry.geometry(value).map(Some(_))
               )
@@ -90,42 +122,28 @@ object MediaImports:
               by <- row.creator
                 .fold(Some(Creator.unrecorded))(_.creator)
                 .toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
-            yield
-              val at = Asset.Time.lift.carried(row.updatedAt)
-              found :+ Asset(
-                Id.lift[Asset].carried(row.uid),
-                Asset.revision(at),
-                Asset.Origin.Source(source),
-                NewFigure(row.name, row.mime, content, row.width, row.height),
-                row.kind.flatMap(_.model),
-                row.caption,
-                Rights(statement = row.license, url = None, author = None, credit = None),
-                period,
-                geometry,
-                None,
-                None,
-                Asset.Provenance(
-                  by,
-                  created = Some(Asset.Time.lift.carried(Bundle.Time.now(site.clock))),
-                  updated = at,
-                  row.origin
-                )
-              )
+            yield found :+ Incoming(
+              Id.lift[Asset].carried(row.uid),
+              source,
+              row,
+              blob,
+              geometry,
+              period,
+              by,
+              Asset.Time.lift.carried(Bundle.Time.now(site.clock))
+            )
           }
         locations = local.figures.map(value => value.mark.uid -> (value.source -> value.name)).toMap ++
-          assets.flatMap(asset =>
-            asset.origin match
-              case Asset.Origin.Source(source, _, _) =>
-                Vector(Id.lift[Record].carried(asset.uid) -> (source -> asset.figure.name))
-              case Asset.Origin.Provider(_, _, _, _) => Vector.empty
-          )
+          assets.map(asset => Id.lift[Record].carried(asset.uid) -> (asset.source -> asset.row.name))
         prepared <- links
           .filter(row =>
-            written(row.uid) || (unchanged(row.uid) && local.links.exists(value =>
-              Id.lift[Record].carried(value.prepared.uid) == row.uid && Bundle.Time
-                .newer(row, row.updatedAt, Some(Bundle.Time.lift.carried(value.prepared.provenance.updated)))
-                .nonEmpty
-            ))
+            written(row.uid) || (unchanged(row.uid) && kept
+              .get(row.uid)
+              .exists(value =>
+                Bundle.Time
+                  .newer(row, row.updatedAt, Some(Bundle.Time.lift.carried(value.prepared.provenance.updated)))
+                  .nonEmpty
+              ))
           )
           .foldLeft[Either[Problems, Vector[AssetLink.Prepared]]](Right(Vector.empty)) { (done, row) =>
             for
@@ -143,9 +161,9 @@ object MediaImports:
                     case AssetLink.Kind.Finding => Kind.Finding
                     case AssetLink.Kind.Place   => Kind.Place
                     case AssetLink.Kind.Event   => Kind.Event
-                  plan.lines.find(line => line.kind == record && line.uid == uid) match
-                    case Some(line) => Right(AssetLink.Key.lift.carried(line.label))
-                    case None       => references.target(kind, uid).map(_.getOrElse(row.targetId))
+                  labels.get((record, uid)) match
+                    case Some(label) => Right(AssetLink.Key.lift.carried(label))
+                    case None        => references.target(kind, uid).map(_.getOrElse(row.targetId))
               by <- row.creator
                 .fold(Some(Creator.unrecorded))(_.creator)
                 .toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
@@ -168,24 +186,30 @@ object MediaImports:
           )
         Batch(
           assets.map(asset =>
-            asset -> local.figures
-              .find(_.mark.uid == Id.lift[Record].carried(asset.uid))
+            asset -> figures
+              .get(Id.lift[Record].carried(asset.uid))
               .map(value => Asset.revision(Asset.Time.lift.carried(value.mark.updated)))
           ),
           prepared.map(value =>
-            value -> local.links
-              .find(_.prepared.uid == value.uid)
+            value -> kept
+              .get(Id.lift[Record].carried(value.uid))
               .map(old => Bundle.Time.lift.carried(old.prepared.provenance.updated))
           ),
           plan.tombstones
             .filter(value => removed(value.record))
             .flatMap(value => timestamps.get(value.record).map(value -> _)),
-          incoming.filter(row => written(row.uid)).map(_.sha256).toSet
+          incoming.filter(row => written(row.uid)).map(_.sha256).toSet,
+          limit
         )
 
   final class Writer(exchange: MediaExchange, identity: IdentityExchange) extends ImportBindings.Writer:
     def owner: Contribution.Owner = MediaProtocol.contribution.owner
-    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+    def write(
+        batch: ImportBindings.Batch,
+        dispatch: ImportBindings.Dispatch,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    )(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
@@ -196,7 +220,8 @@ object MediaImports:
             if dispatch.entry == Kind.Asset.entry then
               prepared.assets.foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
                 done
-                  .flatMap(_ => exchange.store(row._1, row._2, creator))
+                  .flatMap(_ => blobs.blob(row._1.blob)(input => bytes(input, row._1.blob, prepared.limit)))
+                  .flatMap(content => exchange.store(row._1.asset(content), row._2, creator))
                   .flatMap(_ => identity.revive(Id.lift[Record].carried(row._1.uid)))
               }
             else
@@ -237,24 +262,32 @@ object MediaImports:
     result.map(_ => Local(figures, links))
 
   private def bytes(input: Bundle.Input^, blob: Bundle.Blob, limit: Bytes.Limit): Either[Problems, Bytes] =
-    val held = Vector.newBuilder[Byte]
-    var size = 0L
-    var ended = false
-    var result: Either[Problems, Unit] = Right(())
-    while !ended && result.isRight do
-      result = input.next().flatMap {
-        case None                                                        => ended = true; Right(())
-        case Some(part) if part.size.toLong > Number.limit(limit) - size =>
-          Left(NonEmptyVector.one(Bundle.Refused.SizeExceeded))
-        case Some(part) => held ++= part; size += part.size.toLong; Right(())
+    val expected = Number.size(blob.bytes)
+    if expected > Number.limit(limit) || expected > Int.MaxValue.toLong then
+      Left(NonEmptyVector.one(Bundle.Refused.SizeExceeded))
+    else
+      val held = ArraySeq.newBuilder[Byte]
+      held.sizeHint(expected.toInt)
+      var size = 0L
+      var ended = false
+      var result: Either[Problems, Unit] = Right(())
+      while !ended && result.isRight do
+        result = input.next().flatMap {
+          case None                                                             => ended = true; Right(())
+          case Some(part) if Bundle.Part.content(part).length > expected - size =>
+            Left(NonEmptyVector.one(Bundle.Refused.Checksum(Entry.Name.lift.carried(blob.sha256))))
+          case Some(part) =>
+            val content = Bundle.Part.content(part)
+            held ++= content
+            size += content.length
+            Right(())
+        }
+      result.flatMap { _ =>
+        val content = Bytes.of(held.result())
+        if size != expected || !Bundle.Digest.lift.parsed(Bytes.sha256(content)).toOption.contains(blob.sha256)
+        then Left(NonEmptyVector.one(Bundle.Refused.Checksum(Entry.Name.lift.carried(blob.sha256))))
+        else Right(content)
       }
-    result.flatMap { _ =>
-      val content = Bytes.from(held.result())
-      if size != Number
-          .size(blob.bytes) || !Bundle.Digest.lift.parsed(Bytes.sha256(content)).toOption.contains(blob.sha256)
-      then Left(NonEmptyVector.one(Bundle.Refused.Checksum(Entry.Name.lift.carried(blob.sha256))))
-      else Right(content)
-    }
 
   private def read[A: JsonValueCodec](entries: Vector[PlanMerge.Entry], name: Entry.Name): Either[Problems, Vector[A]] =
     try Right(entries.filter(_.name == name).map(entry => readFromString[A](Text.raw(entry.payload))))

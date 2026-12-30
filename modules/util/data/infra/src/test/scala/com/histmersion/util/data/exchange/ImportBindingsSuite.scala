@@ -61,11 +61,16 @@ final class ImportBindingsSuite extends FunSuite:
 
   final private class Writer(state: SharedState[Vector[Bundle.Payload]]) extends ImportBindings.Writer:
     def owner: Contribution.Owner = Contribution.Owner("probe")
-    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+    def write(
+        batch: ImportBindings.Batch,
+        dispatch: ImportBindings.Dispatch,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    )(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
-      val _ = (dispatch, creator)
+      val _ = (dispatch, creator, blobs)
       batch match
         case rows: Rows =>
           state.joined {
@@ -172,11 +177,16 @@ final class ImportBindingsSuite extends FunSuite:
       val owner: Contribution.Owner,
       state: SharedState[Vector[ImportBindings.Dispatch]]
   ) extends ImportBindings.Writer:
-    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+    def write(
+        batch: ImportBindings.Batch,
+        dispatch: ImportBindings.Dispatch,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    )(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
-      val _ = (batch, creator)
+      val _ = (batch, creator, blobs)
       state.joined {
         state.set(state.get() :+ dispatch)
         Right(())
@@ -293,10 +303,10 @@ final class ImportBindingsSuite extends FunSuite:
       val _ = blob
       work(new Bundle.Input:
         private val offset = AtomicInteger(0)
-        def next(): Either[Problems, Option[Vector[Byte]]] =
+        def next(): Either[Problems, Option[Bundle.Part]] =
           val _ = reads.incrementAndGet()
           val at = offset.getAndAdd(4096)
-          Right(Option.when(at < bytes.size)(bytes.slice(at, at + 4096))))
+          Right(Option.when(at < bytes.size)(Bundle.Part.from(bytes.slice(at, at + 4096)))))
 
   Store.values.foreach { store =>
     test(s"${store.toString}: originals stream before dispatch and cleanup follows refusal"):

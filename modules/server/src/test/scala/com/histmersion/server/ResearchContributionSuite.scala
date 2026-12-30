@@ -902,8 +902,8 @@ final class ResearchContributionSuite extends FunSuite:
               accepted(input.next()) match
                 case None        => ended = true
                 case Some(chunk) =>
-                  assert(chunk.size <= 2)
-                  bytes ++= chunk
+                  assert(Bundle.Part.content(chunk).size <= 2)
+                  bytes ++= Bundle.Part.vector(chunk)
             Right(())
           }),
           Some(())

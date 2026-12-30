@@ -296,6 +296,9 @@ object BundleEncoding extends Bundle.Codec:
     bytes.foreach(byte => buffer.put(byte))
     hash.update(buffer.flip())
 
+  private[exchange] def feed(hash: MessageDigest, bytes: Bundle.Part): Unit =
+    hash.update(Bundle.Part.buffer(bytes))
+
   def blobPath(digest: Bundle.Digest): Entry.Name = Text.blob(Hex.text(digest))
 
   def blobDigest(path: Entry.Name): Option[Bundle.Digest] = Text.blobDigest(path)

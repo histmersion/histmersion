@@ -44,14 +44,19 @@ object LibraryImports:
   trait Derived extends SharedCapability:
     def rebuilt(sources: Vector[Id[Record]])(using WriteTx): Either[Problems, Unit]
 
+  private enum Change:
+    case Ready(command: SourceExchange.Import)
+    case Scan(citekey: Citekey, digest: Bundle.Digest, local: Option[Citekey], renames: Vector[PlanMerge.BodyRename])
+
   final private case class Batch(
-      commands: Map[ImportBindings.Dispatch, Vector[SourceExchange.Import]],
+      commands: Map[ImportBindings.Dispatch, Vector[Change]],
       checks: Vector[Assessment.Recorded],
       originals: Vector[ImportBindings.Original],
       removedSources: Map[Citekey, Tombstone],
       removedFindings: Map[Id[Record], Tombstone],
       blobs: Set[Bundle.Digest],
-      touched: Vector[Id[Record]]
+      touched: Vector[Id[Record]],
+      size: Body.Length
   ) extends ImportBindings.Batch:
     def owner: Contribution.Owner = LibraryProtocol.contribution.owner
     def entries: Vector[Entry] = LibraryProtocol.contribution.carried
@@ -96,26 +101,26 @@ object LibraryImports:
               source <- row.model(Bundle.File.Lines(1))
             yield found :+ source
           }
-        texts <- blobs.texts(incoming.filter(row => written(row.uid)).flatMap(_.bodySha256).toSet)
+        localKeys = known.sources.map(source => source.uid -> source.citekey).toMap
         scans <- incoming
           .filter(row => written(row.uid))
-          .foldLeft[Either[Problems, Vector[SourceExchange.Import]]](Right(Vector.empty)) { (done, row) =>
-            for
-              found <- done
-              body <- row.bodySha256 match
-                case None         => Right(None)
-                case Some(digest) =>
-                  texts.get(digest) match
-                    case Some(value) => Right(Some(Body.Text.lift.carried(value)))
-                    case None        =>
-                      known.sources
-                        .collectFirst { case source if source.uid == row.uid => source.citekey }
-                        .fold[Either[Problems, Option[Body.Text]]](Right(None))(sources.scan)
-                        .flatMap(_.toRight(NonEmptyVector.one(Bundle.Refused.MissingBlob(digest))).map(Some(_)))
-            yield
-              val renamed =
-                body.map(value => Text.renamed(value, plan.merge.effects.bodyRenames.getOrElse(row.uid, Vector.empty)))
-              found :+ SourceExchange.Import.Scanned(row.citekey, renamed, renamed.fold(Body.empty)(Body.cut(_, size)))
+          .foldLeft[Either[Problems, Vector[Change]]](Right(Vector.empty)) { (done, row) =>
+            row.bodySha256 match
+              case None => done.map(_ :+ Change.Ready(SourceExchange.Import.Scanned(row.citekey, None, Body.empty)))
+              case Some(digest) =>
+                val local = localKeys.get(row.uid)
+                for
+                  found <- done
+                  _ <- blobs.describe(digest) match
+                    case Right(_)                  => Right(())
+                    case Left(_) if local.nonEmpty => Right(())
+                    case Left(problems)            => Left(problems)
+                yield found :+ Change.Scan(
+                  row.citekey,
+                  digest,
+                  local,
+                  plan.merge.effects.bodyRenames.getOrElse(row.uid, Vector.empty)
+                )
           }
         renamedScans <- plan.merge.effects.bodyRenames.toVector
           .filterNot((uid, _) => incoming.exists(row => row.uid == uid && written(uid)))
@@ -247,15 +252,15 @@ object LibraryImports:
         }
         val commands = LibraryProtocol.contribution.carried.flatMap { entry =>
           entry.steps.map { step =>
-            val selected: Vector[SourceExchange.Import] =
+            val selected: Vector[Change] =
               if entry.record.contains(Kind.Source) then
                 step.stage match
-                  case Entry.Stage.Rows       => stored ++ deleted
+                  case Entry.Stage.Rows       => (stored ++ deleted).map(Change.Ready(_))
                   case Entry.Stage.AfterBlobs => Vector.empty
-                  case Entry.Stage.Derived    => scans ++ renamedScans
-              else if entry.record.contains(Kind.Finding) then found
-              else if entry.name == Entry.Name("entities/edges.ndjson") then wired
-              else if entry.name == Entry.Name("entities/aliases.ndjson") then named
+                  case Entry.Stage.Derived    => scans ++ renamedScans.map(Change.Ready(_))
+              else if entry.record.contains(Kind.Finding) then found.map(Change.Ready(_))
+              else if entry.name == Entry.Name("entities/edges.ndjson") then wired.map(Change.Ready(_))
+              else if entry.name == Entry.Name("entities/aliases.ndjson") then named.map(Change.Ready(_))
               else Vector.empty
             ImportBindings.Dispatch(LibraryProtocol.contribution.owner, entry.name, step) -> selected
           }
@@ -271,7 +276,8 @@ object LibraryImports:
             .toMap,
           tombstones.filter(_.kind == Kind.Finding.record).map(value => value.record -> value).toMap,
           incoming.filter(row => written(row.uid)).flatMap(row => row.bodySha256.toVector ++ row.carriedOriginal).toSet,
-          (models.map(_.uid) ++ findings.filter(row => written(row.uid)).map(_.sourceUid)).distinct
+          (models.map(_.uid) ++ findings.filter(row => written(row.uid)).map(_.sourceUid)).distinct,
+          size
         )
 
   final class Writer(
@@ -281,7 +287,12 @@ object LibraryImports:
       derived: Derived
   ) extends ImportBindings.Writer:
     def owner: Contribution.Owner = LibraryProtocol.contribution.owner
-    def write(batch: ImportBindings.Batch, dispatch: ImportBindings.Dispatch, creator: Creator)(using
+    def write(
+        batch: ImportBindings.Batch,
+        dispatch: ImportBindings.Dispatch,
+        creator: Creator,
+        blobs: ImportBindings.Blobs^
+    )(using
         WriteTx,
         Granted.SettingsWrite
     ): Either[Problems, Unit] =
@@ -290,29 +301,8 @@ object LibraryImports:
         case prepared: Batch =>
           prepared.commands
             .getOrElse(dispatch, Vector.empty)
-            .foldLeft[Either[Problems, Unit]](Right(())) { (done, change) =>
-              val by = change match
-                case SourceExchange.Import.Stored(_, _, _) => Creator.unrecorded
-                case SourceExchange.Import.Scanned(_, _, _) | SourceExchange.Import.Rewired(_, _, _) |
-                    SourceExchange.Import.Aliased(_) | SourceExchange.Import.Found(_) |
-                    SourceExchange.Import.RemovedSource(_) | SourceExchange.Import.RemovedFinding(_) =>
-                  creator
-              done.flatMap(_ => sources.carried(change, by)).flatMap { _ =>
-                change match
-                  case SourceExchange.Import.Stored(source, _, _) => identity.revive(source.uid)
-                  case SourceExchange.Import.Found(finding)       => identity.revive(finding.uid)
-                  case SourceExchange.Import.Aliased(alias)       =>
-                    identity.reviveAlias(Alias.Name.lift.carried(alias.value.former))
-                  case SourceExchange.Import.RemovedSource(key) =>
-                    prepared.removedSources
-                      .get(key)
-                      .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(identity.bury)
-                  case SourceExchange.Import.RemovedFinding(uid) =>
-                    prepared.removedFindings
-                      .get(uid)
-                      .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(identity.bury)
-                  case SourceExchange.Import.Scanned(_, _, _) | SourceExchange.Import.Rewired(_, _, _) => Right(())
-              }
+            .foldLeft[Either[Problems, Unit]](Right(())) { (done, pending) =>
+              done.flatMap(_ => command(pending, prepared.size, blobs)).flatMap(change => carry(change, prepared))
             }
             .flatMap { _ =>
               if dispatch.entry != Entry.Name("entities/assessments.ndjson") then Right(())
@@ -327,6 +317,58 @@ object LibraryImports:
               else Right(())
             }
         case _ => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+
+    private def command(
+        pending: Change,
+        size: Body.Length,
+        blobs: ImportBindings.Blobs^
+    ): Either[Problems, SourceExchange.Import] =
+      pending match
+        case Change.Ready(command)                        => Right(command)
+        case Change.Scan(citekey, digest, local, renames) =>
+          blobs
+            .texts(Set(digest))
+            .flatMap(texts =>
+              texts.get(digest) match
+                case Some(value) => Right(Body.Text.lift.carried(value))
+                case None        =>
+                  local
+                    .fold[Either[Problems, Option[Body.Text]]](Right(None))(sources.scan)
+                    .flatMap(_.toRight(NonEmptyVector.one(Bundle.Refused.MissingBlob(digest))))
+            )
+            .map { body =>
+              val renamed = Text.renamed(body, renames)
+              SourceExchange.Import.Scanned(citekey, Some(renamed), Body.cut(renamed, size))
+            }
+
+    private def carry(change: SourceExchange.Import, prepared: Batch)(using
+        WriteTx,
+        Granted.SettingsWrite,
+        Creator
+    ): Either[Problems, Unit] =
+      val creator = summon[Creator]
+      val by = change match
+        case SourceExchange.Import.Stored(_, _, _) => Creator.unrecorded
+        case SourceExchange.Import.Scanned(_, _, _) | SourceExchange.Import.Rewired(_, _, _) |
+            SourceExchange.Import.Aliased(_) | SourceExchange.Import.Found(_) | SourceExchange.Import.RemovedSource(_) |
+            SourceExchange.Import.RemovedFinding(_) =>
+          creator
+      sources.carried(change, by).flatMap { _ =>
+        change match
+          case SourceExchange.Import.Stored(source, _, _) => identity.revive(source.uid)
+          case SourceExchange.Import.Found(finding)       => identity.revive(finding.uid)
+          case SourceExchange.Import.Aliased(alias)       =>
+            identity.reviveAlias(Alias.Name.lift.carried(alias.value.former))
+          case SourceExchange.Import.RemovedSource(key) =>
+            prepared.removedSources
+              .get(key)
+              .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(identity.bury)
+          case SourceExchange.Import.RemovedFinding(uid) =>
+            prepared.removedFindings
+              .get(uid)
+              .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(identity.bury)
+          case SourceExchange.Import.Scanned(_, _, _) | SourceExchange.Import.Rewired(_, _, _) => Right(())
+      }
 
   private def read[A: JsonValueCodec](entries: Vector[PlanMerge.Entry], name: Entry.Name): Either[Problems, Vector[A]] =
     try Right(entries.filter(_.name == name).map(entry => readFromString[A](Text.raw(entry.payload))))
