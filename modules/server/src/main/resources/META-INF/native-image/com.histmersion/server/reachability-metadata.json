@@ -4022,6 +4022,15 @@
       "glob": "db/migration/V117__library_placed_finding_indexes.sql"
     },
     {
+      "glob": "db/migration/V118__automation_plan_dropped_issues.sql"
+    },
+    {
+      "glob": "db/migration/V119__automation_manager_vocabularies.sql"
+    },
+    {
+      "glob": "db/migration/V120__library_source_places.sql"
+    },
+    {
       "glob": "db/migration/index.txt"
     },
     {
