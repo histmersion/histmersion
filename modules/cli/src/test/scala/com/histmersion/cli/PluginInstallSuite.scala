@@ -24,7 +24,8 @@ package cli {
     final private class Scripted(
         described: Vector[String],
         exits: Map[String, Int] = Map.empty,
-        signed: Boolean = false
+        signed: Boolean = false,
+        published: Vector[(String, String)] = Vector.empty
     ) extends PluginInstall.Tools:
       val calls: AtomicReference[Vector[Vector[String]]] = AtomicReference(Vector.empty)
       def relink(arguments: Vector[String], echo: Boolean): Either[String, Answer] =
@@ -37,7 +38,17 @@ package cli {
       def signPlugins(): Either[String, Answer] =
         val _ = calls.updateAndGet(_ :+ Vector("sign-plugins"))
         Right(Answer(0, Vector.empty, ""))
-      def download(url: String, target: Root): Either[String, Unit] = Left(s"$url: not found (HTTP error)")
+      def download(url: String, target: Root): Either[String, Unit] =
+        published
+          .collectFirst { case (suffix, body) if url.endsWith(suffix) => body }
+          .toRight(s"$url: not found (HTTP error)")
+          .flatMap(body =>
+            for
+              folder <- Files.existing(Location.Scratch, target.parent).left.map(_ => s"$url: curl exited 23")
+              name <- target.fileName.toRight(s"$url: no file name")
+              _ <- folder.write(name, Content.utf8(body)).left.map(_.toString)
+            yield ()
+          )
       def signing: Boolean = signed
       def repositories: Vector[String] = Vector.empty
 
@@ -215,6 +226,27 @@ package cli {
       val calls = tools.calls.get()
       assertEquals(calls.map(_.head), Vector("--describe", "--resolve", "sign-plugins"))
       assert(console.said.get().contains("plugin hello 0.1.0 · SPI 24 · registered"))
+
+    test("add fetches Maven coordinates into a fresh install's plugins folder, which has no staging folder yet"):
+      val jar = "jar bytes"
+      val pom = "<project/>"
+      val published = Vector(
+        ".jar.sha256" -> PluginInstall.sha256(Content.utf8(jar)),
+        ".pom.sha256" -> PluginInstall.sha256(Content.utf8(pom)),
+        ".jar" -> jar,
+        ".pom" -> pom
+      )
+      Files
+        .temporary(Location.Plugins) {
+          val plugins = summon[Files]
+          val answer = PluginInstall(plugins, Scripted(hello(), published = published))(using Recorded()).run(
+            Command.Add("org.example::hello:0.1.0", yes = true, rebuild = false, Vector("https://repo.example.org/m2"))
+          )
+          assert(answer.isRight, answer.toString)
+          assertEquals(text(plugins, Key("hello_3-0.1.0.jar")), jar)
+          assertEquals(text(plugins, Key("hello_3-0.1.0.pom")), pom)
+        }
+        .fold(problems => fail(problems.toString), identity)
 
     test("add refuses a refused plugin and installs nothing"):
       val plugins = Files.inMemory(Location.Plugins)
