@@ -272,7 +272,7 @@ final class ImportedBundlesContractSuite extends FunSuite:
           Contribution(
             Contribution.Owner("probe"),
             Vector.empty,
-            tables = Vector(OwnedTable(Schema.Table("sources"))),
+            tables = Vector(OwnedTable.carried(Schema.Table("sources"))),
             carried = Batch().entries
           )
         )

@@ -7,6 +7,7 @@ import config.data.{BundlesConfig, MergeConfig}
 import config.settings.Layers
 import domain.catalogue.gazetteer.GazetteerService
 import domain.kernel.creator.Creator
+import domain.kernel.database.WriteTx
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
@@ -18,6 +19,7 @@ import kernel.boundary.text.Show.shown
 import util.data.backup.{Backup, Restore}
 import util.data.exchange.{Bundle, Carried, Entry, MergePlanner, MergePlans, Report, Resolution}
 import util.data.maintenance.Permit
+import util.data.registry.OwnedTable
 import util.database.{Database, Instance, Schema, TestDatabase}
 import util.database.Sql.{rows, written}
 import util.identity.{Ids, OriginService, PostgresOriginRepository}
@@ -27,6 +29,7 @@ import util.storage.{Files, Key, Location, Root}
 
 import com.augustnagro.magnum.sql
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.jsoniterjson.codec.JsonCodec
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend}
@@ -225,6 +228,52 @@ final class MasterArchiveImportSuite extends FunSuite:
       }
     }
 
+  test("a whole bundle next writes carries every owner row of an instance into an empty one"):
+    given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+    val archive = Base64.getEncoder.encodeToString(captured.toArray)
+    val whole = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
+    val (written, source) = TestDatabase.scratch("bundle_round_from") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("round-from")) { database =>
+        fixture(database, accepted(database.migrate())) { wiring =>
+          assertEquals(importing(wiring)(importer => accepted(importer(whole))).applied.shown, "true")
+          accepted(database.transactor.write(Right(MasterArchiveImportSuite.annotated())))
+          val bytes = Vector.newBuilder[Byte]
+          val output = new Bundle.Output:
+            def write(part: Bundle.Part): Either[Problems, Unit] =
+              bytes ++= Bundle.Part.vector(part)
+              Right(())
+          val _ = accepted(wiring.service.write(Bundle.Scope(None), output))
+          bytes.result() -> TestDatabase.contents(settings, Set.empty)
+        }
+      }
+    }
+    val target = TestDatabase.scratch("bundle_round_to") { settings =>
+      TestDatabase.opened(settings, Instance.Holder("round-to")) { database =>
+        fixture(database, accepted(database.migrate())) { wiring =>
+          val encoded = Base64.getEncoder.encodeToString(written.toArray)
+          val result = importing(wiring)(importer =>
+            accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
+          )
+          assertEquals(result.applied.shown, "true", writeToString(result))
+          TestDatabase.contents(settings, Set.empty)
+        }
+      }
+    }
+    val carried = Composition.dataRegistry.contributions.flatMap(_.tables).collect {
+      case OwnedTable(name, OwnedTable.Transfer.Carried(_)) => name.shown
+    }
+    assertEquals(
+      MasterArchiveImportSuite.annotatedTables.filter(table => source.getOrElse(table, Vector.empty).isEmpty),
+      Vector.empty
+    )
+    carried.foreach { table =>
+      assertEquals(
+        MasterArchiveImportSuite.owned(target.getOrElse(table, Vector.empty)),
+        MasterArchiveImportSuite.owned(source.getOrElse(table, Vector.empty)),
+        table
+      )
+    }
+
   test("a since bundle whose event candidates name an event the receiver already holds imports"):
     given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
     val archive = Base64.getEncoder.encodeToString(captured.toArray)
@@ -408,6 +457,44 @@ final class MasterArchiveImportSuite extends FunSuite:
 
 object MasterArchiveImportSuite:
   def identifying: Vector[String] = Vector("citekey", "slug", "id", "name", "label", "title", "text", "kind")
+
+  def annotatedTables: Vector[String] =
+    Vector("article_critique_reasons", "review_ledgers", "media_links", "assets", "queue_items", "assessments")
+
+  def annotated()(using WriteTx): Unit =
+    val creator = """{"kind": "manual", "surface": "internal"}"""
+    val filter = """{"query": "walls", "topics": [], "tags": [], "status": [], "places": [], "authors": [],
+                     "extraQueries": []}"""
+    val _ = sql"""UPDATE articles SET coverage_filter = $filter::jsonb,
+                    coverage_reasons = '{"zzalpha2001_storm": "names the storm"}'::jsonb
+                  WHERE slug = (SELECT min(slug) FROM articles)""".update.written
+    val _ = sql"""INSERT INTO article_critique_reasons (slug, src, dst, reason, set_by, set_at)
+                  SELECT (SELECT min(slug) FROM articles), min(citekey), max(citekey), 'they disagree on the date',
+                         'person', '2030-01-02T00:00:00Z' FROM sources""".update.written
+    val _ = sql"""INSERT INTO review_ledgers (slug, ledger, creator, created_at, updated_at)
+                  SELECT min(slug), jsonb_build_object('slug', min(slug), 'task', null, 'entries', '[]'::jsonb,
+                         'lessons', '[]'::jsonb), $creator::jsonb, '2030-01-03T00:00:00Z', '2030-01-04T00:00:00Z'
+                  FROM articles""".update.written
+    val _ = sql"""UPDATE queue_items SET goal_slug = (SELECT min(slug) FROM goals), actor = 'agents'
+                  WHERE id = (SELECT min(id) FROM queue_items)""".update.written
+    val _ = sql"""INSERT INTO assessments (citekey, checked_at, retracted, notices, cited_by, influential, verdict,
+                    creator)
+                  SELECT min(citekey), '2030-01-07T00:00:00Z', false,
+                         '{"retractionWatch": [], "crossrefUpdates": []}'::jsonb, 3, 1, 'unassessed', $creator::jsonb
+                  FROM sources""".update.written
+    val _ = sql"""INSERT INTO assets (name, mime, bytes, sha256, provider, provider_key, source_url, original_url,
+                    author, credit, license, license_url, retrieved_at, creator, updated_at)
+                  VALUES ('zz-picture.jpg', 'image/jpeg', decode('0102', 'hex'), encode(sha256(decode('0102', 'hex')), 'hex'),
+                    'wikidata', 'Q1', 'https://example.org/page', 'https://example.org/file.jpg', 'A. Author',
+                    'A. Credit', 'CC BY 4.0', 'https://creativecommons.org/licenses/by/4.0/',
+                    '2030-01-05T00:00:00Z', $creator::jsonb, '2030-01-05T00:00:00Z')""".update.written
+    val _ = sql"""INSERT INTO media_links (asset_uid, target_type, target_id, role, property, item, rank, created_at,
+                    basis)
+                  SELECT uid, 'place', 'zz_place', 'image', 'P18', 'Q1', 0, '2030-01-06T00:00:00Z', 'wikidata'
+                  FROM assets WHERE provider_key = 'Q1'""".update.written
+
+  def owned(rows: Vector[String]): Vector[String] =
+    rows.map(DataOracle.json).map(writeToString(_)(using JsonCodec.jsonValueCodec)).sorted
 
   def owners: Vector[(String, Vector[Int])] = Vector(
     "CatalogueOracleSuite" -> Vector(448, 535, 573),

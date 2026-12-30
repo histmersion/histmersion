@@ -72,7 +72,11 @@ final class ResearchExchange(
             incoming = ResearchExchange.Snapshot(incoming, incomingVersions, incomingAliases, Map.empty),
             codec
           )
-        yield run
+          annotated <- read[ResearchLine.Annotation](request, ResearchLine.Annotation.entry).map(_.size)
+        yield PlanRun.Passing(
+          run,
+          request.entries.filter(_.name == ResearchLine.Annotation.entry).take(annotated)
+        )
       case _ => Left(NonEmptyVector.one(MergeRule.Set.Refused.UnexpectedSnapshot))
 
   private def read[A: JsonValueCodec](request: MergePlanner.Request, name: Entry.Name): Either[Problems, Vector[A]] =
@@ -92,7 +96,7 @@ final class ResearchExchange(
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] = shared.readOnly {
     articles.changed(scope.since).map { snapshot =>
-      val clocks = snapshot.articles.map(value => Bundle.Time.lift.carried(value.updated)) ++
+      val clocks = snapshot.articles.map(snapshot.touched) ++
         snapshot.versions.map(_.mark.updated) ++ snapshot.aliases
           .map(value => Bundle.Time.lift.carried(value.createdAt))
       Carried.Metadata(clocks.filter(at => Bundle.Time.newer(at, at, scope.since).nonEmpty).maxOption, None)
@@ -118,6 +122,18 @@ final class ResearchExchange(
                   Bundle.Row(
                     Text.cursor(value.uid.toString),
                     Text.payload(writeToString(ResearchLine.Article.of(value))),
+                    Vector.empty
+                  )
+                )
+            )
+          else if entry == ResearchLine.Annotation.entry then
+            Some(
+              snapshot.articles
+                .filter(value => Bundle.Time.newer(value, snapshot.touched(value), scope.since).nonEmpty)
+                .map(value =>
+                  Bundle.Row(
+                    Text.cursor(value.uid.toString),
+                    Text.payload(writeToString(ResearchLine.Annotation.of(value, snapshot))),
                     Vector.empty
                   )
                 )
@@ -183,6 +199,11 @@ final class ResearchExchange(
       else if entry.name == aliases then
         val value = readFromString[ResearchLine.Alias](Text.raw(payload))
         Right(Bundle.References(None, Vector(Bundle.Uid.lift.carried(value.articleUid)), Vector.empty))
+      else if entry.name == ResearchLine.Annotation.entry then
+        val value = readFromString[ResearchLine.Annotation](Text.raw(payload))
+        value
+          .model(line)
+          .map(_ => Bundle.References(None, Vector(Bundle.Uid.lift.carried(value.articleUid)), Vector.empty))
       else Left(NonEmptyVector.one(Bundle.Refused.UnexpectedEntry(entry.name)))
     catch case _: JsonReaderException => Left(invalid)
 

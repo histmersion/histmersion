@@ -50,7 +50,7 @@ object LibraryImports:
 
   final private case class Batch(
       commands: Map[ImportBindings.Dispatch, Vector[Change]],
-      checks: Vector[Assessment.Recorded],
+      checks: Vector[(Assessment.Recorded, Creator)],
       originals: Vector[ImportBindings.Original],
       removedSources: Map[Citekey, Tombstone],
       removedFindings: Map[Id[Record], Tombstone],
@@ -163,25 +163,29 @@ object LibraryImports:
               )
             )
           }
-        checks <- checked.foldLeft[Either[Problems, Vector[Assessment.Recorded]]](Right(Vector.empty)) { (done, row) =>
-          for
-            found <- done
-            key <- keys.get(row.sourceUid).toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
-            verdict <- Assessment.Verdict.values
-              .find(_.wire == row.verdict)
-              .toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
-          yield found :+ Assessment.Recorded(
-            Assessment.Record(
-              key,
-              verdict,
-              row.notices.retractionWatch.map(_.transformInto[Assessment.Notice]),
-              row.notices.crossrefUpdates.map(_.transformInto[Assessment.Update]),
-              row.citedBy,
-              row.influential,
-              if row.retracted then Assessment.Flag.Flagged else Assessment.Flag.Clear
-            ),
-            row.checkedAt
-          )
+        checks <- checked.foldLeft[Either[Problems, Vector[(Assessment.Recorded, Creator)]]](Right(Vector.empty)) {
+          (done, row) =>
+            for
+              found <- done
+              key <- keys.get(row.sourceUid).toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+              verdict <- Assessment.Verdict.values
+                .find(_.wire == row.verdict)
+                .toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+              by <- row.creator
+                .fold(Some(Creator.unrecorded))(_.creator)
+                .toRight(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+            yield found :+ Assessment.Recorded(
+              Assessment.Record(
+                key,
+                verdict,
+                row.notices.retractionWatch.map(_.transformInto[Assessment.Notice]),
+                row.notices.crossrefUpdates.map(_.transformInto[Assessment.Update]),
+                row.citedBy,
+                row.influential,
+                if row.retracted then Assessment.Flag.Flagged else Assessment.Flag.Clear
+              ),
+              row.checkedAt
+            ) -> by
         }
         existing <- originals.list(Key.Root)
         reserved <- incoming
@@ -308,7 +312,7 @@ object LibraryImports:
               if dispatch.entry != Entry.Name("entities/assessments.ndjson") then Right(())
               else
                 prepared.checks.foldLeft[Either[Problems, Unit]](Right(())) { (done, check) =>
-                  done.flatMap(_ => assessments.imported(check.record, check.checked, Creator.unrecorded))
+                  done.flatMap(_ => assessments.imported(check._1.record, check._1.checked, check._2))
                 }
             }
             .flatMap { _ =>

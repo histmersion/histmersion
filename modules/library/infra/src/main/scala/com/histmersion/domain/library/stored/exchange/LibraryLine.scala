@@ -11,6 +11,7 @@ import domain.library.sources.exchange.SourceExchange
 import domain.library.stored.StoredNotices
 import kernel.boundary.json.NewtypeJson.given
 import util.data.exchange.Bundle
+import util.database.stored.StoredCreator
 import util.identity.Record
 
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -54,7 +55,8 @@ object LibraryLine:
       notices: StoredNotices,
       citedBy: Option[Work.Count],
       influential: Option[Source.Count],
-      verdict: Assessment.Verdict.Wire
+      verdict: Assessment.Verdict.Wire,
+      creator: Option[StoredCreator]
   ) derives KindlingsJsonValueCodec
 
   final case class Clock(updatedAt: Option[Bundle.Time], createdAt: Option[Bundle.Time], checkedAt: Option[Bundle.Time])

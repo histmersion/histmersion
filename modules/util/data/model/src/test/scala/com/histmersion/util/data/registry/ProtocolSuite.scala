@@ -16,7 +16,7 @@ final class ProtocolSuite extends FunSuite:
   private def source: Contribution = Contribution(
     owner = Contribution.Owner("library"),
     stores = Vector.empty,
-    tables = Vector(OwnedTable(Schema.Table("sources"))),
+    tables = Vector(OwnedTable.carried(Schema.Table("sources"))),
     backup = Backup.Share(
       stores = Vector.empty,
       guarded = Vector(Backup.Share.Guarded(table = Schema.Table("sources"), noun = Figure.Noun("source"))),
@@ -155,10 +155,10 @@ final class ProtocolSuite extends FunSuite:
       owner = Contribution.Owner("catalogue"),
       stores = Vector.empty,
       tables = Vector(
-        OwnedTable(Schema.Table("places")),
-        OwnedTable(Schema.Table("place_aliases")),
-        OwnedTable(Schema.Table("events")),
-        OwnedTable(Schema.Table("event_aliases"))
+        OwnedTable.carried(Schema.Table("places")),
+        OwnedTable.carried(Schema.Table("place_aliases")),
+        OwnedTable.carried(Schema.Table("events")),
+        OwnedTable.carried(Schema.Table("event_aliases"))
       ),
       aliases = Vector(place, event)
     )

@@ -9,6 +9,11 @@ import util.database.Schema
 import util.storage.Location
 
 object AutomationProtocol:
+  private def engine: OwnedTable.Reason = OwnedTable.Reason(
+    "the agent engine's runs, leases, quotas, managers and settings on this instance: a backup keeps them, " +
+      "a bundle shares the research they produced"
+  )
+
   def contribution: Contribution = Contribution(
     owner = Contribution.Owner("automation"),
     stores = Vector(
@@ -32,29 +37,32 @@ object AutomationProtocol:
       )
     ),
     tables = Vector(
-      OwnedTable(Schema.Table("agent_allowances")),
-      OwnedTable(Schema.Table("agent_autopilot")),
-      OwnedTable(Schema.Table("agent_leases")),
-      OwnedTable(Schema.Table("agent_managers")),
-      OwnedTable(Schema.Table("agent_messages")),
-      OwnedTable(Schema.Table("agent_role_chains")),
-      OwnedTable(Schema.Table("agent_role_fallthrough")),
-      OwnedTable(Schema.Table("agent_state")),
-      OwnedTable(Schema.Table("agent_steps")),
-      OwnedTable(Schema.Table("approvals")),
-      OwnedTable(Schema.Table("manager_events")),
-      OwnedTable(Schema.Table("manager_hint_uses")),
-      OwnedTable(Schema.Table("manager_hints")),
-      OwnedTable(Schema.Table("manager_items")),
-      OwnedTable(Schema.Table("plan_pools")),
-      OwnedTable(Schema.Table("plan_quota_readings")),
-      OwnedTable(Schema.Table("plan_quota_refreshes")),
-      OwnedTable(Schema.Table("goals")),
-      OwnedTable(Schema.Table("goal_aliases")),
-      OwnedTable(Schema.Table("goal_focus")),
-      OwnedTable(Schema.Table("goal_links")),
-      OwnedTable(Schema.Table("goal_schedules")),
-      OwnedTable(Schema.Table("queue_items"))
+      OwnedTable.local(Schema.Table("agent_allowances"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("agent_autopilot"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("agent_leases"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("agent_managers"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("agent_messages"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("agent_role_chains"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("agent_role_fallthrough"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("agent_state"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("agent_steps"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("approvals"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("manager_events"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("manager_hint_uses"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("manager_hints"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("manager_items"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("plan_pools"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("plan_quota_readings"), AutomationProtocol.engine),
+      OwnedTable.local(Schema.Table("plan_quota_refreshes"), AutomationProtocol.engine),
+      OwnedTable.carried(Schema.Table("goals"), Kind.Goal.entry),
+      OwnedTable.carried(Schema.Table("goal_aliases"), Entry.Name("entities/goal-aliases.ndjson")),
+      OwnedTable.local(
+        Schema.Table("goal_focus"),
+        OwnedTable.Reason("the autopilot's working set of goals on this instance, beside agent_autopilot's cap")
+      ),
+      OwnedTable.carried(Schema.Table("goal_links"), Kind.Goal.entry),
+      OwnedTable.carried(Schema.Table("goal_schedules"), Kind.Goal.entry),
+      OwnedTable.carried(Schema.Table("queue_items"), Kind.QueueItem.entry)
     ),
     carried = Vector(
       Entry(

@@ -7,6 +7,9 @@ import util.database.Schema
 import util.storage.Location
 
 object DataProtocol:
+  private def merges: OwnedTable.Reason =
+    OwnedTable.Reason("this instance's record of the bundles it imported, its ledger of foreign records and sessions")
+
   def contribution: Contribution = Contribution(
     owner = Contribution.Owner("util.data"),
     stores = Vector(
@@ -30,10 +33,10 @@ object DataProtocol:
       )
     ),
     tables = Vector(
-      OwnedTable(Schema.Table("merges")),
-      OwnedTable(Schema.Table("merge_decisions")),
-      OwnedTable(Schema.Table("merge_ledger")),
-      OwnedTable(Schema.Table("merge_sessions"))
+      OwnedTable.local(Schema.Table("merges"), DataProtocol.merges),
+      OwnedTable.local(Schema.Table("merge_decisions"), DataProtocol.merges),
+      OwnedTable.local(Schema.Table("merge_ledger"), DataProtocol.merges),
+      OwnedTable.local(Schema.Table("merge_sessions"), DataProtocol.merges)
     ),
     caches = Vector(
       CacheSpec(

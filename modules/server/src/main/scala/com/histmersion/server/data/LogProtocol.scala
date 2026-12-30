@@ -10,9 +10,9 @@ object LogProtocol:
     owner = Contribution.Owner("util.log"),
     stores = Vector.empty,
     tables = Vector(
-      OwnedTable(Schema.Table("log_events")),
-      OwnedTable(Schema.Table("log_writes")),
-      OwnedTable(Schema.Table("log_counts"))
+      OwnedTable.local(Schema.Table("log_events"), OwnedTable.Reason("this instance's own log")),
+      OwnedTable.local(Schema.Table("log_writes"), OwnedTable.Reason("this instance's own log")),
+      OwnedTable.local(Schema.Table("log_counts"), OwnedTable.Reason("this instance's own log"))
     ),
     backup = Backup.Share(
       Vector.empty,

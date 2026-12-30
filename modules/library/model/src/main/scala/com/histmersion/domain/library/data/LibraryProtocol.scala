@@ -49,22 +49,51 @@ object LibraryProtocol:
       )
     ),
     tables = Vector(
-      OwnedTable(Schema.Table("sources")),
-      OwnedTable(Schema.Table("source_aliases")),
-      OwnedTable(Schema.Table("source_candidates")),
-      OwnedTable(Schema.Table("source_chunks")),
-      OwnedTable(Schema.Table("source_identifiers")),
-      OwnedTable(Schema.Table("findings")),
-      OwnedTable(Schema.Table("finding_places")),
-      OwnedTable(Schema.Table("edges")),
-      OwnedTable(Schema.Table("unresolved_edges")),
-      OwnedTable(Schema.Table("assessments")),
-      OwnedTable(Schema.Table("retraction_watch")),
-      OwnedTable(Schema.Table("candidate_watches")),
-      OwnedTable(Schema.Table("acquire_attempts")),
-      OwnedTable(Schema.Table("upstream_quota")),
-      OwnedTable(Schema.Table("source_places")),
-      OwnedTable(Schema.Table("source_place_labels"))
+      OwnedTable.carried(Schema.Table("sources"), Kind.Source.entry),
+      OwnedTable.carried(Schema.Table("source_aliases"), Entry.Name("entities/aliases.ndjson")),
+      OwnedTable.rebuildable(
+        Schema.Table("source_candidates"),
+        OwnedTable.Reason(
+          "candidates the upstream indexes offered; discovery from the carried sources finds them again"
+        )
+      ),
+      OwnedTable.derived(
+        Schema.Table("source_chunks"),
+        OwnedTable.Reason("cut again from each written source's body by the import's derived step")
+      ),
+      OwnedTable.carried(Schema.Table("source_identifiers"), Kind.Source.entry),
+      OwnedTable.carried(Schema.Table("findings"), Kind.Finding.entry),
+      OwnedTable.derived(
+        Schema.Table("finding_places"),
+        OwnedTable.Reason("each finding's places, resolved again against the gazetteer held here")
+      ),
+      OwnedTable.carried(Schema.Table("edges"), Entry.Name("entities/edges.ndjson")),
+      OwnedTable.carried(Schema.Table("unresolved_edges"), Entry.Name("entities/unresolved-edges.ndjson")),
+      OwnedTable.carried(Schema.Table("assessments"), Entry.Name("entities/assessments.ndjson")),
+      OwnedTable.rebuildable(
+        Schema.Table("retraction_watch"),
+        OwnedTable.Reason("the Retraction Watch mirror, downloaded again")
+      ),
+      OwnedTable.local(
+        Schema.Table("candidate_watches"),
+        OwnedTable.Reason("the progress marks of this instance's discovery runs per goal")
+      ),
+      OwnedTable.local(
+        Schema.Table("acquire_attempts"),
+        OwnedTable.Reason("this instance's own fetch attempts and their outcomes")
+      ),
+      OwnedTable.local(
+        Schema.Table("upstream_quota"),
+        OwnedTable.Reason("this instance's use of the upstream services' quotas")
+      ),
+      OwnedTable.derived(
+        Schema.Table("source_places"),
+        OwnedTable.Reason("sources by placed finding, a cache rebuilt from findings")
+      ),
+      OwnedTable.derived(
+        Schema.Table("source_place_labels"),
+        OwnedTable.Reason("sources by placed finding, a cache rebuilt from findings")
+      )
     ),
     backup = Backup.Share(
       Vector.empty,

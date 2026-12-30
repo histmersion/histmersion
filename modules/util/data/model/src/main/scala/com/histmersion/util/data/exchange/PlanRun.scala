@@ -77,3 +77,36 @@ trait PlanRun:
 
 object PlanRun:
   final case class Changed(next: PlanRun, merge: PlanMerge)
+
+  final case class Passing(run: PlanRun, passed: Vector[PlanMerge.Entry]) extends PlanRun:
+    def owner: Contribution.Owner = run.owner
+    def foreign: Vector[BundlePlan.Line] = run.foreign
+    def local: Vector[BundlePlan.Line] = run.local
+    def labels: Map[Kind, Set[PlanRelabels.Label]] = run.labels
+    def bodies: Map[Bundle.Digest, Diff3.Text] = run.bodies
+    override def reference: Option[Bundle.Reference] = run.reference
+    override def fragments: Map[Bundle.Digest, Vector[Diff3.Text]] = run.fragments
+    override def relabels: Map[PlanRelabels.Label, PlanRelabels.Label] = run.relabels
+    override def identities: Set[Id[Record]] = run.identities
+    override def tombstones: Vector[Tombstone] = run.tombstones
+    override def projected: Either[Problems, Vector[PlanMerge.Entry]] = run.projected.map(_ ++ passed)
+    override def preview: Either[Problems, Vector[PlanMerge.Entry]] = run.preview.map(_ ++ passed)
+    override def skippedAliases: Set[PlanRelabels.Label] = run.skippedAliases
+    override def sketchesWanted(input: MergePlanner.Input): Set[Bundle.Digest] = run.sketchesWanted(input)
+    override def bodiesWanted(pairs: Vector[SourcePair]): Set[Bundle.Digest] = run.bodiesWanted(pairs)
+    def first(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, Changed] =
+      run.first(context, answers).map(changed => Changed(Passing(changed.next, passed), changed.merge))
+    def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] =
+      run.relinked(citekeys).map(Passing(_, passed))
+    def localized(
+        mapped: Map[Id[Record], Id[Record]],
+        labels: Map[Id[Record], PlanRelabels.Label]
+    ): Either[Problems, PlanRun] = run.localized(mapped, labels).map(Passing(_, passed))
+    def matches(input: MergePlanner.Input): Vector[SourcePair] = run.matches(input)
+    def sourceQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = run.sourceQuestions(context)
+    def ownedQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = run.ownedQuestions(context)
+    override def rowQuestions(context: PairQuestions): Vector[PlanQuestions.Issue] = run.rowQuestions(context)
+    override def checked(issue: PlanQuestions.Issue, choice: PlanQuestions.Choice): Option[Either[Problems, Unit]] =
+      run.checked(issue, choice)
+    def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, Changed] =
+      run.merged(context, answers).map(changed => Changed(Passing(changed.next, passed), changed.merge))
