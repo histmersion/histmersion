@@ -9,6 +9,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
+import domain.kernel.time.Year
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
 import util.data.exchange.{Bundle, Entry}
@@ -136,6 +137,51 @@ final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
                 WHERE event_link_checks.checked_at < EXCLUDED.checked_at""".update.written; Right(())
         }
       }
+      _ <- value.overrides.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.map { _ =>
+          val over = value.value
+          val id = over.placeId
+          val stated = over.period.isDefined
+          val _ = sql"""INSERT INTO place_overrides (place_id, kind, period, reason, source_kind, source_period,
+                  source_start_unknown, point, source_geom, creator, created_at, updated_at)
+                SELECT id, ${over.kind}::text,
+                  CASE WHEN $stated THEN int8range(${over.period.flatMap(_.start)}::bigint,
+                    ${over.period.flatMap(_.end)}::bigint, '[]') END,
+                  ${over.reason}::text, ${over.sourceKind},
+                  int8range(${over.sourcePeriod.start}::bigint, ${over.sourcePeriod.end}::bigint, '[]'),
+                  ${over.sourceStartUnknown}, ST_SetSRID(ST_GeomFromGeoJSON(${over.point}::text), 4326),
+                  ST_SetSRID(ST_GeomFromGeoJSON(${over.sourceGeom}::text), 4326),
+                  ${StoredCreator.column(value.creator)}, ${value.createdAt}, ${value.updatedAt}
+                FROM places WHERE id = $id
+                ON CONFLICT (place_id) DO UPDATE SET kind = EXCLUDED.kind, period = EXCLUDED.period,
+                  reason = EXCLUDED.reason, point = EXCLUDED.point,
+                  source_geom = CASE WHEN place_overrides.point IS NULL THEN EXCLUDED.source_geom
+                                     ELSE place_overrides.source_geom END,
+                  updated_at = EXCLUDED.updated_at
+                WHERE place_overrides.updated_at < EXCLUDED.updated_at""".update.written
+          val _ = sql"""UPDATE places SET kind = kind, period = period, start_unknown = start_unknown, geom = geom
+                WHERE id = $id AND EXISTS (SELECT 1 FROM place_overrides WHERE place_id = $id)""".update.written
+        }
+      }
+      _ <- value.removals.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
+        done.map { _ =>
+          val _ = sql"""INSERT INTO place_removals (id, label, reason, removed_at)
+                SELECT ${value.placeId}, ${value.label}, ${value.reason}::text, ${value.removedAt}
+                WHERE NOT EXISTS (SELECT 1 FROM places WHERE id = ${value.placeId})
+                ON CONFLICT (id) DO UPDATE SET label = EXCLUDED.label, reason = EXCLUDED.reason,
+                  removed_at = EXCLUDED.removed_at
+                WHERE place_removals.removed_at < EXCLUDED.removed_at""".update.written
+        }
+      }
+      _ <- value.gazetteerAliases.foldLeft[Either[Problems, Unit]](Right(())) { (done, alias) =>
+        done.map { _ =>
+          val _ = sql"""INSERT INTO place_aliases (alias, place_id, created_at)
+                SELECT ${alias.value.alias}, id, ${alias.createdAt} FROM places
+                WHERE id = ${alias.value.placeId} AND id <> ${alias.value.alias}
+                  AND NOT EXISTS (SELECT 1 FROM places WHERE id = ${alias.value.alias})
+                ON CONFLICT (alias) DO NOTHING""".update.written
+        }
+      }
     yield ()
 
   def setSiteTypes(values: Vector[SiteType], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
@@ -239,6 +285,65 @@ final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
       .query[(Id[Record], Bundle.Time)]
       .rows
       .map(_.map((uid, at) => Check(uid, at)))
+
+  private type OverrideRow = (
+      (Place.Id, Option[Place.Kind], Boolean, Option[Year]),
+      (Option[Year], Option[Place.Override.Reason], Place.Kind, Option[Year]),
+      (Option[Year], Place.Override.SourceStartUnknown, Option[Place.Geometry], Option[Place.Geometry]),
+      (String, Bundle.Time, Bundle.Time)
+  )
+
+  def overrides(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[Overridden]] =
+    sql"""SELECT place_id, kind, period IS NOT NULL, lower(period), upper(period) - 1, reason, source_kind,
+            lower(source_period), upper(source_period) - 1, source_start_unknown, ST_AsGeoJSON(point, 17),
+            ST_AsGeoJSON(source_geom, 17), creator::text, created_at, updated_at
+          FROM place_overrides WHERE (${scope.since}::timestamptz IS NULL OR updated_at > ${scope.since})
+          ORDER BY place_id COLLATE "C"""".query[OverrideRow].rows.flatMap { rows =>
+      traverse(rows) { row =>
+        val ((id, kind, stated, start), (end, reason, sourceKind, sourceStart), sourced, last) = row
+        val (sourceEnd, unknown, point, sourceGeom) = sourced
+        val (creator, created, updated) = last
+        StoredCreator
+          .read(creator)
+          .toRight(
+            NonEmptyVector.one(DatabaseProblem.Unreadable(Schema.Table("place_overrides"), Schema.Column("creator")))
+          )
+          .map(by =>
+            Overridden(
+              Place.Override(
+                placeId = id,
+                kind = kind,
+                period = Option.when(stated)(Place.Period(start = start, end = end)),
+                reason = reason,
+                sourceKind = sourceKind,
+                sourcePeriod = Place.Period(start = sourceStart, end = sourceEnd),
+                sourceStartUnknown = unknown,
+                point = point,
+                sourceGeom = sourceGeom
+              ),
+              by,
+              createdAt = created,
+              updatedAt = updated
+            )
+          )
+      }
+    }
+
+  def removals(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[Removal]] =
+    sql"""SELECT id, label, reason, removed_at FROM place_removals
+          WHERE (${scope.since}::timestamptz IS NULL OR removed_at > ${scope.since}) ORDER BY id COLLATE "C""""
+      .query[(Place.Id, Place.Label, Option[Place.Override.Reason], Bundle.Time)]
+      .rows
+      .map(_.map((id, label, reason, at) => Removal(id, label, reason, at)))
+
+  def gazetteerAliases(scope: Bundle.Scope)(using ReadTx): Either[Problems, Vector[GazetteerAlias]] =
+    sql"""SELECT a.alias, a.place_id, a.created_at FROM place_aliases a JOIN places p ON p.id = a.place_id
+          WHERE p.dataset IS DISTINCT FROM 'local'
+            AND (${scope.since}::timestamptz IS NULL OR a.created_at > ${scope.since})
+          ORDER BY a.alias COLLATE "C""""
+      .query[(Place.Alias.Alias, Place.Id, Bundle.Time)]
+      .rows
+      .map(_.map((alias, id, at) => GazetteerAlias(Place.Alias(alias, id), at)))
 
   private def traverse[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
     val found = values.map(read)

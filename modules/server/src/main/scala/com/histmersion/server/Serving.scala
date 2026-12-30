@@ -1728,6 +1728,7 @@ object Serving:
                                   BundleWiring.research(transactor, opened.transactor, bundleSettings.current.chunk),
                                   BundleWiring
                                     .media(transactor, opened.transactor, sources, articles, bundleSettings.current),
+                                  BundleWiring.personal(transactor, opened.transactor),
                                   BundleWiring.identity(transactor)
                                 ),
                                 OriginService(opened.transactor, PostgresOriginRepository()),

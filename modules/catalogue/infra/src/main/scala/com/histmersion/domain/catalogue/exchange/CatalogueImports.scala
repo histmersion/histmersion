@@ -120,6 +120,12 @@ object CatalogueImports:
         corrections <- read[CatalogueLine.Correction](plan.preview, Entry.Name("entities/corrections.ndjson"))
         candidates <- read[CatalogueLine.Candidate](plan.preview, Entry.Name("entities/event-candidates.ndjson"))
         checks <- read[CatalogueLine.Check](plan.preview, Entry.Name("entities/event-checks.ndjson"))
+        overrides <- read[CatalogueLine.Override](plan.preview, CatalogueLine.Override.entry)
+        removals <- read[CatalogueLine.Removal](plan.preview, Entry.Name("entities/place-removals.ndjson"))
+        gazetteered <- read[CatalogueLine.GazetteerAlias](
+          plan.preview,
+          Entry.Name("entities/gazetteer-aliases.ndjson")
+        )
         external <- references.labels(
           (eventLines.flatMap(value =>
             value.sourceUid.toVector ++
@@ -296,6 +302,11 @@ object CatalogueImports:
             value.computedAt
           )
         }
+        overridden <- traverse(overrides)(value =>
+          value
+            .model(Bundle.File.Lines(1))
+            .map(_.modify(_.value.placeId).using(id => placeRenames.getOrElse(id, id)))
+        )
       yield Batch(
         placeRows,
         periodRows,
@@ -351,6 +362,25 @@ object CatalogueImports:
           Entry.Name("entities/event-candidates.ndjson") -> CatalogueAuxiliary.Import(candidates = proposed),
           Entry.Name("entities/event-checks.ndjson") -> CatalogueAuxiliary.Import(checks =
             checks.map(value => CatalogueAuxiliary.Check(value.eventUid, value.checkedAt))
+          ),
+          CatalogueLine.Override.entry -> CatalogueAuxiliary.Import(overrides = overridden),
+          Entry.Name("entities/place-removals.ndjson") -> CatalogueAuxiliary.Import(removals =
+            removals.map(value =>
+              CatalogueAuxiliary.Removal(
+                placeRenames.getOrElse(value.placeId, value.placeId),
+                value.label,
+                value.reason,
+                value.removedAt
+              )
+            )
+          ),
+          Entry.Name("entities/gazetteer-aliases.ndjson") -> CatalogueAuxiliary.Import(gazetteerAliases =
+            gazetteered.map(value =>
+              CatalogueAuxiliary.GazetteerAlias(
+                Place.Alias(value.alias, placeRenames.getOrElse(value.placeId, value.placeId)),
+                value.createdAt
+              )
+            )
           )
         ),
         plan.merge.omittedAliases.map(value =>
@@ -446,6 +476,7 @@ object CatalogueImports:
             .toVector
             .flatMap(imported =>
               imported.placeAliases.map(value => Alias.Name.lift.carried(value.value.alias)) ++
+                imported.gazetteerAliases.map(value => Alias.Name.lift.carried(value.value.alias)) ++
                 imported.eventAliases.map(value => Alias.Name.lift.carried(value.alias))
             )
             .distinct

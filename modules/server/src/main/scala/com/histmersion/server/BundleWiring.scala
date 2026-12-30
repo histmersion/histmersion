@@ -28,6 +28,8 @@ import domain.media.{MediaExchange, PostgresMediaExchange}
 import domain.media.assets.{Asset, Bytes}
 import domain.media.data.MediaCarried
 import domain.media.links.{AssetLink, MediaReferences}
+import domain.personal.{PersonalExchange, PostgresPersonalExchange}
+import domain.personal.data.PersonalCarried
 import domain.research.articles.{ArticleExchange, ArticleService, PostgresArticleExchange, Slug}
 import domain.research.data.ResearchExchange
 import server.data.IdentityContribution
@@ -127,6 +129,9 @@ object BundleWiring:
       BundleEncoding.withManifests(ManifestEncoding()),
       chunk
     )
+
+  def personal(transactor: Transactor, shared: SharedTransactor): PersonalCarried =
+    PersonalCarried(PersonalCarried.Database(transactor, shared), PersonalExchange(PostgresPersonalExchange()))
 
   def identity(transactor: Transactor): IdentityContribution = IdentityContribution(
     IdentityExchange(transactor, PostgresIdentityExchange()),

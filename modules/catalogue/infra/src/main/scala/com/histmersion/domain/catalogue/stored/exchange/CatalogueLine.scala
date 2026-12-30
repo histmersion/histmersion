@@ -9,8 +9,10 @@ import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
 import kernel.boundary.json.NewtypeJson.given
-import util.data.exchange.Bundle
+import util.data.exchange.{Bundle, Entry}
+import util.database.stored.StoredCreator
 import util.identity.Record
+import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
@@ -76,15 +78,78 @@ object CatalogueLine:
       computedAt: Bundle.Time
   ) derives KindlingsJsonValueCodec
   final case class Check(eventUid: Id[Record], checkedAt: Bundle.Time) derives KindlingsJsonValueCodec
+  final case class Override(
+      placeId: Place.Id,
+      kind: Option[Place.Kind],
+      period: Option[PeriodLine.Range],
+      reason: Option[Place.Override.Reason],
+      sourceKind: Place.Kind,
+      sourcePeriod: PeriodLine.Range,
+      sourceStartUnknown: Place.Override.SourceStartUnknown,
+      point: Option[GeometryHex],
+      sourceGeom: Option[GeometryHex],
+      creator: StoredCreator,
+      createdAt: Bundle.Time,
+      updatedAt: Bundle.Time
+  ) derives KindlingsJsonValueCodec:
+    def model(line: Bundle.File.Lines): Either[Problems, CatalogueAuxiliary.Overridden] =
+      for
+        by <- creator.creator.toRight(NonEmptyVector.one(Bundle.Refused.InvalidRecord(Override.entry, line)))
+        shown <- point.fold[Either[Problems, Option[Place.Geometry]]](Right(None))(GeometryHex.geometry(_).map(Some(_)))
+        source <- sourceGeom.fold[Either[Problems, Option[Place.Geometry]]](Right(None))(
+          GeometryHex.geometry(_).map(Some(_))
+        )
+      yield CatalogueAuxiliary.Overridden(
+        this.into[Place.Override].withFieldConst(_.point, shown).withFieldConst(_.sourceGeom, source).transform,
+        by,
+        createdAt = createdAt,
+        updatedAt = updatedAt
+      )
+
+  object Override:
+    def entry: Entry.Name = Entry.Name("entities/place-overrides.ndjson")
+
+  final case class Removal(
+      placeId: Place.Id,
+      label: Place.Label,
+      reason: Option[Place.Override.Reason],
+      removedAt: Bundle.Time
+  ) derives KindlingsJsonValueCodec
+
+  final case class GazetteerAlias(alias: Place.Alias.Alias, placeId: Place.Id, createdAt: Bundle.Time)
+      derives KindlingsJsonValueCodec
+
   final case class Clock(
       updatedAt: Option[Bundle.Time],
       createdAt: Option[Bundle.Time],
       retrievedAt: Option[Bundle.Time],
       computedAt: Option[Bundle.Time],
-      checkedAt: Option[Bundle.Time]
+      checkedAt: Option[Bundle.Time],
+      removedAt: Option[Bundle.Time]
   ) derives KindlingsJsonValueCodec:
     def latest: Option[Bundle.Time] =
-      (updatedAt.toVector ++ createdAt ++ retrievedAt ++ computedAt ++ checkedAt).maxOption
+      (updatedAt.toVector ++ createdAt ++ retrievedAt ++ computedAt ++ checkedAt ++ removedAt).maxOption
+
+  def overridden(value: CatalogueAuxiliary.Overridden): Either[Problems, Override] =
+    for
+      shown <- value.value.point
+        .fold[Either[Problems, Option[GeometryHex]]](Right(None))(GeometryHex.of(_).map(Some(_)))
+      source <- value.value.sourceGeom.fold[Either[Problems, Option[GeometryHex]]](Right(None))(
+        GeometryHex.of(_).map(Some(_))
+      )
+    yield value.value
+      .into[Override]
+      .withFieldConst(_.point, shown)
+      .withFieldConst(_.sourceGeom, source)
+      .withFieldConst(_.creator, StoredCreator.of(value.creator))
+      .withFieldConst(_.createdAt, value.createdAt)
+      .withFieldConst(_.updatedAt, value.updatedAt)
+      .transform
+
+  def removal(value: CatalogueAuxiliary.Removal): Removal = value.into[Removal].transform
+
+  def gazetteerAlias(value: CatalogueAuxiliary.GazetteerAlias): GazetteerAlias =
+    value.value.into[GazetteerAlias].withFieldConst(_.createdAt, value.createdAt).transform
 
   def placeAlias(value: CatalogueAuxiliary.PlaceAlias): PlaceAlias =
     value.value

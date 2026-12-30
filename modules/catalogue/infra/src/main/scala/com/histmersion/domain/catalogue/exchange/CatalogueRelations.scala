@@ -23,6 +23,9 @@ final private[exchange] case class CatalogueRelations(
 ) extends CataloguePlan.Auxiliary.Encoding:
   import CatalogueRelations.*
 
+  private def renamed(id: Place.Id, references: CataloguePlan.Auxiliary.References): Place.Id =
+    if references == CataloguePlan.Auxiliary.References.Raw then placeIds.getOrElse(id, id) else id
+
   def identities(entries: Vector[PlanMerge.Entry]): Either[Problems, Set[Id[Record]]] =
     entries.foldLeft[Either[Problems, Set[Id[Record]]]](Right(Set.empty)) { (done, entry) =>
       for
@@ -115,6 +118,12 @@ final private[exchange] case class CatalogueRelations(
             ),
           Set.empty
         )
+      else if entry.name == CatalogueLine.Override.entry then
+        carried(read[CatalogueLine.Override].modify(_.placeId).using(renamed(_, references)), Set.empty)
+      else if entry.name == Entry.Name("entities/place-removals.ndjson") then
+        carried(read[CatalogueLine.Removal].modify(_.placeId).using(renamed(_, references)), Set.empty)
+      else if entry.name == Entry.Name("entities/gazetteer-aliases.ndjson") then
+        carried(read[CatalogueLine.GazetteerAlias].modify(_.placeId).using(renamed(_, references)), Set.empty)
       else if entry.name == Entry.Name("entities/event-catalogue.ndjson") then
         val value = read[CatalogueLine.Catalogue]
         carried(value.modify(_.eventUid).using(uid), Set(value.eventUid))

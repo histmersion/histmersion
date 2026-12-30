@@ -139,6 +139,7 @@ final class BundleImportVolumeSuite extends FunSuite:
                   BundleWiring.library(opened.transactor, assessments, originals, settings, Body.Length(4096)),
                   BundleWiring.research(opened.transactor, opened.transactor, settings.chunk),
                   BundleWiring.media(opened.transactor, opened.transactor, sources, articles, settings),
+                  BundleWiring.personal(opened.transactor, opened.transactor),
                   BundleWiring.identity(opened.transactor)
                 ),
                 origins,
