@@ -107,8 +107,8 @@ final class ResolverSuite extends FunSuite:
   test("unexpected exceptions become kernel faults"):
     val result = Resolver.attempted[Unit](throw IllegalStateException("private failure detail"))
     assert(result.left.toOption.exists(_.toVector.exists {
-      case Fault(_, _) => true
-      case _           => false
+      case Fault(_, _, _) => true
+      case _              => false
     }))
 
   test("CLI failures use outcome exit codes and never print outside exception text"):

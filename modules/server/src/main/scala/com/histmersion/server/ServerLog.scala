@@ -61,6 +61,9 @@ object ServerLog:
   final class Answered(underlying: Answers, inbox: LogInbox, tracing: Tracing) extends Answers:
     def wire(problem: Problem): WireProblem =
       val entry = underlying.wire(problem)
+      val unclassified = ServerAnswers.unclassified
+      if entry.group == unclassified.group && entry.`case` == unclassified.`case` then
+        Logger.root.error(s"answered ${entry.group.shown}.${entry.`case`.shown} for ${problem.toString}")
       val named = Text.lifted(s"${entry.group.shown}.${entry.`case`.shown}")
       tracing.span.foreach(
         _.record(

@@ -30,7 +30,9 @@ final class WorkerStartupSuite extends FunSuite:
   test("a recovery failure returns its problems before starting the converter or workers"):
     val delegate = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition.jobs
     val problems: Problems =
-      NonEmptyVector.one(DatabaseProblem.Disconnected(Fault(Fault.Failure("recovery connection"), None)))
+      NonEmptyVector.one(
+        DatabaseProblem.Disconnected(Fault(Fault.Failure("recovery connection"), None, Fault.Trace.none))
+      )
     val jobs = new JobService:
       export delegate.{
         completed,

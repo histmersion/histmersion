@@ -55,14 +55,15 @@ final class StatementSuite extends FunSuite:
         .Failed(
           Fault(
             Fault.Failure("org.postgresql.util.PSQLException"),
-            Some(Fault.Detail("ERROR: relation \"nowhere\" does not exist\n  Position: 22"))
+            Some(Fault.Detail("ERROR: relation \"nowhere\" does not exist\n  Position: 22")),
+            Fault.Trace.none
           )
         )
         .sentence,
       Statement.Sentence("ERROR: relation \"nowhere\" does not exist   Position: 22")
     )
     assertEquals(
-      Statement.Problem.Failed(Fault(Fault.Failure("java.sql.SQLException"), None)).sentence,
+      Statement.Problem.Failed(Fault(Fault.Failure("java.sql.SQLException"), None, Fault.Trace.none)).sentence,
       Statement.Sentence("java.sql.SQLException")
     )
     assertEquals(Statement.Problem.Several(2).outcome, Outcome.Refused)

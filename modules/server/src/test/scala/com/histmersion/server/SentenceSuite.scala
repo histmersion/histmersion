@@ -63,7 +63,7 @@ final class SentenceSuite extends FunSuite:
   test("an unavailable query role is classified without exposing its internal fault"):
     val problem = DatabaseProblem.QueryRoleUnavailable(
       DatabaseSettings.Login("histmersion_query"),
-      Fault(Fault.Failure("SQLException"), Some(Fault.Detail("internal provisioning failure")))
+      Fault(Fault.Failure("SQLException"), Some(Fault.Detail("internal provisioning failure")), Fault.Trace.none)
     )
     assertEquals(problem.outcome, Outcome.Unavailable)
     assertEquals(

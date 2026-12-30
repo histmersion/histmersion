@@ -39,7 +39,8 @@ final class HostDownloadSuite extends FunSuite:
         else if host == Url.Host("nowhere.zq.example") then
           Left(
             NonEmptyVector.one(
-              HttpProblem.Unreachable(Url("https://nowhere.zq.example/"), Fault(Fault.Failure("zq"), None))
+              HttpProblem
+                .Unreachable(Url("https://nowhere.zq.example/"), Fault(Fault.Failure("zq"), None, Fault.Trace.none))
             )
           )
         else Right(Vector(Address.of(Vector[Byte](93, 1, 2, 3)))),

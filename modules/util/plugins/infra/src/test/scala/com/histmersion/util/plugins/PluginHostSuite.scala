@@ -121,7 +121,7 @@ final class PluginHostSuite extends FunSuite:
     val discovered = guarded.discover(getClass.getClassLoader)
     assertEquals(discovered.found.map(_.info.id), Vector(vaultPlugin, keyed, throws))
     assertEquals(
-      discovered.problems.collect { case PluginSet.Problem.Unloadable(Fault(failure, _)) => failure },
+      discovered.problems.collect { case PluginSet.Problem.Unloadable(Fault(failure, _, _)) => failure },
       Vector(Fault.Failure("java.util.ServiceConfigurationError"))
     )
 

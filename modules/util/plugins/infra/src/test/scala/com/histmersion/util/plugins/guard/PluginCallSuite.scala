@@ -48,24 +48,35 @@ final class PluginCallSuite extends FunSuite:
     )
 
   test("an exception and a linkage error out of a plugin are contained as faults, naming the plugin"):
+    def named(
+        problems: Vector[PluginCall.Problem]
+    ): Vector[(String, Plugin.Info.Id, Fault.Failure, Option[Fault.Detail])] =
+      problems.collect {
+        case PluginCall.Problem.Threw(plugin, Fault(failure, detail, _))    => ("threw", plugin, failure, detail)
+        case PluginCall.Problem.Unlinked(plugin, Fault(failure, detail, _)) => ("unlinked", plugin, failure, detail)
+      }
     assertEquals(
-      judged[String](throw IllegalStateException("zq broke")),
+      judged[String](throw IllegalStateException("zq broke")).left.map(named),
       Left(
         Vector(
-          PluginCall.Problem.Threw(
+          (
+            "threw",
             Plugin.Info.Id("zq-plugin"),
-            Fault(Fault.Failure("java.lang.IllegalStateException"), Some(Fault.Detail("zq broke")))
+            Fault.Failure("java.lang.IllegalStateException"),
+            Some(Fault.Detail("zq broke"))
           )
         )
       )
     )
     assertEquals(
-      judged[String](throw NoClassDefFoundError("com/zq/Gone")),
+      judged[String](throw NoClassDefFoundError("com/zq/Gone")).left.map(named),
       Left(
         Vector(
-          PluginCall.Problem.Unlinked(
+          (
+            "unlinked",
             Plugin.Info.Id("zq-plugin"),
-            Fault(Fault.Failure("java.lang.NoClassDefFoundError"), Some(Fault.Detail("com/zq/Gone")))
+            Fault.Failure("java.lang.NoClassDefFoundError"),
+            Some(Fault.Detail("com/zq/Gone"))
           )
         )
       )

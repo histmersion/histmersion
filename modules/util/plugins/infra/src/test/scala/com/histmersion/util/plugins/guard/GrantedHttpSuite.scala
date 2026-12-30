@@ -349,7 +349,7 @@ final class GrantedHttpSuite extends FunSuite:
 
   test("an upstream that cannot be reached is Unreachable"):
     val outbound = Outbound.scripted(request =>
-      Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, Fault(Fault.Failure("zq"), None))))
+      Left(NonEmptyVector.one(HttpProblem.Unreachable(request.url, Fault(Fault.Failure("zq"), None, Fault.Trace.none))))
     )
     assertEquals(
       GrantedHttp(grants, keyring, outbound).get(Http.Url("https://api.zq.example/"), Vector.empty),
