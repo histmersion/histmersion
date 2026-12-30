@@ -82,7 +82,13 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
             found <- done
             ledger <- LedgerStored.ledger(document).toRight(NonEmptyVector.one(Ledger.Problem.Unreadable(slug)))
             by <- StoredCreator.read(creator).toRight(NonEmptyVector.one(Ledger.Problem.Unreadable(slug)))
-          yield found :+ (slug -> ArticleExchange.Review(ledger, by, created, updated))
+          yield found :+ (slug -> ArticleExchange.Review(
+            ledger,
+            by,
+            created,
+            updated,
+            Some(LedgerStored.document(document))
+          ))
       }
     yield ArticleExchange.Snapshot(
       articles,
@@ -114,9 +120,12 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
           case None =>
             val _ = sql"DELETE FROM review_ledgers WHERE slug = $slug".update.written
           case Some(value) =>
-            val document = LedgerStored.written(value.ledger.modify(_.slug).setTo(slug))
+            val document = value.document.fold(LedgerStored.written(value.ledger.modify(_.slug).setTo(slug)))(
+              LedgerStored.text
+            )
             val _ = sql"""INSERT INTO review_ledgers (slug, ledger, creator, created_at, updated_at)
-                          VALUES ($slug, $document::jsonb, ${StoredCreator.column(value.creator)},
+                          VALUES ($slug, jsonb_set($document::jsonb, '{slug}', to_jsonb($slug::text)),
+                            ${StoredCreator.column(value.creator)},
                             ${value.created}, ${value.updated})
                           ON CONFLICT (slug) DO UPDATE SET ledger = EXCLUDED.ledger, creator = EXCLUDED.creator,
                             created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at""".update.written

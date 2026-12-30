@@ -3,12 +3,14 @@ package domain.research.stored
 
 import domain.automation.subjects.AgentRun
 import domain.library.Citekey
-import domain.research.articles.Slug
+import domain.research.articles.{ArticleExchange, Slug}
 import domain.research.articles.review.Ledger
+import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import io.github.iltotore.iron.constraint.any.Pure
 
 final private[research] case class LedgerStored(
     slug: Slug,
@@ -129,6 +131,15 @@ private[research] object LedgerStored:
     catch case _: JsonReaderException => None
 
   def written(ledger: Ledger): String = writeToString(of(ledger))
+
+  def document(text: String): ArticleExchange.Review.Document = Raw.document(text)
+
+  def text(document: ArticleExchange.Review.Document): String = Raw.text(document)
+
+  private object Raw extends Newtype[String, Pure]:
+    def document(text: String): ArticleExchange.Review.Document =
+      ArticleExchange.Review.Document.lift.carried(carry(text))
+    def text(document: ArticleExchange.Review.Document): String = unwrap(lift.carried(document))
 
   def of(ledger: Ledger): LedgerStored =
     LedgerStored(
