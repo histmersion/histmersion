@@ -86,7 +86,6 @@ final class DataContributionsSuite extends FunSuite:
       .filterNot(line => line == sourcePlacesCache || line == sourcePlacesCheck || completeBundleEntries(line))
       .map(line =>
         if line.startsWith("  tables\tsources,") then line.stripSuffix(sourcePlacesTables)
-        else if line.startsWith("  carried\tentities/goals.ndjson\t") then line.stripSuffix(",Rows@52")
         else if line.startsWith("lint report\t") || line.startsWith("lint fixes\t") then
           line.stripSuffix(sourcePlacesRule)
         else line
