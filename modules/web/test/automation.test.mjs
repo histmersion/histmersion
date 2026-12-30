@@ -62,12 +62,15 @@ test("Research › Overview shows the agents' state, the oldest decisions, the g
     await page.waitForFunction(() => document.querySelector(".goal-progress .meter")?.getAttribute("aria-label")?.includes("25%"),
       null, { timeout: 5000 }).catch(async () => assert.fail(await page.locator(".research-overview").innerText()));
     assert.equal(await page.locator(".goal-progress .meter").getAttribute("aria-label"), "The Bronze Age: 25% of its steps done");
+    await page.getByText("today 1.25 USD, 70.8M tokens").first().waitFor();
+    await page.getByText("3 legal open-access works in the ingest backlog (~2 more days at the current allowance)").first().waitFor();
     await page.locator(".pill", { hasText: "2 decisions wait" }).waitFor();
     await page.locator(".pill", { hasText: "Agents working · 1 running" }).waitFor();
     await page.locator(".pill", { hasText: "2 decisions wait" }).click();
     await page.waitForURL(/\/research\/decisions$/);
     await page.getByRole("heading", { name: "Needs your decision" }).waitFor();
-    await page.getByText("Waiting for a person: 2 approvals").waitFor();
+    await page.getByText("Waiting for a person: 2 approvals, 1 manager item held for a person").waitFor();
+    await page.getByText("Waiting: 6 goals with an approved plan are unfinished (the limit is 5); a person may still approve one.").waitFor();
   });
 });
 

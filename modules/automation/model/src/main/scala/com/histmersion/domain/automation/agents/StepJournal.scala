@@ -1,7 +1,7 @@
 package com.histmersion
 package domain.automation.agents
 
-import domain.automation.models.{Spend, Spending}
+import domain.automation.models.{Price, Spend, Spending, Usage}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor, WriteTx}
 import domain.kernel.entity.Id
@@ -19,9 +19,23 @@ trait StepJournal:
   def spending(run: Id[RunJobs.Row]): Either[Problems, Vector[Spending.Step]]
   def prune(lease: Lease, before: RunJobs.Stamp)(using Creator): Either[Problems, StepJournal.Pruned]
   def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]]
+  def managed(
+      managers: Set[RunJobs.Manager],
+      since: RunJobs.Stamp
+  ): Either[Problems, Map[RunJobs.Manager, StepJournal.Spent]]
   def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt]
 
 object StepJournal:
+  final case class Spent(usd: Price.Usd, tokens: Usage.Tokens) derives CanEqual
+
+  object Spent:
+    def none: Spent = Spent(Price.Usd.none, Usage.Tokens.none)
+
+    def of(attempts: Vector[StepAttempt]): Spent = Spent(
+      usd = Price.Usd.total(attempts.map(_.cost)),
+      tokens = attempts.foldLeft(Usage.Tokens.none)((sum, attempt) => sum + attempt.usage.input + attempt.usage.output)
+    )
+
   type Pruned = Pruned.T
   object Pruned extends Newtype[Int, Pure]:
     private[agents] def counted(count: Int): Pruned = carry(count)
@@ -35,6 +49,9 @@ object StepJournal:
     def spending(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[Spending.Step]]
     def prune(before: RunJobs.Stamp)(using WriteTx): Either[Problems, Pruned]
     def summaries(runs: Vector[Id[RunJobs.Row]])(using ReadTx): Either[Problems, Map[Id[RunJobs.Row], StepSummary]]
+    def managed(managers: Set[RunJobs.Manager], since: RunJobs.Stamp)(using
+        ReadTx
+    ): Either[Problems, Map[RunJobs.Manager, Spent]]
     def record(attempt: StepAttempt)(using WriteTx): Either[Problems, StepAttempt]
 
   enum Refused extends Problem derives CanEqual:
@@ -77,6 +94,9 @@ object StepJournal:
 
     def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
       transactor.read(repository.summaries(runs))
+
+    def managed(managers: Set[RunJobs.Manager], since: RunJobs.Stamp): Either[Problems, Map[RunJobs.Manager, Spent]] =
+      if managers.isEmpty then Right(Map.empty) else transactor.read(repository.managed(managers, since))
 
     def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt] =
       runs.publishing(lease, attempt.run) { run =>
@@ -136,6 +156,31 @@ object StepJournal:
           .mapValues(StepSummary.of)
           .toMap
       )
+
+    def managed(managers: Set[RunJobs.Manager], since: RunJobs.Stamp): Either[Problems, Map[RunJobs.Manager, Spent]] =
+      val recent = state.get().filterNot(attempt => summon[Ordering[RunJobs.Stamp]].lt(attempt.finished, since))
+      recent
+        .map(_.run)
+        .distinct
+        .foldLeft[Either[Problems, Map[Id[RunJobs.Row], RunJobs.Manager]]](Right(Map.empty))((found, run) =>
+          found.flatMap(known =>
+            runs
+              .found(run)
+              .map(record =>
+                record.row.specification.manager
+                  .filter(managers.contains)
+                  .fold(known)(manager => known.updated(run, manager))
+              )
+          )
+        )
+        .map(owners =>
+          recent
+            .flatMap(attempt => owners.get(attempt.run).map(_ -> attempt))
+            .groupBy(_._1)
+            .view
+            .mapValues(owned => Spent.of(owned.map(_._2)))
+            .toMap
+        )
 
     def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt] =
       runs.publishing(lease, attempt.run) { run =>

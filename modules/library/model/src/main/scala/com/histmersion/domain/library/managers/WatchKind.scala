@@ -198,6 +198,7 @@ object WatchKind:
   trait Ingests:
     def today(manager: Manager.Id, now: Manager.Time): Either[Problems, IngestBacklog.Count]
     def sharedLeft(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]]
+    def sharedCap(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]]
     def backlog(manager: Manager.Id): Either[Problems, Option[WatchKind.Waiting]]
 
   final case class Waiting(own: IngestBacklog.Count, all: IngestBacklog.Count) derives CanEqual

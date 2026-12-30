@@ -33,10 +33,15 @@ final class ManagerControllers(
     goals: GoalControllers,
     runs: Option[RunControllers],
     transaction: SharedTransactor,
-    limits: ManagerControllers.Limits
+    limits: ManagerControllers.Limits,
+    readouts: ManagerControllers.Readouts
 ):
   def list: Either[Problems, ManagerInfo.List] =
-    managers.listed.flatMap(found => ManagerControllers.all(found)(shown)).map(ManagerInfo.List(_))
+    for
+      found <- managers.listed
+      read <- readouts.of(found)
+      shown <- ManagerControllers.all(found)(manager => shownWith(manager, read))
+    yield ManagerInfo.List(shown)
 
   def show(id: ManagerInfo.Id): Either[Problems, ManagerInfo.Detail] =
     for
@@ -411,10 +416,38 @@ final class ManagerControllers(
     runs.toRight(NonEmptyVector.one(RunControllers.Refused.Unavailable))
 
   private def shown(manager: Manager): Either[Problems, ManagerInfo] =
-    steering.summary(manager).map(summary => ManagerControllers.wire(manager, steering.effective(manager), summary))
+    readouts.of(Vector(manager)).flatMap(read => shownWith(manager, read))
+
+  private def shownWith(manager: Manager, read: ManagerControllers.Readouts.Read): Either[Problems, ManagerInfo] =
+    steering
+      .summary(manager)
+      .map(summary => ManagerControllers.wire(manager, steering.effective(manager), summary, read))
 
 object ManagerControllers:
   final case class Limits(page: Steering.Count, most: Steering.Count, least: Duration)
+
+  trait Readouts:
+    def today(managers: Vector[Manager.Id]): Either[Problems, Map[Manager.Id, Readouts.Today]]
+    def backlogs(managers: Vector[Manager]): Either[Problems, Map[Manager.Id, ManagerInfo.Backlog]]
+
+    def of(managers: Vector[Manager]): Either[Problems, Readouts.Read] =
+      for
+        spent <- today(managers.map(_.id))
+        waiting <- backlogs(managers)
+      yield Readouts.Read(spent, waiting)
+
+  object Readouts:
+    final case class Today(spent: ManagerInfo.Spent, tokens: ManagerInfo.Tokens) derives CanEqual
+
+    object Today:
+      def none: Today = Today(ManagerInfo.Spent.none, ManagerInfo.Tokens.none)
+
+    final case class Read(today: Map[Manager.Id, Today], backlogs: Map[Manager.Id, ManagerInfo.Backlog])
+
+    def none: Readouts = new Readouts:
+      def today(managers: Vector[Manager.Id]): Either[Problems, Map[Manager.Id, Today]] = Right(Map.empty)
+      def backlogs(managers: Vector[Manager]): Either[Problems, Map[Manager.Id, ManagerInfo.Backlog]] =
+        Right(Map.empty)
 
   object Limits:
     private[managers] def size(size: Steering.Count): Int = Steering.Count.number(size)
@@ -490,8 +523,17 @@ object ManagerControllers:
       )
     )
 
-  private def wire(manager: Manager, effective: Manager.Config, summary: Steering.Summary): ManagerInfo =
+  private def wire(
+      manager: Manager,
+      effective: Manager.Config,
+      summary: Steering.Summary,
+      read: Readouts.Read
+  ): ManagerInfo =
+    val today = read.today.getOrElse(manager.id, Readouts.Today.none)
     ManagerInfo(
+      spentTodayUsd = today.spent,
+      tokensToday = today.tokens,
+      backlog = read.backlogs.get(manager.id),
       id = ManagerInfo.Id.lift.carried(manager.id),
       kind = ManagerInfo.Kind.lift.carried(manager.kind),
       goal = manager.goal.map(WireGoal.Slug.lift.carried(_)),

@@ -107,6 +107,47 @@ final class WatchBacklog(
       all = IngestBacklog.Count.counting(pending)
     )
 
+  def outlooks(asked: Vector[Manager], now: Manager.Time): Either[Problems, Map[Manager.Id, IngestBacklog.Outlook]] =
+    val watchers = asked.filter(_.kind == WatchKind.kind)
+    if watchers.isEmpty then Right(Map.empty)
+    else
+      for
+        shared <- ingests.sharedLeft(now)
+        cap <- ingests.sharedCap(now)
+        draining <- this.draining.map(_.map(_.id).toSet)
+        outlooks <- WatchBacklog.all(watchers)(watcher =>
+          for
+            items <- managers.items(watcher.id, Set(Manager.Item.Status.Pending, Manager.Item.Status.Held))
+            today <- ingests.today(watcher.id, now)
+          yield
+            val ingest = items.filter(_.kind == WatchKind.ingest)
+            val pending = IngestBacklog.Count.counting(ingest.filter(_.status == Manager.Item.Status.Pending))
+            val lane =
+              if draining.contains(watcher.id) then
+                IngestBacklog.Lane(
+                  backlog = pending,
+                  perDay = IngestBacklog.Count.left(perDay(watcher), IngestBacklog.Count.none),
+                  leftToday = IngestBacklog.Count.left(perDay(watcher), today)
+                )
+              else
+                IngestBacklog.Lane(
+                  backlog = pending,
+                  perDay = IngestBacklog.Count.none,
+                  leftToday = IngestBacklog.Count.none
+                )
+            Option.when(ingest.nonEmpty)(
+              watcher.id -> IngestBacklog.Outlook(
+                waiting = IngestBacklog.Count.counting(ingest),
+                days = IngestBacklog.daysToDrain(
+                  Vector(lane),
+                  sharedPerDay = cap.filter(_ => shared.isDefined),
+                  sharedLeftToday = shared
+                )
+              )
+            )
+        )
+      yield outlooks.flatten.toMap
+
   def drain(now: Manager.Time, legal: WatchBacklog.Legal)(using
       Creator,
       Granted.LibraryWrite

@@ -111,7 +111,15 @@ object Approval:
         KindlingsSchema
 
   @encodedName("ApprovalDigest")
-  final case class Digest(at: At, total: Count, kinds: Vector[Group]) derives KindlingsJsonValueCodec, KindlingsSchema
+  final case class Digest(
+      at: At,
+      total: Count,
+      kinds: Vector[Group],
+      heldForPerson: Count,
+      lastWritten: Option[At],
+      goalPlansWait: Option[Word]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
 
   @encodedName("ApprovalBulkResult")
   final case class BulkResult(
@@ -177,7 +185,11 @@ object Approval:
   def markdown(digest: Digest): Markdown = Markdown.lines(
     Vector(s"### ${digest.total.shown} open approvals", "") ++ digest.kinds.map(group =>
       s"- ${group.kind.shown}: ${group.count.shown} (${group.decidedBy.shown})"
-    )
+    ) ++ Option.when(Count.any(digest.heldForPerson))(
+      s"- ${digest.heldForPerson.shown} manager item(s) held for a person"
+    ) ++
+      digest.lastWritten.map(at => s"- the daily digest was last written to the worklog at ${at.shown}") ++
+      digest.goalPlansWait.map(wait => s"- **${wait.shown}**; a person may still approve one")
   )
 
   def line(digest: Digest): Markdown = line(digest, Count(0))

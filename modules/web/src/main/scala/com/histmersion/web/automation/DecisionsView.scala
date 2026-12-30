@@ -247,11 +247,13 @@ final class DecisionsView(router: Router[Route], transport: Fetcher, settings: U
     )
 
   private def digestBar(digest: Approval.Digest, pick: Approval.Word => Unit): HtmlElement =
-    if digest.total == Approval.Count(0) then div(Classes.of(Class.ApprovalsDigest))
+    if digest.total == Approval.Count(0) && digest.heldForPerson == Approval.Count(0) then
+      div(Classes.of(Class.ApprovalsDigest))
     else
       div(
         Classes.of(Class.ApprovalsDigest),
         p(Classes.of(Class.Muted), DecisionsView.digestLine(digest)),
+        DecisionsView.goalPlansLine(digest).map(line => p(Classes.of(Class.Muted), line)),
         div(
           Classes.of(Class.BtnGroup),
           digest.kinds.map(group =>
@@ -899,8 +901,18 @@ object DecisionsView:
     case Loaded.Idle | Loaded.Ready(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => false
 
   def digestLine(digest: Approval.Digest): String =
-    if digest.total == Approval.Count(0) then "Nothing waits for your decision."
-    else s"Waiting for a person: ${written(digest.total)} approvals — pick a kind, then decide the shown ones at once."
+    if digest.total == Approval.Count(0) && digest.heldForPerson == Approval.Count(0) then
+      "Nothing waits for your decision."
+    else
+      s"Waiting for a person: ${written(digest.total)} approvals" +
+        (if digest.heldForPerson == Approval.Count(0) then ""
+         else
+           val held = written(digest.heldForPerson)
+           s", $held manager ${if held == "1" then "item" else "items"} held for a person") +
+        " — pick a kind, then decide the shown ones at once."
+
+  def goalPlansLine(digest: Approval.Digest): Option[String] =
+    digest.goalPlansWait.map(wait => s"${written(wait).capitalize}; a person may still approve one.")
 
   def bulkLine(result: Approval.BulkResult): String =
     s"${result.decided.size} of ${written(result.matched)} decided; ${result.failed.size} refused; ${written(result.left)} still open."

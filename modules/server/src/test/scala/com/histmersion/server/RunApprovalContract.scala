@@ -417,6 +417,7 @@ abstract class RunApprovalContract extends FunSuite:
           ApprovalService.Limits(ApprovalService.Size(2), ApprovalService.Size(2), ApprovalService.Size(2000))
         ),
         ServerAnswers(),
+        ApprovalControllers.Outlook.none,
         world.clock
       )
       val answer = value(

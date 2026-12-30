@@ -924,11 +924,22 @@
             "format": "date-time",
             "type": "string"
           },
+          "goalPlansWait": {
+            "type": "string"
+          },
+          "heldForPerson": {
+            "format": "int32",
+            "type": "integer"
+          },
           "kinds": {
             "items": {
               "$ref": "#/components/schemas/ApprovalDigestKind"
             },
             "type": "array"
+          },
+          "lastWritten": {
+            "format": "date-time",
+            "type": "string"
           },
           "total": {
             "format": "int32",
@@ -938,7 +949,8 @@
         "required": [
           "at",
           "total",
-          "kinds"
+          "kinds",
+          "heldForPerson"
         ],
         "title": "ApprovalDigest",
         "type": "object"
@@ -10514,6 +10526,23 @@
         "title": "ManagerAdded",
         "type": "object"
       },
+      "ManagerBacklog": {
+        "properties": {
+          "days": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "waiting": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "waiting"
+        ],
+        "title": "ManagerBacklog",
+        "type": "object"
+      },
       "ManagerCounts": {
         "properties": {
           "byKind": {
@@ -10912,6 +10941,9 @@
       },
       "ManagerInfo": {
         "properties": {
+          "backlog": {
+            "$ref": "#/components/schemas/ManagerBacklog"
+          },
           "counts": {
             "$ref": "#/components/schemas/ManagerCounts"
           },
@@ -10956,11 +10988,18 @@
             },
             "type": "array"
           },
+          "spentTodayUsd": {
+            "type": "number"
+          },
           "state": {
             "type": "string"
           },
           "status": {
             "type": "string"
+          },
+          "tokensToday": {
+            "format": "int64",
+            "type": "integer"
           },
           "updatedAt": {
             "format": "date-time",
@@ -10977,7 +11016,9 @@
           "createdAt",
           "updatedAt",
           "creator",
-          "counts"
+          "counts",
+          "spentTodayUsd",
+          "tokensToday"
         ],
         "title": "ManagerInfo",
         "type": "object"

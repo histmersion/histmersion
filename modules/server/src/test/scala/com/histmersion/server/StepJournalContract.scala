@@ -194,6 +194,67 @@ abstract class StepJournalContract extends FunSuite:
       assertEquals(value(runs.found(running.row.id)).state, RunState.Done)
     }
 
+  test("a manager's spend since a moment sums its runs' attempts finished since then, USD and tokens in and out"):
+    withJournal { (runs, leases, journal, clock) =>
+      val lease = value(leases.takeOver(Lease.Name.agents, LeaseServiceContract.A, LeaseServiceContract.Ttl))
+      def managedRun(manager: Option[RunJobs.Manager]): RunService.Record =
+        val queued = value(
+          runs.start(
+            lease,
+            RunService.Request(
+              RunJobs.Pipeline("scripted"),
+              RunJobs.Target("fixture"),
+              RunJobs.Document("{}"),
+              RunJobs.Dry.Yes,
+              specification = RunJobs.Specification.empty.modify(_.manager).setTo(manager)
+            )
+          )
+        )
+        value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
+      val watch = RunJobs.Manager("watch:bronze-age")
+      val review = RunJobs.Manager("review:main")
+      val watching = managedRun(Some(watch))
+      val reviewing = managedRun(Some(review))
+      val unmanaged = managedRun(None)
+      val used = Usage(
+        input = Usage.Tokens(100L),
+        output = Usage.Tokens(20L),
+        cacheRead = Usage.Tokens(7L),
+        cacheWrite = Usage.Tokens.none,
+        reasoning = Usage.Tokens.none
+      )
+      val price = value(Price.Spec.prices(Price.Spec("fixture=2/3/5/7"))).values.head
+      def spent(run: RunService.Record, seq: Checkpoint.Seq): StepAttempt =
+        attempt(run, clock)
+          .modify(_.checkpoint.seq)
+          .setTo(seq)
+          .modify(_.usage)
+          .setTo(used)
+          .modify(_.cost)
+          .setTo(price.cost(used))
+      val _ = value(journal.record(lease, spent(watching, Checkpoint.Seq(1))))
+      clock.advance(1L)
+      val since = RunJobs.Stamp.now(clock)
+      Vector(
+        watching -> Checkpoint.Seq(2),
+        watching -> Checkpoint.Seq(3),
+        reviewing -> Checkpoint.Seq(1),
+        unmanaged -> Checkpoint.Seq(1)
+      ).foreach { (run, seq) =>
+        val _ = value(journal.record(lease, spent(run, seq)))
+      }
+      val one = StepJournal.Spent(usd = price.cost(used), tokens = Usage.Tokens(120L))
+      val two = StepJournal.Spent(
+        usd = Price.Usd.total(Vector(price.cost(used), price.cost(used))),
+        tokens = Usage.Tokens(240L)
+      )
+      assertEquals(journal.managed(Set(watch, review), since), Right(Map(watch -> two, review -> one)))
+      assertEquals(journal.managed(Set(review), since), Right(Map(review -> one)))
+      assertEquals(journal.managed(Set.empty, since), Right(Map.empty))
+      clock.advance(1L)
+      assertEquals(journal.managed(Set(watch, review), RunJobs.Stamp.now(clock)), Right(Map.empty))
+    }
+
   test("run spending reads every model attempt in checkpoint order with its configured model and excludes code"):
     withJournal { (runs, leases, journal, clock) =>
       val (lease, run) = started(runs, leases)
