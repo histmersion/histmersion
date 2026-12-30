@@ -307,7 +307,7 @@ import util.storage.{Content, Files, Key, Location, Root, Watcher}
 import hearth.kindlings.sconfigderivation.ConfigReader
 import io.netty.buffer.{ByteBufAllocator, UnpooledByteBufAllocator}
 import io.scalaland.chimney.dsl.*
-import org.ekrich.config.ConfigValueFactory
+import org.ekrich.config.{ConfigException, ConfigFactory, ConfigValueFactory}
 import scribe.Logger
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import sttp.tapir.server.netty.NettyConfig
@@ -327,7 +327,14 @@ object Serving:
       PluginModelClients.Listening.Loopback
     else PluginModelClients.Listening.Remote
 
-  final case class Bundled(reference: String, index: String, built: Option[BuildId], loader: ClassLoader)
+  final case class Bundled(
+      reference: String,
+      index: String,
+      built: Option[BuildId],
+      commit: Option[About.Build.Commit],
+      commitDate: Option[About.Build.Date],
+      loader: ClassLoader
+  )
 
   object Bundled:
     def text(loader: ClassLoader, key: Key): Either[String, String] =
@@ -347,7 +354,21 @@ object Serving:
         try BuildId.read(String(buildStream.readAllBytes(), "UTF-8").trim)
         finally buildStream.close()
       }
-      Bundled(reference = reference, index = index, built = built, loader = loader)
+      val stamp = text(loader, Key("histmersion/build-stamp.properties"))
+      Bundled(
+        reference = reference,
+        index = index,
+        built = built,
+        commit = stamp.toOption.flatMap(written => stamped[About.Build.Commit](properties = written, key = "commit")),
+        commitDate = stamp.toOption.flatMap(written => stamped[About.Build.Date](properties = written, key = "date")),
+        loader = loader
+      )
+
+    private[server] def stamped[A](properties: String, key: String)(using reader: ConfigReader[A]): Option[A] =
+      try
+        val read = ConfigFactory.parseString(properties)
+        Option.when(read.hasPath(key))(read.getValue(key)).flatMap(value => reader.from(value).toOption)
+      catch case _: ConfigException => None
 
   trait Listening:
     def listening(composition: Composition^, port: Int, stop: ServerStop): ServerExit
@@ -1661,8 +1682,8 @@ object Serving:
                               info = Info(Info.Name("Histmersion"), Info.Version("next")),
                               build = About.Build(
                                 version = Info.Version("next"),
-                                gitCommit = None,
-                                commitDate = None,
+                                gitCommit = bundled.commit,
+                                commitDate = bundled.commitDate,
                                 dirty = About.Build.Dirty(literal = false),
                                 licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
                                 sourceUrl = Some(source)
