@@ -169,8 +169,8 @@ checksum gaps, stale GraalVM versions and checkout paths. Sloth verification and
 proofs, not established by this layout check.
 
 The Maven tree contains only jars, POMs and their `.sha256` sidecars. API, API sources, testkit, testkit sources and
-the platform POM are required under their standard coordinates, at one release version. The platform's managed
-versions must match the repository or the shipped JVM dependency inventory. S4 owns external consumer/template
+the platform POM are required under their standard coordinates, at one release version. The platform POM lists the
+shipped libraries as its `<dependencies>` (as `server/pluginRepo` writes it), and their versions must match the repository or the shipped JVM dependency inventory. S4 owns external consumer/template
 compilation and the complete kind matrix.
 
 `bin/histmersion-server.build` is the build record in the launcher's key/value format: the variant as `mode`, the

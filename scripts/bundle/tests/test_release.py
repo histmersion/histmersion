@@ -145,10 +145,10 @@ class Fixture(unittest.TestCase):
     def maven(self):
         for artifact in ("histmersion-plugin-api_3", "histmersion-plugin-testkit_3", "histmersion-plugin-platform_3"):
             base = f"target/inputs/maven/com/histmersion/{artifact}/1.0/{artifact}-1.0"
-            managed = ""
+            listed = ""
             if "platform" in artifact:
-                managed = "<dependencyManagement><dependencies><dependency><groupId>com.histmersion</groupId><artifactId>histmersion-plugin-api_3</artifactId><version>1.0</version></dependency></dependencies></dependencyManagement>"
-            self.write(base + ".pom", f"<project><groupId>com.histmersion</groupId><artifactId>{artifact}</artifactId><version>1.0</version>{managed}</project>")
+                listed = "<packaging>pom</packaging><dependencies><dependency><groupId>com.histmersion</groupId><artifactId>histmersion-plugin-api_3</artifactId><version>1.0</version></dependency></dependencies>"
+            self.write(base + ".pom", f'<project xmlns="http://maven.apache.org/POM/4.0.0"><groupId>com.histmersion</groupId><artifactId>{artifact}</artifactId><version>1.0</version>{listed}</project>')
             if "platform" not in artifact:
                 stem = "com/histmersion/plugin/api/Plugin" if "-api_" in artifact else "com/histmersion/plugin/testkit/PluginHarness"
                 self.jar(base + ".jar", stem + ".class")
@@ -345,6 +345,16 @@ class ReleaseTest(Fixture):
         with self.assertRaisesRegex(ValueError, "platform version differs"):
             self.build()
         self.assertFalse((self.root / "target/bundle/release").exists())
+
+    def test_refuse_a_platform_pom_that_lists_no_dependencies(self):
+        pom = next((self.inputs / "maven").rglob("histmersion-plugin-platform_3-1.0.pom"))
+        text = pom.read_text()
+        start, end = text.index("<dependencies>"), text.index("</dependencies>") + len("</dependencies>")
+        pom.write_text(text[:start] + "<dependencyManagement>" + text[start:end] + "</dependencyManagement>" + text[end:])
+        self.sidecars(pom)
+        self.stamp()
+        with self.assertRaisesRegex(ValueError, "platform POM lists no dependencies"):
+            self.build()
 
     def test_refuse_an_uncovered_jar(self):
         rows = [row for row in common.read_json(self.inputs / "licences.json") if row["jar"] != "resolver.jar"]
