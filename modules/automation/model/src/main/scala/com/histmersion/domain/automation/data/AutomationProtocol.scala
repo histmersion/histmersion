@@ -54,7 +54,8 @@ object AutomationProtocol:
       OwnedTable(Schema.Table("goal_focus")),
       OwnedTable(Schema.Table("goal_links")),
       OwnedTable(Schema.Table("goal_schedules")),
-      OwnedTable(Schema.Table("queue_items"))
+      OwnedTable(Schema.Table("queue_items")),
+      OwnedTable(Schema.Table("model_cooldowns"))
     ),
     carried = Vector(
       Entry(

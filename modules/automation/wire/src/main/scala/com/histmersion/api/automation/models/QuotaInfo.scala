@@ -15,7 +15,8 @@ import sttp.tapir.Schema.annotations.encodedName
 final case class QuotaInfo(
     plans: Vector[QuotaInfo.PoolStatus],
     fallthrough: Vector[QuotaInfo.RoleFallthrough],
-    metered: Vector[ModelsInfo.AllowanceStatus]
+    metered: Vector[ModelsInfo.AllowanceStatus],
+    cooldowns: Vector[QuotaInfo.Cooldown]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
@@ -114,6 +115,16 @@ object QuotaInfo:
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
+  @encodedName("ModelCooldown")
+  final case class Cooldown(model: ModelsInfo.Model, until: ModelsInfo.At, reason: ModelsInfo.Why)
+      derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Cooldown:
+    private[models] def line(cooldown: Cooldown): String =
+      s"- `${cooldown.model.shown}` — ${cooldown.reason.shown}; skipped until ${cooldown.until.shown} " +
+        "unless a reading of its plan taken since says it is usable (`histmersion agent quota refresh <pool>`)"
+
   @encodedName("PlanRefreshed")
   final case class Refreshed(pool: Pool, outcome: ModelsInfo.Why) derives KindlingsJsonValueCodec, KindlingsSchema
 
@@ -124,6 +135,8 @@ object QuotaInfo:
   def markdown(info: QuotaInfo): Markdown =
     Markdown.lines(
       info.plans.flatMap(status => PoolStatus.lines(status) :+ "") ++
+        (if info.cooldowns.isEmpty then Vector.empty
+         else Vector("### Cooling down") ++ info.cooldowns.map(Cooldown.line) :+ "") ++
         Vector("### Fallthrough to a paid key") ++
         info.fallthrough.map(role =>
           s"- ${role.role.shown}: ${if role.fallthrough == ModelsInfo.Fallthrough.Allowed then "on" else "off"}"

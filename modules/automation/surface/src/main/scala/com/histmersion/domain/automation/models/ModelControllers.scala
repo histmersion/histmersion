@@ -11,6 +11,8 @@ import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
+import io.scalaland.chimney.dsl.*
+
 import java.time.Clock
 
 import scala.caps.SharedCapability
@@ -100,13 +102,21 @@ final class ModelControllers(
       plans <- PlanPool.values.toVector.foldLeft[Either[Problems, Vector[QuotaInfo.PoolStatus]]](Right(Vector.empty))(
         (before, pool) => before.flatMap(done => status(pool).map(done :+ _))
       )
+      cooling <- picker.cooling
     yield QuotaInfo(
       plans,
       AgentRole.values.toVector.map { role =>
         val inEffect = saved.fallthroughOf(role, defaults.current)
         QuotaInfo.RoleFallthrough(name(role), fallthrough(inEffect.value), source(inEffect.source))
       },
-      saved.allowancesIn(defaults.current).map(allowance)
+      saved.allowancesIn(defaults.current).map(allowance),
+      cooling.map(cooldown =>
+        cooldown
+          .into[QuotaInfo.Cooldown]
+          .withFieldComputed(_.model, cooled => model(cooled.model))
+          .withFieldConst(_.reason, ModelWording.cooling)
+          .transform
+      )
     )
 
   def setPool(pool: QuotaInfo.Pool, asked: QuotaInfo.PoolSet): Either[Problems, QuotaInfo.PoolStatus] =
