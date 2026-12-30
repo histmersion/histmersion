@@ -30,7 +30,7 @@ CLOSING = re.compile(r"^\s*\}\s*$")
 QUOTED = re.compile(r'"([^"]*)"')
 LOOPBACK_NAMES = {"localhost", "127.0.0.1", "::1"}
 LOOPBACK_NETWORKS = {"127.0.0.0/8", "::1/128"}
-UNAPPROVED = re.compile(r"\(sha256:([0-9a-f]{64})\) are not approved")
+UNAPPROVED = re.compile(r"^Unapproved\([a-z][a-z0-9-]*,([0-9a-f]{64})\)$")
 
 
 class Refused(Exception):

@@ -236,8 +236,7 @@ class PlanAndApplyTest(unittest.TestCase):
             server.parent.mkdir(parents=True)
             server.write_text("#!/bin/sh\n[ \"$1\" = --plugins ] || exit 1\n"
                               "if grep -q oabooks \"$HISTMERSION_CONFIG\"; then state=registered; detail=; else "
-                              f"state=refused; detail='the grants of oabooks (sha256:{digest}) are not approved: "
-                              "run `histmersion plugin approve oabooks`'; fi\n"
+                              f"state=failed; detail='Unapproved(oabooks,{digest})'; fi\n"
                               "printf 'plugin\\toabooks\\t0.5.0\\t26\\t%s\\t%s\\n' \"$state\" \"$detail\" > \"$2\"\n"
                               "printf 'grant\\toabooks\\thosts\\topenlibrary.org,archive.org\\n' >> \"$2\"\n"
                               "printf 'bundled\\t31\\nspi\\t26\\n' >> \"$2\"\n")
