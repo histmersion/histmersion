@@ -2,12 +2,13 @@ package com.histmersion
 package server
 
 import config.data.MergeConfig
-import domain.automation.data.{AutomationExchange, AutomationProtocol, AutomationReferences}
+import domain.automation.data.{AutomationExchange, AutomationImports, AutomationProtocol, AutomationReferences}
 import domain.automation.goals.{GoalService, PostgresGoalRepository, StoredGoal}
 import domain.automation.stored.{GoalLine, GoalWatch, QueueLine}
 import domain.automation.subjects.{Goal, OpenWork, Subject}
 import domain.automation.worklists.{MergeFollowUps, PostgresQueueRepository, QueueItem, QueueService}
 import domain.kernel.creator.Creator
+import domain.kernel.database.WriteTx
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
@@ -21,7 +22,9 @@ import util.data.exchange.{
   BundleEncoding,
   BundlePlan,
   Carried,
+  Diff3,
   Entry,
+  ImportBindings,
   Kind,
   ManifestEncoding,
   MergePlanner,
@@ -215,10 +218,33 @@ final class AutomationContributionSuite extends FunSuite:
       .fold(error => fail(error.toString), identity)
   )
 
+  private def registry: Registry = Registry
+    .from(Vector(AutomationProtocol.contribution, IdentityProtocol.contribution))
+    .fold(error => fail(error.toString), identity)
+
+  private def applied(home: World, result: MergePlanner.Result): Either[Problems, Unit] =
+    val blobs = new ImportBindings.Blobs:
+      def texts(digests: Set[Bundle.Digest]): Either[Problems, Map[Bundle.Digest, Diff3.Text]] =
+        val _ = digests
+        Right(Map.empty)
+      def describe(digest: Bundle.Digest): Either[Problems, Bundle.Blob] =
+        Left(NonEmptyVector.one(Bundle.Refused.MissingBlob(digest)))
+      def blob[A](blob: Bundle.Blob)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
+        val _ = work
+        Left(NonEmptyVector.one(Bundle.Refused.MissingBlob(blob.sha256)))
+    val writer = AutomationImports.Writer(home.goals, home.queue, home.identity)
+    val steps = registry.importSteps.filter(_.owner == AutomationProtocol.contribution.owner)
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    home.shared.atomically {
+      given WriteTx = new WriteTx {}
+      AutomationImports.Preparation(home.goals, home.queue, home.site).prepare(result, internal, blobs).flatMap { batch =>
+        steps.foldLeft[Either[Problems, Unit]](Right(())) { (done, step) =>
+          done.flatMap(_ => writer.write(batch, step, internal, blobs))
+        }
+      }
+    }
+
   private def planner(home: World, ledger: Map[Id[Record], MergePlanner.LedgerEntry] = Map.empty): MergePlanner =
-    val registry = Registry
-      .from(Vector(AutomationProtocol.contribution, IdentityProtocol.contribution))
-      .fold(error => fail(error.toString), identity)
     val foundation = new MergeRule.Set.Foundation:
       def detached: Either[Problems, MergeRule.Set.Base] = home.identity
         .snapshot(None)
@@ -322,6 +348,33 @@ final class AutomationContributionSuite extends FunSuite:
           }
           assertEquals(value(service.plan(asked)(using readGrant)).hash, open.hash)
           assertEquals(carried(home) -> carried(work), before)
+        }
+      }
+    }
+
+    test(s"${twin.label}: a goal's links to work-list items its bundle brings point at those items once applied") {
+      withWorld(twin) { home =>
+        withWorld(Twin.Memory, 1000L) { work =>
+          val held = add(home, QueueItem.List.Tasks, QueueItem.Text("already here"))
+          val task = add(work, QueueItem.List.Tasks, QueueItem.Text("survey the citadel"))
+          val log = add(work, QueueItem.List.Log, QueueItem.Text("surveyed the lower town"))
+          val linked = goal(work, Goal.Slug("citadel"), Goal.Title("Map the citadel"))
+            .modify(_.links)
+            .setTo(
+              Vector(task, log)
+                .map(item => StoredGoal.Link(Goal.Link.Kind.QueueItem, Text.subject(item.id), None, item.createdAt))
+            )
+          value(work.goals.put(linked, None)(using internal))
+          val result = value(planner(home).plan(request(work))(using readGrant))
+          assertEquals(result.problems, Vector.empty)
+          value(applied(home, result))
+          val items = value(home.queue.snapshot)
+          def landedId(item: QueueItem): QueueItem.Id =
+            items.find(_.mark.uid == item.mark.uid).getOrElse(fail(s"${item.text.toString} not imported")).id
+          val landed = value(home.goals.snapshot).goals.find(_.mark.uid == linked.mark.uid).getOrElse(fail("no goal"))
+          assertEquals(landed.links.map(_.ref), Vector(task, log).map(item => Text.subject(landedId(item))))
+          assert(!landed.links.map(_.ref).contains(Text.subject(held.id)))
+          assertEquals(landed.links.map(_.kind).distinct, Vector(Goal.Link.Kind.QueueItem))
         }
       }
     }
