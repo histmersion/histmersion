@@ -227,6 +227,10 @@ object RunFoldReplay extends Assertions:
         journal.prune(holder, before)
       def summaries(ids: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
         journal.summaries(ids)
+      def managed(
+          managers: Set[RunJobs.Manager],
+          since: RunJobs.Stamp
+      ): Either[Problems, Map[RunJobs.Manager, StepJournal.Spent]] = journal.managed(managers, since)
       def record(holder: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt] =
         if attempt.checkpoint.state == StepState.Done then
           Left(NonEmptyVector.one(StepJournal.Refused.Concurrent(attempt.run, attempt.checkpoint.seq)))

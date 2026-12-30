@@ -128,6 +128,8 @@ object ManagersView:
           .mkString(", ")
       ).filter(_.nonEmpty),
       Some(s"${written(manager.counts.inFlight)} runs in flight"),
+      Some(written(manager.today)),
+      manager.backlogLine.map(written),
       manager.cron.map(cron => s"cron ${written(cron)}"),
       manager.nextTick.map(at => s"next ${written(at)}"),
       manager.lastEvent.map(event => s"last: ${written(event.text)}")

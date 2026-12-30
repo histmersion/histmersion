@@ -3,5 +3,8 @@
   "total": 2,
   "kinds": [
     
-  ]
+  ],
+  "heldForPerson": 1,
+  "lastWritten": "2026-12-20T07:00:00Z",
+  "goalPlansWait": "waiting: 6 goals with an approved plan are unfinished (the limit is 5)"
 }

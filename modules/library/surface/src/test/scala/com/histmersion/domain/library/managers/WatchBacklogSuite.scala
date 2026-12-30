@@ -103,6 +103,34 @@ final class WatchBacklogSuite extends FunSuite:
       WatchKind.Waiting(own = IngestBacklog.Count(2), all = IngestBacklog.Count(3))
     )
 
+  test("each watcher's backlog and the days it drains in at its own and the shared allowance, as master's read did"):
+    val world = World(
+      Map(Manager.Id("watch:zq-walls") -> IngestBacklog.Count(4)),
+      Some(IngestBacklog.Count(2)),
+      Map.empty,
+      cap = WatchBacklogSuite.SharedCap(Some(IngestBacklog.Count(3)))
+    )
+    val walled = world.watcher(Manager.Id("watch:zq-walls"), walls)
+    val tinned = world.watcher(Manager.Id("watch:zq-tin"), tin)
+    val idle = world.watcher(Manager.Id("watch:zq-idle"), walls, Manager.Config.empty)
+    Vector("10.5555/zq.a1", "10.5555/zq.a2", "10.5555/zq.a3").foreach { doi =>
+      val _ = ok(world.backlog.parked(walled, work(Dois.of(doi), walls), None))
+    }
+    Vector("10.5555/zq.b1", "10.5555/zq.b2").foreach { doi =>
+      val _ = ok(world.backlog.parked(tinned, work(Dois.of(doi), tin), None))
+    }
+    val _ = ok(world.backlog.parked(idle, work(Dois.of("10.5555/zq.c1"), walls), None))
+    val listed = ok(world.managers.listed)
+    assertEquals(
+      ok(world.backlog.outlooks(listed, Manager.Time.at(clock))),
+      Map(
+        walled -> IngestBacklog.Outlook(IngestBacklog.Count(3), Some(IngestBacklog.Days.of(1))),
+        tinned -> IngestBacklog.Outlook(IngestBacklog.Count(2), Some(IngestBacklog.Days.of(0))),
+        idle -> IngestBacklog.Outlook(IngestBacklog.Count(1), None)
+      )
+    )
+    assertEquals(ok(world.backlog.outlooks(Vector.empty, Manager.Time.at(clock))), Map.empty)
+
   test("no legal copy goes to the acquisition list with its attempt and stops; another failure holds it"):
     val world = World(
       Map.empty,
@@ -272,6 +300,8 @@ final class WatchBacklogSuite extends FunSuite:
     assertEquals(ok(world.worklist.list(Worklist.Scope.Open)).map(_.id), Vector(manualItem, settledItem))
 
 object WatchBacklogSuite:
+  final case class SharedCap(perDay: Option[IngestBacklog.Count])
+
   private def clock: Clock = Clock.fixed(Instant.parse("2026-12-25T10:00:00Z"), ZoneOffset.UTC)
   private def walls: Goal.Slug = Goal.Slug("zq-walls")
   private def tin: Goal.Slug = Goal.Slug("zq-tin")
@@ -326,7 +356,8 @@ object WatchBacklogSuite:
       spent: Map[Manager.Id, IngestBacklog.Count],
       shared: Option[IngestBacklog.Count],
       refused: Map[Work.Doi, Either[Problems, WatchBacklog.Legal.Fetched]],
-      maxFailures: Manager.Config.Count = Manager.Config.Count(3)
+      maxFailures: Manager.Config.Count = Manager.Config.Count(3),
+      cap: WatchBacklogSuite.SharedCap = WatchBacklogSuite.SharedCap(None)
   )(using Creator)
       extends SharedCapability:
     private given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
@@ -382,6 +413,7 @@ object WatchBacklogSuite:
       def today(manager: Manager.Id, now: Manager.Time): Either[Problems, IngestBacklog.Count] =
         Right(spent.getOrElse(manager, IngestBacklog.Count.none))
       def sharedLeft(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]] = Right(shared)
+      def sharedCap(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]] = Right(cap.perDay)
       def backlog(manager: Manager.Id): Either[Problems, Option[WatchKind.Waiting]] = Right(None)
     val backlog: WatchBacklog = WatchBacklog(
       managers,

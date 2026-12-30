@@ -24,6 +24,35 @@ object IngestBacklog:
     def counting[A](values: Vector[A]): Count = carry(values.size)
     private[managers] def counted(count: Count): BigInt = BigInt(unwrap(count))
     private[managers] def of(count: BigInt): Count = carry(count.max(BigInt(0)).min(BigInt(Int.MaxValue)).toInt)
+    private[managers] def number(count: Count): Int = unwrap(count).max(0)
+
+  type Days = Days.T
+  object Days extends Newtype[Int, Pure]:
+    private[managers] def of(days: Int): Days = carry(days)
+
+  final case class Lane(backlog: Count, perDay: Count, leftToday: Count) derives CanEqual
+
+  final case class Outlook(waiting: Count, days: Option[Days]) derives CanEqual
+
+  def daysToDrain(lanes: Vector[Lane], sharedPerDay: Option[Count], sharedLeftToday: Option[Count]): Option[Days] =
+    @tailrec def day(left: Vector[Int], index: Int): Option[Days] =
+      if left.forall(_ <= 0) then Some(Days.of((index - 1).max(0)))
+      else
+        val caps = lanes.map(lane => Count.number(if index == 0 then lane.leftToday else lane.perDay))
+        val shared = (if index == 0 then sharedLeftToday.orElse(sharedPerDay) else sharedPerDay).map(Count.number)
+        val next = drained(left = left, caps = caps, room = shared.getOrElse(Int.MaxValue))
+        if index > 0 && next == left then None else day(next, index + 1)
+    val start = lanes.map(lane => Count.number(lane.backlog))
+    if start.forall(_ == 0) then Some(Days.of(0)) else day(start, 0)
+
+  private def drained(left: Vector[Int], caps: Vector[Int], room: Int): Vector[Int] =
+    @tailrec def take(order: List[Int], current: Vector[Int], free: Int): Vector[Int] = order match
+      case Nil          => current
+      case lane :: rest =>
+        val taken = current(lane).min(caps(lane)).min(free)
+        if taken <= 0 then take(rest, current, free)
+        else take(rest, current.updated(lane, current(lane) - taken), free - taken)
+    take(left.indices.sortBy(lane => -left(lane)).toList, left, room)
 
   type Why = Why.T
   object Why extends Newtype[String, Pure]

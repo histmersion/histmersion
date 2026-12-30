@@ -199,7 +199,10 @@ object AutomationSamples:
     Approval.Digest(
       at = decoded[Approval.At]("\"2026-12-20T12:00:00Z\""),
       total = Approval.Count(2),
-      kinds = Vector.empty
+      kinds = Vector.empty,
+      heldForPerson = Approval.Count(1),
+      lastWritten = Some(decoded[Approval.At]("\"2026-12-20T07:00:00Z\"")),
+      goalPlansWait = Some(Approval.Word("waiting: 6 goals with an approved plan are unfinished (the limit is 5)"))
     )
 
   def manager: ManagerInfo =
@@ -223,7 +226,10 @@ object AutomationSamples:
         total = ManagerInfo.Count(4),
         inFlight = ManagerInfo.Count(0)
       ),
-      lastEvent = None
+      lastEvent = None,
+      spentTodayUsd = decoded[ManagerInfo.Spent]("1.25"),
+      tokensToday = decoded[ManagerInfo.Tokens]("70800000"),
+      backlog = Some(ManagerInfo.Backlog(waiting = ManagerInfo.Count(3), days = Some(ManagerInfo.Count(2))))
     )
 
   def managerOf(

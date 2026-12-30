@@ -1435,7 +1435,8 @@ final class Composition(
               page = Steering.Count.lift.carried(searchLimits.page),
               most = Steering.Count.lift.carried(searchLimits.most),
               least = settings.minInterval
-            )
+            ),
+            ManagerReadouts(runStorage.map(_.journal), watchBacklog, clock)
           )
         )
       case _ => None
@@ -1490,8 +1491,19 @@ final class Composition(
       def current: ApprovalService.Limits = approvalSettings.current.limits
     ,
     log.answers(answers),
+    approvalOutlook,
     clock
   )
+  private lazy val approvalOutlook: ApprovalControllers.Outlook =
+    (autopilotStore, autoApprovalSettings, focusStore, managerStore, runStorage) match
+      case (Some(autopilot), Some(settings), Some(focus), Some(store), Some(storage)) =>
+        ApprovalOutlook(
+          ApprovalDigestTick.ManagerHolds(store, storage.runs),
+          autopilot,
+          AutopilotGoals(approvalProposals, goals, focus),
+          settings.rules.unfinished
+        )
+      case _ => ApprovalControllers.Outlook.none
   lazy val approvalHandlers: ApprovalHandlers = ApprovalHandlers(approvalControllers, authorizer)
   lazy val activityControllers: ActivityControllers =
     ActivityControllers(jobs, runStorage.map(_.runs), queues, approvals, activityLimits, clock)

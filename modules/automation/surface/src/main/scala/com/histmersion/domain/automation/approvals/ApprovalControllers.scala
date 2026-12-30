@@ -31,6 +31,7 @@ final class ApprovalControllers(
     policy: Live[DecisionPolicy],
     limits: Live[ApprovalService.Limits],
     answers: Answers,
+    outlook: ApprovalControllers.Outlook,
     clock: Clock
 ):
   import ApprovalControllers.*
@@ -107,27 +108,32 @@ final class ApprovalControllers(
     yield answer
 
   def digest: Either[Problems, Wire.Digest] =
-    approvals
-      .pending(ApprovalService.At.now(clock))
-      .map(found => found.filter(_.state == DecisionState.Open).map(row => outline(row, policy.current)))
-      .map { rows =>
-        val groups =
-          rows.groupBy(row => (row.kind, row.actor)).toVector.sortBy((key, _) => (key._1.shown, key._2.shown))
-        Wire.Digest(
-          at = Wire.At.lift.carried(ApprovalService.At.now(clock)),
-          total = count(rows.size),
-          kinds = groups.map { case ((kind, actor), found) =>
-            Wire.Group(
-              kind = kind,
-              decidedBy = actor,
-              count = count(found.size),
-              oldest = found.map(_.createdAt).min,
-              ids = found.sortBy(_.id).map(_.id),
-              subjects = facets(found.flatMap(_.subject))
-            )
-          }
-        )
-      }
+    for
+      found <- approvals.pending(ApprovalService.At.now(clock))
+      held <- outlook.heldForPerson
+      written <- outlook.lastWritten
+      wait <- outlook.goalPlansWait
+    yield
+      val rows = found.filter(_.state == DecisionState.Open).map(row => outline(row, policy.current))
+      val groups =
+        rows.groupBy(row => (row.kind, row.actor)).toVector.sortBy((key, _) => (key._1.shown, key._2.shown))
+      Wire.Digest(
+        heldForPerson = held,
+        lastWritten = written,
+        goalPlansWait = wait,
+        at = Wire.At.lift.carried(ApprovalService.At.now(clock)),
+        total = count(rows.size),
+        kinds = groups.map { case ((kind, actor), found) =>
+          Wire.Group(
+            kind = kind,
+            decidedBy = actor,
+            count = count(found.size),
+            oldest = found.map(_.createdAt).min,
+            ids = found.sortBy(_.id).map(_.id),
+            subjects = facets(found.flatMap(_.subject))
+          )
+        }
+      )
 
   def decideAll(asked: Wire.Bulk, caller: Caller)(using
       Granted[Permission.ResearchWrite]
@@ -182,6 +188,17 @@ final class ApprovalControllers(
     )
 
 object ApprovalControllers:
+  trait Outlook:
+    def heldForPerson: Either[Problems, Wire.Count]
+    def lastWritten: Either[Problems, Option[Wire.At]]
+    def goalPlansWait: Either[Problems, Option[Wire.Word]]
+
+  object Outlook:
+    def none: Outlook = new Outlook:
+      def heldForPerson: Either[Problems, Wire.Count] = Right(Wire.Count(0))
+      def lastWritten: Either[Problems, Option[Wire.At]] = Right(None)
+      def goalPlansWait: Either[Problems, Option[Wire.Word]] = Right(None)
+
   private def supportedKinds: Set[String] =
     Set("status-change", "edge", "goal-plan", "article-publish", "article-filter", "article-plan", "hint-effect")
 

@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.agents
 
 import domain.automation.agents.stored.{AttemptRow, SummaryRow, TraceRow}
-import domain.automation.models.Spending
+import domain.automation.models.{Price, Spending, Usage}
 import domain.automation.stored.{Failure, SpendRow}
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
@@ -40,6 +40,18 @@ final class PostgresStepRepository extends StepJournal.Repository:
         .query[SummaryRow.Tuple]
         .rows
         .map(_.map(SummaryRow.decoded).toMap)
+
+  def managed(managers: Set[RunJobs.Manager], since: RunJobs.Stamp)(using
+      ReadTx
+  ): Either[Problems, Map[RunJobs.Manager, StepJournal.Spent]] =
+    val wanted = managers.toVector
+    sql"""SELECT j.manager_id, coalesce(sum(s.cost_usd), 0), coalesce(sum(s.tokens_in + s.tokens_out), 0)::bigint
+          FROM agent_steps s JOIN jobs j ON j.id = s.job_id
+          WHERE j.manager_id = ANY($wanted::text[]) AND s.finished_at >= $since
+          GROUP BY j.manager_id ORDER BY j.manager_id COLLATE "C""""
+      .query[(RunJobs.Manager, Price.Usd, Usage.Tokens)]
+      .rows
+      .map(_.map((manager, usd, tokens) => manager -> StepJournal.Spent(usd = usd, tokens = tokens)).toMap)
 
   def attempts(run: Id[RunJobs.Row])(using ReadTx): Either[Problems, Vector[StepAttempt]] =
     for

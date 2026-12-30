@@ -104,6 +104,12 @@ object AutopilotControllers:
 
   final case class Settings(rules: CheckedDecisions.Rules, digestHour: AutopilotPolicy.Hour) derives CanEqual
 
+  def goalPlansWait(unfinished: AutopilotPolicy.Count, most: AutopilotPolicy.Count): Option[AutopilotInfo.Text] =
+    AutopilotPolicy.goalPlans(unfinished = unfinished, most = most) match
+      case AutopilotPolicy.GoalPlans.Offered => None
+      case AutopilotPolicy.GoalPlans.Wait    =>
+        Some(Words.goalPlans(AutopilotPolicy.GoalPlans.Wait, unfinished = unfinished, most = most))
+
   enum Refused extends Problem derives CanEqual:
     case UnknownMode(asked: AutopilotInfo.Mode)
 

@@ -331,6 +331,7 @@ object GoalSeedingContract:
     def today(manager: Manager.Id, now: Manager.Time): Either[Problems, IngestBacklog.Count] =
       Right(IngestBacklog.Count.none)
     def sharedLeft(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]] = Right(None)
+    def sharedCap(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]] = Right(None)
     def backlog(manager: Manager.Id): Either[Problems, Option[WatchKind.Waiting]] = Right(None)
 
   private def open(doi: String): Work =

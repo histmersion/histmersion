@@ -392,6 +392,10 @@ final class RunStepsSuite extends FunSuite:
         fixture.journal.prune(lease, before)
       def summaries(runs: Vector[Id[RunJobs.Row]]): Either[Problems, Map[Id[RunJobs.Row], StepSummary]] =
         fixture.journal.summaries(runs)
+      def managed(
+          managers: Set[RunJobs.Manager],
+          since: RunJobs.Stamp
+      ): Either[Problems, Map[RunJobs.Manager, StepJournal.Spent]] = fixture.journal.managed(managers, since)
       def record(lease: Lease, attempt: StepAttempt)(using Creator): Either[Problems, StepAttempt] =
         Left(NonEmptyVector.one(StepJournal.Refused.Concurrent(attempt.run, attempt.checkpoint.seq)))
     val accepted = new RunSteps.Codec[Int]:

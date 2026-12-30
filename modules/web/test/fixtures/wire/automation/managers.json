@@ -38,7 +38,13 @@
         "total": 4,
         "inFlight": 0
       },
-      "lastEvent": null
+      "lastEvent": null,
+      "spentTodayUsd": 1.25,
+      "tokensToday": 70800000,
+      "backlog": {
+        "waiting": 3,
+        "days": 2
+      }
     }
   ]
 }

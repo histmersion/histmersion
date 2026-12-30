@@ -18,6 +18,8 @@ import sttp.tapir.Schema.annotations.encodedName
 
 import java.time.Instant
 
+import scala.annotation.tailrec
+
 @encodedName("ManagerInfo")
 final case class ManagerInfo(
     id: ManagerInfo.Id,
@@ -34,11 +36,39 @@ final case class ManagerInfo(
     updatedAt: ManagerInfo.At,
     creator: Creation,
     counts: ManagerInfo.Counts,
-    lastEvent: Option[ManagerInfo.Event]
+    lastEvent: Option[ManagerInfo.Event],
+    spentTodayUsd: ManagerInfo.Spent,
+    tokensToday: ManagerInfo.Tokens,
+    backlog: Option[ManagerInfo.Backlog]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
 object ManagerInfo:
+  type Tokens = Tokens.T
+  object Tokens extends Newtype[Long, Pure]:
+    def none: Tokens = carry(0L)
+    private[managers] def text(tokens: Tokens): String =
+      @tailrec def scaled(value: BigDecimal, units: Vector[String], unit: String): String =
+        units.headOption match
+          case Some(next) if value >= 1000 => scaled(value / 1000, units.drop(1), next)
+          case _                           =>
+            if unit.isEmpty then value.toString else value.setScale(1, BigDecimal.RoundingMode.HALF_UP).toString + unit
+      scaled(BigDecimal(unwrap(tokens)), Vector("k", "M", "G"), "")
+    private[managers] def any(tokens: Tokens): Boolean = unwrap(tokens) > 0L
+
+  @encodedName("ManagerBacklog")
+  final case class Backlog(waiting: Count, days: Option[Count]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+  object Backlog:
+    private[managers] def line(backlog: Backlog): String =
+      val works = if Count.number(backlog.waiting) == 1 then "legal open-access work" else "legal open-access works"
+      s"${backlog.waiting.shown} $works in the ingest backlog" + (backlog.days.map(Count.number) match
+        case _ if Count.number(backlog.waiting) == 0 => ""
+        case Some(0)                                 => " (drained today at the current allowance)"
+        case Some(1)                                 => " (~1 more day at the current allowance)"
+        case Some(days)                              => s" (~$days more days at the current allowance)"
+        case None => " (not draining: auto-ingest off, a cap of 0, or the watcher not active)")
+
   type Id = Id.T
   object Id extends Newtype[String, Pure]
   type Kind = Kind.T
@@ -51,7 +81,8 @@ object ManagerInfo:
   type Spec = Spec.T
   object Spec extends Newtype[String, Pure]
   type Text = Text.T
-  object Text extends Newtype[String, Pure]
+  object Text extends Newtype[String, Pure]:
+    private[managers] def of(text: String): Text = carry(text)
   type Cron = Cron.T
   object Cron extends Newtype[String, Pure]
   type At = At.T
@@ -77,6 +108,17 @@ object ManagerInfo:
   object Action extends Newtype[String, Pure]
   type Usd = Usd.T
   object Usd extends Newtype[Double, Pure]
+  type Spent = Spent.T
+  object Spent extends Newtype[BigDecimal, Pure]:
+    def none: Spent = carry(BigDecimal(0))
+    private[managers] def text(spent: Spent): String =
+      val amount = unwrap(spent)
+      amount
+        .setScale(
+          if amount.signum != 0 && amount.abs < BigDecimal("0.1") then 4 else 2,
+          BigDecimal.RoundingMode.HALF_UP
+        )
+        .toString
   type Sweep = Sweep.T
   object Sweep extends Newtype[String, Pure]
 
@@ -313,7 +355,23 @@ object ManagerInfo:
         .map(tally => s"${tally.status.shown} ${tally.count.shown}")
         .mkString(", ")
       s"- `${manager.id.shown}` (${manager.kind.shown}$goal): ${manager.state.shown}$cron$next" +
-        (if counts.isEmpty then "" else s"; $counts") + status
+        (if counts.isEmpty then "" else s"; $counts") +
+        s"; ${manager.counts.inFlight.shown} run(s) in flight; ${manager.today.shown}" +
+        manager.backlogLine.fold("")(found => s"; ${found.shown}") +
+        status
+
+    def today: Text =
+      val cap = manager.effective
+        .map(_.shown)
+        .collectFirst { case spec if spec.startsWith("dailyUsd=") => spec.stripPrefix("dailyUsd=") }
+        .filter(found => found.toDoubleOption.exists(_ > 0))
+      Text.of(
+        s"today ${Spent.text(manager.spentTodayUsd)}${cap.fold("")(found => s" of $found")} USD" +
+          (if Tokens.any(manager.tokensToday) then s", ${Tokens.text(manager.tokensToday)} tokens" else "")
+      )
+
+    def backlogLine: Option[Text] =
+      manager.backlog.filter(found => Count.number(found.waiting) > 0).map(found => Text.of(Backlog.line(found)))
 
     def markdown: Markdown = Markdown.lines(Vector(manager.line) ++ detail(manager))
 

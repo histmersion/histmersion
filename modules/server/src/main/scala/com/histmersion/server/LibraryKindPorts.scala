@@ -41,13 +41,15 @@ final class LibraryKindPorts(
     )
 
   def sharedLeft(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]] =
+    shared(now).map(_.map(room => IngestBacklog.Count.lift.rewrapped(room.left)))
+
+  def sharedCap(now: Manager.Time): Either[Problems, Option[IngestBacklog.Count]] =
+    shared(now).map(_.map(room => IngestBacklog.Count.lift.rewrapped(room.cap)))
+
+  private def shared(now: Manager.Time): Either[Problems, Option[Recheck.Shared]] =
     subjects
       .allowance(Autopilot.Time.lift.rewrapped(now))
-      .map(facts =>
-        Recheck
-          .shared(facts, schedule.current, Recheck.Count(0))
-          .map(room => IngestBacklog.Count.lift.rewrapped(room.left))
-      )
+      .map(facts => Recheck.shared(facts, schedule.current, Recheck.Count(0)))
 
   def current(citekey: Citekey): Either[Problems, Option[Citekey]] = sources.current(citekey)
 
