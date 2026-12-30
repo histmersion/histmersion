@@ -20,6 +20,9 @@ package cli {
           .map(_.spelled)
           .getOrElse(if mac then s"$home/Applications/Histmersion" else s"$home/.local/opt/histmersion")
 
+    def templatesBundled(loader: ClassLoader): Boolean =
+      Files.bundled(Location.Scratch, loader, Key("plugin-templates")).flatMap(_.read(Key("kinds.tsv"))).isRight
+
     def selected(arguments: Vector[String]): Boolean =
       arguments.take(2) match
         case Vector("plugin", "new" | "repo" | "kinds" | "api-jar") => true
