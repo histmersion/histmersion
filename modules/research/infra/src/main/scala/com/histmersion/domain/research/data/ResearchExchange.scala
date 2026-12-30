@@ -69,7 +69,13 @@ final class ResearchExchange(
                 )
               )
             ),
-            incoming = ResearchExchange.Snapshot(incoming, incomingVersions, incomingAliases, Map.empty),
+            incoming = ResearchExchange.Snapshot(
+              incoming,
+              incomingVersions,
+              incomingAliases,
+              Map.empty,
+              request.entries.filter(_.name == Kind.Article.entry).map(_.payload)
+            ),
             codec
           )
           annotated <- read[ResearchLine.Annotation](request, ResearchLine.Annotation.entry).map(_.size)
@@ -240,18 +246,25 @@ object ResearchExchange:
       articles: Vector[ResearchLine.Article],
       versions: Vector[ResearchLine.Version],
       aliases: Vector[ResearchLine.Alias],
-      history: Map[Id[Record], Vector[ArticlePlan.Version]]
+      history: Map[Id[Record], Vector[ArticlePlan.Version]],
+      payloads: Vector[Bundle.Payload] = Vector.empty
   )
 
   def planned(local: Snapshot, incoming: Snapshot, codec: Bundle.Codec): Either[Problems, PlanRun] =
-    val encoding = Encoding(codec, local.articles ++ incoming.articles)
+    val encoding = Encoding(
+      codec,
+      (incoming.articles ++ local.articles).map(article => article.uid -> article.creator.nonEmpty).toMap
+    )
     def rows[A, B](values: Vector[A])(read: A => Either[Problems, B]): Either[Problems, Vector[B]] =
       values.foldLeft[Either[Problems, Vector[B]]](Right(Vector.empty))((done, value) =>
         for found <- done; next <- read(value) yield found :+ next
       )
     for
       left <- rows(local.articles)(encoding.articleLine)
-      right <- rows(incoming.articles)(encoding.articleLine)
+      right <-
+        if incoming.payloads.size == incoming.articles.size then
+          rows(incoming.articles.zip(incoming.payloads))((value, raw) => encoding.articleLine(value, raw))
+        else rows(incoming.articles)(encoding.articleLine)
       leftVersions <- rows(local.versions)(encoding.versionLine)
       rightVersions <- rows(incoming.versions)(encoding.versionLine)
     yield ResearchPlan(
@@ -267,7 +280,7 @@ object ResearchExchange:
     )
 
   final private case class Captured(snapshot: ArticleExchange.Snapshot) extends PlanRules.Detached
-  final private case class Encoding(codec: Bundle.Codec, templates: Vector[ResearchLine.Article])
+  final private case class Encoding(codec: Bundle.Codec, credited: Map[Id[Record], Boolean])
       extends ResearchPlan.Encoding:
     private def stamped(kind: Kind, payload: Bundle.Payload): Either[Problems, Bundle.Payload] =
       codec.stamped(
@@ -276,11 +289,12 @@ object ResearchExchange:
         Bundle.File.Lines(1)
       )
     def articleLine(value: ResearchLine.Article): Either[Problems, ResearchPlan.Row] =
+      articleLine(value, Text.payload(writeToString(value)))
+    def articleLine(value: ResearchLine.Article, raw: Bundle.Payload): Either[Problems, ResearchPlan.Row] =
       for
-        payload <- stamped(Kind.Article, Text.payload(writeToString(value)))
-        row = readFromString[ResearchLine.Article](Text.raw(payload))
-        model <- row.model(Bundle.File.Lines(1))
-        revision <- row.rev.toRight(
+        payload <- stamped(Kind.Article, raw)
+        model <- value.model(Bundle.File.Lines(1))
+        revision <- readFromString[ResearchLine.Revision](Text.raw(payload)).rev.toRight(
           NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.Article.entry, Bundle.File.Lines(1)))
         )
       yield ResearchPlan.Row(
@@ -288,9 +302,9 @@ object ResearchExchange:
         ArticlePlan.Text(model.body, codec.sha256(Text.bytes(model.body))),
         BundlePlan.Line(
           Kind.Article,
-          foreign = row.uid,
-          uid = row.uid,
-          PlanRelabels.Label.lift.carried(row.slug),
+          foreign = value.uid,
+          uid = value.uid,
+          PlanRelabels.Label.lift.carried(value.slug),
           BundlePlan.Rev.lift.carried(revision),
           BundlePlan.Rev.lift.carried(revision),
           BundlePlan.Presence.Live,
@@ -326,9 +340,9 @@ object ResearchExchange:
         )
       )
     def article(value: Article, template: BundlePlan.Line): Either[Problems, ResearchPlan.Row] =
-      val previous =
-        templates.find(_.uid == value.uid).getOrElse(readFromString[ResearchLine.Article](Text.raw(template.payload)))
-      articleLine(ResearchLine.Article.of(value).modify(_.creator).using(_.filter(_ => previous.creator.nonEmpty))).map(
+      val creditedBefore = credited
+        .getOrElse(value.uid, readFromString[ResearchLine.Article](Text.raw(template.payload)).creator.nonEmpty)
+      articleLine(ResearchLine.Article.of(value).modify(_.creator).using(_.filter(_ => creditedBefore))).map(
         _.modify(_.line).using(line =>
           line
             .modify(_.foreign)
