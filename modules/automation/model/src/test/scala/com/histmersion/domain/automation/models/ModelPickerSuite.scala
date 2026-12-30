@@ -14,7 +14,7 @@ import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
-import java.time.{Clock, Instant, ZoneOffset}
+import java.time.{Clock, Duration, Instant, ZoneOffset}
 
 final class ModelPickerSuite extends FunSuite:
   private val clock = Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC)
@@ -94,9 +94,32 @@ final class ModelPickerSuite extends FunSuite:
     )
 
   private def picker(spent: Spending, pools: PlanPoolService, admissions: Admissions): ModelPicker =
+    picker(spent, pools, admissions, rested, clock)
+
+  private def picker(
+      spent: Spending,
+      pools: PlanPoolService,
+      admissions: Admissions,
+      cooldowns: ModelCooldownService,
+      at: Clock
+  ): ModelPicker =
     val settings = new ReservingClients.Settings:
       def spending: Either[Problems, Spending] = Right(spent)
-    ModelPicker(Ready(), settings, admissions, PlanRefresh(pools, Unread(), Live.fixed(refreshSettings), clock), clock)
+    ModelPicker(
+      Ready(),
+      settings,
+      admissions,
+      PlanRefresh(pools, Unread(), Live.fixed(refreshSettings), at),
+      cooldowns,
+      at
+    )
+
+  private def rested: ModelCooldownService = ModelCooldownService.InMemory(SharedMemory().cell(Map.empty))
+
+  private def restingSince(model: ModelRef, until: Spend.At): ModelCooldown =
+    ModelCooldown(model = model, until = until, since = now)
+
+  private def later(seconds: Long): Clock = Clock.offset(clock, Duration.ofSeconds(seconds))
 
   private def chain(models: ModelRef*): Chain = Chain.of(models.toVector).getOrElse(fail("chain"))
 
@@ -137,6 +160,7 @@ final class ModelPickerSuite extends FunSuite:
       settings,
       Admissions.of(Vector.empty, Vector.empty),
       PlanRefresh(fresh, reader, Live.fixed(refreshSettings), clock),
+      rested,
       clock
     ).pick(chain(local, plan, paidKey), Chain.Fallthrough.Refused).fold(problems => fail(problems.toString), identity)
     assertEquals(picked.choice, Chain.Choice.Picked(local, Vector.empty))
@@ -475,8 +499,84 @@ final class ModelPickerSuite extends FunSuite:
       NonEmptyVector.of(failed, limited),
       NonEmptyVector.one(ModelClients.Problem.Limited(paidKey, Some(ModelClients.Seconds(3600L))))
     ).foreach(problems => assertEquals(pick.limited(plan, problems), Right(None)))
-    assertEquals(pick.limited(paidKey, NonEmptyVector.one(ModelClients.Problem.Limited(paidKey, None))), Right(None))
     assertEquals(pools.state(PlanPool.ClaudePlan), fresh.state(PlanPool.ClaudePlan))
+
+  test("a metered model's own limit rests it across runs until its retry time, then it is picked again"):
+    val cooldowns = rested
+    val pick = picker(spending(BigDecimal(10)), fresh, Admissions.of(Vector.empty, Vector.empty), cooldowns, clock)
+    val blocked = pick
+      .limited(paidKey, NonEmptyVector.one(ModelClients.Problem.Limited(paidKey, Some(ModelClients.Seconds(600L)))))
+      .fold(problems => fail(problems.toString), identity)
+      .getOrElse(fail("a metered model's own limit hands the run to the next model"))
+    assertEquals((blocked.freesAt, blocked.plan), (Some(Spend.At.later(now, 600L)), Chain.PlanBlocked.Clear))
+    assertEquals(cooldowns.cooling(now), Right(Vector(restingSince(paidKey, Spend.At.later(now, 600L)))))
+    val nextRun = chosen(pick.pick(chain(paidKey, local), Chain.Fallthrough.Refused))
+    val handedOn = nextRun match
+      case Chain.Choice.Picked(model, passed) => model == local && passed.map(_.model) == Vector(paidKey)
+      case Chain.Choice.Exhausted(_, _, _, _) | Chain.Choice.Unusable(_) => false
+    assert(handedOn, nextRun.toString)
+    val viewed =
+      pick.view(chain(paidKey, local), Chain.Fallthrough.Refused).fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      viewed.standings.headOption,
+      Some(
+        paidKey -> Chain.Standing.Exhausted(
+          NonEmptyVector.one(ModelPicker.Problem.Cooling(paidKey, Spend.At.later(now, 600L))),
+          Some(Spend.At.later(now, 600L)),
+          None,
+          Chain.PlanBlocked.Clear
+        )
+      )
+    )
+    val afterRest =
+      picker(spending(BigDecimal(10)), fresh, Admissions.of(Vector.empty, Vector.empty), cooldowns, later(600L))
+    assertEquals(
+      chosen(afterRest.pick(chain(paidKey, local), Chain.Fallthrough.Refused)),
+      Chain.Choice.Picked(paidKey, Vector.empty)
+    )
+    assertEquals(afterRest.cooling, Right(Vector.empty))
+
+  test("a limit with no time rests the model for limit-cooldown-minutes, and a reset already past does too"):
+    val cooldowns = rested
+    val pick = picker(spending(BigDecimal(10)), fresh, Admissions.of(Vector.empty, Vector.empty), cooldowns, clock)
+    val _ = pick.limited(local, NonEmptyVector.one(ModelClients.Problem.Limited(local, None)))
+    val past = ModelClients.Seconds(1_797_764_400L)
+    val _ = pick.limited(paidKey, NonEmptyVector.one(ModelClients.Problem.LimitedUntil(paidKey, past)))
+    assertEquals(
+      cooldowns.cooling(now),
+      Right(
+        Vector(
+          restingSince(paidKey, Spend.At.later(now, 3_600L)),
+          restingSince(local, Spend.At.later(now, 3_600L))
+        )
+      )
+    )
+    assertEquals(pick.cooling.map(_.map(_.model)), Right(Vector(paidKey, local)))
+
+  test("a plan model's limit rests it until the reset; a usable reading taken since lifts the rest early"):
+    val pools = fresh
+    val cooldowns = rested
+    val pick = picker(spending(BigDecimal(10)), pools, Admissions.of(Vector.empty, Vector.empty), cooldowns, clock)
+    val reset = ModelClients.Seconds(1_797_778_800L)
+    val _ = pick.limited(plan, NonEmptyVector.one(ModelClients.Problem.LimitedUntil(plan, reset)))
+    val until = Spend.At.of(Instant.parse("2026-12-20T15:00:00Z"))
+    assertEquals(cooldowns.cooling(now), Right(Vector(restingSince(plan, until))))
+    val stale = used(10).modify(_.observedAt).setTo(Spend.At.later(now, -60L))
+    assertEquals(pools.refuse(PlanPool.ClaudePlan, None, None), Right(()))
+    assertEquals(pools.record(PlanPool.ClaudePlan, Vector(stale)), Right(()))
+    assert(chosen(pick.pick(chain(plan, local), Chain.Fallthrough.Refused)) match
+      case Chain.Choice.Picked(model, _)                                 => model == local
+      case Chain.Choice.Exhausted(_, _, _, _) | Chain.Choice.Unusable(_) => false)
+    val afterwards = later(120L)
+    val fresher = used(10).modify(_.observedAt).setTo(Spend.At.later(now, 60L))
+    assertEquals(pools.record(PlanPool.ClaudePlan, Vector(fresher)), Right(()))
+    val next = picker(spending(BigDecimal(10)), pools, Admissions.of(Vector.empty, Vector.empty), cooldowns, afterwards)
+    assertEquals(next.cooling, Right(Vector.empty))
+    assertEquals(cooldowns.cooling(Spend.At.now(afterwards)), Right(Vector.empty))
+    assertEquals(
+      chosen(next.pick(chain(plan, local), Chain.Fallthrough.Refused)),
+      Chain.Choice.Picked(plan, Vector.empty)
+    )
 
   test("law: a paid model after a blocked plan is picked only with the role's fallthrough"):
     val result = Test.check(

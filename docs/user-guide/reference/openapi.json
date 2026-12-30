@@ -12972,6 +12972,27 @@
         "title": "ModelChainSet",
         "type": "object"
       },
+      "ModelCooldown": {
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "model",
+          "until",
+          "reason"
+        ],
+        "title": "ModelCooldown",
+        "type": "object"
+      },
       "ModelRoleChain": {
         "properties": {
           "active": {
@@ -15940,6 +15961,12 @@
       },
       "QuotaInfo": {
         "properties": {
+          "cooldowns": {
+            "items": {
+              "$ref": "#/components/schemas/ModelCooldown"
+            },
+            "type": "array"
+          },
           "fallthrough": {
             "items": {
               "$ref": "#/components/schemas/PlanRoleFallthrough"
@@ -15962,7 +15989,8 @@
         "required": [
           "plans",
           "fallthrough",
-          "metered"
+          "metered",
+          "cooldowns"
         ],
         "title": "QuotaInfo",
         "type": "object"

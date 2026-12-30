@@ -1979,7 +1979,7 @@ final class Composition(
     case Some(spending) =>
       val reader = PluginPlanReader(pluginModels, spending.probe, spending.plans, clock)
       val plans = PlanRefresh(spending.pools, reader, spending.plans, clock)
-      val picker = ModelPicker(models, spending.settings, admissions, plans, clock)
+      val picker = ModelPicker(models, spending.settings, admissions, plans, spending.cooldowns, clock)
       Some(ModelChoiceWiring(plans, picker, RunSelection(spending.saved, spending.defaults, picker, RunOptionsParser)))
     case None => None
 

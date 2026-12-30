@@ -70,12 +70,14 @@ final class DataContributionsSuite extends FunSuite:
     "  cache\tsource-places\tsources by placed finding\tInTables(List(source_places, source_place_labels))\tstale=Restored"
   private def sourcePlacesCheck: String = "  check\tsource-places-current\tfix=true"
   private def sourcePlacesRule: String = ",source-places-current"
+  private def cooldownTable: String = ",model_cooldowns"
 
   private def asMasterHadIt(lines: Vector[String]): Vector[String] =
     lines
       .filterNot(line => line == sourcePlacesCache || line == sourcePlacesCheck)
       .map(line =>
         if line.startsWith("  tables\tsources,") then line.stripSuffix(sourcePlacesTables)
+        else if line.startsWith("  tables\tagent_allowances,") then line.stripSuffix(cooldownTable)
         else if line.startsWith("lint report\t") || line.startsWith("lint fixes\t") then
           line.stripSuffix(sourcePlacesRule)
         else line
@@ -89,6 +91,13 @@ final class DataContributionsSuite extends FunSuite:
     assertEquals(
       registry.fixes(registry.checks.map(_._2.name)).map(_._2.name.shown).lastOption,
       Some("source-places-current")
+    )
+
+  test("the automation's remembered model cool-downs are its one intended addition to master's registry"):
+    val lines = registry.contributions.flatMap(contribution)
+    assert(
+      lines.exists(line => line.startsWith("  tables\tagent_allowances,") && line.endsWith(cooldownTable)),
+      lines.mkString("\n")
     )
 
   test("every owner, table, entry, stage, rank, cache, check and task matches the unchanged master registry"):

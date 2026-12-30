@@ -66,14 +66,16 @@ final class ModelControllersSuite extends FunSuite:
     def doctor(ref: ModelRef, reach: ModelClients.Reach): Either[Problems, ModelClients.Doctor] =
       Right(ModelClients.Doctor(ref, Vector.empty, Vector.empty))
 
-  private def controllers: ModelControllers =
+  private def controllers: ModelControllers = controllers(ModelCooldownService.InMemory(SharedMemory().cell(Map.empty)))
+
+  private def controllers(cooldowns: ModelCooldownService): ModelControllers =
     val saved = ModelSettingsService.InMemory(SharedMemory().cell(ModelSettings.none))
     val pools = PlanPoolService.InMemory(SharedMemory().cell(PlanPoolService.Pools.none))
     val spending = new ReservingClients.Settings:
       def spending: Either[Problems, Spending] =
         saved.saved.flatMap(settings => Spending.of(budgets, PlanPool.Logins.plans, settings, defaults))
     val refresh = PlanRefresh(pools, PlanRefresh.Reader.none, Live.fixed(plans), clock)
-    val picker = ModelPicker(Ready(), spending, Admissions.of(Vector.empty, Vector.empty), refresh, clock)
+    val picker = ModelPicker(Ready(), spending, Admissions.of(Vector.empty, Vector.empty), refresh, cooldowns, clock)
     ModelControllers(
       saved,
       Live.fixed(defaults),
@@ -123,6 +125,48 @@ final class ModelControllersSuite extends FunSuite:
     assertEquals(quota.metered, shown.allowances)
     assert(ModelsInfo.markdown(shown).shown.nonEmpty)
     assert(QuotaInfo.markdown(quota).shown.contains("### Metered allowances"), QuotaInfo.markdown(quota).shown)
+
+  test("quota lists the models resting after a reported limit until when, as master's quota read did; ended ones go"):
+    val now = Spend.At.now(clock)
+    val qwen = ModelRef(ModelRef.Provider("local"), ModelRef.Model("qwen"))
+    val resting = ModelCooldown(model = qwen, until = Spend.At.later(now, 1_800L), since = Spend.At.later(now, -60L))
+    val ended = ModelCooldown(
+      model = ModelRef(ModelRef.Provider("local"), ModelRef.Model("llama")),
+      until = Spend.At.later(now, -1L),
+      since = Spend.At.later(now, -3_600L)
+    )
+    val cooldowns = ModelCooldownService.InMemory(SharedMemory().cell(Map.empty))
+    assertEquals(cooldowns.cool(resting), Right(()))
+    assertEquals(cooldowns.cool(ended), Right(()))
+    val models = controllers(cooldowns)
+    val quota = models.quota.fold(problems => fail(problems.toString), identity)
+    assertEquals(
+      quota.cooldowns,
+      Vector(
+        QuotaInfo.Cooldown(
+          ModelsInfo.Model("local:qwen"),
+          ModelsInfo.At.lift.carried(resting.until),
+          ModelsInfo.Why("it reported its usage limit")
+        )
+      )
+    )
+    val markdown = QuotaInfo.markdown(quota).shown
+    assert(markdown.contains("### Cooling down"), markdown)
+    assert(
+      markdown.contains("- `local:qwen` — it reported its usage limit; skipped until 2026-12-20T12:30:00Z"),
+      markdown
+    )
+    val extractor =
+      role(models.models.fold(problems => fail(problems.toString), identity), ModelsInfo.Role("extractor"))
+    val qwenEntry = extractor.models.find(_.model == ModelsInfo.Model("local:qwen")).getOrElse(fail("qwen"))
+    assertEquals(qwenEntry.standing, ModelsInfo.Standing.Exhausted)
+    assertEquals(qwenEntry.freesAt, Some(ModelsInfo.At.lift.carried(resting.until)))
+    assert(
+      !QuotaInfo
+        .markdown(controllers.quota.fold(problems => fail(problems.toString), identity))
+        .shown
+        .contains("Cooling down")
+    )
 
   test("a chain saved over config decides, reset goes back, and an unreadable model or role is refused"):
     val models = controllers

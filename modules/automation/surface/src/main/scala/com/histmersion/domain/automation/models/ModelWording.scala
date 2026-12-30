@@ -95,6 +95,7 @@ object ModelWording:
       case ModelPicker.Problem.NoLogin(_, _, _)     => "NoLogin"
       case ModelPicker.Problem.PlanBlocked(_, _, _) => "PlanBlocked"
       case ModelPicker.Problem.Spent(_, _)          => "Spent"
+      case ModelPicker.Problem.Cooling(_, _)        => "Cooling"
       case ModelPicker.Problem.Unpicked(_)          => "Unpicked"
     entry(WireProblem.Case.lift.carried(Line.of(kind)), Line.of(said(problem)))
 
@@ -162,6 +163,8 @@ object ModelWording:
       case PlanPoolService.Result.Read   => "read"
       case PlanPoolService.Result.Failed => "failed"
     why(s"${Spend.At.instant(attempt.at).toString} $mode $result: ${attempt.detail.shown}")
+
+  def cooling: ModelsInfo.Why = why("it reported its usage limit")
 
   def refreshed(outcome: PlanRefresh.Outcome): ModelsInfo.Why = outcome match
     case PlanRefresh.Outcome.Read(readings)   => why(s"read ${readings.length.toString} window(s)")
@@ -238,6 +241,8 @@ object ModelWording:
             s"below its allowance: $declared ${Measure.word(limit.measure)}/${limit.window.text.shown} " +
               s"(${measured(limit.measure, used)} used, reserve ${measured(limit.measure, reserve)}$reserved)"
         s"${wire(ref)}: $reason"
+      case ModelPicker.Problem.Cooling(ref, until) =>
+        s"${wire(ref)}: ${cooling.shown}; skipped until ${Spend.At.instant(until).toString}"
       case ModelPicker.Problem.Unpicked(ref) => s"${wire(ref)} is not in the chain"
 
   private def units(measure: Measure, units: Admissions.Units): String =

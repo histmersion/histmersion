@@ -35,6 +35,7 @@ import domain.automation.models.{
   Message,
   ModelClient,
   ModelClients,
+  ModelCooldownService,
   ModelPicker,
   ModelRef,
   ModelSettings,
@@ -756,7 +757,14 @@ object ReviewWorkflowContract:
           RunSelection(
             saved,
             Live.fixed(defaults),
-            ModelPicker(clients, spending, Admissions.of(Vector.empty, Vector.empty), refresh, world.clock),
+            ModelPicker(
+              clients,
+              spending,
+              Admissions.of(Vector.empty, Vector.empty),
+              refresh,
+              ModelCooldownService.InMemory(SharedMemory().cell(Map.empty)),
+              world.clock
+            ),
             RunOptionsParser
           )
         )

@@ -5,6 +5,7 @@ import config.automation.SpendingConfig
 import domain.automation.agents.RunToken
 import domain.automation.models.{
   Admissions,
+  ModelCooldownService,
   ModelSettings,
   ModelSettingsService,
   ModelStep,
@@ -28,6 +29,7 @@ final class ModelSpending(
     val steps: Live[ModelStep.Limits],
     repository: ModelSettingsService.Repository,
     val pools: PlanPoolService,
+    val cooldowns: ModelCooldownService,
     history: Spending.History,
     transactor: Transactor,
     clock: Clock,

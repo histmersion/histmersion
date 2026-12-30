@@ -26,6 +26,7 @@ import domain.automation.models.{
   Budgets,
   Chain,
   ModelClients,
+  ModelCooldownService,
   ModelPicker,
   ModelRef,
   ModelSettings,
@@ -111,6 +112,7 @@ final class WorkflowModelReplay(
       spending,
       admissions,
       plans,
+      ModelCooldownService.InMemory(SharedMemory().cell(Map.empty)),
       world.clock
     ),
     RunOptionsParser

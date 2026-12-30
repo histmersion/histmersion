@@ -14,6 +14,7 @@ final class ModelPicker(
     settings: ReservingClients.Settings,
     admissions: Admissions,
     plans: PlanRefresh,
+    cooldowns: ModelCooldownService,
     clock: Clock
 ) extends SharedCapability:
   def pick(chain: Chain, fallthrough: Chain.Fallthrough): Either[Problems, ModelPicker.Picked] =
@@ -30,12 +31,28 @@ final class ModelPicker(
 
   def billing(ref: ModelRef): Either[Problems, Billing] = settings.spending.flatMap(_.billing(ref))
 
+  def cooling: Either[Problems, Vector[ModelCooldown]] =
+    cooldowns
+      .cooling(Spend.At.now(clock))
+      .map(active =>
+        settings.spending.fold(
+          _ => active,
+          spending =>
+            active.filter(cooldown =>
+              standing(spending, cooldown.model, ModelPicker.Look.View, Map(cooldown.model -> cooldown)) match
+                case Chain.Standing.Usable => false
+                case Chain.Standing.Unready(_) | Chain.Standing.Unavailable(_) | Chain.Standing.Exhausted(_, _, _, _) =>
+                  true
+            )
+        )
+      )
+
   def limited(ref: ModelRef, problems: Problems): Either[Problems, Option[Chain.Standing.Exhausted]] =
     problems.toVector match
       case Vector(problem @ ModelClients.Problem.Limited(model, _)) if model == ref =>
-        settings.spending.flatMap(spending => planLimited(spending, ref, problem, problems))
+        settings.spending.flatMap(spending => reported(spending, ref, problem, problems))
       case Vector(problem @ ModelClients.Problem.LimitedUntil(model, _)) if model == ref =>
-        settings.spending.flatMap(spending => planLimited(spending, ref, problem, problems))
+        settings.spending.flatMap(spending => reported(spending, ref, problem, problems))
       case Vector(Admissions.Problem.Refused(cap, _, bound, _)) =>
         settings.spending.map { spending =>
           val owned = spending.allowances
@@ -52,32 +69,56 @@ final class ModelPicker(
         }
       case _ => Right(None)
 
-  private def planLimited(
+  private def reported(
       spending: Spending,
       ref: ModelRef,
       problem: ModelClients.Problem,
       problems: Problems
   ): Either[Problems, Option[Chain.Standing.Exhausted]] =
-    spending.billing(ref).flatMap {
-      case Billing.Metered(_) => Right(None)
-      case Billing.Plan(pool) =>
-        PlanPool.named(pool) match
-          case None       => Right(None)
-          case Some(plan) =>
-            for
-              _ <- plans.limited(plan, problem)
-              view <- plans.view(plan, Some(ref.model))
-            yield Some(view.standing.verdict match
-              case PlanStanding.Verdict.Blocked(why, until) =>
-                Chain.Standing.Exhausted(
-                  problems,
-                  until,
-                  Option.when(why.contains(PlanStanding.Why.Held))(pool),
-                  Chain.PlanBlocked.Blocked
-                )
-              case PlanStanding.Verdict.Usable(_) =>
-                Chain.Standing.Exhausted(problems, None, None, Chain.PlanBlocked.Blocked))
-    }
+    for
+      billing <- spending.billing(ref)
+      cooled <- cool(ref, problem)
+      exhausted <- billing match
+        case Billing.Metered(_) =>
+          Right(
+            cooled.map[Chain.Standing.Exhausted](cooldown =>
+              Chain.Standing.Exhausted(problems, Some(cooldown.until), None, Chain.PlanBlocked.Clear)
+            )
+          )
+        case Billing.Plan(pool) => planLimited(ref, pool, problem, problems)
+    yield exhausted
+
+  private def cool(ref: ModelRef, problem: ModelClients.Problem): Either[Problems, Option[ModelCooldown]] =
+    val now = Spend.At.now(clock)
+    plans.limitEnds(problem, now) match
+      case None        => Right(None)
+      case Some(until) =>
+        val cooldown =
+          ModelCooldown.reported(model = ref, until = until, now = now, fallback = plans.cooledAfter(now))
+        cooldowns.cool(cooldown).map(_ => Some(cooldown))
+
+  private def planLimited(
+      ref: ModelRef,
+      pool: Billing.Pool,
+      problem: ModelClients.Problem,
+      problems: Problems
+  ): Either[Problems, Option[Chain.Standing.Exhausted]] =
+    PlanPool.named(pool) match
+      case None       => Right(None)
+      case Some(plan) =>
+        for
+          _ <- plans.limited(plan, problem)
+          view <- plans.view(plan, Some(ref.model))
+        yield Some(view.standing.verdict match
+          case PlanStanding.Verdict.Blocked(why, until) =>
+            Chain.Standing.Exhausted(
+              problems,
+              until,
+              Option.when(why.contains(PlanStanding.Why.Held))(pool),
+              Chain.PlanBlocked.Blocked
+            )
+          case PlanStanding.Verdict.Usable(_) =>
+            Chain.Standing.Exhausted(problems, None, None, Chain.PlanBlocked.Blocked))
 
   private def looked(
       chain: Chain,
@@ -85,35 +126,77 @@ final class ModelPicker(
       look: ModelPicker.Look,
       blocked: Map[ModelRef, Chain.Standing.Exhausted]
   ): Either[Problems, ModelPicker.Picked] =
-    settings.spending.map { spending =>
+    for
+      spending <- settings.spending
+      active <- cooldowns.cooling(Spend.At.now(clock))
+    yield
       admissions.configure(spending.caps)
+      val cooling = active.map(cooldown => cooldown.model -> cooldown).toMap
       val paid = chain.models
         .map(ref => ref -> spending.billing(ref).fold(_ => Chain.Paid.Paid, _.paid))
         .toMap
       val known = look match
         case ModelPicker.Look.Pick => blocked
-        case ModelPicker.Look.View => chain.models.map(ref => ref -> standing(spending, ref, look)).toMap
-      picking(chain, fallthrough, spending, paid, known)
-    }
+        case ModelPicker.Look.View => chain.models.map(ref => ref -> standing(spending, ref, look, cooling)).toMap
+      picking(chain, fallthrough, spending, paid, known, cooling)
 
   @tailrec private def picking(
       chain: Chain,
       fallthrough: Chain.Fallthrough,
       spending: Spending,
       paid: Map[ModelRef, Chain.Paid],
-      known: Map[ModelRef, Chain.Standing]
+      known: Map[ModelRef, Chain.Standing],
+      cooling: Map[ModelRef, ModelCooldown]
   ): ModelPicker.Picked =
     chain.inspect(known, ref => paid.getOrElse(ref, Chain.Paid.Paid), fallthrough) match
       case Chain.Inspection.Need(ref) =>
-        picking(chain, fallthrough, spending, paid, known.updated(ref, standing(spending, ref, ModelPicker.Look.Pick)))
+        picking(
+          chain,
+          fallthrough,
+          spending,
+          paid,
+          known.updated(ref, standing(spending, ref, ModelPicker.Look.Pick, cooling)),
+          cooling
+        )
       case Chain.Inspection.Chosen(choice) =>
         ModelPicker.Picked(choice, chain.models.flatMap(ref => known.get(ref).map(ref -> _)))
 
-  private def standing(spending: Spending, ref: ModelRef, look: ModelPicker.Look): Chain.Standing =
-    spending.billing(ref) match
+  private def standing(
+      spending: Spending,
+      ref: ModelRef,
+      look: ModelPicker.Look,
+      cooling: Map[ModelRef, ModelCooldown]
+  ): Chain.Standing =
+    val billing = spending.billing(ref)
+    val found = billing match
       case Left(problems)            => Chain.Standing.Unready(problems)
       case Right(Billing.Plan(pool)) => planned(ref, pool, look)
       case Right(Billing.Metered(_)) => metered(spending, ref)
+    cooling.get(ref).fold(found)(cooldown => cooled(billing, cooldown, found))
+
+  private def cooled(
+      billing: Either[Problems, Billing],
+      cooldown: ModelCooldown,
+      found: Chain.Standing
+  ): Chain.Standing =
+    found match
+      case Chain.Standing.Usable =>
+        val plan = billing.toOption
+          .collect { case Billing.Plan(pool) => pool }
+          .flatMap(PlanPool.named)
+        val lifted = plan.exists(pool =>
+          cooldown.lift(plans.lastObserved(pool).toOption.flatten, ModelCooldown.PoolUsable.Usable) ==
+            ModelCooldown.Lift.Lifted
+        )
+        if lifted then cooldowns.lift(cooldown).fold(_ => found, _ => found)
+        else
+          Chain.Standing.Exhausted(
+            NonEmptyVector.one(ModelPicker.Problem.Cooling(cooldown.model, cooldown.until)),
+            Some(cooldown.until),
+            None,
+            if plan.isDefined then Chain.PlanBlocked.Blocked else Chain.PlanBlocked.Clear
+          )
+      case Chain.Standing.Unready(_) | Chain.Standing.Unavailable(_) | Chain.Standing.Exhausted(_, _, _, _) => found
 
   private def planned(ref: ModelRef, pool: Billing.Pool, look: ModelPicker.Look): Chain.Standing =
     PlanPool.named(pool) match
@@ -198,8 +281,9 @@ object ModelPicker:
     case NoLogin(ref: ModelRef, pool: PlanPool, why: PlanStanding.Reason)
     case PlanBlocked(ref: ModelRef, pool: PlanPool, why: Vector[PlanStanding.Why])
     case Spent(ref: ModelRef, exhaustion: Exhaustion)
+    case Cooling(ref: ModelRef, until: Spend.At)
     case Unpicked(ref: ModelRef)
 
     def outcome: Outcome = this match
-      case NoLogin(_, _, _) | PlanBlocked(_, _, _) | Spent(_, _) => Outcome.Unavailable
-      case Unpicked(_)                                           => Outcome.Usage
+      case NoLogin(_, _, _) | PlanBlocked(_, _, _) | Spent(_, _) | Cooling(_, _) => Outcome.Unavailable
+      case Unpicked(_)                                                           => Outcome.Usage

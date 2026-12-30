@@ -58,19 +58,24 @@ final class PlanRefresh(
         case Decision.Skip(why)  => Right(Outcome.Skipped(why))
     )
 
+  def limitEnds(problem: ModelClients.Problem, now: Spend.At): Option[Spend.At] = problem match
+    case ModelClients.Problem.LimitedUntil(_, resetsAt) =>
+      Some(Spend.At.of(Instant.ofEpochSecond(ModelClients.Seconds.count(resetsAt))))
+    case ModelClients.Problem.Limited(_, Some(after)) =>
+      Some(Spend.At.later(now, ModelClients.Seconds.count(after)))
+    case ModelClients.Problem.Limited(_, None) => Some(cooledAfter(now))
+    case ModelClients.Problem.Unknown(_, _) | ModelClients.Problem.SwitchedOff(_, _) |
+        ModelClients.Problem.PlanOutsideLoopback(_) | ModelClients.Problem.Failed(_, _) |
+        ModelClients.Problem.Unready(_, _) | ModelClients.Problem.Unlisted(_, _) =>
+      None
+
+  def cooledAfter(now: Spend.At): Spend.At = Spend.At.later(now, Seconds.count(settings.cooldown))
+
+  def lastObserved(pool: PlanPool): Either[Problems, Option[Spend.At]] =
+    pools.readings(pool).map(_.map(_.observedAt).maxOption)
+
   def limited(pool: PlanPool, problem: ModelClients.Problem): Either[Problems, Unit] =
-    val now = Spend.At.now(clock)
-    val until = problem match
-      case ModelClients.Problem.LimitedUntil(_, resetsAt) =>
-        Some(Spend.At.of(Instant.ofEpochSecond(ModelClients.Seconds.count(resetsAt))))
-      case ModelClients.Problem.Limited(_, Some(after)) =>
-        Some(Spend.At.later(now, ModelClients.Seconds.count(after)))
-      case ModelClients.Problem.Limited(_, None) => Some(Spend.At.later(now, Seconds.count(settings.cooldown)))
-      case ModelClients.Problem.Unknown(_, _) | ModelClients.Problem.SwitchedOff(_, _) |
-          ModelClients.Problem.PlanOutsideLoopback(_) | ModelClients.Problem.Failed(_, _) |
-          ModelClients.Problem.Unready(_, _) | ModelClients.Problem.Unlisted(_, _) =>
-        None
-    until match
+    limitEnds(problem, Spend.At.now(clock)) match
       case None      => Right(())
       case Some(end) =>
         pools

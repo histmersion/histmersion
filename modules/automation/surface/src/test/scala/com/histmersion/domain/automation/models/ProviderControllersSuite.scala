@@ -158,7 +158,14 @@ final class ProviderControllersSuite extends FunSuite:
       def spending: Either[Problems, Spending] =
         saved.saved.flatMap(settings => Spending.of(budgets, PlanPool.Logins.plans, settings, configured))
     val refresh = PlanRefresh(pools, PlanRefresh.Reader.none, Live.fixed(plans), clock)
-    val picker = ModelPicker(clients, spending, Admissions.of(Vector.empty, Vector.empty), refresh, clock)
+    val picker = ModelPicker(
+      clients,
+      spending,
+      Admissions.of(Vector.empty, Vector.empty),
+      refresh,
+      ModelCooldownService.InMemory(SharedMemory().cell(Map.empty)),
+      clock
+    )
     ProviderControllers(
       saved,
       Live.fixed(configured),
