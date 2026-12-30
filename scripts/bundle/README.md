@@ -332,7 +332,8 @@ CLI's class path and the plugin repository, then run it:
 
 ```bash
 export JAVA_HOME=~/.sdkman/candidates/java/25.6.5.1-graalce SLOTH_JAR=<sloth.jar>
-sbt --server -batch server/relinkKit cli/nativeImageCommand server/pluginRepo plugin-fixtures-hello/package
+sbt --server -batch server/relinkKit cli/nativeImageCommand server/pluginRepo plugin-fixtures-hello/package \
+  plugin-fixtures-hello/makePom
 bash scripts/bundle/stage-jvm.sh jvm-smoke
 bash scripts/bundle/smoke.sh target/bundle/jvm-smoke --mode jvm --pg-bin <pixi env>/bin
 ```

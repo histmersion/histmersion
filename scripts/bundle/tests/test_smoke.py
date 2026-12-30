@@ -5,6 +5,7 @@ import socket
 import sys
 import tempfile
 import unittest
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -110,6 +111,35 @@ class EnvironmentTest(unittest.TestCase):
         self.assertEqual(bundled["HISTMERSION_RUNTIME"], "true")
         self.assertNotIn("HISTMERSION_CONVERTER_URL", bundled)
         self.assertNotIn("HISTMERSION_JAVA_HOME", bundled)
+
+    def test_the_keyless_cli_has_no_token_and_no_owner_key_beside_its_settings(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = root / "config"
+            config.mkdir()
+            (config / "owner.key").write_text("ab" * 32 + "\n")
+            environment = {"HISTMERSION_TOKEN_FILE": str(config / "owner.key"), "HISTMERSION_TOKEN": "x",
+                           "HISTMERSION_CONFIG": str(config / "histmersion.conf"), "HOME": str(root / "home")}
+            keyless = smoke.keyless_environment(environment, root / "keyless")
+            self.assertFalse(set(keyless) & {"HISTMERSION_TOKEN_FILE", "HISTMERSION_TOKEN"})
+            settings = Path(keyless["HISTMERSION_CONFIG"])
+            self.assertTrue(settings.parent.is_dir())
+            self.assertFalse((settings.parent / "owner.key").exists())
+            self.assertEqual(keyless["HOME"], str(root / "home"))
+            self.assertIn("HISTMERSION_TOKEN_FILE", environment)
+
+    def test_the_fixture_plugin_needs_a_pom_beside_or_inside_its_jar(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            jar = Path(temporary) / "hello_3-0.1.0.jar"
+            with zipfile.ZipFile(jar, "w") as archive:
+                archive.writestr("Hello.class", b"")
+            self.assertFalse(smoke.fixture_pom(jar))
+            jar.with_suffix(".pom").write_text("<project/>")
+            self.assertTrue(smoke.fixture_pom(jar))
+            jar.with_suffix(".pom").unlink()
+            with zipfile.ZipFile(jar, "a") as archive:
+                archive.writestr("META-INF/maven/com.example/hello_3/pom.xml", "<project/>")
+            self.assertTrue(smoke.fixture_pom(jar))
 
     def test_the_settings_file_requires_the_key_from_loopback(self):
         text = smoke.smoke_config("ab" * 32)
