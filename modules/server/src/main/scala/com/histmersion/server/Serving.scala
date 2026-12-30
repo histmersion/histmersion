@@ -1383,6 +1383,7 @@ object Serving:
                               admission = opened.workers,
                               publication = Some(ConversionService(opened.transactor, sources, convertedAssets))
                             )
+                            val converterHealth = ConverterSupervisor.Latest()
                             val supervisor: ConverterSupervisor = runtime match
                               case None        => ConverterSupervisor.none
                               case Some(local) =>
@@ -1397,7 +1398,9 @@ object Serving:
                                       def record(event: ConverterSupervisor.Event): Unit = event match
                                         case ConverterSupervisor.Event.Missing =>
                                           Logger.root.warn("no converter in the bundle; OCR ingest is unavailable")
-                                        case ConverterSupervisor.Event.Health(Right(_)) => ()
+                                        case reported @ ConverterSupervisor.Event.Health(result) =>
+                                          converterHealth.record(result)
+                                          if result.isLeft then Logger.root.info(s"converter: ${reported.toString}")
                                         case other => Logger.root.info(s"converter: ${other.toString}"),
                                     Duration.ofMillis(
                                       layers.resolved.getLong("histmersion.converter.health-cache-ms").max(1L)
@@ -2175,6 +2178,7 @@ object Serving:
                               ),
                               lintLimit = Live.fixed(lintLimit),
                               converterSupervisor = supervisor,
+                              converterHealth = converterHealth,
                               ocrParallelism = ocr.converter.parallelism,
                               collectionCallBudget = pluginHost.callSeconds.period
                             )
