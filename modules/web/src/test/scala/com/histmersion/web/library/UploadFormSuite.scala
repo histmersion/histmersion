@@ -31,7 +31,7 @@ final class UploadFormSuite extends FunSuite:
   )
 
   test("an upload opened for an acquisition item starts filled from it"):
-    val listed = Worklist.Listed(Worklist.Name("acquire"), Vector(wanted), Vector.empty, Vector.empty)
+    val listed = Worklist.Listed(Worklist.Name("acquire"), Vector(wanted), Vector.empty, Vector.empty, None)
     val transport = Fetcher.scripted(_ => Fetcher.Answer.Answered(200, writeToString(listed)))
     val held = Entitlements.of(Vector(Permission.Name("library.read"), Permission.Name("library.write")))
     val allowed = held.allowed[Permission.LibraryWrite].get
