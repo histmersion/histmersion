@@ -166,7 +166,7 @@ final class ListenerSuite extends FunSuite:
         """"perDay":40,"triedToday":0,"withDoi":0},""" +
         """"upstreams":[{"blockedUntil":null,"blockedWhy":null,"dailyTokens":900,"day":"2026-12-05","lookupTokens":0,""" +
         """"observedAt":null,"perMinute":20,"rateLimit":null,"rateRemaining":null,"searchDailyTokens":600,""" +
-        """"searchTokens":0,"upstream":"core"}]}"""
+        """"searchTokens":0,"upstream":"core"}],"agentLease":null}"""
     )
 
   test("About's re-check block is master's empty one while the re-check is off"):
