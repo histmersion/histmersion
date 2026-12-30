@@ -1,10 +1,12 @@
 package com.histmersion
 package server
 
+import api.kernel.problem.Problem as WireProblem
 import config.catalogue.PlacesConfig
 import config.data.{BundlesConfig, MergeConfig}
 import config.settings.Layers
 import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.stored.exchange.EventLine
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
@@ -22,6 +24,7 @@ import util.data.exchange.{
   BundleEncoding,
   Carried,
   Entry,
+  ImportedBundles,
   Kind,
   ManifestEncoding,
   MergePlans,
@@ -60,14 +63,46 @@ final class BundleImportVolumeSuite extends FunSuite:
 
   test("a bundle whose pictures add up to several times the heap imports while holding one picture at a time"):
     given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
-    val generated = BundleImportVolumeSuite.Generated(pictures = 3328, sources = 16)
+    val generated = BundleImportVolumeSuite.Generated(pictures = 3328, sources = 16, strays = 0)
     val heap = Runtime.getRuntime.maxMemory
     assert(
       generated.pictureBytes > heap + heap / 2,
       s"the pictures (${generated.pictureBytes.toString} bytes) must exceed the heap (${heap.toString}) by half"
     )
-    TestDatabase.scratch("bundle_volume") { database =>
-      TestDatabase.opened(database, Instance.Holder("bundle-volume")) { opened =>
+    val landed = imported(generated, "bundle_volume", Instance.Holder("bundle-volume"))
+    val result = accepted(landed.result)
+    assertEquals(result.applied, Report.Status.Applied, result.plan.problems.toString)
+    assertEquals(landed.assets, Vector(s"${generated.pictures.toString} ${generated.pictureBytes.toString}"))
+    assertEquals(landed.sources, Vector(generated.sources.toString))
+    assertEquals(landed.originals, generated.sources)
+    val peak = ManagementFactory.getMemoryPoolMXBeans.asScala
+      .filter(pool => MemoryType.HEAP.equals(pool.getType))
+      .map(_.getPeakUsage.getUsed)
+      .sum
+    Logger.root.info(
+      s"bundle volume: ${generated.pictures.toString} pictures, ${generated.pictureBytes.toString} bytes, " +
+        s"heap limit ${heap.toString}, peak heap pools ${peak.toString}"
+    )
+
+  test("a bundle whose events point at a place neither carried nor held here is refused, in words, before writing"):
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
+    val generated = BundleImportVolumeSuite.Generated(pictures = 2, sources = 1, strays = 3)
+    val landed = imported(generated, "bundle_stray_place", Instance.Holder("bundle-stray-place"))
+    val refusal = Bundle.Refused.MissingReference(Kind.Event.entry, Bundle.Reference.Count(1))
+    assertEquals(landed.result.left.map(_.toVector), Left(Vector(refusal)))
+    assertEquals(landed.assets, Vector("0 0"))
+    assertEquals(landed.sources, Vector("0"))
+    assertEquals(landed.events, Vector("0"))
+    assertEquals(landed.originals, 0)
+    val answered = ServerAnswers().wire(refusal)
+    assertEquals(answered.`case`, WireProblem.Case("MissingReference"))
+    assert(answered.text.toString.contains("1 places"), answered.text.toString)
+
+  private def imported(generated: BundleImportVolumeSuite.Generated, suite: String, holder: Instance.Holder)(using
+      Granted.SettingsWrite
+  ): BundleImportVolumeSuite.Landed =
+    TestDatabase.scratch(suite) { database =>
+      TestDatabase.opened(database, holder) { opened =>
         val schema = accepted(opened.migrate())
         val config = Layers
           .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
@@ -83,7 +118,7 @@ final class BundleImportVolumeSuite extends FunSuite:
         val assessments = AssessmentService(opened.transactor, PostgresAssessmentRepository(), TestComposition.clock)
         val originals = Files.inMemory(Location.IngestOriginals)
         val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(83)), here.id)
-        val result = accepted(
+        val result =
           Files
             .temporary(Location.Bundles) {
               val files = summon[Files]
@@ -138,27 +173,15 @@ final class BundleImportVolumeSuite extends FunSuite:
                 )
             }
             .flatten
-        )
-        assertEquals(result.applied, Report.Status.Applied, result.plan.problems.toString)
-        assertEquals(
-          TestDatabase.answer(
+        BundleImportVolumeSuite.Landed(
+          result,
+          assets = TestDatabase.answer(
             database,
             "SELECT count(*)::text || ' ' || coalesce(sum(octet_length(bytes)), 0)::text FROM assets"
           ),
-          Vector(s"${generated.pictures.toString} ${generated.pictureBytes.toString}")
-        )
-        assertEquals(
-          TestDatabase.answer(database, "SELECT count(*)::text FROM sources WHERE sha256 IS NOT NULL"),
-          Vector(generated.sources.toString)
-        )
-        assertEquals(accepted(originals.list(Key.Root)).size, generated.sources)
-        val peak = ManagementFactory.getMemoryPoolMXBeans.asScala
-          .filter(pool => MemoryType.HEAP.equals(pool.getType))
-          .map(_.getPeakUsage.getUsed)
-          .sum
-        Logger.root.info(
-          s"bundle volume: ${generated.pictures.toString} pictures, ${generated.pictureBytes.toString} bytes, " +
-            s"heap limit ${heap.toString}, peak heap pools ${peak.toString}"
+          sources = TestDatabase.answer(database, "SELECT count(*)::text FROM sources WHERE sha256 IS NOT NULL"),
+          events = TestDatabase.answer(database, "SELECT count(*)::text FROM events"),
+          originals = accepted(originals.list(Key.Root)).size
         )
       }
     }
@@ -186,7 +209,15 @@ object BundleImportVolumeSuite:
       )
       Text.digest(HexFormat.of().formatHex(hash.digest()))
 
-  final class Generated(val pictures: Int, val sources: Int):
+  final case class Landed(
+      result: Either[Problems, ImportedBundles.Result],
+      assets: Vector[String],
+      sources: Vector[String],
+      events: Vector[String],
+      originals: Int
+  )
+
+  final class Generated(val pictures: Int, val sources: Int, val strays: Int):
     private val origin = UUID(0x01a27049be1f7496L, 0xaac4440754c795dbL)
     private val pictureContent =
       Vector.tabulate(pictures)(index => Content(1000000L + index, pictureSize, text = false))
@@ -223,6 +254,15 @@ object BundleImportVolumeSuite:
         "\",\"updatedAt\":\"" + stamp + "\"}"
       Bundle.Row(Text.cursor(index), Text.payload(json), Vector(blob(content)))
 
+    private def strayRow(index: Int): Bundle.Row =
+      val json =
+        "{\"creator\":" + creator + ",\"datings\":[],\"edges\":[],\"historicity\":\"attested\",\"id\":\"zz_stray_" +
+          index.toString + "\",\"kind\":\"battle\",\"label\":\"A stray " + index.toString +
+          "\",\"notAfter\":-1290,\"notBefore\":-1300,\"origin\":\"" + origin.toString +
+          "\",\"participants\":[],\"placeId\":\"pleiades_599971\",\"uid\":\"" + uid(2L, index).toString +
+          "\",\"updatedAt\":\"" + stamp + "\"}"
+      Bundle.Row(Text.cursor(index), Text.payload(json), Vector.empty)
+
     def source(schema: Schema.Version): Bundle.Source = new Bundle.Source:
       def entries: Vector[(Contribution.Owner, Entry)] = Composition.dataRegistry.carried
       def metadata(scope: Bundle.Scope): Either[Problems, Bundle.Metadata] =
@@ -250,6 +290,7 @@ object BundleImportVolumeSuite:
         val (total, row) =
           if entry == Kind.Source.entry then (sources, sourceRow)
           else if entry == Kind.Asset.entry then (pictures, pictureRow)
+          else if entry == Kind.Event.entry then (strays, strayRow)
           else (0, sourceRow)
         val start = after.fold(0)(cursor => Text.index(cursor) + 1)
         val rows = Bundle.PageSize.first(size, Vector.range(start, total)).map(row)
@@ -274,6 +315,9 @@ object BundleImportVolumeSuite:
               value.bodySha256.toVector ++ value.originalSha256
             )
           )
+        else if entry.name == Kind.Event.entry then
+          val value = readFromString[EventLine](Text.raw(payload))
+          Right(Bundle.References(Some(Bundle.Uid.lift.carried(value.uid)), Vector.empty, Vector.empty))
         else Left(NonEmptyVector.one(Bundle.Refused.InvalidRecord(entry.name, line)))
       def consistent(
           scope: Bundle.Scope,

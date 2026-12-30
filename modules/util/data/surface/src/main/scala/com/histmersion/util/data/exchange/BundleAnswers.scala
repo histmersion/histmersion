@@ -46,6 +46,16 @@ object BundleAnswers:
         (Problem.Case("DuplicateRecord"), Problem.Text("the bundle repeats a record identity"))
       case Bundle.Refused.DanglingRecord(_) =>
         (Problem.Case("DanglingRecord"), Problem.Text("a whole bundle refers to a record it does not carry"))
+      case Bundle.Refused.MissingReference(entry, missing) =>
+        (
+          Problem.Case("MissingReference"),
+          Problem.Text.lift.carried(
+            PlanQuestions.Text.read(
+              s"$entry: its records point at $missing places this database does not hold and the bundle does not " +
+                "carry (the gazetteer here differs from the bundle's); load the same gazetteer first, then import"
+            )
+          )
+        )
       case Bundle.Refused.Orphan(_) =>
         (Problem.Case("Orphan"), Problem.Text("a staging directory has no valid lease; its files were retained"))
       case Bundle.Refused.InvalidManifest =>

@@ -149,6 +149,14 @@ object CatalogueImports:
         eventIds = local._3 ++ eventLines.filter(value => written(value.uid)).map(value => value.uid -> value.id)
         placeRenames = placeLines.flatMap(value => placeIds.get(value.uid).map(value.id -> _)).toMap
         placeRows <- traverse(placeLines.filter(value => written(value.uid)))(_.model(Bundle.File.Lines(1)))
+        _ <- held(
+          eventLines
+            .filter(value => written(value.uid))
+            .flatMap(_.placeId)
+            .map(id => placeRenames.getOrElse(id, id))
+            .toSet --
+            placeRows.map(_.place.id)
+        )
         periodRows <- traverse(periodLines.filter(value => written(value.uid)))(_.model(Bundle.File.Lines(1)))
         eventRows <- traverse(eventLines.filter(value => written(value.uid))) { value =>
           value.model(eventIds, Bundle.File.Lines(1)).map { snapshot =>
@@ -357,6 +365,18 @@ object CatalogueImports:
         Bundle.Time.now(site.clock)
       )
 
+    private def held(referenced: Set[Place.Id]): Either[Problems, Unit] =
+      if referenced.isEmpty then Right(())
+      else
+        reader.snapshot(places.named(referenced, Set.empty)).flatMap { found =>
+          val missing = referenced -- found.map(_.id)
+          Either.cond(
+            missing.isEmpty,
+            (),
+            NonEmptyVector.one(Bundle.Refused.MissingReference(Kind.Event.entry, Number.count(missing.size)))
+          )
+        }
+
   final class Writer(
       places: PlaceExchange,
       periods: PeriodExchange,
@@ -469,6 +489,9 @@ object CatalogueImports:
       case Json.Str(text) => text
       case other          => writeToString(other)
     def created(value: Event.CreatedAt): String = unwrap(lift.carried(value))
+
+  private object Number extends Newtype[Int, Pure]:
+    def count(value: Int): Bundle.Reference.Count = Bundle.Reference.Count.lift.carried(carry(value))
 
   private object Moment extends Newtype[Instant, Pure]:
     def parse(value: Event.CreatedAt): Either[Problems, Bundle.Time] =
