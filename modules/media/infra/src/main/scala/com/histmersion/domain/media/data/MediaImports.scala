@@ -9,7 +9,7 @@ import domain.kernel.problem.Problems
 import domain.media.MediaExchange
 import domain.media.assets.{Asset, Bytes, NewFigure, Rights}
 import domain.media.links.{AssetLink, MediaReferences}
-import domain.media.stored.exchange.{AssetLine, AssetLinkLine}
+import domain.media.stored.exchange.{AssetLine, AssetLinkLine, DisplayLine, PictureLine}
 import kernel.Newtype
 import util.data.exchange.{Bundle, BundlePlan, Carried, Entry, ImportBindings, Kind, MergePlanner, PlanMerge}
 import util.data.registry.Contribution
@@ -19,6 +19,7 @@ import util.nonempty.NonEmptyVector
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, JsonReaderException, JsonValueCodec}
 import io.github.iltotore.iron.constraint.any.Pure
 
+import scala.annotation.tailrec
 import scala.collection.immutable.ArraySeq
 
 object MediaImports:
@@ -55,7 +56,9 @@ object MediaImports:
       links: Vector[(AssetLink.Prepared, Option[Bundle.Time])],
       removed: Vector[(Tombstone, Bundle.Time)],
       blobs: Set[Bundle.Digest],
-      limit: Bytes.Limit
+      limit: Bytes.Limit,
+      pictures: Vector[(PictureLine, Bundle.Blob, Option[Revision[Asset]])],
+      displays: Vector[MediaExchange.Display]
   ) extends ImportBindings.Batch:
     def owner: Contribution.Owner = MediaProtocol.contribution.owner
     def entries: Vector[Entry] = MediaProtocol.contribution.carried
@@ -87,6 +90,36 @@ object MediaImports:
         kept = local.links.map(value => Id.lift[Record].carried(value.prepared.uid) -> value).toMap
         incoming <- read[AssetLine](plan.preview, Kind.Asset.entry)
         links <- read[AssetLinkLine](plan.preview, Kind.AssetLink.entry)
+        offered <- read[PictureLine](plan.preview, PictureLine.entry)
+        shown <- read[DisplayLine](plan.preview, MediaCarried.displays)
+        held <- reader.snapshot(pictures(exchange, page))
+        pictured <- offered
+          .flatMap(row =>
+            val kept = held.find(_.mark.uid == row.uid)
+            Option.when(kept.forall(value => Bundle.Time.newer(row, row.updatedAt, Some(value.mark.updated)).nonEmpty))(
+              row -> kept.map(value => Asset.revision(Asset.Time.lift.carried(value.mark.updated)))
+            )
+          )
+          .foldLeft[Either[Problems, Vector[(PictureLine, Bundle.Blob, Option[Revision[Asset]])]]](
+            Right(Vector.empty)
+          ) { (done, pair) =>
+            for
+              found <- done
+              blob <- blobs.describe(pair._1.sha256)
+              _ <- Either.cond(
+                Number.size(blob.bytes) <= Number.limit(limit) && Number.size(blob.bytes) <= Int.MaxValue.toLong,
+                (),
+                NonEmptyVector.one(Bundle.Refused.SizeExceeded)
+              )
+            yield found :+ (pair._1, blob, pair._2)
+          }
+        displays <- shown.foldLeft[Either[Problems, Vector[MediaExchange.Display]]](Right(Vector.empty)) { (done, row) =>
+          done.flatMap(found =>
+            row.model
+              .toRight(NonEmptyVector.one(Bundle.Refused.InvalidRecord(MediaCarried.displays, Bundle.File.Lines(1))))
+              .map(found :+ _)
+          )
+        }
         sources <- incoming.foldLeft[Either[Problems, Map[Id[Record], Asset.Source]]](Right(Map.empty)) { (done, row) =>
           for
             found <- done
@@ -198,8 +231,13 @@ object MediaImports:
           plan.tombstones
             .filter(value => removed(value.record))
             .flatMap(value => timestamps.get(value.record).map(value -> _)),
-          incoming.filter(row => written(row.uid)).map(_.sha256).toSet,
-          limit
+          incoming.filter(row => written(row.uid)).map(_.sha256).toSet ++ pictured.map(_._1.sha256),
+          limit,
+          pictured, {
+            val present = local.figures.map(_.mark.uid).toSet ++ held.map(_.mark.uid) ++ incoming.map(_.uid) ++
+              offered.map(_.uid)
+            displays.filter(value => present(Id.lift[Record].carried(value.picture.asset)))
+          }
         )
 
   final class Writer(exchange: MediaExchange, identity: IdentityExchange) extends ImportBindings.Writer:
@@ -223,6 +261,18 @@ object MediaImports:
                   .flatMap(_ => blobs.blob(row._1.blob)(input => bytes(input, row._1.blob, prepared.limit)))
                   .flatMap(content => exchange.store(row._1.asset(content), row._2, creator))
                   .flatMap(_ => identity.revive(Id.lift[Record].carried(row._1.uid)))
+              }
+            else if dispatch.entry == PictureLine.entry then
+              prepared.pictures.foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
+                val (line, blob, expected) = row
+                done
+                  .flatMap(_ => blobs.blob(blob)(input => bytes(input, blob, prepared.limit)))
+                  .flatMap(content => line.asset(content, Bundle.File.Lines(1)))
+                  .flatMap(asset => exchange.picture(asset, expected))
+              }
+            else if dispatch.entry == MediaCarried.displays then
+              prepared.displays.foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
+                done.flatMap(_ => exchange.display(row))
               }
             else
               prepared.links.foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
@@ -260,6 +310,20 @@ object MediaImports:
         ended = found.size < Count.page(page)
       }
     result.map(_ => Local(figures, links))
+
+  private def pictures(exchange: MediaExchange, page: Bundle.PageSize)(using
+      ReadTx
+  ): Either[Problems, Vector[MediaExchange.Picture]] =
+    @tailrec def next(
+        after: Option[Id[Record]],
+        done: Vector[MediaExchange.Picture]
+    ): Either[Problems, Vector[MediaExchange.Picture]] =
+      exchange.pictures(Bundle.Scope(None), after, page) match
+        case Left(problems) => Left(problems)
+        case Right(found)   =>
+          if found.size < Count.page(page) then Right(done ++ found)
+          else next(found.lastOption.map(_.mark.uid), done ++ found)
+    next(None, Vector.empty)
 
   private def bytes(input: Bundle.Input^, blob: Bundle.Blob, limit: Bytes.Limit): Either[Problems, Bytes] =
     val expected = Number.size(blob.bytes)

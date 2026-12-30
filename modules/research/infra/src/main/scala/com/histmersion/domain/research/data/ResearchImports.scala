@@ -136,6 +136,25 @@ object ResearchImports:
               .modify(_.reasons)
               .setTo(local.fold(Map.empty[Article.Target, Article.Rationale])(_.reasons))
           }
+        offered <- read[ResearchLine.Annotation](plan.preview, ResearchLine.Annotation.entry)
+        annotations <- offered
+          .filter(row =>
+            written(row.articleUid) || current.articles
+              .find(_.uid == row.articleUid)
+              .exists(article =>
+                row.touched.exists(at =>
+                  Bundle.Time
+                    .newer(row, Bundle.Time.lift.carried(at), Some(current.touched(article)))
+                    .nonEmpty
+                )
+              )
+          )
+          .foldLeft[Either[Problems, Vector[ArticleExchange.Import]]](Right(Vector.empty)) { (done, row) =>
+            for
+              found <- done
+              annotation <- row.model(Bundle.File.Lines(1))
+            yield found :+ ArticleExchange.Import.Annotated(annotation)
+          }
         slugs = (current.articles ++ models.reverse).map(article => article.uid -> article.slug).toMap
         retained <- versions
           .filter(row => written(row.uid))
@@ -204,6 +223,7 @@ object ResearchImports:
                 else (stored ++ removed).map(Change.Ready(_))
               else if entry.record.contains(Kind.ArticleVersion) then
                 extra.map(version => Change.Ready(ArticleExchange.Import.Retained(version))) ++ retained
+              else if entry.name == ResearchLine.Annotation.entry then annotations.map(Change.Ready(_))
               else
                 aliases.map(value =>
                   Change.Ready(ArticleExchange.Import.Aliased(value.transformInto[ArticleExchange.Alias]))
@@ -339,7 +359,8 @@ object ResearchImports:
                               }
                               .flatMap(_ => articles.imported(change, creator))
                           case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) |
-                              ArticleExchange.Import.RemovedArticle(_) | ArticleExchange.Import.RemovedVersion(_) =>
+                              ArticleExchange.Import.RemovedArticle(_) | ArticleExchange.Import.RemovedVersion(_) |
+                              ArticleExchange.Import.Annotated(_) =>
                             articles.imported(change, creator)
                       }
                       .flatMap { _ =>
@@ -358,7 +379,9 @@ object ResearchImports:
                               .fold[Either[Problems, Unit]](Left(NonEmptyVector.one(Bundle.Refused.InvalidPage)))(
                                 identity.bury
                               )
-                          case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) => Right(())
+                          case ArticleExchange.Import.Aliased(_) | ArticleExchange.Import.Linked(_, _) |
+                              ArticleExchange.Import.Annotated(_) =>
+                            Right(())
                       }
                   )
               )

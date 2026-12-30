@@ -4,7 +4,9 @@ package domain.research.articles
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
-import domain.research.stored.{ArticleRow, CoverageStored, VersionRow}
+import domain.library.Citekey
+import domain.research.articles.review.Ledger
+import domain.research.stored.{ArticleRow, CoverageStored, LedgerStored, VersionRow}
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.PeriodDb.given
 import kernel.boundary.db.TextArrayDb.given
@@ -15,6 +17,7 @@ import util.identity.{Origin, Record}
 import util.nonempty.NonEmptyVector
 
 import com.augustnagro.magnum.sql
+import hearth.kindlings.optics.syntax.*
 
 final class PostgresArticleExchange extends ArticleExchange.Repository:
   def removeArticle(uid: Id[Record])(using WriteTx): Either[Problems, Unit] =
@@ -29,7 +32,10 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
 
   def changed(since: Option[Bundle.Time])(using ReadTx): Either[Problems, ArticleExchange.Snapshot] =
     for
-      rows <- sql"""${ArticleRow.selected} WHERE ($since::timestamptz IS NULL OR updated_at > $since)
+      rows <- sql"""${ArticleRow.selected} WHERE ($since::timestamptz IS NULL OR updated_at > $since
+                      OR EXISTS (SELECT 1 FROM article_critique_reasons c
+                                 WHERE c.slug = articles.slug AND c.set_at > $since)
+                      OR EXISTS (SELECT 1 FROM review_ledgers l WHERE l.slug = articles.slug AND l.updated_at > $since))
                     ORDER BY uid""".query[ArticleRow.Tuple].rows
       articles <- ArticleRow.decoded(rows.map(ArticleRow.fromTuple).map(_.article))
       versions <- sql"""SELECT v.id, v.slug, v.body, v.summary, v.updated_at, v.creator::text, v.created_at,
@@ -60,7 +66,62 @@ final class PostgresArticleExchange extends ArticleExchange.Repository:
                        WHERE ($since::timestamptz IS NULL OR x.created_at > $since) ORDER BY x.alias COLLATE "C""""
         .query[(Slug, Id[Record], Article.Time)]
         .rows
-    yield ArticleExchange.Snapshot(articles, history, aliases.map(ArticleExchange.Alias.apply))
+      reasons <- sql"""SELECT c.slug, c.src, c.dst, c.reason, c.set_by, c.set_at FROM article_critique_reasons c
+                       JOIN articles a ON a.slug = c.slug
+                       ORDER BY c.slug COLLATE "C", c.src COLLATE "C", c.dst COLLATE "C""""
+        .query[((Slug, Citekey, Citekey), (Article.Rationale, Critique.Setter, Article.Time))]
+        .rows
+      ledgers <- sql"""SELECT l.slug, l.ledger::text, l.creator::text, l.created_at, l.updated_at FROM review_ledgers l
+                       JOIN articles a ON a.slug = l.slug ORDER BY l.slug COLLATE "C""""
+        .query[((Slug, String, String), (Option[Article.Time], Article.Time))]
+        .rows
+      reviews <- ledgers.foldLeft[Either[Problems, Vector[(Slug, ArticleExchange.Review)]]](Right(Vector.empty)) {
+        (done, row) =>
+          val ((slug, document, creator), (created, updated)) = row
+          for
+            found <- done
+            ledger <- LedgerStored.ledger(document).toRight(NonEmptyVector.one(Ledger.Problem.Unreadable(slug)))
+            by <- StoredCreator.read(creator).toRight(NonEmptyVector.one(Ledger.Problem.Unreadable(slug)))
+          yield found :+ (slug -> ArticleExchange.Review(ledger, by, created, updated))
+      }
+    yield ArticleExchange.Snapshot(
+      articles,
+      history,
+      aliases.map(ArticleExchange.Alias.apply),
+      reasons
+        .map { case ((slug, src, dst), (text, by, at)) =>
+          slug -> ArticleExchange.Reason(src = src, dst = dst, text, by, at)
+        }
+        .groupMap(_._1)(_._2),
+      reviews.toMap
+    )
+
+  def annotate(annotation: ArticleExchange.Annotation)(using WriteTx): Either[Problems, Unit] =
+    sql"SELECT slug FROM articles WHERE uid = ${annotation.article}".query[Slug].rows.flatMap { parent =>
+      parent.headOption.toRight(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot)).map { slug =>
+        val filter = annotation.filter.map(CoverageStored.written)
+        val reasons = CoverageStored.written(annotation.reasons)
+        val _ = sql"""UPDATE articles SET coverage_filter = $filter::jsonb, coverage_reasons = $reasons::jsonb
+                      WHERE slug = $slug""".update.written
+        val _ = sql"DELETE FROM article_critique_reasons WHERE slug = $slug".update.written
+        annotation.critiques.foreach { reason =>
+          val _ = sql"""INSERT INTO article_critique_reasons (slug, src, dst, reason, set_by, set_at)
+                        VALUES ($slug, ${reason.src}, ${reason.dst}, ${reason.text}, ${reason.by}, ${reason.at})
+                        ON CONFLICT (slug, src, dst) DO UPDATE SET reason = EXCLUDED.reason,
+                          set_by = EXCLUDED.set_by, set_at = EXCLUDED.set_at""".update.written
+        }
+        annotation.review match
+          case None =>
+            val _ = sql"DELETE FROM review_ledgers WHERE slug = $slug".update.written
+          case Some(value) =>
+            val document = LedgerStored.written(value.ledger.modify(_.slug).setTo(slug))
+            val _ = sql"""INSERT INTO review_ledgers (slug, ledger, creator, created_at, updated_at)
+                          VALUES ($slug, $document::jsonb, ${StoredCreator.column(value.creator)},
+                            ${value.created}, ${value.updated})
+                          ON CONFLICT (slug) DO UPDATE SET ledger = EXCLUDED.ledger, creator = EXCLUDED.creator,
+                            created_at = EXCLUDED.created_at, updated_at = EXCLUDED.updated_at""".update.written
+      }
+    }
 
   def store(article: Article, expected: Option[Article.Time])(using WriteTx): Either[Problems, Unit] =
     for

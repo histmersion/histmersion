@@ -34,20 +34,21 @@ private[research] object CoverageStored:
       )
     catch case _: JsonReaderException => None
 
-  def written(filter: Article.Filter): String =
-    val stored = writeToString(
-      CoverageStored(
-        filter.query,
-        filter.topics,
-        filter.tags,
-        filter.status,
-        filter.places,
-        filter.authors,
-        from = filter.from,
-        to = filter.to,
-        extraQueries = filter.extraQueries
-      )
+  def of(filter: Article.Filter): CoverageStored =
+    CoverageStored(
+      filter.query,
+      filter.topics,
+      filter.tags,
+      filter.status,
+      filter.places,
+      filter.authors,
+      from = filter.from,
+      to = filter.to,
+      extraQueries = filter.extraQueries
     )
+
+  def written(filter: Article.Filter): String =
+    val stored = writeToString(of(filter))
     readFromString(stored)(using JsonCodec.jsonValueCodec) match
       case Json.Obj(fields) =>
         val present = fields.fields.filter {

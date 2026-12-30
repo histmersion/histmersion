@@ -5,7 +5,9 @@ import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
 import domain.kernel.time.{Period, Year}
-import domain.research.articles.{Article as Record, ArticleExchange, Slug}
+import domain.library.Citekey
+import domain.research.articles.{Article as Record, ArticleExchange, Critique, Slug}
+import domain.research.data.ResearchProtocol
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import util.data.exchange.{Bundle, Entry, Kind}
@@ -79,6 +81,68 @@ object ResearchLine:
       .withFieldComputed(_.creator, value => Some(StoredCreator.of(value.creator)))
       .withFieldConst(_.rev, None)
       .transform
+
+  final case class Annotation(
+      articleUid: Id[Identity],
+      filter: Option[CoverageStored],
+      reasons: Map[Record.Target, Record.Rationale],
+      critiques: Vector[Reason],
+      review: Option[Review],
+      touchedAt: Version.Time
+  ) derives KindlingsJsonValueCodec:
+    def touched: Option[Record.Time] = touchedAt.time
+
+    def model(line: Bundle.File.Lines): Either[Problems, ArticleExchange.Annotation] =
+      val invalid = NonEmptyVector.one(Bundle.Refused.InvalidRecord(Annotation.entry, line))
+      for
+        stated <- critiques.foldLeft[Either[Problems, Vector[ArticleExchange.Reason]]](Right(Vector.empty)) {
+          (done, reason) =>
+            for
+              found <- done
+              at <- reason.setAt.time.toRight(invalid)
+            yield found :+ reason.into[ArticleExchange.Reason].withFieldConst(_.at, at).transform
+        }
+        ledger <- review.fold[Either[Problems, Option[ArticleExchange.Review]]](Right(None)) { value =>
+          for
+            read <- value.ledger.ledger.toRight(invalid)
+            by <- value.creator.creator.toRight(invalid)
+          yield Some(ArticleExchange.Review(read, by, value.createdAt, value.updatedAt))
+        }
+      yield ArticleExchange.Annotation(articleUid, filter.map(_.filter), reasons, stated, ledger)
+
+  object Annotation:
+    def entry: Entry.Name = ResearchProtocol.reviews
+
+    def of(article: Record, snapshot: ArticleExchange.Snapshot): Annotation =
+      Annotation(
+        article.uid,
+        article.filter.map(CoverageStored.of),
+        article.reasons,
+        snapshot
+          .reasonsOf(article)
+          .map(reason => reason.into[Reason].withFieldComputed(_.setAt, value => Version.Time.of(value.at)).transform),
+        snapshot.reviewOf(article).map(Review.of),
+        Version.Time.of(Record.Time.lift.carried(snapshot.touched(article)))
+      )
+
+  final case class Reason(
+      src: Citekey,
+      dst: Citekey,
+      text: Record.Rationale,
+      by: Critique.Setter,
+      setAt: Version.Time
+  ) derives KindlingsJsonValueCodec
+
+  final case class Review(
+      ledger: LedgerStored,
+      creator: StoredCreator,
+      createdAt: Option[Record.Time],
+      updatedAt: Record.Time
+  ) derives KindlingsJsonValueCodec
+
+  object Review:
+    def of(review: ArticleExchange.Review): Review =
+      Review(LedgerStored.of(review.ledger), StoredCreator.of(review.creator), review.created, review.updated)
 
   final case class Version(
       uid: Id[Identity],

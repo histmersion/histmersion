@@ -46,17 +46,24 @@ final class PostgresAssessmentRepository extends AssessmentService.Repository:
 
   def changed(since: Option[Bundle.Time], after: Option[Id[Record]], size: Bundle.PageSize)(using
       ReadTx
-  ): Either[Problems, Vector[(Id[Record], Assessment.Recorded)]] =
-    sql"""SELECT s.uid, a.citekey, a.verdict, a.notices::text, a.cited_by, a.influential, a.checked_at, a.retracted
+  ): Either[Problems, Vector[(Id[Record], Assessment.Recorded, Creator)]] =
+    sql"""SELECT s.uid, a.citekey, a.creator::text, a.verdict, a.notices::text, a.cited_by, a.influential,
+                 a.checked_at, a.retracted
           FROM assessments a JOIN sources s ON s.citekey = a.citekey
           WHERE ($since::timestamptz IS NULL OR a.checked_at > $since)
             AND ($after::uuid IS NULL OR s.uid > $after::uuid)
           ORDER BY s.uid LIMIT $size"""
-      .query[((Id[Record], Citekey), PostgresAssessmentRepository.Stored)]
+      .query[((Id[Record], Citekey, String), PostgresAssessmentRepository.Stored)]
       .rows
       .flatMap(found =>
-        found.foldLeft[Either[Problems, Vector[(Id[Record], Assessment.Recorded)]]](Right(Vector.empty))((done, row) =>
-          done.flatMap(kept => decoded(row._1._2, row._2).map(recorded => kept :+ (row._1._1 -> recorded)))
+        found.foldLeft[Either[Problems, Vector[(Id[Record], Assessment.Recorded, Creator)]]](Right(Vector.empty))(
+          (done, row) =>
+            val ((uid, citekey, written), stored) = row
+            for
+              kept <- done
+              recorded <- decoded(citekey, stored)
+              creator <- StoredCreator.read(written).toRight(unreadable(Schema.Column("creator")))
+            yield kept :+ (uid, recorded, creator)
         )
       )
 

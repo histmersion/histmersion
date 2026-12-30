@@ -19,5 +19,14 @@ object DatabaseProtocol:
         Vector.empty
       )
     ),
-    tables = Vector(OwnedTable(Schema.Table("flyway_schema_history")), OwnedTable(Schema.Table("spatial_ref_sys")))
+    tables = Vector(
+      OwnedTable.local(
+        Schema.Table("flyway_schema_history"),
+        OwnedTable.Reason("the migrations this database has run")
+      ),
+      OwnedTable.rebuildable(
+        Schema.Table("spatial_ref_sys"),
+        OwnedTable.Reason("PostGIS's spatial reference systems, installed with the extension")
+      )
+    )
   )

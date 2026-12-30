@@ -94,7 +94,11 @@ object AutomationImports:
               model <- row.model.toRight(
                 NonEmptyVector.one(Bundle.Refused.InvalidRecord(Kind.QueueItem.entry, Bundle.File.Lines(1)))
               )
-            yield found :+ model
+              local = work.find(_.mark.uid == model.mark.uid)
+            yield found :+ (
+              if row.assigned then model
+              else local.fold(model)(kept => model.modify(_.actor).setTo(kept.actor).modify(_.goal).setTo(kept.goal))
+            )
           }
       yield
         val now = Bundle.Time.now(site.clock)

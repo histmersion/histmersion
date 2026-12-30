@@ -29,6 +29,9 @@ object Entry:
     Name("entities/event-checks.ndjson"),
     Name("entities/corrections.ndjson"),
     Name("entities/site-types.ndjson"),
+    Name("entities/article-reviews.ndjson"),
+    Name("entities/pictures.ndjson"),
+    Name("entities/media-links.ndjson"),
     Name("entities/tombstones.ndjson")
   )
   type Name = Name.T

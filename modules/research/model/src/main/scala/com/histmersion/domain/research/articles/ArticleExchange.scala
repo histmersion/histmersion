@@ -8,6 +8,7 @@ import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.sources.SourceService
+import domain.research.articles.review.Ledger
 import util.data.exchange.{Bundle, Carried}
 import util.database.{SharedState, SharedTransactor}
 import util.identity.Record
@@ -32,8 +33,31 @@ object ArticleExchange:
     case Retained(version: Version)
     case Aliased(alias: Alias)
     case Linked(slug: Slug, links: Set[Article.Link])
+    case Annotated(annotation: Annotation)
     case RemovedArticle(uid: Id[Record])
     case RemovedVersion(uid: Id[Record])
+
+  final case class Reason(src: Citekey, dst: Citekey, text: Article.Rationale, by: Critique.Setter, at: Article.Time)
+      derives CanEqual
+
+  object Reason:
+    def of(reason: Critique.Reason, at: Article.Time): Reason =
+      Reason(src = reason.src, dst = reason.dst, reason.text, reason.by, at)
+
+  final case class Review(ledger: Ledger, creator: Creator, created: Option[Article.Time], updated: Article.Time)
+      derives CanEqual
+
+  final case class Annotation(
+      article: Id[Record],
+      filter: Option[Article.Filter],
+      reasons: Map[Article.Target, Article.Rationale],
+      critiques: Vector[Reason],
+      review: Option[Review]
+  ) derives CanEqual
+
+  object Annotation:
+    def of(article: Article, snapshot: Snapshot): Annotation =
+      Annotation(article.uid, article.filter, article.reasons, snapshot.reasonsOf(article), snapshot.reviewOf(article))
 
   final case class Derivation(articles: ArticleExchange, sources: SourceService, transaction: SharedTransactor):
     def rebuilt(using Granted.ResearchWrite): Either[Problems, Unit] = transaction.atomically {
@@ -62,13 +86,29 @@ object ArticleExchange:
       NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot)
     )
   final case class Alias(alias: Slug, articleUid: Id[Record], createdAt: Article.Time)
-  final case class Snapshot(articles: Vector[Article], versions: Vector[Version], aliases: Vector[Alias])
+  final case class Snapshot(
+      articles: Vector[Article],
+      versions: Vector[Version],
+      aliases: Vector[Alias],
+      reasons: Map[Slug, Vector[Reason]],
+      reviews: Map[Slug, Review]
+  ):
+    def reasonsOf(article: Article): Vector[Reason] = reasons.getOrElse(article.slug, Vector.empty)
+    def reviewOf(article: Article): Option[Review] = reviews.get(article.slug)
+    def touched(article: Article): Bundle.Time =
+      Bundle.Time.lift.carried(
+        (Vector(article.updated) ++ reasonsOf(article).map(_.at) ++ reviewOf(article).map(_.updated)).max
+      )
 
   object Snapshot:
     def changed(whole: Snapshot, since: Option[Bundle.Time]): Snapshot = Snapshot(
-      whole.articles.filter(value => Bundle.Time.newer(value, Bundle.Time.lift.carried(value.updated), since).nonEmpty),
+      whole.articles.filter(value => Bundle.Time.newer(value, whole.touched(value), since).nonEmpty),
       whole.versions.filter(value => Bundle.Time.newer(value, value.mark.updated, since).nonEmpty),
-      whole.aliases.filter(value => Bundle.Time.newer(value, Bundle.Time.lift.carried(value.createdAt), since).nonEmpty)
+      whole.aliases.filter(value =>
+        Bundle.Time.newer(value, Bundle.Time.lift.carried(value.createdAt), since).nonEmpty
+      ),
+      whole.reasons,
+      whole.reviews
     )
 
   trait Repository:
@@ -78,6 +118,7 @@ object ArticleExchange:
     def retain(version: Version)(using WriteTx): Either[Problems, Unit]
     def alias(alias: Alias)(using WriteTx): Either[Problems, Unit]
     def link(slug: Slug, links: Set[Article.Link])(using WriteTx): Either[Problems, Unit]
+    def annotate(annotation: Annotation)(using WriteTx): Either[Problems, Unit]
     def removeArticle(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
     def removeVersion(uid: Id[Record])(using WriteTx): Either[Problems, Unit]
 
@@ -104,6 +145,7 @@ object ArticleExchange:
           case Import.Retained(version)         => version.checked.flatMap(_ => repository.retain(version))
           case Import.Aliased(alias)            => repository.alias(alias)
           case Import.Linked(slug, links)       => repository.link(slug, links)
+          case Import.Annotated(annotation)     => repository.annotate(annotation)
           case Import.RemovedArticle(uid)       => repository.removeArticle(uid)
           case Import.RemovedVersion(uid)       => repository.removeVersion(uid)
       }
@@ -134,7 +176,17 @@ object ArticleExchange:
           Snapshot(
             kept.articles.values.toVector.sortWith((one, other) => one.uid.precedes(other.uid)),
             versions.flatten.sortWith((one, other) => one.mark.uid.precedes(other.mark.uid)),
-            aliases.flatten
+            aliases.flatten,
+            kept.critiques
+              .flatMap(reason =>
+                kept.articles.get(reason.slug).map(article => reason.slug -> Reason.of(reason, article.updated))
+              )
+              .groupMap(_._1)(_._2),
+            kept.ledgers.flatMap((slug, ledger) =>
+              kept.articles
+                .get(slug)
+                .map(article => slug -> Review(ledger, Creator.unrecorded, None, article.updated))
+            )
           )
         )
 
@@ -238,7 +290,37 @@ object ArticleExchange:
         case Import.Retained(version)         => retain(version)
         case Import.Aliased(alias)            => aliasing(alias)
         case Import.Linked(slug, links)       => link(slug, links)
-        case Import.RemovedArticle(uid)       =>
+        case Import.Annotated(annotation)     =>
+          state.joined {
+            val kept = state.get()
+            kept.articles.values.find(_.uid == annotation.article) match
+              case None          => Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
+              case Some(article) =>
+                state.set(
+                  kept
+                    .modify(_.articles)
+                    .using(
+                      _.updated(
+                        article.slug,
+                        article.modify(_.filter).setTo(annotation.filter).modify(_.reasons).setTo(annotation.reasons)
+                      )
+                    )
+                    .modify(_.critiques)
+                    .using(
+                      _.filterNot(_.slug == article.slug) ++ annotation.critiques.map(reason =>
+                        Critique.Reason(article.slug, src = reason.src, dst = reason.dst, reason.text, reason.by)
+                      )
+                    )
+                    .modify(_.ledgers)
+                    .using(ledgers =>
+                      annotation.review.fold(ledgers - article.slug)(value =>
+                        ledgers.updated(article.slug, value.ledger.modify(_.slug).setTo(article.slug))
+                      )
+                    )
+                )
+                Right(())
+          }
+        case Import.RemovedArticle(uid) =>
           state.joined {
             val kept = state.get()
             kept.articles.values.find(_.uid == uid) match

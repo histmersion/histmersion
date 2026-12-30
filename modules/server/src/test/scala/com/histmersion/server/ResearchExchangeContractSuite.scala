@@ -184,7 +184,8 @@ final class ResearchExchangeContractSuite extends FunSuite:
         Entry.Stage.Rows -> Entry.Rank(43),
         Entry.Stage.Derived -> Entry.Rank(201),
         Entry.Stage.Rows -> Entry.Rank(45),
-        Entry.Stage.Rows -> Entry.Rank(44)
+        Entry.Stage.Rows -> Entry.Rank(44),
+        Entry.Stage.Rows -> Entry.Rank(46)
       )
     )
     assert(

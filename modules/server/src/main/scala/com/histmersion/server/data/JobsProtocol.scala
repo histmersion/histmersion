@@ -9,6 +9,8 @@ object JobsProtocol:
   def contribution: Contribution = Contribution(
     owner = Contribution.Owner("util.jobs"),
     stores = Vector.empty,
-    tables = Vector(OwnedTable(Schema.Table("jobs"))),
+    tables = Vector(
+      OwnedTable.local(Schema.Table("jobs"), OwnedTable.Reason("the background jobs this instance ran and runs"))
+    ),
     figuresScope = Figure.Scope.Jobs
   )

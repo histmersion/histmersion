@@ -41,6 +41,8 @@ import util.identity.stored.TombstoneLine
 import util.nonempty.NonEmptyVector
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
+import hearth.kindlings.jsoniterjson.{Json, JsonObject}
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
@@ -176,6 +178,12 @@ final class AutomationContributionSuite extends FunSuite:
 
   private def normalized(document: String, names: Map[String, String]): String =
     OracleAnswer(names).of(200, document).replaceAll("[0-9a-f]{64}", "DIGEST")
+
+  private def asMasterWroteIt(document: String): String =
+    readFromString[Json](document)(using jsonValueCodec) match
+      case Json.Obj(fields) =>
+        writeToString[Json](Json.Obj(JsonObject(fields.fields.filterNot(_._1 == "assignment"))))(using jsonValueCodec)
+      case _ => document
 
   private def carried(world: World): Vector[PlanMerge.Entry] =
     carried(world.exchange) ++ carried(IdentityContribution(world.identity, codec))
@@ -601,7 +609,10 @@ final class AutomationContributionSuite extends FunSuite:
           val scope = Bundle.Scope(Option.when(since)(cutoff))
           exchange.entries.foreach { entry =>
             val actual = rows(exchange, entry.name, scope).map(row =>
-              normalized(Text.raw(value(codec.stamped(entry, row.payload, Bundle.File.Lines(1)))), names)
+              normalized(
+                asMasterWroteIt(Text.raw(value(codec.stamped(entry, row.payload, Bundle.File.Lines(1))))),
+                names
+              )
             )
             assertEquals(actual, expected(entry.name, since).map(normalized(_, Map.empty)), entry.name.toString)
           }

@@ -133,6 +133,7 @@ final class PostgresQueueRepository extends QueueService.Repository:
     case Some(at) =>
       val changed =
         sql"""UPDATE queue_items SET origin = ${value.mark.origin}, list = ${value.list.wire}, text = ${value.text}, topic = ${value.topic},
-        status = ${value.status.wire}, reason = ${value.reason}, created_at = ${value.createdAt}, done_at = ${value.doneAt}, updated_at = ${value.mark.updated}
+        status = ${value.status.wire}, reason = ${value.reason}, created_at = ${value.createdAt}, done_at = ${value.doneAt}, updated_at = ${value.mark.updated},
+        actor = ${value.actor.map(_.wire)}, goal_slug = ${value.goal}
         WHERE uid = ${value.mark.uid} AND updated_at = $at""".update.written
       if changed == 0 then Left(NonEmptyVector.one(GoalService.Refused.Concurrent)) else Right(())

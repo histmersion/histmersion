@@ -670,10 +670,9 @@ final class ResearchContributionSuite extends FunSuite:
             .toMap ++
             expected(Kind.Article.entry.shown).map(value => DataOracle.text(value, "origin") -> "instance:lib") ++
             expected(Kind.ArticleVersion.entry.shown).map(value => DataOracle.text(value, "origin") -> "instance:lib")
-          world.carried.entries.foreach { entry =>
-            val actual = rows(world, entry.name, scope).map(row =>
-              DataOracle.json(accepted(codec.stamped(entry, row.payload, Bundle.File.Lines(1))).shown)
-            )
+          world.carried.entries.filterNot(_.name == ResearchProtocol.reviews).foreach { entry =>
+            val actual = rows(world, entry.name, scope)
+              .map(row => DataOracle.json(accepted(codec.stamped(entry, row.payload, Bundle.File.Lines(1))).shown))
             assertEquals(
               actual.map(projection(_, names)),
               expected(entry.name.shown).map(projection(_, expectedNames)),
