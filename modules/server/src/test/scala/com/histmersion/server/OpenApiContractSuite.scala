@@ -465,8 +465,6 @@ object OpenApiContractSuite:
   )
 
   def aboutParts: Vector[String] = Vector(
-    "schema About.properties: only master has agentLease = " +
-      """{"anyOf":[{"$ref":"#/components/schemas/AgentLeaseInfo"},{"type":"null"}]}""",
     "schema About.properties: only master has lastBackup = " +
       """{"anyOf":[{"$ref":"#/components/schemas/Info1"},{"type":"null"}]}""",
     "schema About.properties: only master has lastBackupAgeSeconds = " +
@@ -478,7 +476,8 @@ object OpenApiContractSuite:
     "schema RecheckStatus (next: Recheck): a schema is missing",
     "schema UpstreamQuota (next: Upstream): a schema is missing",
     "schema CorpusCounts: a schema is missing",
-    "schema Report (next: StorageReport): a schema is missing"
+    "schema Report (next: StorageReport): a schema is missing",
+    "schema AgentLeaseInfo (next: AgentLease): a schema is missing"
   )
 
   def errorOutcome: Vector[String] = Vector(
