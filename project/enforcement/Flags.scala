@@ -72,14 +72,19 @@ object DerivationPolicy {
     Seq(s"-Xmacro-settings:$ns.policy.enabled=opt-in", s"-Xmacro-settings:$ns.policy.optInByImport=false") ++
       (if scopes.isEmpty then Seq.empty else Seq(s"-Xmacro-settings:$ns.policy.allowedScopes=${scopes.mkString(";")}"))
 
+  val timeout: String = "600s"
+
+  val timeouts: Seq[String] =
+    (mainNamespaces ++ closedNamespaces ++ testNamespaces).map(ns => s"-Xmacro-settings:$ns.timeout=$timeout")
+
   def main(part: Part): Seq[String] =
     mainNamespaces.flatMap(namespace(_, part.derivationScopes)) ++
-      (closedNamespaces ++ testNamespaces).flatMap(namespace(_, Seq.empty))
+      (closedNamespaces ++ testNamespaces).flatMap(namespace(_, Seq.empty)) ++ timeouts
 
   def test(part: Part): Seq[String] =
     mainNamespaces.flatMap(namespace(_, part.derivationScopes)) ++
       closedNamespaces.flatMap(namespace(_, Seq.empty)) ++
-      testNamespaces.flatMap(namespace(_, Seq("com.histmersion")))
+      testNamespaces.flatMap(namespace(_, Seq("com.histmersion"))) ++ timeouts
 }
 
 object Flags {
