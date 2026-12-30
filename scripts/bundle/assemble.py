@@ -171,9 +171,9 @@ def notice_rows(stage):
     versions = {f"{pom.findtext('groupId')}:{pom.findtext('artifactId')}": pom.findtext("version") for pom in poms}
     versions.update({item["name"]: item["version"] for item in dependency_rows if item["scope"] == "jvm"})
     platform = next(pom for pom in poms if pom.findtext("artifactId") == "histmersion-plugin-platform_3")
-    managed = platform.findall("./dependencyManagement/dependencies/dependency")
-    require(managed, "platform POM has no managed dependencies")
-    for dependency in managed:
+    shipped = platform.findall("./dependencies/dependency")
+    require(shipped, "platform POM lists no dependencies")
+    for dependency in shipped:
         name = f"{dependency.findtext('groupId')}:{dependency.findtext('artifactId')}"
         require(versions.get(name) == dependency.findtext("version"), f"platform version differs from shipped dependency: {name}")
     for directory, kind in (("pg", "postgres"), ("converter", "converter")):
