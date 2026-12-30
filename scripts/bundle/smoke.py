@@ -14,6 +14,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import zipfile
 
 
 HERE = Path(__file__).resolve().parent
@@ -174,6 +175,14 @@ def article_note(slug, citekey):
         "# Hattusa in the smoke test\n\n"
         f"Hattusa was the Hittite capital [[{citekey}]].\n"
     )
+
+
+def keyless_environment(environment, directory):
+    directory.mkdir(parents=True, exist_ok=True)
+    keyless = {name: value for name, value in environment.items()
+               if name not in ("HISTMERSION_TOKEN_FILE", "HISTMERSION_TOKEN")}
+    keyless["HISTMERSION_CONFIG"] = str(directory / "histmersion.conf")
+    return keyless
 
 
 def isolated_environment(scratch, install, data, config, settings, database_url, java_home, pg_bin, port,
@@ -485,7 +494,7 @@ class Smoke:
     def cli(self, *arguments, expect=0, token=True, timeout=None):
         environment = dict(self.environment)
         if not token:
-            environment.pop("HISTMERSION_TOKEN_FILE")
+            environment = keyless_environment(environment, self.scratch / "keyless")
         answer = self.command([str(self.install / "bin/histmersion")] + list(arguments), environment, timeout)
         if expect is not None and answer.returncode != expect:
             raise Failed(f"histmersion {' '.join(arguments)} exited {answer.returncode}, not {expect}:\n"
@@ -674,7 +683,11 @@ class Smoke:
 
     def plugins(self):
         if self.plugin_jar is None:
-            raise Failed("no fixture plugin jar (--plugin-jar, or sbt plugin-fixtures-hello/package)")
+            raise Failed("no fixture plugin jar (--plugin-jar, or sbt plugin-fixtures-hello/package "
+                         "plugin-fixtures-hello/makePom)")
+        if not fixture_pom(self.plugin_jar):
+            raise Failed(f"{self.plugin_jar.name} has no POM beside it or inside it, which plugin add requires "
+                         "(sbt plugin-fixtures-hello/makePom)")
         self.say(f"→ plugin add {self.plugin_jar.name}, JVM mode with it, then rm and rollback")
         server = self.install / "bin/histmersion-server"
         original = sha256(server) if server.is_file() else None
@@ -775,6 +788,13 @@ def pg_client(given, bundle):
         if candidate and (Path(candidate) / "psql").is_file() and (Path(candidate) / "pg_dump").is_file():
             return Path(candidate).resolve()
     raise Refused("no PostgreSQL client tools (psql, pg_dump): pass --pg-bin")
+
+
+def fixture_pom(jar):
+    if jar.with_suffix(".pom").is_file():
+        return True
+    with zipfile.ZipFile(jar) as archive:
+        return any(name.startswith("META-INF/maven/") and name.endswith("/pom.xml") for name in archive.namelist())
 
 
 def fixture_plugin(given):
