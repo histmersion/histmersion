@@ -248,9 +248,10 @@ Branch `fix-bundle-stream`, stacked on `fix-b2-lost-originals` (`d3c3868c27`); t
   `ImportBindings.Writer.write` receives the bundle's `Blobs`, and a preparation only describes a blob (size, digest)
   instead of reading it. Media reads each picture at write time, library and research read a body or a text only when
   the row is written. Blob bytes move as `Bundle.Part` (an unboxed `ArraySeq[Byte]`), never `Vector[Byte]`, through
-  the tar reader, the spool, the hash and the originals. `BundleImportVolumeSuite` imports a generated bundle of
-  3,328 pictures of 1 MiB (3.49 GB) in a forked JVM at `-Xmx512m` (the fork from `enf-volume-heap`, #841) and checks
-  every picture byte for byte; peak heap 847 MB across pools, 123 s.
+  the tar reader, the spool, the hash and the originals. `BundleImportVolumeSuite` imports a generated bundle whose
+  pictures of 1 MiB add up to three times the heap, in its own fork at `-Xmx512m` (`enf-volume-heap`, #841), and
+  checks every picture byte for byte: 1,537 pictures, 1.61 GB, peak heap 838 MB across pools, 57 s (a fixed 3.49 GB
+  run passed the same way, 847 MB). In a JVM whose heap is over 1 GiB it skips, visibly.
 - **B5, the 500 nobody logged.** `227d00edd2`: an answer of `server.Unclassified` is logged at error with its
   problem, and a `Fault` now carries the stack of its failure and of every cause (`Fault.Trace`, filled at the one
   boundary that builds faults). `ServerLogSuite`, `FaultsLawSuite`. With it the 500 showed its cause:
@@ -258,10 +259,10 @@ Branch `fix-bundle-stream`, stacked on `fix-b2-lost-originals` (`d3c3868c27`); t
   carry (it carries 2 places); the receiver here held no gazetteer. `4dd047da73`: such a bundle is refused before any
   write with `MissingReference` (409, "load the same gazetteer first, then import"), not a 500.
   `BundleImportVolumeSuite` "a bundle whose events point at a place neither carried nor held here is refused".
-- **B6, found by the comparison: goals lost their links to work-list items.** `a193b88497`: the automation
-  preparation resolved a goal's queue-item link only against the receiver's queue before the import, so all 1,240
-  links to items arriving in the same bundle were dropped. Goals now take a third row step after the queue items and
-  resolve the links against the queue as written. `AutomationContributionSuite` "a goal's links to work-list items its
+- **B6, found by the comparison: goals lost their links to work-list items.** `a193b88497`, `a1b5e91997`: the
+  automation preparation resolved a goal's queue-item link only against the receiver's queue before the import, so
+  all 1,240 links to items arriving in the same bundle were dropped. The goals' work-list links are now written at
+  the end of the work-list step, against the queue as written; the registry's steps stay master's. `AutomationContributionSuite` "a goal's links to work-list items its
   bundle brings point at those items once applied" (both twins; red without the change).
 
 ### 9.2 The run
