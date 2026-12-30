@@ -387,7 +387,8 @@ package cli {
           state: String,
           detail: String,
           grants: Vector[(String, String)],
-          provides: Vector[(String, String)]
+          provides: Vector[(String, String)],
+          awaiting: Option[String]
       ) derives CanEqual
 
       def of(lines: Vector[String]): Described =
@@ -401,7 +402,8 @@ package cli {
               state = state,
               detail = rest.mkString("\t"),
               grants = rows.collect { case Vector("grant", `id`, kind, values) => kind -> values },
-              provides = rows.collect { case Vector("provides", `id`, kind, contribution) => kind -> contribution }
+              provides = rows.collect { case Vector("provides", `id`, kind, contribution) => kind -> contribution },
+              awaiting = rows.collectFirst { case Vector("approval", `id`, digest) => digest }
             )
           },
           rows.collect { case Vector("dependency", name) => name },
@@ -426,15 +428,21 @@ package cli {
       ): Vector[String] =
         described.plugins.flatMap { plugin =>
           Vector(s"plugin ${plugin.id} ${plugin.version} · SPI ${plugin.spi} · ${plugin.state}") ++
-            Option.when(plugin.state == "failed")(
+            Option.when(plugin.state == "failed" && plugin.awaiting.isEmpty)(
               s"  with your settings it does not register yet (it may need settings under histmersion.plugins.${plugin.id}): ${plugin.detail}"
             ) ++
             plugin.provides.map((kind, id) => s"  provides $kind $id") ++
-            plugin.grants.map((kind, values) => s"  asks for $kind: ${values.split(',').mkString(", ")}")
+            granted(plugin)
         } ++ Vector(s"file $file · SHA-256 $sha256", s"from $source") ++
           (if described.dependencies.isEmpty then Vector("dependencies: none of its own")
            else described.dependencies.map(name => s"dependency $name")) ++
           replaced.filterNot(_ == file).map(name => s"replaces $name")
+
+      def granted(plugin: Plugin): Vector[String] =
+        plugin.grants.map((kind, values) => s"  asks for $kind: ${values.split(',').mkString(", ")}") ++
+          plugin.awaiting.toVector.map(digest =>
+            s"  these grants (sha256:$digest) need your approval: histmersion plugin approve ${plugin.id}"
+          )
 
     final case class Answer(exit: Int, lines: Vector[String], diagnostics: String) derives CanEqual
 

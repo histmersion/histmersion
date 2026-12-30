@@ -7,6 +7,7 @@
 #   histmersion-relink --rollback [--no-restart]                       back to the previous binary
 #   histmersion-relink --status                                        the plugins against the installed binary
 #   histmersion-relink --describe [--lib <dir>] [--repo <url|dir>]… <jar>   what a jar provides and asks for
+#   histmersion-relink --inventory                                     the added plugins on the JVM, with your settings
 #   histmersion-relink --resolve [--lib <dir>] [--repo <url|dir>]… [--check] [<jar>…]
 #                                                                      the plugins' dependencies into lib/
 set -euo pipefail
@@ -33,9 +34,10 @@ while [ $# -gt 0 ]; do
     --jvm) mode=jvm ;;
     --rollback) mode=rollback ;;
     --status) mode=status ;;
+    --inventory) mode=inventory ;;
     --describe) mode=describe; shift; describe=("$@"); break ;;
     --resolve) mode=resolve; shift; resolve=("$@"); break ;;
-    -h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "histmersion-relink: unknown argument '$1' (--help)" >&2; exit 1 ;;
   esac
   shift
@@ -66,7 +68,8 @@ inventory() {
   [ "$rc" = 0 ] && [ -f "$out" ] || { tail -20 "$log" >&2; return 1; }
 }
 inventory_problems() {
-  awk -F '\t' '$1 == "plugin" && ($5 == "failed" || $5 == "refused") {print "  " $2 " " $3 " — " $5 ": " $6}' "$1"
+  awk -F '\t' '$1 == "plugin" && ($5 == "failed" || $5 == "refused") {print "  " $2 " " $3 " — " $5 ": " $6}
+    $1 == "approval" {print "  " $2 " asks for grants awaiting your approval (sha256:" $3 "): histmersion plugin approve " $2}' "$1"
 }
 inventory_summary() {
   awk -F '\t' '$1 == "plugin" {print "  " $2 " " $3 " (SPI " $4 ") — " $5 ($6 == "" ? "" : ": " $6)}' "$1"
@@ -122,6 +125,19 @@ if [ "$mode" = describe ]; then
     done < "$lib/classpath"
   fi
   inventory "$scratch/report.tsv" "$scratch/report.log" "$cp" || hk_die 3 "the server could not describe $(basename "$jar") on the JVM (above)"
+  cat "$scratch/report.tsv"
+  exit 0
+fi
+
+if [ "$mode" = inventory ]; then
+  need_java
+  need_kit
+  scratch="$(mktemp -d "${TMPDIR:-/tmp}/histmersion-inventory.XXXXXX")"
+  trap 'rm -rf "$scratch"' EXIT
+  cp="$(kit_cp)"
+  for j in ${jars[@]+"${jars[@]}"}; do cp="$cp:$j"; done
+  while IFS= read -r d; do cp="$cp:$d"; done < <(hk_plugin_deps "$plugins")
+  inventory "$scratch/report.tsv" "$scratch/report.log" "$cp" || hk_die 3 "the server could not load the plugins on the JVM (above)"
   cat "$scratch/report.tsv"
   exit 0
 fi

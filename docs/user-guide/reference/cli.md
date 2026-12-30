@@ -286,7 +286,9 @@ are `events show <id>`, `events geo`, `events leads`, `events corrections` and
 ### Plugins on this machine
 
 These `plugin` commands act on the Histmersion installed on the machine the CLI runs on, never through a
-server, so they are not in the tables below (`histmersion plugins` and `plugin approve <id>` are the server's).
+server, so they are not in the tables below (`histmersion plugins` and `plugin approve <id>` are the server's;
+`plugin approve` reads an added, not yet linked plugin's digest from this machine's plugins, then writes through
+the server).
 
 | usage | what it does |
 |---|---|

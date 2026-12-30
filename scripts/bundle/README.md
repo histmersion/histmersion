@@ -63,7 +63,9 @@ local checks and remaining CI evidence.
 resolves the plugins' dependencies, writes that inventory on the JVM and refuses a plugin that fails or is refused;
 after native-image the new binary writes its own inventory, and a plugin that registers on the JVM but not in the
 binary (missing reachability metadata) keeps the current binary. `--describe <jar>` resolves one jar's dependencies
-apart and prints its inventory; `--status` compares the plugins folder with the binary's build record. The CLI's
+apart and prints its inventory; `--inventory` prints the inventory of the added plugins (with their resolved
+dependencies and the user's settings, so an `approval` row names each digest awaiting approval) for
+`histmersion plugin approve`; `--status` compares the plugins folder with the binary's build record. The CLI's
 `histmersion plugin add|rm|list|status|rebuild|rollback` drive it. Run its fault-injected suite (fake JDK, GraalVM,
 service and GPG; no native-image) with `/bin/bash scripts/bundle/tests/relink-test.sh`.
 

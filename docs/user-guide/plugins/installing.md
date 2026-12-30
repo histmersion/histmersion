@@ -87,7 +87,10 @@ histmersion plugin approve <id>
 ```
 
 with your owner key (the assistant key cannot approve). It writes the digest to
-`plugin-host.approved-grants.<id>` and reloads the plugins. A new version that changes its grants has a
+`plugin-host.approved-grants.<id>` and reloads the plugins. In a native install a plugin you have just
+added is not in the running binary yet: `plugin add` already shows its grants and digest, and
+`plugin approve <id>` reads them from the added plugins on the JVM (`histmersion-relink --inventory`),
+shows them again, and writes the same setting through the server; then `plugin rebuild` links it. A new version that changes its grants has a
 new digest and needs approving again. The plugins Histmersion ships need no approval, and a plugin's
 grants are read from its own jar only: a grants file another jar also carries is refused.
 

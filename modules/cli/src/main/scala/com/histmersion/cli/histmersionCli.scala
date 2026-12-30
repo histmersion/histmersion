@@ -49,6 +49,47 @@ package cli {
             part -> ready.layers.resolved.getString(s"histmersion.cli.agent.${part.setting}")
           )
         )
+        def pluginTools: Either[PluginInstall.Failure, (PluginInstall.Live, Root)] =
+          val resolved = ready.layers.resolved
+          val mac = System.getProperty("os.name").startsWith("Mac")
+          val install = PluginProjects.installed(
+            configured = resolved.getString("histmersion.cli.plugins.install-dir"),
+            home = home,
+            mac = mac,
+            executable = Processes.launching(Map.empty).executable
+          )
+          val data = PluginInstall.dataDirectory(
+            configured = resolved.getString("histmersion.runtime.data-dir"),
+            home = home,
+            mac = mac,
+            xdg = environment.get("XDG_DATA_HOME")
+          )
+          val located =
+            for
+              limits <- PluginInstall.Live.limits(
+                minutes = resolved.getLong("histmersion.cli.plugins.command-minutes"),
+                output = resolved.getInt("histmersion.cli.plugins.command-output-bytes"),
+                grace = resolved.getLong("histmersion.cli.plugins.command-grace-millis")
+              )
+              installRoot <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(install)).left.map(_.getMessage)
+              dataRoot <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(data)).left.map(_.getMessage)
+            yield (limits, installRoot, dataRoot)
+          located.left.map(PluginInstall.Failure(2, _)).map { (limits, installRoot, dataRoot) =>
+            val tools = PluginInstall.Live(
+              installRoot,
+              PluginInstall.Live.changes(data),
+              resolved.getString("histmersion.cli.plugins.curl"),
+              resolved
+                .getString("histmersion.cli.plugins.maven-repos")
+                .split(',')
+                .toVector
+                .map(_.trim)
+                .filter(_.nonEmpty),
+              Files.existing(Location.DataDirectory, dataRoot / Key("signing")).exists(_.plain(Key("gpg-key"))),
+              limits
+            )
+            (tools, dataRoot)
+          }
         PeriodsFiles.arguments(options.rest) match
           case Left(sentence) =>
             console.problem(sentence)
@@ -71,51 +112,11 @@ package cli {
                 NativeCheck.run(reference, classOf[UserSettings].getClassLoader)
               else if GapsReminder.selected(rest) then GapsReminder(transport, ready.reach).run(chosen)
               else if PluginInstall.selected(rest) then
-                val resolved = ready.layers.resolved
-                val mac = System.getProperty("os.name").startsWith("Mac")
-                val install = PluginProjects.installed(
-                  configured = resolved.getString("histmersion.cli.plugins.install-dir"),
-                  home = home,
-                  mac = mac,
-                  executable = Processes.launching(Map.empty).executable
-                )
-                val data = PluginInstall.dataDirectory(
-                  configured = resolved.getString("histmersion.runtime.data-dir"),
-                  home = home,
-                  mac = mac,
-                  xdg = environment.get("XDG_DATA_HOME")
-                )
                 val prepared = for
                   command <- PluginInstall.Command.of(rest).left.map(PluginInstall.Failure(1, _))
-                  located =
-                    for
-                      limits <- PluginInstall.Live.limits(
-                        minutes = resolved.getLong("histmersion.cli.plugins.command-minutes"),
-                        output = resolved.getInt("histmersion.cli.plugins.command-output-bytes"),
-                        grace = resolved.getLong("histmersion.cli.plugins.command-grace-millis")
-                      )
-                      installRoot <- ConfigReader[Root]
-                        .from(ConfigValueFactory.fromAnyRef(install))
-                        .left
-                        .map(_.getMessage)
-                      dataRoot <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(data)).left.map(_.getMessage)
-                    yield (limits, installRoot, dataRoot)
-                  (limits, installRoot, dataRoot) <- located.left.map(PluginInstall.Failure(2, _))
-                yield (command, limits, installRoot, dataRoot)
-                prepared.flatMap { (command, limits, installRoot, dataRoot) =>
-                  val tools = PluginInstall.Live(
-                    installRoot,
-                    PluginInstall.Live.changes(data),
-                    resolved.getString("histmersion.cli.plugins.curl"),
-                    resolved
-                      .getString("histmersion.cli.plugins.maven-repos")
-                      .split(',')
-                      .toVector
-                      .map(_.trim)
-                      .filter(_.nonEmpty),
-                    Files.existing(Location.DataDirectory, dataRoot / Key("signing")).exists(_.plain(Key("gpg-key"))),
-                    limits
-                  )
+                  (tools, dataRoot) <- pluginTools
+                yield (command, tools, dataRoot)
+                prepared.flatMap { (command, tools, dataRoot) =>
                   Files.mount(Location.Plugins, dataRoot / Key("plugins")) match
                     case Left(problems) => Left(PluginInstall.Failure(2, problems.toVector.mkString("; ")))
                     case Right(plugins) => PluginInstall(plugins, tools).run(command)
@@ -171,7 +172,8 @@ package cli {
                         )
                       ).run(chosen)
                     )
-              else if PluginApproval.selected(chosen.rest) then PluginApproval(transport, ready.reach).run(chosen)
+              else if PluginApproval.selected(chosen.rest) then
+                PluginApproval(transport, ready.reach, PluginApproval.Local.relinked(pluginTools.map(_._1))).run(chosen)
               else if QueueImports.selected(chosen.rest) then
                 QueueImports(
                   transport,
