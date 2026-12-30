@@ -94,7 +94,7 @@ object HistmersionBuild extends AutoPlugin {
       Test / compile := (Test / compile).dependsOn(Formatting.checked(Test)).value,
       update := Def.uncached(LibraryCheck.verified(part, update.value))
     ) ++ (part.platform match {
-      case Target.JVM => Seq(Test / fork := true, Test / javaOptions += "-Xmx2g")
+      case Target.JVM => Seq(Test / fork := true, Test / javaOptions += "-Xmx2g") ++ VolumeTests.settings
       case Target.JS  =>
         Seq(Compile / scalacOptions += "-scalajs", Test / scalacOptions += "-scalajs") ++
           (if part.libraries.exists(library => library == Libraries.scalaJsDom || library == Libraries.laminar) then
