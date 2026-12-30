@@ -88,7 +88,7 @@ final class PluginApprovalSuite extends FunSuite:
     assertEquals(server.sent.map(_.url.path.mkString("/")).toVector, Vector("api/plugins", "api/settings"))
     val body = server.sent.last.body
     assert(body.exists(_.contains("histmersion.plugin-host.approved-grants.oabooks")), body)
-    assert(body.exists(_.contains("cd" * 32)), body)
+    assert(body.exists(_.contains(s""""value":"${"cd" * 32}"""")), body)
     assert(recorded.lines.exists(_.contains("asks for hosts: openlibrary.org")), recorded.lines)
     assert(recorded.lines.exists(_.contains(s"sha256:${"cd" * 32}")), recorded.lines)
 

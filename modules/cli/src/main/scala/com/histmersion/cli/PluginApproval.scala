@@ -73,7 +73,7 @@ package cli {
       val change = Fields.objectOf(
         Vector(
           "key" -> Json.fromString(s"histmersion.plugin-host.approved-grants.$plugin"),
-          "value" -> Json.fromString(s"\"$digest\"")
+          "value" -> Json.fromString(digest)
         )
       )
       val body = Fields.objectOf(
