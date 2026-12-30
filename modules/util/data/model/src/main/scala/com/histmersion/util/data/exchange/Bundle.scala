@@ -266,6 +266,7 @@ object Bundle:
     case UnusedBlob(digest: Digest)
     case DuplicateRecord(entry: Entry.Name)
     case DanglingRecord(entry: Entry.Name)
+    case MissingReference(entry: Entry.Name, missing: Reference.Count)
     case Orphan(entry: Entry.Name)
     case InvalidManifest, InvalidHeader, InvalidCompression, Truncated, SizeExceeded, ManifestFirst, ConcurrentSnapshot,
       InvalidPage, Closed
@@ -275,11 +276,12 @@ object Bundle:
     case NewerSchema(version: Schema.Version)
 
     def outcome: Outcome = this match
-      case MissingBinding(_, _) => Outcome.Unavailable
-      case ConcurrentSnapshot   => Outcome.Conflict
-      case InvalidPage          => Outcome.Fault
-      case Closed               => Outcome.Unavailable
-      case Orphan(_)            => Outcome.Unavailable
+      case MissingBinding(_, _)   => Outcome.Unavailable
+      case ConcurrentSnapshot     => Outcome.Conflict
+      case InvalidPage            => Outcome.Fault
+      case Closed                 => Outcome.Unavailable
+      case Orphan(_)              => Outcome.Unavailable
+      case MissingReference(_, _) => Outcome.Conflict
       case UnexpectedEntry(_) | DuplicateEntry(_) | MissingEntry(_) | InvalidPath(_) | Checksum(_) |
           InvalidRecord(_, _) | UncorrectableSpan(_, _, _, _) | OpenSpan(_, _, _) | MissingBlob(_) | UnusedBlob(_) |
           DuplicateRecord(_) | DanglingRecord(_) | InvalidManifest | InvalidHeader | InvalidCompression | Truncated |
