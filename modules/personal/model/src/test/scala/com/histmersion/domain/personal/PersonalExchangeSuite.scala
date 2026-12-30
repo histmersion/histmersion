@@ -4,10 +4,12 @@ package domain.personal
 import domain.kernel.creator.Creator
 import domain.kernel.database.WriteTx
 import domain.kernel.entity.Id
+import domain.kernel.geo.{Latitude, LatLon, Longitude}
 import util.data.exchange.Bundle
 import util.database.SharedState
-import util.identity.{Origin, Reference}
+import util.identity.{Origin, Record, Reference}
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
@@ -20,6 +22,9 @@ final class PersonalExchangeSuite extends FunSuite:
 
   private val origin: Id[Origin] = id[Origin](99L)
   private val storm: Target.Item = Target.Item(Reference.Kind.Source, Target.Key("zzalpha2001_storm"), None)
+  private val bundled: Id[Record] = id[Record](41L)
+  private val here: Id[Record] = id[Record](42L)
+  private val folded: Target.Item = Target.Item(Reference.Kind.Source, Target.Key("zzalpha2001_storm"), Some(bundled))
 
   private def note(number: Long, updated: Int, body: Note.Body = Note.Body("walls")): Note =
     Note(
@@ -115,6 +120,55 @@ final class PersonalExchangeSuite extends FunSuite:
       PersonalExchange.merged(held = rows(marks = Vector(there)), offered = rows(marks = Vector(here))).marks,
       Vector.empty
     )
+
+  private def aimed(item: Target.Item): PersonalExchange.Rows =
+    rows(
+      Vector(kept(note(1L, 1)).modify(_.value.target).setTo(item)),
+      Vector(kept(bookmark(2L, 1, Bookmark.Label("b"))).modify(_.value.target).setTo(item)),
+      Vector(mark(3L, 1).modify(_.item).setTo(item))
+    )
+
+  test("a mark of a record a merge folds follows it to the record here, under its key here"):
+    val moved = PersonalExchange.Rows.localized(
+      aimed(folded),
+      Map(bundled -> here),
+      Map(here -> Target.Key("zzalpha2001_home"))
+    )
+    val expected = Target.Item(Reference.Kind.Source, Target.Key("zzalpha2001_home"), Some(here))
+    assertEquals(PersonalExchange.Rows.targets(moved), Vector.fill(3)(expected))
+    assertEquals(
+      PersonalExchange.Rows.localized(moved, Map(bundled -> here), Map(here -> Target.Key("zzalpha2001_home"))),
+      moved
+    )
+
+  test("a fold whose record here has no known key keeps the key and moves the uid"):
+    val moved = PersonalExchange.Rows.localized(aimed(folded), Map(bundled -> here), Map.empty)
+    assertEquals(
+      PersonalExchange.Rows.targets(moved),
+      Vector.fill(3)(Target.Item(Reference.Kind.Source, Target.Key("zzalpha2001_storm"), Some(here)))
+    )
+
+  test("a mark of a record no fold names, or of no record, is left as it is"):
+    val other = aimed(Target.Item(Reference.Kind.Source, Target.Key("zzbeta"), Some(id[Record](43L))))
+    assertEquals(PersonalExchange.Rows.localized(other, Map(bundled -> here), Map.empty), other)
+    assertEquals(PersonalExchange.Rows.localized(aimed(storm), Map(bundled -> here), Map.empty), aimed(storm))
+    val point = rows(notes =
+      Vector(
+        kept(note(4L, 1))
+          .modify(_.value.target)
+          .setTo(Target.Point(LatLon(Latitude(39.25), Longitude(35.5)), None, None))
+      )
+    )
+    assertEquals(PersonalExchange.Rows.localized(point, Map(bundled -> here), Map.empty), point)
+
+  test("a renamed citekey moves the marks of that source and of nothing else"):
+    val keys = Map(Target.Key("zzalpha2001_storm") -> Target.Key("zzalpha2001_storm_b"))
+    assertEquals(
+      PersonalExchange.Rows.targets(PersonalExchange.Rows.relinked(aimed(folded), keys)),
+      Vector.fill(3)(Target.Item(Reference.Kind.Source, Target.Key("zzalpha2001_storm_b"), Some(bundled)))
+    )
+    val article = aimed(Target.Item(Reference.Kind.Article, Target.Key("zzalpha2001_storm"), None))
+    assertEquals(PersonalExchange.Rows.relinked(article, keys), article)
 
   test("merging what is already held writes nothing"):
     val held = rows(Vector(kept(note(1L, 1))), Vector(kept(bookmark(2L, 1, Bookmark.Label("b")))), Vector(mark(3L, 1)))

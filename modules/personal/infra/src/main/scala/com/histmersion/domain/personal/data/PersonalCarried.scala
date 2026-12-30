@@ -4,7 +4,7 @@ package domain.personal.data
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.entity.Id
 import domain.kernel.problem.Problems
-import domain.personal.{Bookmark, Note, PersonalExchange, ReadMark}
+import domain.personal.{Bookmark, Note, PersonalExchange, ReadMark, Target}
 import domain.personal.stored.exchange.{BookmarkLine, NoteLine, ReadMarkLine}
 import kernel.Newtype
 import util.data.exchange.{
@@ -49,7 +49,7 @@ final class PersonalCarried(reader: PersonalCarried.Reader, exchange: PersonalEx
               _ <- PersonalCarried.decoded(entry.name, entry.payload, Bundle.File.Lines(1))
             yield found :+ entry
           }
-          .map(PersonalCarried.Run(_))
+          .map(PersonalCarried.Run(_, Map.empty))
       case _ => Left(NonEmptyVector.one(Bundle.Refused.ConcurrentSnapshot))
 
   def metadata(scope: Bundle.Scope): Either[Problems, Carried.Metadata] =
@@ -145,7 +145,7 @@ object PersonalCarried:
   private def row[A](id: Id[A], payload: String): Bundle.Row =
     Bundle.Row(Text.cursor(id.toString), Text.payload(payload), Vector.empty)
 
-  final private case class Run(passed: Vector[PlanMerge.Entry]) extends PlanRun:
+  final private case class Run(passed: Vector[PlanMerge.Entry], known: Map[Id[Record], Target.Key]) extends PlanRun:
     def owner: Contribution.Owner = PersonalProtocol.contribution.owner
     def foreign: Vector[BundlePlan.Line] = Vector.empty
     def local: Vector[BundlePlan.Line] = Vector.empty
@@ -161,11 +161,36 @@ object PersonalCarried:
     def merged(context: PairQuestions, answers: PlanQuestions.Result): Either[Problems, PlanRun.Changed] = Right(
       PlanRun.Changed(this, PlanMerge.empty)
     )
-    def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] = Right(this)
+    def relinked(citekeys: Map[PlanRelabels.Label, PlanRelabels.Label]): Either[Problems, PlanRun] =
+      val keys = citekeys.map((from, to) => Target.Key.lift.carried(from) -> Target.Key.lift.carried(to))
+      moved(passed)(PersonalExchange.Rows.relinked(_, keys)).map(Run(_, known))
     def localized(
         mapped: Map[Id[Record], Id[Record]],
         labels: Map[Id[Record], PlanRelabels.Label]
-    ): Either[Problems, PlanRun] = Right(this)
+    ): Either[Problems, PlanRun] =
+      val keys = known ++ labels.map((uid, label) => uid -> Target.Key.lift.carried(label))
+      moved(passed)(PersonalExchange.Rows.localized(_, mapped, keys)).map(Run(_, keys))
+
+  private def moved(entries: Vector[PlanMerge.Entry])(
+      change: PersonalExchange.Rows => PersonalExchange.Rows
+  ): Either[Problems, Vector[PlanMerge.Entry]] =
+    entries.foldLeft[Either[Problems, Vector[PlanMerge.Entry]]](Right(Vector.empty)) { (done, entry) =>
+      for
+        found <- done
+        row <- decoded(entry.name, entry.payload, Bundle.File.Lines(1))
+      yield
+        val before = row match
+          case Decoded.Noted(value)      => PersonalExchange.Rows(Vector(value), Vector.empty, Vector.empty)
+          case Decoded.Bookmarked(value) => PersonalExchange.Rows(Vector.empty, Vector(value), Vector.empty)
+          case Decoded.Marked(value)     => PersonalExchange.Rows(Vector.empty, Vector.empty, Vector(value))
+        val after = change(before)
+        if PersonalExchange.Rows.targets(after) == PersonalExchange.Rows.targets(before) then found :+ entry
+        else
+          val written = after.notes.map(value => writeToString(NoteLine.of(value))) ++
+            after.bookmarks.map(value => writeToString(BookmarkLine.of(value))) ++
+            after.marks.map(value => writeToString(ReadMarkLine.of(value)))
+          found ++ written.map(text => PlanMerge.Entry(entry.name, Text.payload(text)))
+    }
 
   private object Text extends Newtype[String, Pure]:
     def raw(value: Bundle.Payload): String = unwrap(lift.carried(value))
