@@ -39,7 +39,7 @@ final class ResearchViewSuite extends FunSuite:
     "mapTiles":{"maxZoom":14,"playbackBucketSeconds":1},"countersPollSeconds":30,"jobPollMs":1000,
     "keyRequired":false,"tilesTone":"readable","tilesMuted":"/tiles-muted","docsUrl":"/docs","doiResolver":"https://resolver.example/doi/",
     "mapStart":{"mode":"place","lat":0,"lon":0,"zoom":4,"label":"Start"},
-    "setupDue":false,"buildId":"test"
+    "setupDue":false,"buildId":"test","baseMapSource":"online","mapLanguage":"en","agentsEnabled":false
   }""")
 
   private val reader = Entitlements.of(Vector(Permission.Name("research.read"), Permission.Name("library.read")))
