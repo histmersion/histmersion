@@ -1,9 +1,11 @@
-package com.histmersion.domain.research.stored
+package com.histmersion
+package domain.research.stored
+
+import domain.kernel.time.Year
+import domain.research.articles.Article
+import kernel.boundary.json.NewtypeJson.given
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString, JsonReaderException}
-import com.histmersion.domain.kernel.time.Year
-import com.histmersion.domain.research.articles.Article
-import com.histmersion.kernel.boundary.json.NewtypeJson.given
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 import hearth.kindlings.jsoniterjson.codec.JsonCodec
