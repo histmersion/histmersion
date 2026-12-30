@@ -41,7 +41,10 @@ echo "launchagent-env"
 
 p1="$tmp/first.plist"
 ( export HISTMERSION_AGENTS_ENABLED=true HISTMERSION_CORPUS_DIR="$tmp/corpus" HISTMERSION_PORT=9999
+  export HISTMERSION_PG_PORT=9998 HISTMERSION_CONVERTER_PORT=9997
   install "$p1" "$tmp/1.log" )
+check "first install: the bundled cluster's port is passed to the service" '[ "$(val "$p1" HISTMERSION_PG_PORT)" = 9998 ]'
+check "first install: the converter's port is passed to the service" '[ "$(val "$p1" HISTMERSION_CONVERTER_PORT)" = 9997 ]'
 check "first install: the caller's agent setting is written" '[ "$(val "$p1" HISTMERSION_AGENTS_ENABLED)" = true ]'
 check "first install: the corpus dir is written" '[ "$(val "$p1" HISTMERSION_CORPUS_DIR)" = "$tmp/corpus" ]'
 check "first install: the health-check port is passed to the service" '[ "$(val "$p1" HISTMERSION_PORT)" = 9999 ]'
