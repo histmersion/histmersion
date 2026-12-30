@@ -90,7 +90,8 @@ final class SettingsSuite extends FunSuite:
       plugin(PluginsReport.Id("oabooks"), Vector(PluginsReport.Provides("source-fetcher:oapen")), on = false)
     ),
     Vector.empty,
-    Vector.empty
+    Vector.empty,
+    None
   )
 
   private def settings(transport: Fetcher): Settings = Settings(transport, Var(Theme.System), HashState[UiState])
