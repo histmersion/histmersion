@@ -137,10 +137,12 @@ final private[histmersion] class AssetRepo extends Asset.Repository:
         case None           => insert(incoming).map(_ => ())
         case Some(revision) => rewrite(incoming, revision).map(_ => ())
       _ <- incoming.origin match
-        case Asset.Origin.Provider(_, _, _, _) => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
-        case Asset.Origin.Source(source, _, _) =>
+        case Asset.Origin.Provider(_, _, _, _)           => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
+        case Asset.Origin.Source(source, page, original) =>
           val _ =
-            sql"UPDATE assets SET citekey = $source, origin = ${incoming.provenance.origin}, updated_at = ${incoming.provenance.updated} WHERE uid = ${incoming.uid}".update.written
+            sql"""UPDATE assets SET citekey = $source, origin = ${incoming.provenance.origin},
+                  updated_at = ${incoming.provenance.updated}, source_url = $page, original_url = $original
+                  WHERE uid = ${incoming.uid}""".update.written
           Right(())
     yield ()
 

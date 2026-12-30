@@ -6,7 +6,7 @@ import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.{Id, Revision}
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
-import domain.kernel.rights.Licence
+import domain.kernel.rights.{Attribution, Licence}
 import domain.media.assets.{Asset, AssetService, Bytes, DisplayedPicture, Mime, Name, NewFigure, Rights}
 import domain.media.links.AssetLink
 import kernel.Newtype
@@ -112,8 +112,8 @@ object MediaExchange:
 
   def carried(existing: Asset, incoming: Asset): Asset =
     val origin = (existing.origin, incoming.origin) match
-      case (Asset.Origin.Source(_, page, original), Asset.Origin.Source(source, _, _)) =>
-        Asset.Origin.Source(source, page = page, original = original)
+      case (Asset.Origin.Source(_, page, original), Asset.Origin.Source(source, offeredPage, offeredOriginal)) =>
+        Asset.Origin.Source(source, page = offeredPage.orElse(page), original = offeredOriginal.orElse(original))
       case (_, origin) => origin
     incoming
       .modify(_.origin)
@@ -123,15 +123,15 @@ object MediaExchange:
       .modify(_.provenance.created)
       .setTo(existing.provenance.created)
       .modify(_.rights.url)
-      .setTo(existing.rights.url)
+      .using(_.orElse(existing.rights.url))
       .modify(_.rights.author)
-      .setTo(existing.rights.author)
+      .using(_.orElse(existing.rights.author))
       .modify(_.rights.credit)
-      .setTo(existing.rights.credit)
+      .using(_.orElse(existing.rights.credit))
       .modify(_.thumbnail)
       .setTo(if existing.figure.sha256 == incoming.figure.sha256 then existing.thumbnail else None)
       .modify(_.retrieved)
-      .setTo(existing.retrieved)
+      .using(_.orElse(existing.retrieved))
   final case class Figure(
       mark: Carried.Mark,
       source: Asset.Source,
@@ -145,12 +145,18 @@ object MediaExchange:
       caption: Option[Asset.Caption],
       license: Option[Licence.Statement],
       geometry: Option[Asset.Geometry],
-      period: Asset.Period
+      period: Asset.Period,
+      page: Option[Asset.Url],
+      original: Option[Asset.Url],
+      licenceUrl: Option[Licence.Url],
+      author: Option[Attribution.Author],
+      credit: Option[Attribution.Credit],
+      retrieved: Option[Asset.Retrieved]
   )
 
   object Figure:
     def of(asset: Asset): Option[Figure] = asset.origin match
-      case Asset.Origin.Source(source, _, _) =>
+      case Asset.Origin.Source(source, page, original) =>
         Some(
           Figure(
             Carried.Mark(
@@ -174,7 +180,13 @@ object MediaExchange:
             asset.caption,
             asset.rights.statement,
             asset.geometry,
-            asset.period
+            asset.period,
+            page = page,
+            original = original,
+            licenceUrl = asset.rights.url,
+            author = asset.rights.author,
+            credit = asset.rights.credit,
+            retrieved = asset.retrieved
           )
         )
       case Asset.Origin.Provider(_, _, _, _) => None
