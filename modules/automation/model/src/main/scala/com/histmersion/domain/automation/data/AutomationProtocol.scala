@@ -61,7 +61,11 @@ object AutomationProtocol:
         Entry.Name("entities/goals.ndjson"),
         Some(Kind.Goal),
         Some(Schema.Table("goals")),
-        Vector(Entry.Step(Entry.Stage.Rows, Entry.Rank(42)), Entry.Step(Entry.Stage.Rows, Entry.Rank(48))),
+        Vector(
+          Entry.Step(Entry.Stage.Rows, Entry.Rank(42)),
+          Entry.Step(Entry.Stage.Rows, Entry.Rank(48)),
+          Entry.Step(Entry.Stage.Rows, Entry.Rank(52))
+        ),
         Vector.empty
       ),
       Entry(

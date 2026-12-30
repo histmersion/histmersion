@@ -23,8 +23,31 @@ import io.scalaland.chimney.dsl.*
 
 object AutomationImports:
   final private case class Renamed(uid: Id[Record], slug: Goal.Slug, at: Bundle.Time)
+  final private case class Linked(goal: StoredGoal, links: Vector[(StoredGoal.Link, Option[Id[Record]])]):
+    def unlinked: StoredGoal = goal.modify(_.links).setTo(links.map(_._1).filter(_.kind != Goal.Link.Kind.QueueItem))
+    def holdsQueueItems: Boolean = links.exists(_._1.kind == Goal.Link.Kind.QueueItem)
+    def resolved(items: Map[Id[Record], QueueItem.Id]): StoredGoal = goal
+      .modify(_.links)
+      .setTo(links.flatMap { (link, uid) =>
+        if link.kind != Goal.Link.Kind.QueueItem then Some(link)
+        else uid.flatMap(items.get).map(id => link.modify(_.ref).setTo(Number.subject(id)))
+      })
+  private enum GoalStep:
+    case Renames, Rows, QueueLinks
+  private object GoalStep:
+    def of(entries: Vector[Entry], step: Entry.Step): Option[GoalStep] =
+      val ranked = entries
+        .find(_.record.contains(Kind.Goal))
+        .toVector
+        .flatMap(_.steps.filter(_.stage == Entry.Stage.Rows))
+        .sortBy(_.rank)
+      ranked.indexOf(step) match
+        case 0 => Some(Renames)
+        case 1 => Some(Rows)
+        case 2 => Some(QueueLinks)
+        case _ => None
   final private case class Batch(
-      goals: Vector[(StoredGoal, Option[Bundle.Time])],
+      goals: Vector[(Linked, Option[Bundle.Time])],
       queue: Vector[(QueueItem, Option[Bundle.Time])],
       renames: Vector[Renamed],
       aliases: Vector[StoredGoal.Alias],
@@ -58,19 +81,11 @@ object AutomationImports:
         aliases <- read[GoalLine.Alias](plan.preview, Entry.Name("entities/goal-aliases.ndjson"))
         models <- incoming
           .filter(row => written(row.uid))
-          .foldLeft[Either[Problems, Vector[StoredGoal]]](Right(Vector.empty)) { (done, row) =>
+          .foldLeft[Either[Problems, Vector[Linked]]](Right(Vector.empty)) { (done, row) =>
             for
               found <- done
               model <- row.model(Bundle.File.Lines(1))
-            yield found :+ model
-              .modify(_.links)
-              .setTo(model.links.zip(row.links.toVector.flatten).flatMap { (link, raw) =>
-                if link.kind != Goal.Link.Kind.QueueItem then Some(link)
-                else
-                  raw.refUid
-                    .flatMap(uid => work.find(_.mark.uid == uid))
-                    .map(item => link.modify(_.ref).setTo(Number.subject(item.id)))
-              })
+            yield found :+ Linked(model, model.links.zip(row.links.toVector.flatten.map(_.refUid)))
           }
         items <- queued
           .filter(row => written(row.uid))
@@ -84,14 +99,17 @@ object AutomationImports:
           }
       yield
         val now = Bundle.Time.now(site.clock)
-        val renames = models.flatMap(value =>
-          current.goals
-            .find(old => old.mark.uid == value.mark.uid && old.goal.slug != value.goal.slug)
-            .map(_ => Renamed(value.mark.uid, value.goal.slug, now))
-        )
-        val stored = models.map(value =>
-          value -> (if renames.exists(_.uid == value.mark.uid) then Some(now)
-                    else current.goals.find(_.mark.uid == value.mark.uid).map(_.mark.updated))
+        val renames = models
+          .map(_.goal)
+          .flatMap(value =>
+            current.goals
+              .find(old => old.mark.uid == value.mark.uid && old.goal.slug != value.goal.slug)
+              .map(_ => Renamed(value.mark.uid, value.goal.slug, now))
+          )
+        val stored = models.map(linked =>
+          val uid = linked.goal.mark.uid
+          linked -> (if renames.exists(_.uid == uid) then Some(now)
+                     else current.goals.find(_.mark.uid == uid).map(_.mark.updated))
         )
         Batch(
           stored,
@@ -121,30 +139,39 @@ object AutomationImports:
       given Creator = creator
       batch match
         case prepared: Batch if dispatch.entry == Kind.Goal.entry =>
-          val first = prepared.entries
-            .find(_.record.contains(Kind.Goal))
-            .flatMap(_.steps.filter(_.stage == Entry.Stage.Rows).minByOption(_.rank))
-          if first.contains(dispatch.step) then
-            prepared.renames.foldLeft[Either[Problems, Unit]](Right(())) { (done, rename) =>
-              done.flatMap(_ => goals.rename(rename.uid, rename.slug, rename.at))
-            }
-          else
-            prepared.goals
-              .foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
-                done
-                  .flatMap(_ => goals.imported(row._1.modify(_.parentUid).setTo(None), row._2))
-                  .flatMap(_ => identity.revive(row._1.mark.uid))
+          GoalStep.of(prepared.entries, dispatch.step) match
+            case Some(GoalStep.Renames) =>
+              prepared.renames.foldLeft[Either[Problems, Unit]](Right(())) { (done, rename) =>
+                done.flatMap(_ => goals.rename(rename.uid, rename.slug, rename.at))
               }
-              .flatMap { _ =>
-                prepared.goals.foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
-                  done.flatMap(_ => goals.imported(row._1, Some(row._1.mark.updated)))
+            case Some(GoalStep.Rows) =>
+              prepared.goals
+                .foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
+                  done
+                    .flatMap(_ => goals.imported(row._1.unlinked.modify(_.parentUid).setTo(None), row._2))
+                    .flatMap(_ => identity.revive(row._1.goal.mark.uid))
                 }
-              }
-              .flatMap { _ =>
-                prepared.removedGoals.foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
-                  done.flatMap(_ => goals.delete(row._1.record, row._2)).flatMap(_ => identity.bury(row._1))
+                .flatMap { _ =>
+                  prepared.goals.foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
+                    done.flatMap(_ => goals.imported(row._1.unlinked, Some(row._1.goal.mark.updated)))
+                  }
                 }
-              }
+                .flatMap { _ =>
+                  prepared.removedGoals.foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
+                    done.flatMap(_ => goals.delete(row._1.record, row._2)).flatMap(_ => identity.bury(row._1))
+                  }
+                }
+            case Some(GoalStep.QueueLinks) =>
+              val linked = prepared.goals.map(_._1).filter(_.holdsQueueItems)
+              if linked.isEmpty then Right(())
+              else
+                queue.snapshot.flatMap { items =>
+                  val ids = items.map(item => item.mark.uid -> item.id).toMap
+                  linked.foldLeft[Either[Problems, Unit]](Right(())) { (done, goal) =>
+                    done.flatMap(_ => goals.imported(goal.resolved(ids), Some(goal.goal.mark.updated)))
+                  }
+                }
+            case None => Left(NonEmptyVector.one(Bundle.Refused.InvalidPage))
         case prepared: Batch if dispatch.entry == Kind.QueueItem.entry =>
           prepared.queue
             .foldLeft[Either[Problems, Unit]](Right(())) { (done, row) =>
