@@ -176,7 +176,10 @@ final case class AutomationPlan(
       nextQueue <- queue.right.foldLeft[Either[Problems, Vector[QueueRow]]](Right(Vector.empty)) { (done, row) =>
         for
           found <- done
-          next <- encoding.queued(row.value.modify(_.mark.uid).using(uid => mapped.getOrElse(uid, uid)), row.line)
+          next <-
+            if mapped.contains(row.value.mark.uid) then
+              encoding.queued(row.value.modify(_.mark.uid).using(uid => mapped.getOrElse(uid, uid)), row.line)
+            else Right(row)
         yield found :+ next
       }
     yield this

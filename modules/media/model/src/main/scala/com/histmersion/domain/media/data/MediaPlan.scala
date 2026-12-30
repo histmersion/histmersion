@@ -53,20 +53,20 @@ final case class MediaPlan(
   ): Either[Problems, PlanRun] =
     def uid(value: Id[Record]): Id[Record] = mapped.getOrElse(value, value)
     for
-      assets <- traverse(figures.right)(row =>
-        encoding.figure(row, row.value.modify(_.uid).using(uid).modify(_.source).using(uid))
-      )
+      assets <- traverse(figures.right) { row =>
+        if uid(row.value.uid) == row.value.uid && uid(row.value.source) == row.value.source then Right(row)
+        else encoding.figure(row, row.value.modify(_.uid).using(uid).modify(_.source).using(uid))
+      }
       linked <- traverse(links.right) { row =>
-        val target = row.value.target match
-          case AssetLinkPlan.Target.Referable(value) => AssetLinkPlan.Target.Referable(uid(value))
-          case value @ AssetLinkPlan.Target.Label(_) => value
-        encoding
-          .link(
-            row,
-            row.value.modify(_.uid).using(uid).modify(_.asset).using(uid).modify(_.target).setTo(target),
-            labels
-          )
-          .map(_.modify(_.line.source).using(_.map(uid)))
+        val (target, moved) = row.value.target match
+          case AssetLinkPlan.Target.Referable(value) =>
+            AssetLinkPlan.Target.Referable(uid(value)) -> (uid(value) != value)
+          case value @ AssetLinkPlan.Target.Label(_) => value -> false
+        val value = row.value.modify(_.uid).using(uid).modify(_.asset).using(uid).modify(_.target).setTo(target)
+        val unchanged = !moved && uid(row.value.uid) == row.value.uid && uid(row.value.asset) == row.value.asset &&
+          row.line.source.forall(source => uid(source) == source)
+        if unchanged && labels.isEmpty then Right(row)
+        else encoding.link(row, value, labels).map(_.modify(_.line.source).using(_.map(uid)))
       }
     yield this.modify(_.figures.right).setTo(assets).modify(_.links.right).setTo(linked)
 

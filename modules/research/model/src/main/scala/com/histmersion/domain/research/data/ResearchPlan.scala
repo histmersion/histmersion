@@ -209,13 +209,17 @@ final case class ResearchPlan(
             .fold[Either[Problems, Slug]](Right(row.value.slug))(value =>
               Slug.lift.parsed(value).left.map(_ => NonEmptyVector.one(Refused.Slug(value)))
             )
-          changed <- encoding.article(row.value.modify(_.uid).using(uid).modify(_.slug).setTo(name), row.line)
+          changed <-
+            if uid(row.line.uid) == row.line.uid && name == row.value.slug then Right(row)
+            else encoding.article(row.value.modify(_.uid).using(uid).modify(_.slug).setTo(name), row.line)
         yield found :+ changed
       }
       nextVersions <- versions.right.foldLeft[Either[Problems, Vector[Version]]](Right(Vector.empty)) { (done, row) =>
         for
           found <- done
-          changed <- encoding.version(row, uid = uid(row.line.uid), article = uid(row.article))
+          changed <-
+            if uid(row.line.uid) == row.line.uid && uid(row.article) == row.article then Right(row)
+            else encoding.version(row, uid = uid(row.line.uid), article = uid(row.article))
         yield found :+ changed
       }
     yield this
