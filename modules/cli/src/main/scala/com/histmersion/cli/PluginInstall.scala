@@ -36,7 +36,10 @@ package cli {
 
     private def add(source: String, yes: Boolean, repositories: Vector[String]): Either[Failure, String] =
       for
-        staged <- Origin.of(source).flatMap(origin => cleared.flatMap(_ => stage(origin, repositories))).refusing
+        staged <- Origin
+          .of(source)
+          .flatMap(origin => cleared.flatMap(_ => stagingFolder).flatMap(_ => stage(origin, repositories)))
+          .refusing
         jarPath = plugins.path(staging / staged.jar).spelled
         arguments = Vector("--describe") ++ repositories.flatMap(r => Vector("--repo", r)) :+ jarPath
         answered <- tools.relink(arguments, echo = false).refusing
@@ -206,6 +209,9 @@ package cli {
         _ <-
           if plugins.exists(pom) then plugins.delete(pom).left.map(_ => s"cannot remove ${pom.spelled}") else Right(())
       yield ()
+
+    private def stagingFolder: Either[String, Unit] =
+      plugins.folder(staging).left.map(_ => "cannot create the staging folder")
 
     private def cleared: Either[String, Unit] =
       if !plugins.exists(staging) then Right(())
