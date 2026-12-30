@@ -15,7 +15,10 @@ import util.database.stored.StoredCreator
 import util.identity.{Origin, Record as Identity}
 import util.nonempty.NonEmptyVector
 
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
@@ -105,10 +108,13 @@ object ResearchLine:
             yield found :+ reason.into[ArticleExchange.Reason].withFieldConst(_.at, at).transform
         }
         ledger <- review.fold[Either[Problems, Option[ArticleExchange.Review]]](Right(None)) { value =>
+          val document = value.document
           for
-            read <- value.ledger.ledger.toRight(invalid)
+            read <- LedgerStored.ledger(document).toRight(invalid)
             by <- value.creator.creator.toRight(invalid)
-          yield Some(ArticleExchange.Review(read, by, value.createdAt, value.updatedAt))
+          yield Some(
+            ArticleExchange.Review(read, by, value.createdAt, value.updatedAt, Some(LedgerStored.document(document)))
+          )
         }
       yield ArticleExchange.Annotation(articleUid, filter.map(_.filter), reasons, stated, ledger)
 
@@ -136,15 +142,21 @@ object ResearchLine:
   ) derives KindlingsJsonValueCodec
 
   final case class Review(
-      ledger: LedgerStored,
+      ledger: Json,
       creator: StoredCreator,
       createdAt: Option[Record.Time],
       updatedAt: Record.Time
-  ) derives KindlingsJsonValueCodec
+  ) derives KindlingsJsonValueCodec:
+    def document: String = ledger.asString.getOrElse(writeToString(ledger))
 
   object Review:
     def of(review: ArticleExchange.Review): Review =
-      Review(LedgerStored.of(review.ledger), StoredCreator.of(review.creator), review.created, review.updated)
+      Review(
+        Json.fromString(review.document.fold(LedgerStored.written(review.ledger))(LedgerStored.text)),
+        StoredCreator.of(review.creator),
+        review.created,
+        review.updated
+      )
 
   final case class Version(
       uid: Id[Identity],

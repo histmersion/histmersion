@@ -9,12 +9,14 @@ import domain.kernel.problem.Problems
 import domain.library.Citekey
 import domain.library.sources.SourceService
 import domain.research.articles.review.Ledger
+import kernel.Newtype
 import util.data.exchange.{Bundle, Carried}
 import util.database.{SharedState, SharedTransactor}
 import util.identity.Record
 import util.nonempty.NonEmptyVector
 
 import hearth.kindlings.optics.syntax.*
+import io.github.iltotore.iron.constraint.any.Pure
 
 import scala.annotation.tailrec
 
@@ -44,8 +46,17 @@ object ArticleExchange:
     def of(reason: Critique.Reason, at: Article.Time): Reason =
       Reason(src = reason.src, dst = reason.dst, reason.text, reason.by, at)
 
-  final case class Review(ledger: Ledger, creator: Creator, created: Option[Article.Time], updated: Article.Time)
-      derives CanEqual
+  final case class Review(
+      ledger: Ledger,
+      creator: Creator,
+      created: Option[Article.Time],
+      updated: Article.Time,
+      document: Option[Review.Document]
+  ) derives CanEqual
+
+  object Review:
+    type Document = Document.T
+    object Document extends Newtype[String, Pure]
 
   final case class Annotation(
       article: Id[Record],
@@ -185,7 +196,7 @@ object ArticleExchange:
             kept.ledgers.flatMap((slug, ledger) =>
               kept.articles
                 .get(slug)
-                .map(article => slug -> Review(ledger, Creator.unrecorded, None, article.updated))
+                .map(article => slug -> Review(ledger, Creator.unrecorded, None, article.updated, None))
             )
           )
         )
