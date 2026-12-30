@@ -8,7 +8,7 @@ import sbt.Keys.*
 
 object HistmersionBuild extends AutoPlugin {
   override def trigger = allRequirements
-  override def requires = plugins.JvmPlugin
+  override def requires = plugins.JvmPlugin && plugins.RemoteCachePlugin
 
   val rulesProject: String = "enforcement-rules"
   val rootId: String = "histmersion"
@@ -29,7 +29,7 @@ object HistmersionBuild extends AutoPlugin {
       (state: State) => LoadCheck.verified(previous(state))
     },
     Global / concurrentRestrictions ++= LocalLimits.restrictions(sys.env)
-  ) ++ CiRemoteCache.settings(sys.env, sys.props.get("user.home"))
+  ) ++ CiRemoteCache.settings(sys.env, sys.props.get("user.home")) ++ SuccessfulResultsCache.settings
 
   def root: Project =
     Project(rootId, file("."))
