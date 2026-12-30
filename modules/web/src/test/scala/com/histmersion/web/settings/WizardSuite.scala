@@ -73,7 +73,7 @@ final class WizardSuite extends FunSuite:
     None,
     None
   )
-  private val config = readFromString[UiConfig]("""{
+  private lazy val config = readFromString[UiConfig]("""{
     "tiles":"/tiles","tilesMaxZoom":14,"markerRadius":5,"viewportDebounceMs":100,
     "pageSize":30,"facetSuggestions":10,"placeSearchLetters":3,"treeDepth":3,"treeSamples":3,"maxBuckets":400,
     "debounce":{"suggestMs":100,"searchMs":100,"reloadMs":100,"previewMs":100},

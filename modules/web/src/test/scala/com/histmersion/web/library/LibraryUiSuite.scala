@@ -24,7 +24,7 @@ import java.time.{Clock, Instant, ZoneOffset}
 
 final class LibraryUiSuite extends FunSuite:
   private val key = Citekey("smith2001")
-  private val shown = readFromString[Source.Shown](
+  private lazy val shown = readFromString[Source.Shown](
     """{"source":{"citekey":"smith2001","uid":"00000000-0000-0000-0000-000000000001",
        "title":"The book","authors":["Smith"],"doi":null,"year":null,"venue":null,"status":"current",
        "topics":[],"regions":[],"tags":[],"periodStart":null,"periodEnd":null,"summary":"The summary",
