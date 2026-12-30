@@ -2,7 +2,8 @@ package com.histmersion
 package domain.catalogue.exchange
 
 import domain.catalogue.events.Event
-import domain.catalogue.places.{CatalogueState, Place}
+import domain.catalogue.gazetteer.GazetteerService
+import domain.catalogue.places.{CatalogueState, FindingPlaces, Place}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, WriteTx}
 import domain.kernel.entity.Id
@@ -13,6 +14,7 @@ import util.identity.Record
 
 import hearth.kindlings.optics.syntax.*
 
+import scala.annotation.tailrec
 import scala.math.Ordering.Implicits.infixOrderingOps
 
 trait CatalogueAuxiliary:
@@ -116,7 +118,11 @@ object CatalogueAuxiliary:
       )
     reasoned.modify(_.removalTimes).using(_ ++ removals.map(value => value.placeId -> value.removedAt))
 
-  final class InMemory(state: SharedState[CatalogueState]) extends CatalogueAuxiliary:
+  final class InMemory(
+      state: SharedState[CatalogueState],
+      codec: Event.Geometry.Codec,
+      tolerance: GazetteerService.ToleranceKm
+  ) extends CatalogueAuxiliary:
     def imported(value: Import)(using WriteTx): Either[Problems, Unit] = state.joined {
       val _ = CatalogueState.updated(state) { current =>
         val places = current.placeMarks.map((id, mark) => mark.uid -> id)
@@ -256,7 +262,8 @@ object CatalogueAuxiliary:
           .modify(_.eventCheckTimes)
           .using(_ ++ checks.map(value => events(value.eventUid) -> value.checkedAt))
         val overridden = CatalogueAuxiliary.overridden(merged, current.overrides, overrides)
-        val removed = CatalogueAuxiliary.removed(overridden, removals)
+        val placed = replaced(overridden, overrides.map(_.value.placeId).distinct.toList)
+        val removed = CatalogueAuxiliary.removed(placed, removals)
         removed
           .modify(_.aliases)
           .using(_ ++ gazetteerAliases.map(alias => alias.value.alias -> alias.value.placeId))
@@ -265,6 +272,10 @@ object CatalogueAuxiliary:
       }
       Right(())
     }
+
+    @tailrec private def replaced(state: CatalogueState, places: List[Place.Id]): CatalogueState = places match
+      case id :: more => replaced(FindingPlaces.materialise(state, id, codec, tolerance), more)
+      case Nil        => state
 
     def setSiteTypes(values: Vector[SiteType], at: Bundle.Time)(using WriteTx): Either[Problems, Unit] =
       val _ = CatalogueState.updated(state) { current =>

@@ -3,6 +3,7 @@ package domain.catalogue.exchange
 
 import domain.catalogue.events.Event
 import domain.catalogue.events.stored.EventCorrectionRow
+import domain.catalogue.gazetteer.{GazetteerService, PostgresGazetteerRepository}
 import domain.catalogue.places.Place
 import domain.catalogue.stored.{CandidatePassageJson, CatalogueRecordJson, CorrectionJson}
 import domain.kernel.creator.Creator
@@ -23,7 +24,7 @@ import util.nonempty.NonEmptyVector
 import com.augustnagro.magnum.sql
 import com.github.plokhotnyuk.jsoniter_scala.core.JsonReaderException
 
-final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
+final class PostgresCatalogueAuxiliary(tolerance: GazetteerService.ToleranceKm) extends CatalogueAuxiliary:
   import CatalogueAuxiliary.*
 
   def imported(value: Import)(using WriteTx): Either[Problems, Unit] =
@@ -137,12 +138,12 @@ final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
                 WHERE event_link_checks.checked_at < EXCLUDED.checked_at""".update.written; Right(())
         }
       }
-      _ <- value.overrides.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
-        done.map { _ =>
+      applied <- value.overrides.foldLeft[Either[Problems, Vector[Place.Id]]](Right(Vector.empty)) { (done, value) =>
+        done.map { found =>
           val over = value.value
           val id = over.placeId
           val stated = over.period.isDefined
-          val _ = sql"""INSERT INTO place_overrides (place_id, kind, period, reason, source_kind, source_period,
+          val count = sql"""INSERT INTO place_overrides (place_id, kind, period, reason, source_kind, source_period,
                   source_start_unknown, point, source_geom, creator, created_at, updated_at)
                 SELECT id, ${over.kind}::text,
                   CASE WHEN $stated THEN int8range(${over.period.flatMap(_.start)}::bigint,
@@ -161,8 +162,10 @@ final class PostgresCatalogueAuxiliary extends CatalogueAuxiliary:
                 WHERE place_overrides.updated_at < EXCLUDED.updated_at""".update.written
           val _ = sql"""UPDATE places SET kind = kind, period = period, start_unknown = start_unknown, geom = geom
                 WHERE id = $id AND EXISTS (SELECT 1 FROM place_overrides WHERE place_id = $id)""".update.written
+          if count == 0 then found else found :+ id
         }
       }
+      _ <- PostgresGazetteerRepository().materialisePlaces(applied.distinct, tolerance)
       _ <- value.removals.foldLeft[Either[Problems, Unit]](Right(())) { (done, value) =>
         done.map { _ =>
           val _ = sql"""INSERT INTO place_removals (id, label, reason, removed_at)

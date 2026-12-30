@@ -106,7 +106,13 @@ final class BundlePlanningVolumeSuite extends FunSuite:
               Composition.dataRegistry,
               Vector(
                 BundleWiring.automation(opened.transactor, opened.transactor, sources, articles, site),
-                BundleWiring.catalogue(opened.transactor, opened.transactor, sources, settings.page),
+                BundleWiring.catalogue(
+                  opened.transactor,
+                  opened.transactor,
+                  sources,
+                  settings.page,
+                  GazetteerService.ToleranceKm.lift.carried(places.pointToleranceKm)
+                ),
                 BundleWiring.library(opened.transactor, assessments, originals, settings, Body.Length(4096)),
                 BundleWiring.research(opened.transactor, opened.transactor, settings.chunk),
                 BundleWiring.media(opened.transactor, opened.transactor, sources, articles, settings),

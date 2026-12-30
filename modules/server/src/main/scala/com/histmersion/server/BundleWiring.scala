@@ -186,7 +186,8 @@ object BundleWiring:
       transactor: Transactor,
       shared: SharedTransactor,
       sources: SourceService,
-      page: Bundle.PageSize
+      page: Bundle.PageSize,
+      tolerance: GazetteerService.ToleranceKm
   ): CatalogueExchange^ =
     CatalogueExchange(
       CatalogueExchange.Database(transactor, shared),
@@ -194,7 +195,7 @@ object BundleWiring:
       PeriodExchange(PostgresPeriodExchange()),
       EventExchange(PostgresEventExchange()),
       AttestationExchange(PostgresAttestationExchange()),
-      PostgresCatalogueAuxiliary(),
+      PostgresCatalogueAuxiliary(tolerance),
       catalogueReferences(sources),
       page,
       BundleEncoding.withManifests(ManifestEncoding())
