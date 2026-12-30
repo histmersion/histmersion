@@ -181,7 +181,8 @@ class RehearsalPhaseTests(Fixture):
         self.home = self.root / "real-home"
         self.scratch = self.home / "Histmersion-rehearsal-t6"
         self.scratch.mkdir(parents=True, mode=0o700)
-        self.env = rehearsal.environment(self.scratch, "com.histmersion.test.t6", "s2_20261227_test", 18999)
+        self.env = rehearsal.environment(self.scratch, "com.histmersion.test.t6", "s2_20261227_test",
+                                         (18999, 18998, 18997))
         self.state = {"bundle": str(self.root / "bundle"), "database": "s2_20261227_test",
                       "label": "com.histmersion.test.t6", "env": self.env}
         rehearsal.write_state(self.scratch, self.state)
@@ -207,8 +208,42 @@ class RehearsalPhaseTests(Fixture):
         self.assertEqual(rehearsal.plist_of(self.state),
                          self.scratch / "Library/LaunchAgents/com.histmersion.test.t6.plist")
         self.assertNotIn("HISTMERSION_JAVA_HOME", self.env)
-        java = rehearsal.environment(self.scratch, "com.histmersion.test.t6", "x_test", 1, Path("/jdk"))
+        java = rehearsal.environment(self.scratch, "com.histmersion.test.t6", "x_test", (18999, 18998, 18997),
+                                     Path("/jdk"))
         self.assertEqual(java["HISTMERSION_JAVA_HOME"], "/jdk")
+
+    def test_a_copy_on_the_test_cluster_is_never_supervised_and_the_converter_is_scratch(self):
+        self.assertEqual(self.env["HISTMERSION_DB_URL"], "jdbc:postgresql://127.0.0.1:55473/s2_20261227_test")
+        self.assertEqual(self.env["HISTMERSION_PG_PORT"], "18998")
+        self.assertEqual(self.env["HISTMERSION_CONVERTER_PORT"], "18997")
+        self.assertEqual(self.env["HISTMERSION_PUBLIC_URL"], "http://127.0.0.1:18999")
+
+    def test_a_fresh_cluster_is_the_bundled_one_on_its_scratch_port(self):
+        fresh = rehearsal.environment(self.scratch, "com.histmersion.test.t6", "installer_test",
+                                      (18999, 18998, 18997), fresh=True)
+        self.assertEqual(fresh["HISTMERSION_DB_URL"], "jdbc:postgresql://127.0.0.1:18998/installer_test")
+        self.assertEqual(fresh["HISTMERSION_PG_PORT"], "18998")
+
+    def test_live_test_cluster_privileged_or_repeated_ports_are_refused(self):
+        for ports in [(8000, 18998, 18997), (18999, 5433, 18997), (18999, 55473, 18997), (18999, 18998, 8100),
+                      (18999, 5432, 18997), (18999, 18999, 18997), (18999, 80, 18997)]:
+            with self.subTest(ports=ports), self.assertRaises(ValueError):
+                rehearsal.environment(self.scratch, "com.histmersion.test.t6", "x_test", ports)
+        self.assertEqual(len(set(rehearsal.free_ports())), 3)
+
+    def test_removal_keeps_the_scratch_home_while_its_bundled_cluster_runs(self):
+        pid_file = rehearsal.cluster_pid_file(self.env)
+        pid_file.parent.mkdir(parents=True)
+        pid_file.write_text("4242\n")
+        self.assertFalse(rehearsal.cluster_stopped(self.env, 0))
+        with mock.patch.object(rehearsal, "cluster_stopped", return_value=False):
+            with self.assertRaisesRegex(ValueError, "still running"):
+                rehearsal.remove(self.scratch, self.env, "com.histmersion.test.t6")
+        self.assertTrue(self.scratch.exists())
+        pid_file.unlink()
+        self.assertTrue(rehearsal.cluster_stopped(self.env, 0))
+        rehearsal.remove(self.scratch, self.env, "com.histmersion.test.t6")
+        self.assertFalse(self.scratch.exists())
 
     def test_state_elsewhere_shared_or_naming_another_service_is_refused(self):
         path = self.scratch / "rehearsal.json"

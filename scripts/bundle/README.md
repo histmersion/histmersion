@@ -277,12 +277,18 @@ $R finish "$S"                   # bootout, uninstall, verify removal, remove th
 
 `correct-spans` refuses while the test agent is loaded; `start` leaves it loaded when health never answers, for a
 look; every phase re-validates that the state names a `com.histmersion.test.*` label in a rehearsal child of the real
-home. `--java-home` is for a jvm candidate: the scratch `HOME` hides sdkman.
+home. `--java-home` is for a jvm candidate: the scratch `HOME` hides sdkman. `--fresh-cluster` (on `run` or `stage`)
+installs against the bundled PostgreSQL instead of a database on the test cluster: the server initialises it in the
+scratch data directory on a scratch port, supervises it, and stops it with the agent; `finish` refuses to remove a
+scratch home whose cluster still runs.
 
 The script obtains the real home from the account database, requires a fresh `Histmersion-rehearsal-*` child,
 rejects symlinks/traversal, live bundle paths, escaping bundle links, occupied labels and any label outside
 `com.histmersion.test.*`. It constructs all install/config/data/plist paths below that scratch home, clears inherited
-installer overrides, allocates a free loopback HTTP port and fixes PostgreSQL to 55473 with a `*_test` name.
+installer overrides and allocates three distinct free loopback ports, never a live one (8000, 5432, 5433, 8100) or
+the test cluster's: HTTP, the bundled PostgreSQL's and the converter's. The database is a `*_test` name on 55473,
+whose port differs from the bundled cluster's, so the server uses it as an external database and never supervises
+the test cluster (with `--fresh-cluster`, the same name in the bundled cluster).
 It loads the test agent, checks `/api/health`, unloads/uninstalls in cleanup, verifies removal, then removes the scratch
 home. A cleanup failure retains the scratch home for inspection. It never uses the live label or live LaunchAgents
 directory. Its unit tests run the refusals and the phases with `launchctl` and the installer replaced.

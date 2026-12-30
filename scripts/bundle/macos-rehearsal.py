@@ -14,6 +14,8 @@ HERE = Path(__file__).resolve().parent
 STATE = "rehearsal.json"
 LABEL = re.compile(r"com\.histmersion\.test\.[A-Za-z0-9-]+")
 SCRATCH = re.compile(r"Histmersion-rehearsal-[A-Za-z0-9-]+")
+TEST_CLUSTER = 55473
+RESERVED_PORTS = frozenset({8000, 5432, 5433, 8100, TEST_CLUSTER})
 
 
 def real_home():
@@ -51,15 +53,24 @@ def validate(bundle, scratch, label, database, live_home):
     return bundle
 
 
-def environment(scratch, label, database, port, java_home=None):
+def scratch_ports(ports):
+    if len(set(ports)) != len(ports) or any(port in RESERVED_PORTS or not 1024 <= port <= 65535 for port in ports):
+        raise ValueError("the scratch HTTP, PostgreSQL and converter ports must be three distinct free ports, "
+                         "none of the live ports or the test cluster's")
+    return ports
+
+
+def environment(scratch, label, database, ports, java_home=None, fresh=False):
+    http, cluster, converter = scratch_ports(ports)
+    database_port = cluster if fresh else TEST_CLUSTER
     env = {
         "HOME": str(scratch), "PATH": str(Path(shutil.which("python3")).parent) + ":/usr/bin:/bin:/usr/sbin:/sbin",
         "TMPDIR": str(scratch / "tmp"), "HISTMERSION_INSTALL_DIR": str(scratch / "Applications/Histmersion"),
         "HISTMERSION_BIN_DIR": str(scratch / "bin"), "HISTMERSION_SERVICE_LABEL": label,
         "HISTMERSION_DATA_DIR": str(scratch / "data"), "HISTMERSION_CONFIG": str(scratch / "histmersion.conf"),
-        "HISTMERSION_DB_URL": "jdbc:postgresql://127.0.0.1:55473/" + database,
-        "HISTMERSION_PG_PORT": "55473", "HISTMERSION_PORT": str(port),
-        "HISTMERSION_PUBLIC_URL": "http://127.0.0.1:" + str(port),
+        "HISTMERSION_DB_URL": "jdbc:postgresql://127.0.0.1:" + str(database_port) + "/" + database,
+        "HISTMERSION_PG_PORT": str(cluster), "HISTMERSION_CONVERTER_PORT": str(converter),
+        "HISTMERSION_PORT": str(http), "HISTMERSION_PUBLIC_URL": "http://127.0.0.1:" + str(http),
         "HISTMERSION_CODESIGN_IDENTITY": "-",
         "GNUPGHOME": str(scratch / ".gnupg"), "PYTHONDONTWRITEBYTECODE": "1",
     }
@@ -80,10 +91,28 @@ def loaded(label):
     return subprocess.run(["/bin/launchctl", "print", domain_of(label)], capture_output=True).returncode == 0
 
 
-def free_port():
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", 0))
-        return listener.getsockname()[1]
+def free_ports(count=3):
+    listeners = [socket.socket() for _ in range(count)]
+    try:
+        for listener in listeners:
+            listener.bind(("127.0.0.1", 0))
+        return tuple(listener.getsockname()[1] for listener in listeners)
+    finally:
+        for listener in listeners:
+            listener.close()
+
+
+def cluster_pid_file(env):
+    return Path(env["HISTMERSION_DATA_DIR"]) / "pg/postmaster.pid"
+
+
+def cluster_stopped(env, seconds):
+    deadline = time.monotonic() + seconds
+    while cluster_pid_file(env).exists():
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(1)
+    return True
 
 
 def write_state(scratch, state):
@@ -133,10 +162,13 @@ def remove(scratch, env, label):
     subprocess.run(["/bin/bash", str(HERE / "uninstall-macos.sh")], env=env, check=True)
     if loaded(label) or Path(env["HISTMERSION_INSTALL_DIR"]).exists():
         raise ValueError("test agent or installation still present; scratch home retained")
+    if not cluster_stopped(env, 60):
+        raise ValueError("the scratch home's bundled PostgreSQL is still running (" + str(cluster_pid_file(env)) +
+                         "); scratch home retained")
     shutil.rmtree(scratch)
 
 
-def prepared(bundle, scratch, label, database, java_home):
+def prepared(bundle, scratch, label, database, java_home, fresh):
     bundle = validate(bundle, scratch, label, database, real_home())
     if sys.platform != "darwin":
         raise ValueError("the LaunchAgent rehearsal runs only on macOS")
@@ -144,13 +176,14 @@ def prepared(bundle, scratch, label, database, java_home):
         raise ValueError("test label is already loaded; refusing to replace it")
     if java_home is not None and not os.access(java_home / "bin/java", os.X_OK):
         raise ValueError("--java-home names no JDK")
+    env = environment(scratch, label, database, free_ports(), java_home, fresh)
     scratch.mkdir(mode=0o700)
     (scratch / "tmp").mkdir()
-    return bundle, environment(scratch, label, database, free_port(), java_home)
+    return bundle, env
 
 
-def run(bundle, scratch, label, database, java_home=None):
-    bundle, env = prepared(bundle, scratch, label, database, java_home)
+def run(bundle, scratch, label, database, java_home=None, fresh=False):
+    bundle, env = prepared(bundle, scratch, label, database, java_home, fresh)
     try:
         install(bundle, env, start=True)
         subprocess.run(["/usr/bin/curl", "--fail", "--silent", "--show-error", "--max-time", "10",
@@ -160,8 +193,8 @@ def run(bundle, scratch, label, database, java_home=None):
         remove(scratch, env, label)
 
 
-def stage(bundle, scratch, label, database, java_home=None):
-    bundle, env = prepared(bundle, scratch, label, database, java_home)
+def stage(bundle, scratch, label, database, java_home=None, fresh=False):
+    bundle, env = prepared(bundle, scratch, label, database, java_home, fresh)
     state = {"bundle": str(bundle), "database": database, "label": label, "env": env}
     try:
         install(bundle, env, start=False)
@@ -232,6 +265,9 @@ def main(argv):
         command.add_argument("database")
         command.add_argument("--label", default="com.histmersion.test.rehearsal")
         command.add_argument("--java-home", type=Path, help="the JDK a JVM bundle runs on (the scratch home hides sdkman)")
+        command.add_argument("--fresh-cluster", action="store_true",
+                             help="the bundled PostgreSQL on a scratch port, initialised in the scratch data directory, "
+                             "instead of the test cluster's database")
     for name in ("correct-spans", "start", "status", "finish"):
         command = commands.add_parser(name)
         command.add_argument("scratch_home", type=Path)
@@ -240,7 +276,7 @@ def main(argv):
     args = parser.parse_args(argv)
     if args.action in ("run", "stage"):
         chosen = run if args.action == "run" else stage
-        chosen(args.bundle, args.scratch_home, args.label, args.database, args.java_home)
+        chosen(args.bundle, args.scratch_home, args.label, args.database, args.java_home, args.fresh_cluster)
         return 0
     if args.action == "correct-spans":
         return correct_spans(args.scratch_home)
