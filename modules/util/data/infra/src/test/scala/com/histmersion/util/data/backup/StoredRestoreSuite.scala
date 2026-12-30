@@ -237,8 +237,9 @@ final class StoredRestoreSuite extends FunSuite:
               )
               val migrated = TestDatabase.contents(live, logs)
               val rewritten = Set("flyway_schema_history", "approvals")
-              assertEquals(migrated.keySet -- expected.keySet, Set("source_places", "source_place_labels"))
-              assertEquals(migrated -- rewritten -- Set("source_places", "source_place_labels"), expected -- rewritten)
+              val added = Set("source_places", "source_place_labels", "model_cooldowns")
+              assertEquals(migrated.keySet -- expected.keySet, added)
+              assertEquals(migrated -- rewritten -- added, expected -- rewritten)
               assertEquals(TestDatabase.answer(live, history).take(masterHistory.size), masterHistory)
               assertEquals(
                 TestDatabase.answer(live, "SELECT bool_and(success)::text FROM flyway_schema_history"),
