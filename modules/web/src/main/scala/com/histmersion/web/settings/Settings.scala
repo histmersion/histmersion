@@ -48,12 +48,20 @@ final class Settings(transport: Fetcher, theme: Var[Theme], hash: HashState[UiSt
           case SettingsSection.General  => general(held, read)
           case SettingsSection.Keys     => keys(held, read)
           case SettingsSection.Advanced => advanced(held, read, access)
-          case SettingsSection.Finders | SettingsSection.Agents | SettingsSection.Calibre | SettingsSection.Backups |
-              SettingsSection.Plugins =>
+          case SettingsSection.Finders | SettingsSection.Agents | SettingsSection.Calibre | SettingsSection.Backups =>
             div(
               Classes.of(Class.SettingsSection),
               children <-- plugins.signal
                 .map(report => Settings.cards(section, report).map(card => form(card, held, read, access)))
+            )
+          case SettingsSection.Plugins =>
+            div(
+              Classes.of(Class.SettingsSection),
+              children <-- plugins.signal
+                .combineWith(page.signal.map(Settings.pluginCards).distinct)
+                .map((report, declared) =>
+                  (Settings.cards(section, report) ++ declared).map(card => form(card, held, read, access))
+                )
             )
           case SettingsSection.Data | SettingsSection.People | SettingsSection.Credits | SettingsSection.About =>
             emptyNode
@@ -588,6 +596,20 @@ object Settings:
       case SettingsSection.General | SettingsSection.Data | SettingsSection.Keys | SettingsSection.People |
           SettingsSection.Advanced | SettingsSection.Credits | SettingsSection.About =>
         Vector.empty
+
+  def pluginCards(found: Option[Page]): Vector[Card] =
+    found.toVector.flatMap(Sections.in(_, SettingsSection.Plugins)).flatMap { described =>
+      val declared = described.fields.filterNot(field => text(field.key).endsWith(".enabled"))
+      Option
+        .when(declared.nonEmpty)(
+          Card(
+            SettingControl.pluginName(text(described.id)),
+            None,
+            declared.map(field => Item(field.key, SettingControl.nameOf(field.key), None, None))
+          )
+        )
+        .toVector
+    }
 
   def field(page: Page, item: Item): Option[Field] =
     page.sections

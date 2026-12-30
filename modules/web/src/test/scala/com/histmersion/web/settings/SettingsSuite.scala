@@ -391,3 +391,38 @@ final class SettingsSuite extends FunSuite:
       Installation.drawnNow(Vector("© OpenStreetMap contributors", "Esri")).markup,
       "© OpenStreetMap contributors · Esri"
     )
+
+  test("the plugins section gives every plugin with declared settings a card of its own, without its switch"):
+    def plugin(key: Field.Key, kind: Field.Kind): Field = Field(
+      key = key,
+      section = Field.Section("plugins"),
+      kind = kind,
+      doc = Field.Doc(""),
+      default = None,
+      value = None,
+      effective = None,
+      source = Field.Source.Default,
+      envVar = None,
+      restart = None,
+      credential = None,
+      locked = None,
+      resolved = None
+    )
+    val fields = Vector(
+      plugin(Field.Key("histmersion.plugins.calibre.library"), Field.Kind.Text),
+      plugin(Field.Key("histmersion.plugins.calibre.enabled"), Field.Kind.Flag),
+      plugin(Field.Key("histmersion.plugins.oabooks.enabled"), Field.Kind.Flag)
+    )
+    val page = Page(
+      None,
+      Page.Exists(literal = false),
+      Page.Version("version"),
+      Vector(Page.Section(Field.Section("plugins"), Field.Doc("Plugins"), fields)),
+      Vector.empty,
+      Page.Restartable(literal = false),
+      Page.SetupDue(literal = true)
+    )
+    val cards = Settings.pluginCards(Some(page))
+    assertEquals(cards.map(_.title), Vector(SettingControl.pluginName("calibre")))
+    assertEquals(cards.flatMap(_.items).map(_.key), Vector(Field.Key("histmersion.plugins.calibre.library")))
+    assertEquals(Settings.pluginCards(None), Vector.empty)
