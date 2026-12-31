@@ -1,11 +1,15 @@
 package com.histmersion
 package web.explore
 
+import api.media.assets.Asset
+import api.media.pictures.Picture
 import web.kernel.map.{JsValue, Position}
 
 import com.raquo.laminar.api.L.*
 import munit.FunSuite
 import org.scalajs.dom.{document, HTMLElement}
+
+import java.util.UUID
 
 final class MediaPopupSuite extends FunSuite:
   private val properties = JsValue.record(
@@ -42,12 +46,14 @@ final class MediaPopupSuite extends FunSuite:
   test("popup text is escaped and activation uses the data already on the point"):
     val container = document.createElement("div")
     val _ = document.body.appendChild(container)
-    val point = MapPoints(
-      PointLayers.Kind.Pictures,
-      Position.degrees(latitude = 40, longitude = 20),
-      properties.updated("label", JsValue.Text("<img onerror=bad>"))
+    val point = Pictured.of(
+      MapPoints(
+        PointLayers.Kind.Pictures,
+        Position.degrees(latitude = 40, longitude = 20),
+        properties.updated("label", JsValue.Text("<img onerror=bad>"))
+      )
     )
-    val activated = Var(Option.empty[MapPoints])
+    val activated = Var(Option.empty[Pictured])
     val root = render(container, MediaPopup.element(point, _ => (), value => activated.set(Some(value))))
     try
       assert(container.textContent.contains("<img onerror=bad>"))
@@ -62,3 +68,36 @@ final class MediaPopupSuite extends FunSuite:
     finally
       val _ = root.unmount()
       val _ = document.body.removeChild(container)
+
+  test("a picture from the results list opens the same popup as its marker: caption, kind, thumbnail and credit"):
+    val uid = Asset.Uid(UUID.fromString("00000000-0000-0000-0000-000000000001"))
+    def listedWith(caption: Option[Asset.Caption], kind: Option[Asset.Kind]) = Picture(
+      uid = uid,
+      revision = Asset.Revision(1L),
+      name = Asset.Name("lion-gate.jpg"),
+      mime = Asset.Mime("image/jpeg"),
+      bytes = Asset.ByteCount(10L),
+      citekey = Some(Asset.Source("wace1949")),
+      provider = Some(Picture.Provider("fixture")),
+      providerKey = None,
+      width = None,
+      height = None,
+      kind = kind,
+      caption = caption,
+      license = Some(Asset.License("CC BY")),
+      licenseUrl = None,
+      author = None,
+      credit = Some(Picture.Credit("Museum")),
+      sourceUrl = None,
+      originalUrl = None,
+      retrievedAt = None,
+      thumbUrl = None,
+      fileUrl = Picture.Url.file(uid),
+      targets = Vector.empty
+    )
+    val shown = Pictured.of(listedWith(Some(Asset.Caption("The Lion Gate")), Some(Asset.Kind.Photo)))
+    assertEquals((shown.title, shown.note), ("The Lion Gate", "photo"))
+    assertEquals(MediaPopup.thumbnail(shown.properties), Some("/media/00000000-0000-0000-0000-000000000001/thumb"))
+    assertEquals(MediaPopup.credit(shown.properties), "Museum · CC BY · fixture")
+    val bare = Pictured.of(listedWith(None, None))
+    assertEquals((bare.title, bare.note), ("lion-gate.jpg", "picture"))

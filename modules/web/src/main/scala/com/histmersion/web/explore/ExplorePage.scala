@@ -5,6 +5,7 @@ import api.basemap.{Basemap, BasemapOperations}
 import api.catalogue.places.{Place, PlacesOperations}
 import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
+import api.media.pictures.Picture
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
@@ -33,6 +34,10 @@ final class ExplorePage(
   private val drawn: Var[Vector[String]] = Var(Vector.empty)
 
   def baseCredits: Signal[Vector[String]] = drawn.signal
+
+  private val pictured: Var[Option[Pictured]] = Var(None)
+
+  def picturing(picture: Picture): Unit = pictured.set(Some(Pictured.of(picture)))
 
   def element(entitlements: Signal[Entitlements]): HtmlElement =
     sectionTag(
@@ -63,7 +68,7 @@ final class ExplorePage(
         .map {
           case Right((ui, basemap)) =>
             ExplorePage
-              .Shown(hash, transport, system, ui, basemap, entitlements, open, chrome, go, drawn.writer)(using
+              .Shown(hash, transport, system, ui, basemap, entitlements, open, chrome, go, drawn.writer, pictured)(using
                 catalogue
               )
               .element
@@ -148,7 +153,8 @@ object ExplorePage:
       open: WindowKey => Unit,
       chrome: MobileChrome,
       go: Route => Unit,
-      credited: Observer[Vector[String]]
+      credited: Observer[Vector[String]],
+      pictured: Var[Option[Pictured]]
   )(using Allowed[Permission.CatalogueRead]):
     private val surface: Var[Option[MapSurface]] = Var(None)
     private val hovered: Var[Option[HoverCard]] = Var(None)
@@ -163,7 +169,7 @@ object ExplorePage:
     private def regions: Regions = hash.now().filter.span(ui.time)
     private val period = hash.current.map(_.filter.span(ui.time)).distinctBy(span => (span.from, span.to))
     private val boundaries = hash.current.map(_.layers.overlaid(PointLayers.Overlay.Boundaries)).distinct
-    private val points = PointPanel(hash, transport, surface, ui, entitlements, hovered, open)
+    private val points = PointPanel(hash, transport, surface, ui, entitlements, hovered, open, pictured)
     private val menu = MapMenu(hash, transport, surface, ui, hovered)
     private val style = BaseStyle(ui, basemap)
     private val local = style.local
