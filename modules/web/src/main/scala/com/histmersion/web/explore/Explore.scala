@@ -88,7 +88,18 @@ final class Explore(
       map.element(Val(held)),
       personal.binders(held),
       personal.menu.element,
-      Sidebar(hash, open, held, transport, settings, map.picturing, personal).element,
+      Sidebar(
+        hash,
+        open,
+        held,
+        transport,
+        settings,
+        map.picturing,
+        map.picked,
+        map.zooming.writer.onNext,
+        map.activating.writer.onNext,
+        personal
+      ).element,
       held.allowed[Permission.LibraryRead].fold(emptyNode) { allowed =>
         given Allowed[Permission.LibraryRead] = allowed
         Timeline(filter.map(_.asking).distinct, refine, transport, settings, held).element

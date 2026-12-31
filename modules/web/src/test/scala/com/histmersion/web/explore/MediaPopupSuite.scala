@@ -3,9 +3,11 @@ package web.explore
 
 import api.media.assets.Asset
 import api.media.pictures.Picture
+import kernel.Newtype
 import web.kernel.map.{JsValue, Position}
 
 import com.raquo.laminar.api.L.*
+import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 import org.scalajs.dom.{document, HTMLElement}
 
@@ -70,7 +72,7 @@ final class MediaPopupSuite extends FunSuite:
       val _ = document.body.removeChild(container)
 
   test("a picture from the results list opens the same popup as its marker: caption, kind, thumbnail and credit"):
-    val uid = Asset.Uid(UUID.fromString("00000000-0000-0000-0000-000000000001"))
+    val uid = Asset.Uid.lift.rewrapped(MediaPopupSuite.Ident.of("00000000-0000-0000-0000-000000000001"))
     def listedWith(caption: Option[Asset.Caption], kind: Option[Asset.Kind]) = Picture(
       uid = uid,
       revision = Asset.Revision(1L),
@@ -101,3 +103,7 @@ final class MediaPopupSuite extends FunSuite:
     assertEquals(MediaPopup.credit(shown.properties), "Museum · CC BY · fixture")
     val bare = Pictured.of(listedWith(None, None))
     assertEquals((bare.title, bare.note), ("lion-gate.jpg", "picture"))
+
+object MediaPopupSuite:
+  object Ident extends Newtype[UUID, Pure]:
+    def of(text: String): T = carry(UUID.fromString(text))

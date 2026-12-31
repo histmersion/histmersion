@@ -11,7 +11,7 @@ import java.util.Locale
 final case class Pictured(title: String, note: String, properties: JsValue) derives CanEqual
 
 object Pictured:
-  def of(point: MapPoints): Pictured = Pictured(point.title, point.note, point.properties)
+  def of(point: MapPoints): Pictured = Pictured(title = point.title, note = point.note, properties = point.properties)
 
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
   private def text[T](value: T)(using dom: DomValue[T]): JsValue = JsValue.Text(dom.write(value))
