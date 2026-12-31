@@ -11,6 +11,7 @@ const answers = {
   "/api/sources": sample("library/sources"),
   "/api/events": sample("catalogue/events-page"),
   "/api/events/vesuvius-79": event,
+  "/api/events/dated-event": event,
   "/api/places": [knossos],
   "/api/media": sample("media/pictures-page"),
 };
@@ -71,6 +72,8 @@ test("playback walks the chosen span without changing it, pauses and resumes, an
     await page.waitForFunction(() => document.querySelector("[aria-label='playback year']")?.textContent !== "");
     const stop = timeline.getByRole("button", { name: "stop and reset" });
     await stop.waitFor();
+    const layers = () => page.evaluate(() => document.querySelector(".map-fold-toggle").textContent);
+    await page.waitForFunction(() => /Layers · 2 of 6 on/.test(document.querySelector(".map-fold-toggle").textContent));
     await timeline.getByRole("button", { name: /Pause$/ }).click();
     const held = await year.textContent();
     await timeline.getByRole("button", { name: /Resume$/ }).waitFor();
@@ -82,6 +85,8 @@ test("playback walks the chosen span without changing it, pauses and resumes, an
     assert.equal(await year.textContent(), "");
     assert.equal(await stop.isVisible(), false);
     assert.equal(await hashOf(page, "from"), "-50");
+    await page.waitForFunction(() => /Layers · 1 of 6 on/.test(document.querySelector(".map-fold-toggle").textContent));
+    assert.match(await layers(), /1 of 6/, "the boundaries playback turned on go off again");
   });
 });
 
@@ -91,13 +96,17 @@ test("a site's marker filters by its place, an event's pins its card, and a bubb
     await cluster.waitFor();
     await cluster.focus();
     await cluster.press("Enter");
-    const pick = page.locator(".explore-sidebar .result-detail");
+    const pick = page.locator(".explore-sidebar .pick");
     await pick.waitFor();
-    assert.match(await pick.textContent(), /in this cluster/);
+    assert.match(await pick.locator(".pick-head .pick-title").textContent(), /in this cluster/);
     assert.match(await pick.textContent(), /A dated event/);
+    assert.ok(await pick.locator(".hit .pick-icon").count() >= 1, "each listed point wears its icon");
 
     const event = page.getByRole("button", { name: "A dated event", exact: true });
     await event.focus();
+    const hover = page.locator(".map-card");
+    await hover.locator(".cite-tip-ident", { hasText: "vesuvius-79" }).waitFor();
+    assert.match(await hover.textContent(), /The eruption of Vesuvius/, "a marker's hover shows its rich card");
     await event.press("Enter");
     await page.getByRole("dialog", { name: "Pinned card" }).waitFor();
 

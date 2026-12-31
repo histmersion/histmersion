@@ -21,9 +21,12 @@ final case class Playback(window: Regions, fadeYears: Double) derives CanEqual:
     start.zip(end).flatMap { (first, last) =>
       val within = alpha(start = first, end = last)
       val seen = if point.kind == PointLayers.Kind.Events then within else within.floor
+      val named =
+        if point.kind == PointLayers.Kind.Events then point.properties.updated("named", JsValue.Flag(flag = true))
+        else point.properties
       Option.when(seen > 0)(
-        if seen >= 1 then point
-        else MapPoints(point.kind, point.at, point.properties.updated("fade", JsValue.Number(Playback.stepped(seen))))
+        if seen >= 1 then MapPoints(point.kind, point.at, named)
+        else MapPoints(point.kind, point.at, named.updated("fade", JsValue.Number(Playback.stepped(seen))))
       )
     }
 

@@ -305,7 +305,8 @@ final class PointPanel(
               title = properties.field("label").asText.getOrElse("Nearby points"),
               note = MapPoints.hover(properties),
               x = hit.x,
-              y = hit.y
+              y = hit.y,
+              item = HoverCard.target(properties)
             )
           }
         })
@@ -413,7 +414,10 @@ final class PointPanel(
                   title = shown.title,
                   note = shown.members.headOption.fold("Nearby points")(_.note),
                   x = Viewport.Pixels.of(shown.centre.x.number),
-                  y = Viewport.Pixels.of(shown.centre.y.number)
+                  y = Viewport.Pixels.of(shown.centre.y.number),
+                  item = shown.members match
+                    case Vector(one) => HoverCard.target(one.feature.field("properties"))
+                    case _           => None
                 )
               )
             )
@@ -437,7 +441,8 @@ final class PointPanel(
                     title = shown.title,
                     note = shown.note,
                     x = Viewport.Pixels.of(0),
-                    y = Viewport.Pixels.of(0)
+                    y = Viewport.Pixels.of(0),
+                    item = HoverCard.target(shown.feature.field("properties"))
                   )
                 )
               )

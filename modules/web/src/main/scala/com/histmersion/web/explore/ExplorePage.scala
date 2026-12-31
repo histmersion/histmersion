@@ -16,7 +16,7 @@ import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
 import web.layout.{Drawer, MobileChrome}
-import web.shell.{Route, SettingsSection}
+import web.shell.{Preview, Route, SettingsSection}
 import web.widgets.Icon
 import web.windows.{UiState, WindowKey}
 
@@ -317,10 +317,28 @@ object ExplorePage:
           regionHovered.set(hover.flatMap(HoverCard.of(_, regions)))
         },
         geo.state.map(_.shown.map(json => written(json))) --> regionsData.writer,
-        period.combineWith(boundaries, hash.current.map(_.layers.states).distinct) --> { (span, shown, states) =>
-          if shown then geo.run(span.asked(states))
+        period.combineWith(
+          playback.map(_.map(_.window)).distinct,
+          boundaries,
+          hash.current.map(_.layers.states).distinct
+        ) --> { (span, played, shown, states) =>
+          if shown then
+            played match
+              case Some(window) => geo.run(window.asked(PointLayers.States.Mid))
+              case None         => geo.run(span.asked(states))
+        },
+        playback.map(_.isDefined).distinct.changes --> { playing =>
+          val on = hash.now().layers.overlaid(PointLayers.Overlay.Boundaries)
+          if playing && !on then
+            boundariesForPlayback.set(true)
+            hash.update(_.layered(_.toggleOverlay(PointLayers.Overlay.Boundaries)))
+          else if !playing && boundariesForPlayback.now() then
+            boundariesForPlayback.set(false)
+            if on then hash.update(_.layered(_.toggleOverlay(PointLayers.Overlay.Boundaries)))
         }
       )
+
+    private val boundariesForPlayback: Var[Boolean] = Var(false)
 
     private def overlay(mounted: MapSurface, chosen: Choice, json: String): Unit =
       val ramp = Vector(Token.Ramp0, Token.Ramp1, Token.Ramp2, Token.Ramp3, Token.Ramp4)
@@ -361,12 +379,28 @@ object ExplorePage:
         )
       )
 
+    private val previews: Var[Preview.Cache] = Var(Preview.Cache.empty(Preview.capacity(ui)))
+
     private def card: HtmlElement =
+      val content = carded.map(_.map(shown => (shown.title, shown.note, shown.item))).distinct
       div(
         Classes.of(Class.MapCard),
         Classes.when(carded.map(_.isEmpty), Class.IsHidden),
-        div(Classes.of(Class.MapCardTitle), child.text <-- carded.map(_.fold("")(_.title))),
-        div(Classes.of(Class.MapCardNote), child.text <-- carded.map(_.fold("")(_.note))),
+        child <-- content.combineWith(previews.signal).map { (shown, kept) =>
+          shown.fold(emptyNode) { (heading, note, item) =>
+            item.flatMap(kept.get) match
+              case Some(previewed) => Preview.view(previewed)
+              case None            =>
+                div(div(Classes.of(Class.MapCardTitle), heading), div(Classes.of(Class.MapCardNote), note))
+          }
+        },
+        content.changes
+          .collect { case Some((_, _, Some(item))) => item }
+          .settled(Delay.configured(ui.debounce.previewMs))
+          .withCurrentValueOf(entitlements) --> { (item, held) =>
+          if !previews.now().holds(item) then
+            Preview.fetch(transport, item, held)(found => previews.update(_.put(item, found)))
+        },
         inContext(element => carded --> (shown => shown.foreach(place(element.ref, _))))
       )
 

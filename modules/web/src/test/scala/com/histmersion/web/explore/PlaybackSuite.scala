@@ -1,8 +1,11 @@
 package com.histmersion
 package web.explore
 
+import api.catalogue.events.Event
 import api.kernel.time.Year
+import api.library.Citekey
 import web.kernel.map.{JsValue, Position}
+import web.shell.Preview
 
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
@@ -42,6 +45,29 @@ final class PlaybackSuite extends FunSuite:
       playing.shown(
         MapPoints(PointLayers.Kind.Events, Position.degrees(latitude = 0, longitude = 0), JsValue.record())
       ),
+      None
+    )
+
+  test("an event playing carries its name onto the map; the other kinds do not"):
+    def named(point: MapPoints): Boolean = point.properties.field("named") == JsValue.Flag(flag = true)
+    assert(playing.shown(dated(PointLayers.Kind.Events, start = -1195, end = -1190)).exists(named))
+    assert(playing.shown(dated(PointLayers.Kind.Sites, start = -1300, end = -1100)).exists(point => !named(point)))
+
+  test("a marker's hover names the source, place or event whose card it shows; a bubble names none"):
+    val event = MapPoints(
+      PointLayers.Kind.Events,
+      Position.degrees(latitude = 0, longitude = 0),
+      JsValue.record("id" -> JsValue.Text("vesuvius-79"))
+    )
+    assertEquals(HoverCard.target(event.feature.field("properties")), Some(Preview.Item.Event(Event.Id("vesuvius-79"))))
+    val finding = MapPoints(
+      PointLayers.Kind.Findings,
+      Position.degrees(latitude = 0, longitude = 0),
+      JsValue.record("citekey" -> JsValue.Text("cline2014"))
+    )
+    assertEquals(HoverCard.target(finding.feature.field("properties")), Some(Preview.Item.Source(Citekey("cline2014"))))
+    assertEquals(
+      HoverCard.target(event.feature.field("properties").updated("clusterKey", JsValue.Text("a|b"))),
       None
     )
 
