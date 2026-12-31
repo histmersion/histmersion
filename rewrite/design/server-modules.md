@@ -448,7 +448,8 @@ generator (`PartExtras.scala:88`) writes a `test-support` row per entry into `pr
   writes its own identical `histmersion/test-database.tsv`. Suites take their scratch databases by suite name, and suite
   names are unique across the parts.
 - `WebAssets.server` (the linked page, `style.css`, `build-id.txt`) moves from `server` to `server-util`, the part that
-  holds `WebPage` and whose `WebPageSuite` reads them. C2 moves the static `src/main/resources/web/` with it. At run
+  holds `WebPage` and whose `WebPageSuite` reads them. As built, E1 left it on `server`, so the page's generated and
+  static assets stay in one jar until C2 moves both, with `WebPage`, in one commit. At run
   time the assets are on `server`'s class path through `server-util`, and the native image's resource globs
   (`reachability-metadata.json`) name paths, not jars.
 - `NativeImage.settings`, `PluginRepository.server` (`pluginRepo`, `pluginPlatformCheck` over `server`'s `Runtime /
@@ -502,9 +503,11 @@ Other projects still compile alongside a server unit, as they do alongside `serv
   test source roots and their byte counts, written beside `source-layout.tsv`). It checks:
   - (a) each server part's compile edges to other server parts are exactly its predecessor, and `server` depends on
     `server-data`;
-  - (b) no server part other than `server` holds a main-scope `@main`, the native image or the plugin repository task;
+  - (b) no server part other than `server` holds a main-scope `@main` or native-image metadata
+    (`src/main/resources/META-INF/native-image`); the native image and plugin repository tasks are `server`'s alone in
+    `PartExtras`;
   - (c) every server part's `src/main/scala` and `src/test/scala` are each at most 700 KiB. The ceiling is a constant,
-    not a baseline: a part that outgrows it is split again;
+    not a baseline: a part that outgrows it is split again. As built, E1 checks the nine new parts; E2 adds the root;
   - (d) every `test-support` row of a server part points to a part to its left or to the two database fixture parts,
     and the closure is complete;
   - (e) (E2) the root's tests hold no source whose own areas and composition use (§1.2) place it in a lower part. It

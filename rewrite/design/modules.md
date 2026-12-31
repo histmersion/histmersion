@@ -26,9 +26,25 @@ Composition and clients:
 
 | project | holds | depends on |
 |---|---|---|
-| `server` | `@main def histmersionServer`, the composition (builds every service, controller and registry; implements none), `server.views` (operations joining domains), `server.instance` (version, health, about, the page's config and counters, restart) | every `*-surface`, `*-infra`, `*-config`, the operations runtime, the HTTP and MCP adapters, the plugin host |
-| `cli` | `@main def histmersionCli`, the command line generated from the operation catalogue, the console adapters; also on the server's test class path only, so the end-to-end harness drives the CLI against a served composition (owner decision 2026-12-19, `Architecture.testEdges`, pinned by `FixtureEdgesSuite`; the CLI itself stays database-free) | every `*-wire` (JVM), `cli-kernel`, `console`, the boundary instances for scallop; `util-storage-infra` (the files it reads: the user's settings file and the token file, through `Files` as the server reads them) and `util-settings-config` (`reference.conf` and the layers that resolve `cli.*`) — never another model, infra or surface part, never `util.database` |
+| `server-util` | the server's wiring of the supporting areas: HTTP plumbing, authentication and sessions, the page shell, the log, settings and reload, the plugin boot, the identity, jobs, log and database data protocols, About; the shared test fixtures and oracle readers (`server-modules.md` §2.1) | every `util.*` `-surface`, `-infra`, `-config`, the operations runtime |
+| `server-personal` | bookmarks, notes, reading marks; the bookmark-target port `PersonalOwners.Targets` the domain parts implement | `server-util`; personal's `-surface`, `-infra`, `-config` |
+| `server-automation-runs` | runs, steps, leases, approvals, the run supervisor, storage, budgets and errors | `server-personal`; automation's parts |
+| `server-automation-agents` | managers, scheduler, autopilot, goals, focus, queues, model choice and spending, AI providers and runtimes | `server-automation-runs`; automation's parts |
+| `server-catalogue` | places, periods, events, evidence, gazetteers, event catalogues | `server-automation-agents`; catalogue's parts |
+| `server-media` | the media collections, imports, pictures, licences | `server-catalogue`; media's parts |
+| `server-library` | sources, acquisition, ingest, collections, seed, the library pages | `server-media`; library's parts |
+| `server-research` | articles and their pages, the research workflows, the agent registry, run targets | `server-library`; research's parts |
+| `server-data` | backup, bundles, merges, maintenance, mirror, lint, the registry of every data contribution | `server-research` |
+| `server` | `@main def histmersionServer`, the composition (builds every service, controller and registry; implements none), `server.views` (operations joining domains), `server.instance` (version, health, about, the page's config and counters, restart); the native image; the suites that need every domain at once | `server-data`, every `*-surface`, `*-infra`, `*-config`, the operations runtime, the HTTP and MCP adapters, the plugin host |
+| `cli` | `@main def histmersionCli`, the command line generated from the operation catalogue, the console adapters; also on the test class path only of `server-automation-runs` and `server`, so the end-to-end harness drives the CLI against a served composition (owner decision 2026-12-19, `Architecture.testEdges`, pinned by `FixtureEdgesSuite`; the CLI itself stays database-free) | every `*-wire` (JVM), `cli-kernel`, `console`, the boundary instances for scallop; `util-storage-infra` (the files it reads: the user's settings file and the token file, through `Files` as the server reads them) and `util-settings-config` (`reference.conf` and the layers that resolve `cli.*`) — never another model, infra or surface part, never `util.database` |
 | `web` | `@main def histmersionWeb`, the Laminar page | every `*-wire` (JS), `web-kernel` — nothing else |
+
+The ten server parts share the package `com.histmersion.server` and the area `server` (`Architecture.serverChain`,
+`server-modules.md`). Each one's tests also read the compiled tests of every part before it and of `util-database-infra`
+and `library-infra` (`Architecture.testSupport`, the `test-support` rows of `project-edges.tsv`). Every part but the root
+is separation-checked from its first source; `ServerPartsSuite` checks the chain, the test support, the flags, the
+700 KiB ceiling per source root and that no domain part's main code names personal. sbt compiles one server unit at a
+time (the `server-compile` tag, `HistmersionBuild`).
 
 ## 2. The kernel projects
 
@@ -47,7 +63,7 @@ Composition and clients:
 | `operations` | the registry runtime: binds each operation to its handler, projects REST (Tapir), MCP (Chimp) and the CLI descriptor, resolves the principal, grants permissions, maps problems to outcomes | domain-kernel, wire-kernel, tapir server, Chimp | JVM |
 | `boundary-raster` | binary raster and vector-tile codecs; fixed file-format identifiers and algorithm constants belong here under the owner's format-part decision; `util-basemap-infra` uses it at the tile and elevation-file boundary | newtype, domain-kernel; no HTTP, storage or application area | JVM |
 | `boundary-geometry` | binary geometry codecs (EWKB and WKB, as master's bundle archives carry them); fixed format masks, flags and SRIDs belong here under the owner's format-part decision; only `catalogue-infra` and `media-infra` (located figures in bundles, owner decision 2026-12-15) use it | newtype, domain-kernel; no HTTP, storage or application area | JVM |
-| `console` | the `Console` interface and stream adapters (as today); also on the server's test class path only, for test programs whose stdout is a protocol a dev script reads (owner decision 2026-12-15, `Architecture.testEdges`, pinned by `FixtureEdgesSuite`) | — | JVM |
+| `console` | the `Console` interface and stream adapters (as today); also on the test class path only of `server` and `server-catalogue` (`liveTileOrder`; owner decision 2026-12-23), for test programs whose stdout is a protocol a dev script reads (owner decision 2026-12-15, `Architecture.testEdges`, pinned by `FixtureEdgesSuite`) | — | JVM |
 | `util-http-fixtures` | HTTP test fixtures in main scope: `Loopback` (a port-0 loopback `com.sun.net.httpserver` with its routes, started and stopped) and `EndlessUpload` (a raw-socket chunked request body sent until the peer answers, closes or stalls, or a ceiling is reached, reporting the whole chunks sent and how it ended); on the test class path only of `util-http-infra` and `server` (the ingest replay's never-ending upload, M4 W6a; owner decision 2026-12-20, `Architecture.testEdges`, `test->compile`, pinned by `FixtureEdgesSuite`); never on a main or runtime class path | util-http-model and the JDK | JVM |
 | `wire-samples` | sample wire records in main scope (`com.histmersion.api.samples.<domain>`): each record built once from the real `api.*` types, its variants derived by optics, so a new required field fails compilation once, there; the server's tests export chosen samples as JSON for the browser tests (`modules/web/test/fixtures/wire/`); on the test class path only of `server`, every domain surface and (as `wire-samples-js`) `web` (owner decision 2026-12-27, `Architecture.testEdges`, `test->compile`, pinned by `FixtureEdgesSuite`); never on a main or runtime class path | wire-kernel and every wire part | JVM + JS |
 | `cli-kernel` | the CLI's runtime: command tree from operation descriptors, exit codes from outcomes, job following | wire-kernel, console, sttp client | JVM |
@@ -136,11 +152,12 @@ one listed (`dependencies.md`); a known alternative on any class path is E-ALTER
 | `upstreams-<service>` (openalex, crossref, archiveorg, core, pmc, europepmc, wikidata, jats, landing, dating, media, unpaywall) | plugin-api, sttp core, the JSON AST (`kindlings-jsoniter-json`) | the host, every area |
 | `plugins-<kind>` (fetchers, events, media, gazetteers, ai-http, ai-cli, calibre, vaults) | plugin-api, their upstreams; `plugin-testkit` on their test class path only (`Architecture.testEdges`), as a plugin author's tests have it | the host, every area |
 | `plugin-testkit` | plugin-host | areas |
-| `plugin-fixtures/*` | plugin-api only; never on the server's class path (`testkit-probe` is on `plugin-testkit`'s test class path only, and `media-trace` on the server's test class path only, for the media import's HTTP trace through the plugin guard (owner decision 2026-12-15), and `hello-ai` on the server's test class path only, a third-party AI provider through the server's real factory (owner decision 2026-12-19): `Architecture.testEdges`, `test->compile` edges pinned by `FixtureEdgesSuite`) | everything else |
+| `plugin-fixtures/*` | plugin-api only; never on the server's class path (`testkit-probe` is on `plugin-testkit`'s test class path only, and `media-trace` on the test class path only of every server part, for the media import's HTTP trace through the plugin guard (owner decisions 2026-12-15 and 2026-12-23), and `hello-ai` on the test class path only of every server part, a third-party AI provider through the server's real factory (owner decisions 2026-12-19 and 2026-12-23): `Architecture.testEdges`, `test->compile` edges pinned by `FixtureEdgesSuite`) | everything else |
 | `plugin-resolver` | console, coursier, `util-storage-infra` (every file through `util.storage`; owner-approved 2026-12-21) | everything else |
 
-`Architecture.runtimeEdges` adds every first-party `Plugin` part to `server` with `runtime->compile` mappings.
-They and their upstreams are absent from the server's compile class path. No other part gets a runtime edge;
+`Architecture.runtimeEdges` adds every first-party `Plugin` part to every server part with `runtime->compile`
+mappings, so each part's suites discover the plugin set the server discovers. They and their upstreams are absent
+from every server part's compile class path. No other part gets a runtime edge;
 fixtures and the testkit stay off the server's runtime class path. `LoadCheck` checks the configuration mapping
 as well as each target, so changing a runtime edge to a compile edge fails E-GRAPH. The architecture suite checks
 the runtime targets and the server's transitive compile graph.

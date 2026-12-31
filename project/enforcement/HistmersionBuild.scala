@@ -28,7 +28,7 @@ object HistmersionBuild extends AutoPlugin {
       val previous = (Global / onLoad).value
       (state: State) => LoadCheck.verified(previous(state))
     },
-    Global / concurrentRestrictions ++= LocalLimits.restrictions(sys.env)
+    Global / concurrentRestrictions ++= LocalLimits.restrictions(sys.env) :+ Tags.limit(serverCompile, 1)
   ) ++ CiRemoteCache.settings(sys.env, sys.props.get("user.home")) ++ SuccessfulResultsCache.settings
 
   def root: Project =
@@ -102,8 +102,19 @@ object HistmersionBuild extends AutoPlugin {
                Test / ScalaJSPlugin.autoImport.jsEnv := Def.uncached(new org.scalajs.jsenv.jsdomnodejs.JSDOMNodeJSEnv())
              )
            else Seq.empty)
-    }) ++ PartExtras.settings(part)
+    }) ++ serverCompileLimit(part) ++ PartExtras.settings(part)
   }
+
+  val serverCompile: Tags.Tag = Tags.Tag("server-compile")
+
+  private def serverCompileLimit(part: Part): Seq[Setting[?]] =
+    if part.area == Architecture.serverArea then
+      Seq(Compile, Test).map(configuration =>
+        configuration / compileIncremental := Def.uncached(
+          (configuration / compileIncremental).tag(serverCompile).value
+        )
+      )
+    else Seq.empty
 
   private def project(part: Part): Project = {
     val base = Project(part.id, file(part.directory))

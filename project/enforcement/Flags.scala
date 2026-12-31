@@ -17,7 +17,8 @@ object SeparationChecking {
   val flag: String = "-language:experimental.separationChecking"
 
   val deferred: Map[String, String] = Map(
-    "server" -> "SessionKey Java crypto arrays require empty captures; WebPage fresh.rd asset result escapes",
+    "server" -> ("the root's sources until they move to their server parts (rewrite/design/server-modules.md §7); " +
+      "SessionKey's Java crypto arrays and WebPage's escaping asset bytes until C2"),
     "util-http-infra" -> "sttp request array argument and Content IArray reject fresh byte-array captures",
     "util-process-infra" -> "ProcessSession fork result: fresh.rd outlives its scope; Content IArray capture mismatch",
     "util-storage-infra" -> "IArray byte captures and Java String/Files array arguments reject fresh array captures",

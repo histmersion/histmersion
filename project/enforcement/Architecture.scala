@@ -354,7 +354,7 @@ object Architecture {
         )
         .map(_.id)
     else if part.id == "plugin-testkit" then Seq("plugin-fixtures-testkit-probe")
-    else if part.id == "server" then
+    else if part.id == serverRoot then
       Seq(
         "cli",
         "console",
@@ -363,6 +363,9 @@ object Architecture {
         "util-http-fixtures",
         wireSamples
       )
+    else if part.area == serverArea then
+      Seq("plugin-fixtures-media-trace", "plugin-fixtures-hello-ai") ++
+        serverPartTestEdges.getOrElse(part.id, Seq.empty)
     else if part.id == "util-http-infra" then Seq("util-http-fixtures")
     else if part.id == "web" then Seq(jsId(wireSamples))
     else if part.kind == PartKind.Surface && domainAreas.exists(_.name == part.area) then Seq(wireSamples)
@@ -374,7 +377,7 @@ object Architecture {
       (if derivesCodecsOrSchemas(part) then Seq(onPlatform(nonEmptyDerivation, part.platform)) else Seq.empty)
 
   def runtimeEdges(part: Part): Seq[String] =
-    if part.id == "server" then plugins.filter(_.kind == Plugin).map(_.id)
+    if part.area == serverArea then plugins.filter(_.kind == Plugin).map(_.id)
     else if part.id == "cli" then Seq("plugins-calibre")
     else Seq.empty
 
@@ -669,13 +672,64 @@ object Architecture {
       L.chimney
     ) ++ wireLibraries ++ Seq(L.tapirServer, L.chimp, L.scribe, L.di, L.flexmark, L.snakeyaml)
 
+  val serverArea: String = "server"
+
+  val serverChain: Seq[(String, Seq[String])] = Seq(
+    "server-util" -> utilAreas.map(_.name),
+    "server-personal" -> Seq("personal"),
+    "server-automation-runs" -> Seq("automation"),
+    "server-automation-agents" -> Seq("automation"),
+    "server-catalogue" -> Seq("catalogue"),
+    "server-media" -> Seq("media"),
+    "server-library" -> Seq("library"),
+    "server-research" -> Seq("research"),
+    "server-data" -> Seq.empty
+  )
+
+  val serverRoot: String = "server"
+
+  val serverPartIds: Seq[String] = serverChain.map(_._1) :+ serverRoot
+
+  val serverDatabaseFixtures: Seq[String] = Seq("util-database-infra", "library-infra")
+
+  private def serverAreaParts(names: Seq[String]): Seq[String] = {
+    val seen = names.flatMap(name => area(name).sees :+ name).toSet
+    areaPartList
+      .filter(p => seen.contains(p.area) && p.platform == Target.JVM && Seq(Surface, Infra, Config).contains(p.kind))
+      .map(_.id)
+  }
+
+  private val serverLibraries: Seq[Library] = Seq(L.tapirServer, L.chimp, L.scribe, L.di, L.chimney)
+
+  val serverParts: Seq[Part] = serverChain.zipWithIndex.map { case ((id, areaNames), index) =>
+    val below = if index == 0 then Seq.empty else Seq(serverChain(index - 1)._1)
+    single(
+      id,
+      Client,
+      Seq("com.histmersion.server"),
+      below ++ serverAreaParts(areaNames) ++ Seq("operations"),
+      serverLibraries,
+      everyLibrary,
+      directory = Some(s"modules/server/${id.stripPrefix("server-")}")
+    ).copy(area = serverArea)
+  }
+
+  val serverPartTestEdges: Map[String, Seq[String]] = Map(
+    "server-automation-runs" -> Seq("cli"),
+    "server-catalogue" -> Seq("console")
+  )
+
+  def testSupport(part: Part): Seq[String] =
+    if part.area != serverArea then Seq.empty
+    else serverPartIds.takeWhile(_ != part.id) ++ serverDatabaseFixtures
+
   val clients: Seq[Part] = Seq(
     single(
-      "server",
+      serverRoot,
       Client,
       Seq("com.histmersion.server"),
       partsOf(Surface, Target.JVM) ++ partsOf(Infra, Target.JVM) ++ partsOf(Config, Target.JVM) ++
-        Seq("operations"),
+        Seq("operations", serverChain.last._1),
       Seq(L.tapirServer, L.chimp, L.scribe, L.di, L.chimney, L.openApiForTests),
       everyLibrary :+ L.openApiForTests
     ),
@@ -881,7 +935,7 @@ object Architecture {
     )
   )
 
-  val parts: Seq[Part] = kernel ++ areaPartList ++ testFixtures ++ clients ++ plugins ++ tools
+  val parts: Seq[Part] = kernel ++ areaPartList ++ testFixtures ++ serverParts ++ clients ++ plugins ++ tools
 
   def part(id: String): Part = parts.find(_.id == id).get
 }

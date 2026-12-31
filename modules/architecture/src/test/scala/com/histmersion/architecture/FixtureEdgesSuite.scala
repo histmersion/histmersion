@@ -9,7 +9,24 @@ final class FixtureEdgesSuite extends FunSuite:
   private val domainSurfaces: Set[String] =
     Set("automation", "catalogue", "media", "library", "research", "personal").map(_ + "-surface")
 
-  test("only the plugin testkit's and the server's tests see a plugin fixture, each its own one"):
+  private val serverParts: Set[String] =
+    Set(
+      "server-util",
+      "server-personal",
+      "server-automation-runs",
+      "server-automation-agents",
+      "server-catalogue",
+      "server-media",
+      "server-library",
+      "server-research",
+      "server-data",
+      "server"
+    )
+
+  private val serverFixtures: Set[(String, String)] =
+    serverParts.flatMap(part => Set(part -> "plugin-fixtures-media-trace", part -> "plugin-fixtures-hello-ai"))
+
+  test("only the plugin testkit's and the server parts' tests see a plugin fixture"):
     val source = Source.fromResource("histmersion/project-edges.tsv")
     val edges = try
       source
@@ -24,15 +41,11 @@ final class FixtureEdgesSuite extends FunSuite:
     finally source.close()
     assertEquals(
       edges,
-      Set(
-        "plugin-testkit" -> "plugin-fixtures-testkit-probe",
-        "server" -> "plugin-fixtures-media-trace",
-        "server" -> "plugin-fixtures-hello-ai"
-      )
+      Set("plugin-testkit" -> "plugin-fixtures-testkit-probe") ++ serverFixtures
     )
 
   test(
-    "every test-only edge is one of the owner's: the plugin fixtures, util.http's fixtures, the wire samples and the server's tests' console and CLI"
+    "every test-only edge is one of the owner's: the plugin fixtures, util.http's fixtures, the wire samples and the server parts' tests' console and CLI"
   ):
     val source = Source.fromResource("histmersion/project-edges.tsv")
     val edges = try
@@ -50,15 +63,15 @@ final class FixtureEdgesSuite extends FunSuite:
       edges,
       Set(
         "plugin-testkit" -> "plugin-fixtures-testkit-probe",
-        "server" -> "plugin-fixtures-media-trace",
-        "server" -> "plugin-fixtures-hello-ai",
         "server" -> "console",
         "server" -> "cli",
+        "server-automation-runs" -> "cli",
+        "server-catalogue" -> "console",
         "server" -> "util-http-fixtures",
         "util-http-infra" -> "util-http-fixtures",
         "server" -> "wire-samples",
         "web" -> "wire-samples-js"
-      ) ++ domainSurfaces.map(_ -> "wire-samples")
+      ) ++ serverFixtures ++ domainSurfaces.map(_ -> "wire-samples")
     )
 
   test(
