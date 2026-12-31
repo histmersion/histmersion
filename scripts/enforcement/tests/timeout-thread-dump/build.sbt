@@ -17,7 +17,8 @@ timeoutLaws := {
   val timeout = new TimeoutException("test timed out after 30 seconds")
   val laws = Seq(
     "munit's timeout is a timeout" -> causes(timeout).exists(timeoutMessage),
-    "a timeout wrapped as a cause is a timeout" -> causes(new RuntimeException("wrapped", timeout)).exists(timeoutMessage),
+    "a timeout wrapped as a cause is a timeout" -> causes(new RuntimeException("wrapped", timeout))
+      .exists(timeoutMessage),
     "the fork's rendering of a timeout is a timeout" ->
       timeoutMessage("java.util.concurrent.TimeoutException: test timed out after 30 seconds"),
     "another TimeoutException is no test timeout" ->
