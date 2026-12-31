@@ -95,12 +95,12 @@ final class PluginInventorySuite extends FunSuite:
       Vector.empty
     )
     assertEquals(
-      PluginInventory.rows(discovered, set, _ => Right(grants)).take(3),
-      Vector(
-        s"plugin\town\t1.0\t${Plugin.Spi.current.plain.toString}\tfailed\tUnapproved(own,${"ab" * 32})",
-        "grant\town\thosts\texample.org,www.example.org",
-        "grant\town\tendpoints\tbase-url"
-      )
+      PluginInventory.rows(discovered, set, _ => Right(grants)).take(3 + testJar.size),
+      Vector(s"plugin\town\t1.0\t${Plugin.Spi.current.plain.toString}\tfailed\tUnapproved(own,${"ab" * 32})") ++
+        testJar.toVector.map(name => s"jar\town\t$name") ++ Vector(
+          "grant\town\thosts\texample.org,www.example.org",
+          "grant\town\tendpoints\tbase-url"
+        )
     )
     assert(PluginInventory.rows(discovered, set, _ => Right(grants)).contains(s"approval\town\t${"ab" * 32}"))
     assertEquals(PluginInventory.awaiting(id("own"), Some(PluginSet.Status.Registered)), Vector.empty)
