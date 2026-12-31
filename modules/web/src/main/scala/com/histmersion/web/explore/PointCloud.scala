@@ -350,6 +350,25 @@ object PointCloud:
         "paint" -> JsValue.record("icon-opacity" -> faded)
       ),
       JsValue.record(
+        "id" -> JsValue.Text("hm-points-name"),
+        "source" -> JsValue.Text(source.name),
+        "type" -> JsValue.Text("symbol"),
+        "filter" -> JsValue.listed(JsValue.Text("has"), JsValue.Text("named")),
+        "layout" -> JsValue.record(
+          "text-field" -> JsValue.listed(JsValue.Text("get"), JsValue.Text("label")),
+          "text-font" -> JsValue.listed(JsValue.Text(StylePlan.labelFont)),
+          "text-size" -> paint.countSize.number,
+          "text-anchor" -> JsValue.Text("top"),
+          "text-offset" -> JsValue.listed(JsValue.Number(0), JsValue.Number(1.2))
+        ),
+        "paint" -> JsValue.record(
+          "text-color" -> ink.paint,
+          "text-halo-color" -> halo.paint,
+          "text-halo-width" -> paint.lineWidth.number,
+          "text-opacity" -> faded
+        )
+      ),
+      JsValue.record(
         "id" -> JsValue.Text("hm-points-count"),
         "source" -> JsValue.Text(source.name),
         "type" -> JsValue.Text("symbol"),

@@ -17,10 +17,11 @@ test("point proxies, period filtering, media activation and graph work in Chromi
       await page.getByRole("button", { name: "A dated source", exact: true }).waitFor();
       const proxy = page.getByRole("button", { name: "A dated source", exact: true });
       await page.waitForLoadState("networkidle");
-      const before = server.requests.length;
       await proxy.focus();
       await page.locator(".map-card").filter({ hasText: "Evidence already in the feature" }).waitFor();
-      assert.equal(server.requests.length, before, "focus builds the hover card without a request");
+      const previewed = () => server.requests.some((path) => path.includes("/fixture-source") && !path.startsWith("/api/graph"));
+      for (let waited = 0; !previewed() && waited < 100; waited++) await new Promise((resolve) => setTimeout(resolve, 20));
+      assert.ok(previewed(), "the feature's own card shows at once, and its source's preview card is asked for after the pause");
       await page.getByRole("button", { name: /^Layers · / }).click();
       await page.getByRole("button", { name: "Sites", exact: true }).click();
       await page.locator(".point-proxies button").filter({ hasText: "nearby" }).first().waitFor();
