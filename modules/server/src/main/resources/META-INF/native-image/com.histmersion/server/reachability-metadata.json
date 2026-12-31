@@ -4031,6 +4031,9 @@
       "glob": "db/migration/V120__library_source_places.sql"
     },
     {
+      "glob": "db/migration/V121__automation_model_cooldowns.sql"
+    },
+    {
       "glob": "db/migration/index.txt"
     },
     {
