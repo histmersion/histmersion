@@ -1,9 +1,11 @@
-package com.histmersion.util.runtime
+package com.histmersion
+package util.runtime
+
+import munit.FunSuite
 
 import java.time.Duration
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicReference
-import munit.FunSuite
 
 final class BudgetSuite extends FunSuite:
   private val ample = Budget(Duration.ofSeconds(20L), Generation.Worker("budget-probe"))
