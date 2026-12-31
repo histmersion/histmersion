@@ -9,6 +9,7 @@ import api.library.Citekey
 import api.research.articles.Slug
 import api.samples.catalogue.CatalogueSamples
 import web.activity.ActivitySuite
+import web.explore.MarkerGlyph
 import web.kernel.entitlement.Entitlements
 import web.kernel.request.{Call, Fetcher}
 
@@ -26,7 +27,7 @@ final class PreviewSuite extends FunSuite:
     val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(300), property)
     assert(result.passed, result.status.toString)
 
-  private def card(title: String): Preview.Card = Preview.Card(title, Vector.empty, None)
+  private def card(title: String): Preview.Card = Preview.Card(title = title, lines = Vector.empty, text = None)
 
   @tailrec private def filled(cache: Preview.Cache, rest: List[Preview.Item]): Preview.Cache = rest match
     case item :: tail => filled(cache.put(item, card(item.toString)), tail)
@@ -54,6 +55,25 @@ final class PreviewSuite extends FunSuite:
   test("a card's lines leave out what is unknown"):
     assertEquals(Preview.Card.joined("eruption", "", "79 CE"), Vector("eruption · 79 CE"))
     assertEquals(Preview.Card.joined("", ""), Vector.empty)
+
+  test("an event's card carries its kind's icon, its tier, its id and its description, as master's cards do"):
+    val shown = Preview.Card.of(CatalogueSamples.event)
+    assertEquals(shown.icon, Some(MarkerGlyph.Mountain))
+    assertEquals(shown.tier, Some(Preview.Card.Tier.Attested))
+    assertEquals(shown.identifier, Some("vesuvius-79"))
+    assertEquals(shown.text, Some("Pompeii and Herculaneum are buried."))
+    assertEquals(Preview.Card.summarised("x" * 400).length, Preview.Card.summaryMost)
+    val container = document.createElement("div")
+    val _ = document.body.appendChild(container)
+    val root = render(container, Preview.view(shown))
+    try
+      assertEquals(container.querySelectorAll(".cite-tip-icon path").length, MarkerGlyph.Mountain.paths.size)
+      assertEquals(container.querySelector(".cite-tip-ident").textContent, "vesuvius-79")
+      assertEquals(container.querySelector(".cite-tip-tier").textContent, "attested")
+      assertEquals(container.querySelectorAll(".tier-catalogue").length, 0)
+    finally
+      val _ = root.unmount()
+      val _ = document.body.removeChild(container)
 
   test("hovering an event link shows its card after the pause, from the cache the second time; Escape hides it"):
     val entry = CatalogueSamples.event

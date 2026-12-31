@@ -2,6 +2,7 @@ package com.histmersion
 package web.shell
 
 import api.catalogue.events.{Event as CatalogueEvent, EventsOperations}
+import api.catalogue.pictures.CardPicture
 import api.catalogue.places.{Place as CataloguePlace, PlacesOperations}
 import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
@@ -12,11 +13,12 @@ import api.research.articles.{Article as ResearchArticle, ArticleOperations, Slu
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
-import web.explore.Delay
+import web.explore.{Delay, EventKind, MarkerGlyph, MediaPopup}
 import web.explore.Delay.settled
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
+import web.widgets.StatusBadge
 import web.windows.Px
 
 import com.raquo.airstream.ownership.ManualOwner
@@ -72,11 +74,7 @@ final class Preview(transport: Fetcher, settings: UiConfig, pause: Preview.Pause
         "×",
         onClick.stopPropagation --> (_ => dismiss())
       ),
-      div(Classes.of(Class.PreviewTitle), child.text <-- shown.map(_.fold("")(_._2.title))),
-      children <-- shown.map(
-        _.fold(Vector.empty[HtmlElement])(_._2.lines.map(line => p(Classes.of(Class.Muted), line)))
-      ),
-      child <-- shown.map(_.flatMap(_._2.text).fold(emptyNode)(text => p(Classes.of(Class.PreviewText), text)))
+      child <-- shown.map(_.map(_._2)).distinct.map(_.fold(emptyNode)(Preview.view))
     )
 
   def closing[A](moves: EventStream[A]): Modifier[HtmlElement] = moves --> (_ => dismiss())
@@ -172,41 +170,135 @@ object Preview:
       try Option.when(segment.nonEmpty)(decodeURIComponent(segment)).flatMap(text => dom.read(text).toOption)
       catch case _: JavaScriptException => None
 
-  final case class Card(title: String, lines: Vector[String], text: Option[String]) derives CanEqual
+  final case class Card(
+      title: String,
+      lines: Vector[String],
+      text: Option[String],
+      icon: Option[MarkerGlyph] = None,
+      tier: Option[Card.Tier] = None,
+      identifier: Option[String] = None,
+      chips: Vector[String] = Vector.empty,
+      where: Option[String] = None,
+      status: Option[LibrarySource.Status] = None,
+      facts: Vector[String] = Vector.empty,
+      links: Vector[Card.Link] = Vector.empty,
+      picture: Option[Card.Picture] = None
+  ) derives CanEqual
 
   object Card:
+    enum Tier(val label: String) derives CanEqual:
+      case Attested extends Tier("attested")
+      case Catalogue extends Tier("catalogue only")
+
+    object Tier:
+      def looks(tier: Tier): Seq[Class] = tier match
+        case Attested  => Seq.empty
+        case Catalogue => Seq(Class.TierCatalogue)
+
+    final case class Link(label: String, address: String) derives CanEqual
+
+    final case class Picture(address: String, credit: String) derives CanEqual
+
     private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
+
+    def summaryMost: Int = 300
 
     def joined(parts: String*): Vector[String] =
       Vector(parts.filter(_.nonEmpty).mkString(" · ")).filter(_.nonEmpty)
+
+    def summarised(text: String): String =
+      val trimmed = text.trim
+      if trimmed.length > summaryMost then trimmed.take(summaryMost - 1) + "…" else trimmed
+
+    def counted(count: Int, word: String): String = if count == 1 then s"1 $word" else s"$count ${word}s"
+
+    def picture(pictures: Vector[CardPicture]): Option[Picture] =
+      pictures.headOption.flatMap(shown =>
+        MediaPopup
+          .local(written(shown.url))
+          .map(address =>
+            Picture(
+              address = address,
+              credit = (Vector(written(shown.credit)) ++ shown.license.map(written(_)).toVector)
+                .filter(_.nonEmpty)
+                .mkString(" · ")
+            )
+          )
+      )
 
     def of(shown: LibrarySource.Shown): Card =
       val source = shown.source
       Card(
         title = written(source.title),
-        lines = joined(source.authors.map(written(_)).mkString(", "), source.year.fold("")(_.reckoned)) ++
-          joined(Year.span(start = source.periodStart, end = source.periodEnd), s"${shown.findings.size} findings"),
-        text = source.summary.map(written(_))
+        lines = joined(
+          source.authors.map(written(_)).mkString(", "),
+          source.year.fold("")(_.reckoned),
+          source.venue.fold("")(written(_))
+        ),
+        text = source.summary.map(summary => summarised(written(summary))).filter(_.nonEmpty),
+        icon = Some(MarkerGlyph.FileText),
+        identifier = Some(source.doi.map(written(_)).filter(_.trim.nonEmpty).getOrElse(written(source.citekey))),
+        chips = source.topics.map(written(_)) ++ source.tags.map(written(_)),
+        where = Some(
+          Vector(
+            source.regions.map(written(_)).mkString(", "),
+            Year.span(start = source.periodStart, end = source.periodEnd)
+          ).filter(_.nonEmpty).mkString(" · ")
+        ).filter(_.nonEmpty),
+        status = Some(source.status),
+        facts = Vector(counted(shown.findings.size, "finding")),
+        picture = picture(shown.illustration.toVector)
       )
 
     def of(shown: ResearchArticle.Shown): Card =
       val article = shown.article
       Card(
         title = written(article.title),
-        lines = joined(written(article.kind), Year.span(start = article.periodStart, end = article.periodEnd)),
-        text = article.summary.map(written(_))
+        lines = joined(written(article.kind)),
+        text = article.summary.map(summary => summarised(written(summary))).filter(_.nonEmpty),
+        icon = Some(MarkerGlyph.BookOpen),
+        identifier = Some(written(article.slug)),
+        where = Some(Year.span(start = article.periodStart, end = article.periodEnd)).filter(_.nonEmpty)
       )
 
     def of(detail: CataloguePlace.Detail): Card =
       val place = detail.place
+      val record = detail.record
       Card(
         title = written(place.label),
-        lines = joined(written(place.kind), Year.span(start = place.periodStart, end = place.periodEnd)) ++
-          joined(
-            s"${written(detail.findings)} findings",
-            detail.parents.headOption.fold("")(parent => s"in ${written(parent.label)}")
-          ),
-        text = detail.descriptions.headOption.map(description => written(description.text))
+        lines = joined(written(place.kind), Year.span(start = place.periodStart, end = place.periodEnd)),
+        text = detail.descriptions.headOption.map(description => written(description.text)),
+        icon = Some(detail.siteType.fold(MarkerGlyph.Site)(kind => MarkerGlyph.site(Some(written(kind))))),
+        identifier = Some(written(place.id)),
+        where = Option.when(detail.parents.nonEmpty)(
+          s"part of ${detail.parents.map(parent => written(parent.label)).mkString(", ")}"
+        ),
+        facts = detail.counts.toVector.map(counts =>
+          Vector(
+            counted(written(counts.sources).toIntOption.getOrElse(0), "source"),
+            counted(written(counts.findings).toIntOption.getOrElse(0), "finding"),
+            counted(written(counts.articles).toIntOption.getOrElse(0), "article"),
+            counted(written(counts.events).toIntOption.getOrElse(0), "event")
+          ).mkString(" · ")
+        ) ++
+          record.dateSource.map(source => s"Dates from: ${written(source)}").toVector ++
+          Option
+            .when(record.periods.nonEmpty)(
+              s"Time periods: ${record.periods.flatMap(_.label).map(written(_)).mkString(", ")}"
+            )
+            .filter(_ != "Time periods: ")
+            .toVector ++
+          Option
+            .when(record.designations.nonEmpty)(
+              s"Heritage designations: ${record.designations.map(designation => designation.label.fold(written(designation.id))(written(_))).mkString(", ")}"
+            )
+            .toVector ++
+          Option
+            .when(record.registers.nonEmpty)(
+              s"Listed in: ${record.registers.map(register => s"${written(register.property)}: ${written(register.id)}").mkString(", ")}"
+            )
+            .toVector,
+        picture = picture(detail.media)
       )
 
     def of(entry: CatalogueEvent.Entry): Card =
@@ -218,14 +310,70 @@ object Preview:
           Year.span(start = event.timeSpan.notBefore, end = event.timeSpan.notAfter),
           written(event.historicity)
         ),
-        text = event.description.map(written(_))
+        text = event.description.map(description => summarised(written(description))).filter(_.nonEmpty),
+        icon = Some(EventKind.of(Some(written(event.kind))).glyph),
+        tier = Some(if written(entry.tier) == "catalogue" then Tier.Catalogue else Tier.Attested),
+        identifier = Some(written(event.id)),
+        where = entry.parent.map(parent => s"part of ${written(parent.label)}"),
+        links = entry.wikidata.toVector.map(item =>
+          Link(
+            label = s"Wikidata ${written(item)}",
+            address = s"https://www.wikidata.org/wiki/${encodeURIComponent(written(item))}"
+          )
+        ),
+        picture = picture(entry.media)
       )
 
   def view(card: Card): HtmlElement =
     div(
-      div(Classes.of(Class.PreviewTitle), card.title),
-      card.lines.map(line => p(Classes.of(Class.Muted), line)),
+      div(
+        Classes.of(Class.PreviewTitle),
+        card.icon.fold(emptyNode)(glyph => glyphView(glyph)),
+        card.title,
+        card.tier.fold(emptyNode)(tier => span(Classes.of((Class.CiteTipTier +: Card.Tier.looks(tier))*), tier.label))
+      ),
+      card.lines.map(line => div(Classes.of(Class.CiteTipMeta), line)),
+      card.picture.fold(emptyNode)(shown =>
+        figure(
+          Classes.of(Class.CiteTipMedia),
+          img(Classes.of(Class.CiteTipThumb), src := shown.address, alt := card.title),
+          if shown.credit.isEmpty then emptyNode else figCaption(Classes.of(Class.CiteTipCredit), shown.credit)
+        )
+      ),
+      card.identifier.fold(emptyNode)(identifier => div(Classes.of(Class.CiteTipIdent), identifier)),
+      if card.chips.isEmpty then emptyNode
+      else div(Classes.of(Class.CiteTipChips), card.chips.map(chip => span(Classes.of(Class.Chip), chip))),
+      card.where.fold(emptyNode)(where => div(Classes.of(Class.CiteTipGeo), where)),
+      card.status.fold(emptyNode)(status => div(Classes.of(Class.CiteTipStatus), StatusBadge(status))),
+      card.facts.map(fact => div(Classes.of(Class.CiteTipFact), fact)),
+      if card.links.isEmpty then emptyNode
+      else
+        div(
+          Classes.of(Class.CiteTipLinks),
+          card.links.flatMap(link =>
+            MediaPopup
+              .link(link.address)
+              .map(address =>
+                a(
+                  Classes.of(Class.CiteTipLink),
+                  href := address,
+                  target := "_blank",
+                  rel := "noopener noreferrer",
+                  s"${link.label} ↗"
+                )
+              )
+          )
+        )
+      ,
       card.text.fold(emptyNode)(text => p(Classes.of(Class.PreviewText), text))
+    )
+
+  private def glyphView(glyph: MarkerGlyph): SvgElement =
+    svg.svg(
+      Classes.drawn(Class.CiteTipIcon),
+      svg.viewBox := "0 0 24 24",
+      aria.hidden := true,
+      glyph.paths.map(path => svg.path(svg.d := path))
     )
 
   final case class Anchored(item: Item, x: Px, y: Px) derives CanEqual
