@@ -1,0 +1,47 @@
+{
+  "jobs": [
+    {
+      "id": "0b9e6c1a-5d4f-4e2a-8c7b-1a2b3c4d5e6f",
+      "kind": "ingest",
+      "status": "running",
+      "citekey": "smith2020",
+      "progress": "page 12 of 40",
+      "problems": null,
+      "sha256": null,
+      "createdAt": "2026-12-20T12:00:00Z",
+      "updatedAt": "2026-12-20T12:20:00Z",
+      "acquireItem": "7",
+      "detail": null
+    },
+    {
+      "id": "1c0f7d2b-6e5a-4f3b-9d8c-2b3c4d5e6f70",
+      "kind": "events-import",
+      "status": "failed",
+      "citekey": null,
+      "progress": null,
+      "problems": [
+        {
+          "group": "upstream",
+          "case": "unreachable",
+          "text": "The catalogue did not answer."
+        }
+      ],
+      "sha256": null,
+      "createdAt": "2026-12-19T08:00:00Z",
+      "updatedAt": "2026-12-19T08:00:00Z",
+      "acquireItem": null,
+      "detail": null
+    }
+  ],
+  "next": "older",
+  "kinds": [
+    {
+      "kind": "ingest",
+      "count": 1
+    },
+    {
+      "kind": "events-import",
+      "count": 1
+    }
+  ]
+}

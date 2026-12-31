@@ -30,7 +30,7 @@ final class FeedSuite extends FunSuite:
     window.history.replaceState(undefined, "", "/research/activity")
     val container = document.createElement("div")
     val _ = document.body.appendChild(container)
-    val view = Activity(HashState[UiState], Router[Route], transport, _ => EventStream.empty)
+    val view = Activity(HashState[UiState], Router[Route], transport, ActivitySuite.clock, _ => EventStream.empty)
     val root = render(container, view.element(ActivityTab.Everything, reader))
     try run(container)
     finally

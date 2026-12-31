@@ -1,6 +1,7 @@
 package com.histmersion
 package web.activity
 
+import api.automation.activity.ActivityPage
 import api.automation.agents.RunInfo
 import api.jobs.JobInfo
 import api.kernel.operation.Permission
@@ -20,15 +21,19 @@ import web.windows.UiState
 import com.raquo.laminar.api.L.*
 import hearth.kindlings.optics.syntax.*
 
+import java.time.Clock
+
 import scala.scalajs.js.URIUtils.encodeURIComponent
 
 final class Activity(
     hash: HashState[UiState],
     router: Router[Route],
     transport: Fetcher,
+    clock: Clock,
     ticks: UiConfig => EventStream[Unit] = Activity.ticks,
     worklog: Option[(Entitlements, EventStream[Unit]) -> HtmlElement] = None,
-    agentWork: Option[(Activity.Tab, Entitlements) -> HtmlElement] = None
+    agentWork: Option[(Activity.Tab, Entitlements) -> HtmlElement] = None,
+    jobPolls: UiConfig => EventStream[Unit] = Activity.jobPolls
 ):
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
@@ -72,8 +77,14 @@ final class Activity(
                     .fold(Sidebar.refused)(allowed =>
                       Worklog(transport, allowed, held.allowed[Permission.ResearchWrite], ticks(settings)).element
                     )
-            case Activity.Tab.Jobs | Activity.Tab.JobList =>
-              p(Classes.of(Class.Status), "The background jobs list is not available yet.")
+            case Activity.Tab.Jobs =>
+              held
+                .allowed[Permission.ResearchRead]
+                .fold(Sidebar.refused)(allowed =>
+                  Feed(router, transport, allowed).full(None, ticks(settings), Some(Activity.jobsShown))
+                )
+            case Activity.Tab.JobList =>
+              JobList(hash, router, transport, clock, jobPolls(settings)).element(held)
             case Activity.Tab.Running | Activity.Tab.Agents | Activity.Tab.Yours | Activity.Tab.Runs =>
               agentWork.fold(p(Classes.of(Class.Status), "Agent activity is not available yet."))(view =>
                 view(tab, held)
@@ -249,6 +260,11 @@ object Activity:
 
   def ticks(config: UiConfig): EventStream[Unit] =
     Delay.ticking(Delay.polling(config.countersPollSeconds)).drop(1).mapTo(())
+
+  def jobPolls(config: UiConfig): EventStream[Unit] =
+    Delay.ticking(Delay.configured(config.jobPollMs)).drop(1).mapTo(())
+
+  def jobsShown: ActivityPage.Show = ActivityPage.Show("jobs")
 
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
 
