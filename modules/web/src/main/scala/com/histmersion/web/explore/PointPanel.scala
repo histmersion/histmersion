@@ -39,7 +39,8 @@ final class PointPanel(
     pictured: Var[Option[Pictured]],
     picked: Var[Option[Pick]],
     zoomed: EventStream[Pick],
-    activated: EventStream[MapPoints]
+    activated: EventStream[MapPoints],
+    playback: Signal[Option[Playback]]
 )(using Allowed[Permission.CatalogueRead]):
   private val pinned: Var[Option[Preview.Anchored]] = Var(None)
   private val findings: Var[List[MapPoints]] = Var(Nil)
@@ -260,21 +261,18 @@ final class PointPanel(
         surface,
         expanded.signal,
         camera.signal,
-        period,
+        period.combineWith(playback).map((_, played) => played),
         view
-      ) --> { (found, media, tiles, chosen, held, spread, _, _, seen) =>
+      ) --> { (found, media, tiles, chosen, held, spread, _, played, seen) =>
         held.foreach { mounted =>
           val view = mounted.viewport
           available.set((found ++ media ++ tiles).toVector)
-          val points =
-            MapPoints
-              .selected(
-                MapPoints.merged(untiled = (found ++ media).toVector, tiled = tiles.toVector),
-                chosen,
-                span,
-                seen
-              )
-              .filter(point => view.bounds.contains(point.at))
+          val merged = MapPoints.merged(untiled = (found ++ media).toVector, tiled = tiles.toVector)
+          val chosenPoints = played match
+            case Some(playing) =>
+              MapPoints.selected(merged, chosen, span, PointLayers.View.Period).flatMap(playing.shown)
+            case None => MapPoints.selected(merged, chosen, span, seen)
+          val points = chosenPoints.filter(point => view.bounds.contains(point.at))
           drawn.set(points)
           val radius = PointPanel.markerRadius(mounted.container).getOrElse(configured)
           val grouped = PointCloud.grouped(points, view, radius)

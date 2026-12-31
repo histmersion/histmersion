@@ -1,0 +1,61 @@
+package com.histmersion
+package web.explore
+
+import api.kernel.time.Year
+import web.kernel.map.{JsValue, Position}
+
+import munit.FunSuite
+import org.scalacheck.{Gen, Prop, Test}
+
+final class PlaybackSuite extends FunSuite:
+  private def holds(property: Prop): Unit =
+    val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(300), property)
+    assert(result.passed, result.status.toString)
+
+  private val playing = Playback(window = Regions(from = Year(-1200L), to = Year(-1191L)), fadeYears = 20.0)
+
+  private def dated(kind: PointLayers.Kind, start: Double, end: Double): MapPoints =
+    MapPoints(
+      kind,
+      Position.degrees(latitude = 37.0, longitude = 22.7),
+      JsValue.record("periodStart" -> JsValue.Number(start), "periodEnd" -> JsValue.Number(end))
+    )
+
+  test("an event shows inside the playhead's years, fades over the fade years after it ends, and is absent before"):
+    assertEquals(playing.alpha(start = -1195, end = -1195), 1.0)
+    assertEquals(playing.alpha(start = -1250, end = -1210), 0.5)
+    assertEquals(playing.alpha(start = -1250, end = -1221), 0.0)
+    assertEquals(playing.alpha(start = -1150, end = -1100), 0.0)
+
+  test("a fading event carries its fade in twentieths; the other kinds show only inside the playhead's years"):
+    val fading = playing.shown(dated(PointLayers.Kind.Events, start = -1250, end = -1210))
+    assertEquals(fading.flatMap(_.properties.field("fade").asNumber), Some(0.5))
+    assertEquals(
+      playing
+        .shown(dated(PointLayers.Kind.Events, start = -1195, end = -1190))
+        .map(_.properties.field("fade").asNumber),
+      Some(None)
+    )
+    assertEquals(playing.shown(dated(PointLayers.Kind.Sites, start = -1250, end = -1210)), None)
+    assert(playing.shown(dated(PointLayers.Kind.Sites, start = -1300, end = -1100)).isDefined)
+    assertEquals(
+      playing.shown(
+        MapPoints(PointLayers.Kind.Events, Position.degrees(latitude = 0, longitude = 0), JsValue.record())
+      ),
+      None
+    )
+
+  test("a fade never brightens as the playhead moves on, and stays between nothing and whole"):
+    holds(Prop.forAll(Gen.choose(-3000.0, 0.0), Gen.choose(0.0, 500.0), Gen.choose(0.0, 300.0)) { (end, later, fade) =>
+      val at = Playback(Regions(from = Regions.Signed.year(end), to = Regions.Signed.year(end + 5)), fade)
+      val after =
+        Playback(Regions(from = Regions.Signed.year(end + later), to = Regions.Signed.year(end + later + 5)), fade)
+      val now = at.alpha(start = end - 10, end = end)
+      val next = after.alpha(start = end - 10, end = end)
+      next <= now + 1e-9 && now >= 0 && now <= 1 && next >= 0
+    })
+
+  test("the fade lasts as many years as the configured seconds of playback cover"):
+    assertEquals(Playback.fadeYears(windowYears = 10, fadeMillis = 2500, tickMillis = 500), 50.0)
+    assertEquals(Playback.fadeYears(windowYears = 10, fadeMillis = 2500, tickMillis = 0), 0.0)
+    assertEquals(Playback.stepped(0.4321), 0.45)

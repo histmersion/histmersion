@@ -284,6 +284,13 @@ object PointCloud:
 
   val dashed: MapSurface.LayerId = MapSurface.LayerId("hm-points-outline-dashed")
 
+  def faded: JsValue =
+    JsValue.listed(
+      JsValue.Text("coalesce"),
+      JsValue.listed(JsValue.Text("get"), JsValue.Text("fade")),
+      JsValue.Number(1)
+    )
+
   def layers(ink: MapColour, halo: MapColour, paint: Paint): Vector[JsValue] =
     Vector(
       JsValue.record(
@@ -297,7 +304,7 @@ object PointCloud:
         ),
         "paint" -> JsValue.record(
           "fill-color" -> JsValue.listed(JsValue.Text("get"), JsValue.Text("fill")),
-          "fill-opacity" -> paint.opacity.number
+          "fill-opacity" -> JsValue.listed(JsValue.Text("*"), paint.opacity.number, faded)
         )
       ),
       JsValue.record(
@@ -339,7 +346,8 @@ object PointCloud:
           "icon-image" -> JsValue.listed(JsValue.Text("get"), JsValue.Text("glyph")),
           "icon-allow-overlap" -> JsValue.Flag(flag = true),
           "icon-ignore-placement" -> JsValue.Flag(flag = true)
-        )
+        ),
+        "paint" -> JsValue.record("icon-opacity" -> faded)
       ),
       JsValue.record(
         "id" -> JsValue.Text("hm-points-count"),

@@ -203,6 +203,32 @@ final class TimelineLawSuite extends FunSuite:
     val last = Interval.of(from = Some(Year(2000L)), to = Some(Year(2026L)), fallback = time, limits = limits)
     assertEquals(last.stepped(last.length, limits), None)
 
+  test("playback walks the chosen span step by step, from its start, and stops after its last step"):
+    val span = Interval.of(from = Some(Year(-1300L)), to = Some(Year(-1271L)), fallback = time, limits = limits)
+    val step = Astronomical.Length.one.scaled(10.0)
+    val first = Interval.played(span, step, None, limits)
+    assertEquals(first.map(window => (window.from, window.to)), Some((Year(-1300L), Year(-1291L))))
+    val second = Interval.played(span, step, first, limits)
+    assertEquals(second.map(window => (window.from, window.to)), Some((Year(-1290L), Year(-1281L))))
+    val third = Interval.played(span, step, second, limits)
+    assertEquals(third.map(window => (window.from, window.to)), Some((Year(-1280L), Year(-1271L))))
+    assertEquals(Interval.played(span, step, third, limits), None)
+    holds(Prop.forAll(interval, Gen.choose(1, 500)) { (shown, years) =>
+      val walked = Iterator
+        .iterate(Interval.played(shown, Astronomical.Length.one.scaled(years.toDouble), None, limits))(
+          _.flatMap(at => Interval.played(shown, Astronomical.Length.one.scaled(years.toDouble), Some(at), limits))
+        )
+        .take(20)
+        .flatten
+        .toVector
+      walked.forall(window => shown.holds(window.start) && shown.holds(window.last))
+    })
+
+  test("the play button reads Play, then Pause while playing, then Resume once paused"):
+    assertEquals(Timeline.playWords(playing = false, paused = false), "▶ Play")
+    assertEquals(Timeline.playWords(playing = true, paused = false), "⏸ Pause")
+    assertEquals(Timeline.playWords(playing = false, paused = true), "▶ Resume")
+
   test("the playback speeds read back from their option values, slowest first, and faster ticks sooner"):
     assertEquals(
       Timeline.Speed.values.toVector.map(each => Timeline.Speed.read(each.wire)),

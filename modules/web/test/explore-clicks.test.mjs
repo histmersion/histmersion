@@ -62,6 +62,29 @@ test("an event row and a place row show their detail in place of the results, an
   });
 });
 
+test("playback walks the chosen span without changing it, pauses and resumes, and Stop shows the whole span again", { timeout: 60000 }, async () => {
+  await withExplore("/explore#from=-50&to=50", async (page) => {
+    const timeline = page.locator(".timeline");
+    const play = timeline.getByRole("button", { name: /Play$/ });
+    await play.click();
+    const year = timeline.getByLabel("playback year");
+    await page.waitForFunction(() => document.querySelector("[aria-label='playback year']")?.textContent !== "");
+    const stop = timeline.getByRole("button", { name: "stop and reset" });
+    await stop.waitFor();
+    await timeline.getByRole("button", { name: /Pause$/ }).click();
+    const held = await year.textContent();
+    await timeline.getByRole("button", { name: /Resume$/ }).waitFor();
+    assert.equal(await hashOf(page, "from"), "-50", "playing never commits the span");
+    assert.equal(await hashOf(page, "to"), "50");
+    assert.ok(held.length > 0);
+    await stop.click();
+    await timeline.getByRole("button", { name: /Play$/ }).waitFor();
+    assert.equal(await year.textContent(), "");
+    assert.equal(await stop.isVisible(), false);
+    assert.equal(await hashOf(page, "from"), "-50");
+  });
+});
+
 test("a site's marker filters by its place, an event's pins its card, and a bubble lists its points in the results", { timeout: 60000 }, async () => {
   await withExplore("/explore#layer.sites=shown&layer.events=shown", async (page) => {
     const cluster = page.locator(".point-proxies button").filter({ hasText: /nearby/ }).first();
