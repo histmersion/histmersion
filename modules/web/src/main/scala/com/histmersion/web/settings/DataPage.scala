@@ -289,7 +289,7 @@ final class DataPage(transport: Fetcher):
                 starter.action(
                   if loaded then "Update now" else "Load",
                   Request.of(GazetteerOperations, GazetteerOperations.Fetch, transport),
-                  Gazetteer.Source.lift.carried(source.key),
+                  (Gazetteer.Source.lift.carried(source.key), None),
                   primary = false
                 )
               }
@@ -397,7 +397,15 @@ object DataPage:
   def downloading(job: JobInfo): Boolean = kinds(text(job.kind)) && Downloads.active(job)
 
   def asked(status: JobInfo.Status): JobPage.Asked =
-    JobPage.Asked(kind = None, status = Some(status), limit = Some(JobPage.Limit(50)), before = None)
+    JobPage.Asked(
+      kind = None,
+      status = Some(status),
+      limit = Some(JobPage.Limit(50)),
+      before = None,
+      since = None,
+      until = None,
+      subject = None
+    )
 
   def present(layers: Vector[Basemap.LayerInfo]): Boolean =
     layers.exists(_.present == Basemap.LayerInfo.Present.Present)
