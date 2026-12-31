@@ -58,16 +58,18 @@ final class DecisionPolicySuite extends FunSuite:
       authority = Set(kind),
       autoWait = Some(Duration.ofMinutes(2))
     )
-    val row = ApprovalService.Record(
-      Approval.Id(1),
-      ApprovalService.Proposed(kind, Subject("goal"), None, None, ApprovalService.Payload("{}")),
-      DecisionState.Open,
-      Creator.unrecorded,
-      at,
-      None,
-      None,
-      None
-    )
+    val row = ApprovalService
+      .Record(
+        Approval.Id(1),
+        ApprovalService.Proposed(kind, Subject("goal"), None, None, ApprovalService.Payload("{}")),
+        DecisionState.Open,
+        Creator.unrecorded,
+        at,
+        None,
+        None,
+        None
+      )
+      .outline
     assertEquals(
       policy.deadline(row),
       Some(ApprovalService.At.lift.carried(Time.of(Instant.parse("2026-12-21T00:01:00Z"))))
@@ -82,8 +84,20 @@ final class DecisionPolicySuite extends FunSuite:
       None
     )
     DecisionState.values.filterNot(_ == DecisionState.Open).foreach { terminal =>
-      val decided =
-        ApprovalService.Record(row.id, row.proposed, terminal, row.creator, row.created, Some(at), None, None)
+      val decided = ApprovalService.Outline(
+        id = row.id,
+        kind = row.kind,
+        subject = row.subject,
+        run = row.run,
+        seq = row.seq,
+        details = row.details,
+        state = terminal,
+        creator = row.creator,
+        created = row.created,
+        decided = Some(at),
+        note = None,
+        result = None
+      )
       assertEquals(policy.deadline(decided), None)
     }
 

@@ -189,6 +189,21 @@ abstract class ApprovalServiceContract extends FunSuite:
       assertEquals(pending(later).map(_.id).toSet, rows.drop(1).map(_.id).toSet)
     }
 
+  test("the outlines are the snapshot without proposals, and chosen reads the asked rows in the snapshot's order"):
+    withWorld { world =>
+      val rows = Vector.fill(4)(opened(world))
+      val rejected = rows.headOption.getOrElse(fail("nothing opened"))
+      val _ = world.approvals
+        .decide(rejected.id, ApprovalService.Decision.Reject, None)(effect(world, AtomicInteger()))
+        .fold(problems => fail(problems.toString), identity)
+      val snapshot = world.approvals.snapshot.fold(problems => fail(problems.toString), identity)
+      assertEquals(world.approvals.outlines, Right(snapshot.map(_.outline)))
+      val asked = Set(rejected.id) ++ rows.lastOption.map(_.id)
+      assertEquals(world.approvals.chosen(asked), Right(snapshot.filter(row => asked(row.id))))
+      assertEquals(world.approvals.chosen(Set.empty), Right(Vector.empty))
+      assertEquals(world.approvals.chosen(Set(Approval.Id(Long.MaxValue))), Right(Vector.empty))
+    }
+
   test("rejecting publishes no owner effect, and a note is trimmed"):
     withWorld { world =>
       val row = opened(world)

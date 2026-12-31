@@ -43,8 +43,8 @@ final class ApprovalControllers(
       state <- stateOf(asked.state)
       kinds <- words(asked.kind, supportedKinds, Problem.UnknownKind(_))
       by <- words(asked.decidedBy, Set("person", "auto", "autopilot"), Problem.UnknownActor(_))
-      rows <- approvals.snapshot
-      contexts <- runs.facts(rows.flatMap(_.proposed.run).toSet)
+      rows <- approvals.outlines
+      contexts <- runs.facts(rows.flatMap(_.run).toSet)
       before <- cursor(asked.before, rows)
       upTo <- cursor(asked.upTo, rows)
       view = rows.map(row => outline(row, policy.current))
@@ -80,15 +80,18 @@ final class ApprovalControllers(
       val more = bounded.size > pageSize || upTo.nonEmpty && page.lastOption.exists(last =>
         all.exists(row => order.lt(key(row), key(last)))
       )
-      pageOf(rows, page, policy.current).map(shown =>
-        Wire.Page(
-          approvals = shown,
-          next = Option.when(more)(page.lastOption.map(_.id)).flatten,
-          states = facets(view.filter(matching(_, "state")).map(_.state)),
-          kinds = facets(view.filter(matching(_, "kind")).map(_.kind)),
-          decidedBy = facets(view.filter(matching(_, "decidedBy")).flatMap(_.decidedBy))
+      approvals
+        .chosen(page.map(row => Approval.Id.lift.carried(row.id)).toSet)
+        .flatMap(records => pageOf(records, page, policy.current))
+        .map(shown =>
+          Wire.Page(
+            approvals = shown,
+            next = Option.when(more)(page.lastOption.map(_.id)).flatten,
+            states = facets(view.filter(matching(_, "state")).map(_.state)),
+            kinds = facets(view.filter(matching(_, "kind")).map(_.kind)),
+            decidedBy = facets(view.filter(matching(_, "decidedBy")).flatMap(_.decidedBy))
+          )
         )
-      )
     ).flatten
 
   def decide(id: Wire.Id, decision: Wire.Word, asked: Wire.Decision, caller: Caller)(using
@@ -114,7 +117,7 @@ final class ApprovalControllers(
       written <- outlook.lastWritten
       wait <- outlook.goalPlansWait
     yield
-      val rows = found.filter(_.state == DecisionState.Open).map(row => outline(row, policy.current))
+      val rows = found.filter(_.state == DecisionState.Open).map(row => outline(row.outline, policy.current))
       val groups =
         rows.groupBy(row => (row.kind, row.actor)).toVector.sortBy((key, _) => (key._1.shown, key._2.shown))
       Wire.Digest(
@@ -256,7 +259,7 @@ object ApprovalControllers:
 
   private def cursor(
       id: Option[Wire.Id],
-      rows: Vector[ApprovalService.Record]
+      rows: Vector[ApprovalService.Outline]
   ): Either[Problems, Option[(Wire.At, Wire.Id)]] = id match
     case None     => Right(None)
     case Some(id) =>
@@ -274,9 +277,9 @@ object ApprovalControllers:
   private def wire(row: ApprovalService.Record, policy: DecisionPolicy): Either[Problems, Wire] =
     val payload = try Right(readFromString[Json](Text.read(row.proposed.payload)))
     catch case _: JsonReaderException => Left(NonEmptyVector.one(ApprovalService.Refused.Unreadable(row.id)))
-    payload.map(json => framed(row, policy, json))
+    payload.map(json => framed(row.outline, policy, json))
 
-  private def outline(row: ApprovalService.Record, policy: DecisionPolicy): Wire = framed(row, policy, Json.Null)
+  private def outline(row: ApprovalService.Outline, policy: DecisionPolicy): Wire = framed(row, policy, Json.Null)
 
   private def pageOf(
       rows: Vector[ApprovalService.Record],
@@ -294,20 +297,20 @@ object ApprovalControllers:
       yield done :+ view
     )
 
-  private def framed(row: ApprovalService.Record, policy: DecisionPolicy, json: Json): Wire =
+  private def framed(row: ApprovalService.Outline, policy: DecisionPolicy, json: Json): Wire =
     def text(name: String): Option[Wire.Word] =
       json.asObject.flatMap(_(name)).flatMap(_.asString).map(value => Wire.Word.lift.carried(Text.of(value)))
     locally {
       val by = ApprovalService.Decider.of(row).map(decider => Wire.Word.lift.carried(decider.wire))
-      val details = row.proposed.details
+      val details = row.details
       Wire(
         id = Wire.Id.lift.carried(row.id),
-        runId = row.proposed.run.map(Wire.Run.lift.carried(_)),
-        seq = row.proposed.seq.map(Wire.Count.lift.carried(_)),
-        kind = Wire.Word.lift.carried(row.proposed.kind),
+        runId = row.run.map(Wire.Run.lift.carried(_)),
+        seq = row.seq.map(Wire.Count.lift.carried(_)),
+        kind = Wire.Word.lift.carried(row.kind),
         subject = Option.unless(
-          row.proposed.kind == Approval.Kind("status-change") || row.proposed.kind == Approval.Kind("edge")
-        )(Wire.Word.lift.carried(row.proposed.subject)),
+          row.kind == Approval.Kind("status-change") || row.kind == Approval.Kind("edge")
+        )(Wire.Word.lift.carried(row.subject)),
         state = Wire.Word.lift.carried(row.state.wire),
         citekey = details.citekey.map(Wire.Word.lift.carried(_)),
         status = details.status.map(Wire.Word.lift.carried(_)),
@@ -323,7 +326,7 @@ object ApprovalControllers:
         decidedAt = row.decided.map(Wire.At.lift.carried(_)),
         creator = RequestedCreator.creation(row.creator),
         decidedBy = by,
-        actor = if policy.actor(row.proposed.kind) == OpenWork.Actor.Agents then Wire.Word("autopilot")
+        actor = if policy.actor(row.kind) == OpenWork.Actor.Agents then Wire.Word("autopilot")
         else Wire.Word("person"),
         decideBy = policy.deadline(row).map(Wire.At.lift.carried(_))
       )
