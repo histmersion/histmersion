@@ -1,7 +1,7 @@
 package com.histmersion
 package web.activity
 
-import api.automation.activity.ActivityPage
+import api.automation.activity.{ActivityOperations, ActivityPage}
 import api.automation.agents.RunInfo
 import api.jobs.JobInfo
 import api.kernel.operation.Permission
@@ -34,15 +34,34 @@ final class Activity(
     worklog: Option[(Entitlements, EventStream[Unit]) -> HtmlElement] = None,
     agentWork: Option[(Activity.Tab, Entitlements) -> HtmlElement] = None,
     jobPolls: UiConfig => EventStream[Unit] = Activity.jobPolls,
-    runControls: Option[(RunInfo.Id, RunInfo.Status, Entitlements, () => Unit) -> Node] = None
+    runControls: Option[(RunInfo.Id, RunInfo.Status, Entitlements, () => Unit) -> Node] = None,
+    jobControls: Option[(JobInfo.Id, JobInfo.Status, Entitlements, () => Unit) -> Node] = None
 ):
   private def feed(allowed: Allowed[Permission.ResearchRead], held: Entitlements): Feed =
-    Feed(router, transport, allowed, runControls.map(made => (id, status, changed) => made(id, status, held, changed)))
+    Feed(
+      router,
+      transport,
+      allowed,
+      runControls.map(made => (id, status, changed) => made(id, status, held, changed)),
+      jobControls.map(made => (id, status, changed) => made(id, status, held, changed))
+    )
 
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
 
   def element(tab: Activity.Tab, held: Entitlements): HtmlElement =
+    val counts = Var(Option.empty[ActivityPage.Counts])
+    def counting(allowed: Allowed[Permission.ResearchRead]): Modifier[HtmlElement] =
+      given Allowed[Permission.ResearchRead] = allowed
+      val request = Request.of(ActivityOperations, ActivityOperations.Page, transport)
+      Seq(
+        request.state.map(_.shown.map(_.counts)).changes.collect { case Some(found) => found } --> (found =>
+          counts.set(Some(found))
+        ),
+        onMountCallback(_ =>
+          request.run(Feed.asked(show = None, goal = None, limit = Some(ActivityPage.Limit(1)), before = None))
+        )
+      )
     sectionTag(
       Classes.of(Class.ResearchPane, Class.ActivityPane),
       h1(Classes.of(Class.PageTitle), "Activity"),
@@ -50,18 +69,20 @@ final class Activity(
         aria.label := "Show activity",
         div(
           Classes.of(Class.ActivityChips),
-          Activity.Tab.values.toVector.map { each =>
+          Activity.Tab.chips.map { each =>
             a(
               Classes.of(Class.Fchip),
               if each == tab then Classes.of(Class.IsOn) else emptyMod,
               aria.current := (if each == tab then "page" else "false"),
               href := Addressed.pathname(summon[Addressed[Route]].path(Route.Activity(each))),
               each.label,
+              child.text <-- counts.signal.map(_.fold("")(found => Activity.counted(each, found))),
               onClick.preventDefault --> (_ => router.go(Route.Activity(each)))
             )
           }
         )
       ),
+      held.allowed[Permission.ResearchRead].fold(emptyMod)(allowed => counting(allowed)),
       child <-- config.state.map(Explore.ready).distinct.map {
         case None           => p(Classes.of(Class.Status), child.text <-- config.state.map(Explore.settingsLine))
         case Some(settings) =>
@@ -94,6 +115,18 @@ final class Activity(
                 view(tab, held)
               )
       },
+      p(
+        Classes.of(Class.Muted, Class.ActivityDetails),
+        "In detail: ",
+        Activity.Tab.detailed.zipWithIndex.flatMap((each, index) =>
+          Option.when(index > 0)(span(" · ")).toVector :+
+            a(
+              href := Addressed.pathname(summon[Addressed[Route]].path(Route.Activity(each))),
+              each.label,
+              onClick.preventDefault --> (_ => router.go(Route.Activity(each)))
+            )
+        )
+      ),
       onMountCallback(_ => config.run(()))
     )
 
@@ -261,6 +294,16 @@ object Activity:
 
   object Tab:
     def named(slug: String): Option[Tab] = values.find(_.slug == slug)
+
+    def chips: Vector[Tab] = Vector(Everything, Running, Agents, Jobs, Yours, Problems)
+
+    def detailed: Vector[Tab] = values.toVector.filterNot(chips.contains)
+
+  def counted(tab: Tab, counts: ActivityPage.Counts): String = tab match
+    case Tab.Running  => s" · ${written(counts.running)}"
+    case Tab.Problems =>
+      if counts.problemsWeek == ActivityPage.Count(0) then "" else s" · ${written(counts.problemsWeek)} this week"
+    case Tab.Everything | Tab.Agents | Tab.Jobs | Tab.Yours | Tab.Runs | Tab.JobList | Tab.Worklog | Tab.Log => ""
 
   def ticks(config: UiConfig): EventStream[Unit] =
     Delay.ticking(Delay.polling(config.countersPollSeconds)).drop(1).mapTo(())

@@ -85,7 +85,8 @@ final class Shell(
     clock,
     worklog = Some((held, ticks) => research.lists(ListState.Kind.Log, held, ticks)),
     agentWork = Some((tab, held) => automation.page(Route.Activity(tab), held)),
-    runControls = Some((id, status, held, changed) => RunControls(transport, held).element(id, status, changed))
+    runControls = Some((id, status, held, changed) => RunControls(transport, held).element(id, status, changed)),
+    jobControls = Some((id, status, held, changed) => ItemPage(held, transport).controlsFor(id, status, changed))
   )
 
   private val entitlements: Signal[Entitlements] =

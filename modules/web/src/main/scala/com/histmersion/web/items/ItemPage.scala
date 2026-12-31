@@ -109,6 +109,9 @@ final class ItemPage(held: Entitlements, transport: Fetcher, ticks: UiConfig => 
       )
     )
 
+  def controlsFor(id: JobInfo.Id, status: JobInfo.Status, changed: () => Unit): HtmlElement =
+    controls(Val(Some(status)), id, changed)
+
   private def controls(status: Signal[Option[JobInfo.Status]], id: JobInfo.Id, changed: () => Unit): HtmlElement =
     held.allowed[Permission.SettingsWrite].fold(div()) { allowed =>
       given Allowed[Permission.SettingsWrite] = allowed

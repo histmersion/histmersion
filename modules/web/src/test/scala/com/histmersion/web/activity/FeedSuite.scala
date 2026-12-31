@@ -4,6 +4,7 @@ package web.activity
 import api.automation.activity.ActivityPage
 import api.automation.activity.ActivityPage.Entry
 import api.automation.agents.RunInfo
+import api.jobs.JobInfo
 import api.kernel.ApiKey
 import api.kernel.operation.Permission
 import kernel.boundary.dom.DomValue
@@ -115,6 +116,46 @@ final class FeedSuite extends FunSuite:
     finally
       val _ = root.unmount()
       val _ = document.body.removeChild(container)
+
+  test("Activity's chips: six with the running and problem counts, the detailed lists in the 'In detail' line"):
+    val transport = Fetcher.scripted(call =>
+      Fetcher.Answer.Answered(
+        200,
+        if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+        else
+          writeToString(
+            page(Vector.empty, None).modify(_.counts.problemsWeek).setTo(ActivityPage.Count(2))
+          )
+      )
+    )
+    mounted(transport) { container =>
+      val chips = container.querySelectorAll(".activity-chips a")
+      assertEquals(
+        Vector.tabulate(chips.length)(chips(_).textContent),
+        Vector(
+          "Everything",
+          "Running now · 1",
+          "Agent work",
+          "Background jobs",
+          "Your actions",
+          "Problems · 2 this week"
+        )
+      )
+      assertEquals(
+        container.querySelector(".activity-details").textContent,
+        "In detail: Every agent run · Every background job · The worklog, by day · Server log"
+      )
+    }
+
+  test("a background job that goes offers its controls in its row; a finished one does not"):
+    val job = note
+      .modify(_.kind)
+      .setTo(Entry.Kind.Job)
+      .modify(_.state)
+      .setTo(Some(Entry.State("running")))
+    assertEquals(Feed.controlledJob(job).map(_._2), Some(JobInfo.Status.Running))
+    assertEquals(Feed.controlledJob(job.modify(_.state).setTo(Some(Entry.State("done")))), None)
+    assertEquals(Feed.controlledJob(run), None)
 
 object FeedSuite:
   private def at: ActivityPage.At =
