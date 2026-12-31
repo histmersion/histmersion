@@ -146,6 +146,10 @@ object PointCloud:
     )
   )
 
+  def print(r: Double): Vector[(Double, Double)] =
+    val (wide, tall) = (r * 1.3, r * 0.95)
+    Vector((-wide, -tall), (wide, -tall), (wide, tall), (-wide, tall))
+
   def bubbleRadius(radius: Viewport.Pixels, count: MapPoints.Count): Viewport.Pixels =
     Viewport.Pixels.of(radius.inPixels * 1.1 + 4 * log10(count.number.max(1).toDouble))
 
@@ -161,7 +165,7 @@ object PointCloud:
     val offsets = point.kind match
       case PointLayers.Kind.Findings => Vector((0.0, -r), (r, 0.0), (0.0, r), (-r, 0.0))
       case PointLayers.Kind.Events   => Vector((-r, -r), (r, -r), (r, r), (-r, r))
-      case PointLayers.Kind.Pictures => Vector((0.0, -r), (r, r), (-r, r))
+      case PointLayers.Kind.Pictures => PointCloud.print(r)
       case PointLayers.Kind.Sites    =>
         ScreenPoint
           .ring(20, Viewport.Pixels.of(r * 2 * sin(Pi / 20)))

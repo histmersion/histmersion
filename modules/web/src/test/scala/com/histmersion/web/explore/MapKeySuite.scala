@@ -1,6 +1,8 @@
 package com.histmersion
 package web.explore
 
+import web.kernel.map.JsValue
+
 import munit.FunSuite
 
 final class MapKeySuite extends FunSuite:
@@ -8,7 +10,10 @@ final class MapKeySuite extends FunSuite:
 
   test("the key always explains the shapes and the findings' source kinds, then the icons of the layers on"):
     assertEquals(MapKey.groups(PointLayers.defaults).map(_.title), Vector("shapes", "findings, by source"))
-    assertEquals(MapKey.groups(allOn).map(_.title), Vector("shapes", "findings, by source", "events", "sites"))
+    assertEquals(
+      MapKey.groups(allOn).map(_.title),
+      Vector("shapes", "findings, by source", "natural events", "human events", "", "sites")
+    )
     assertEquals(
       MapKey.groups(PointLayers.defaults.toggle(PointLayers.Kind.Sites)).map(_.title),
       Vector("shapes", "findings, by source", "sites")
@@ -25,6 +30,17 @@ final class MapKeySuite extends FunSuite:
     assertEquals(sites.distinct, sites)
     assertEquals(sites.size, SiteKind.values.length + 1)
     assertEquals(MapKey.shapes.entries.map(_.badge).distinct.size, MapKey.shapes.entries.size)
+
+  test("each site type and event kind in the key wears the icon its markers wear"):
+    assertEquals(MapKey.sites.entries.flatMap(_.glyph).distinct.size, SiteKind.values.length + 1)
+    val kinds = MapKey.events.flatMap(_.entries).flatMap(entry => EventKind.values.find(_.label == entry.label))
+    assertEquals(kinds, EventKind.values.toVector)
+    kinds.foreach(kind =>
+      assertEquals(
+        MarkerGlyph.of(PointLayers.Kind.Events, JsValue.record("kind" -> JsValue.Text(kind.wire))),
+        kind.glyph
+      )
+    )
 
   test("the undated entry shows only outside a period and only while sites or events of no known date are asked for"):
     val asked = allOn.dating(PointLayers.Kind.Sites, PointLayers.Undated.Shown)

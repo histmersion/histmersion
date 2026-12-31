@@ -14,7 +14,7 @@ object MapKey:
     PointLayers.Kind.values.map(kind => kind -> MapPoints.Count.of(points.filter(_.kind == kind))).toMap
 
   enum Badge derives CanEqual:
-    case Diamond, Circle, Square, Triangle, Region, Bubble, EventBubble, MixedBubble
+    case Diamond, Circle, Square, Photo, Region, Bubble, EventBubble, MixedBubble
 
   final case class Entry(badge: Badge, glyph: Option[MarkerGlyph], label: String) derives CanEqual
 
@@ -27,8 +27,8 @@ object MapKey:
     Vector(
       Entry(Badge.Diamond, Some(MarkerGlyph.FileText), "a finding (a source’s claim)"),
       Entry(Badge.Circle, Some(MarkerGlyph.Site), "a site"),
-      Entry(Badge.Square, Some(MarkerGlyph.Event), "an event"),
-      Entry(Badge.Triangle, Some(MarkerGlyph.Picture), "a picture"),
+      Entry(Badge.Square, Some(MarkerGlyph.CircleDot), "an event"),
+      Entry(Badge.Photo, Some(MarkerGlyph.Image), "a picture"),
       Entry(Badge.Region, None, "a region or polity (its boundary)"),
       Entry(Badge.Bubble, None, "several nearby (click to list)"),
       Entry(Badge.EventBubble, None, "several events nearby"),
@@ -47,25 +47,31 @@ object MapKey:
     }
   )
 
-  def events: Group = Group(
-    "events",
-    Vector(
-      Entry(Badge.Square, Some(MarkerGlyph.Event), "natural events"),
-      Entry(Badge.Square, Some(MarkerGlyph.Event), "human events"),
-      Entry(Badge.Square, None, "attested by a source"),
-      Entry(Badge.Square, None, "catalogue only (a lead)")
+  def events: Vector[Group] =
+    EventKind.Group.values.toVector.map(group =>
+      Group(
+        s"${group.wire} events",
+        EventKind.values.toVector
+          .filter(_.group == group)
+          .map(kind => Entry(Badge.Square, Some(kind.glyph), kind.label))
+      )
+    ) :+ Group(
+      "",
+      Vector(
+        Entry(Badge.Square, None, "attested by a source"),
+        Entry(Badge.Square, None, "catalogue only (a lead)")
+      )
     )
-  )
 
   def sites: Group = Group(
     "sites",
-    SiteKind.values.toVector.map(kind => Entry(Badge.Circle, Some(MarkerGlyph.Site), kind.label)) :+
+    SiteKind.values.toVector.map(kind => Entry(Badge.Circle, Some(kind.glyph), kind.label)) :+
       Entry(Badge.Circle, Some(MarkerGlyph.Unknown), "site of unknown type")
   )
 
   def groups(layers: PointLayers): Vector[Group] =
     Vector(shapes, sourceKinds) ++
-      Option.when(layers.visible(PointLayers.Kind.Events))(events) ++
+      Option.when(layers.visible(PointLayers.Kind.Events))(events).toVector.flatten ++
       Option.when(layers.visible(PointLayers.Kind.Sites))(sites)
 
   def undatedShown(layers: PointLayers, view: PointLayers.View): Boolean =
@@ -158,7 +164,7 @@ object MapKey:
   private def group(shown: Group): HtmlElement =
     div(
       Classes.of(Class.MapKeyGroup),
-      div(Classes.of(Class.MapKeyTitle), shown.title),
+      if shown.title.isEmpty then emptyNode else div(Classes.of(Class.MapKeyTitle), shown.title),
       ul(
         Classes.of(Class.MapKeyList),
         shown.entries.map(entry => li(badge(entry.badge, entry.glyph, Seq.empty), span(entry.label)))
@@ -196,9 +202,19 @@ object MapKey:
           svg.rx := "2"
         )
       )
-    case Badge.Triangle => Seq(svg.polygon(Classes.drawn(Class.MapKeyShape), svg.points := "12,2 22,21 2,21"))
-    case Badge.Region   => Seq(svg.path(Classes.drawn(Class.MapKeyRegion), svg.d := "M3 8l6-4 9 2 3 8-6 7-9-2z"))
-    case Badge.Bubble   =>
+    case Badge.Photo =>
+      Seq(
+        svg.rect(
+          Classes.drawn(Class.MapKeyShape),
+          svg.x := "1.5",
+          svg.y := "4.5",
+          svg.width := "21",
+          svg.height := "15",
+          svg.rx := "1.5"
+        )
+      )
+    case Badge.Region => Seq(svg.path(Classes.drawn(Class.MapKeyRegion), svg.d := "M3 8l6-4 9 2 3 8-6 7-9-2z"))
+    case Badge.Bubble =>
       Seq(
         svg.circle(Classes.drawn(Class.MapKeyShape, Class.MapKeyBubble), svg.cx := "12", svg.cy := "12", svg.r := "10")
       )
@@ -229,4 +245,4 @@ object MapKey:
   private def count(shape: Badge): Seq[SvgElement] = shape match
     case Badge.Bubble | Badge.EventBubble | Badge.MixedBubble =>
       Seq(svg.text(Classes.drawn(Class.MapKeyCount), svg.x := "12", svg.y := "16", svg.textAnchor := "middle", "5"))
-    case Badge.Diamond | Badge.Circle | Badge.Square | Badge.Triangle | Badge.Region => Seq.empty
+    case Badge.Diamond | Badge.Circle | Badge.Square | Badge.Photo | Badge.Region => Seq.empty
