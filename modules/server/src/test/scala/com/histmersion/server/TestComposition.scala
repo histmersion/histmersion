@@ -2,7 +2,6 @@ package com.histmersion
 package server
 
 import api.catalogue.periods.PeriodsOperations
-import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.automation.{ApprovalConfig, FocusConfig, ManagersConfig, SchedulerConfig}
 import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
@@ -153,15 +152,7 @@ import operations.grant.{Authorizer, Grant}
 import operations.registry.Mcp
 import plugin.api.UpstreamBudget
 import server.views.{ArticleMentioning, ArticleReadable, ArticleReferable, ArticleTitles, PictureReferable}
-import util.basemap.{
-  Basemap,
-  BasemapService,
-  HttpBasemapFetch,
-  PmTiles,
-  RasterTerrainSampler,
-  StorageBasemapStore,
-  TerrainSampler
-}
+import util.basemap.BasemapService
 import util.data.backup.Restore
 import util.data.backup.{Backup, BackupJobs, BackupService, StoredArchives}
 import util.data.credits.Credits
@@ -187,11 +178,9 @@ import util.data.exchange.{
 import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
 import util.data.storage.{FileStorageReports, StorageReports}
 import util.database.{PhysicalStats, Savepoints, Schema, SharedMemory, SharedState, SharedTransactor, Writes}
-import util.http.Response
-import util.http.{Http, HttpProblem, Url}
+import util.http.Http
 import util.identity.{Alias, IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
 import util.jobs.{Job, JobService, MergeApplyRuns}
-import util.log.{JournalFiles, LogInbox, LogService, LogWriter, Query, Recording, Retention, Tracing}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
 import util.plugins.Grants
@@ -202,13 +191,10 @@ import util.plugins.guard.Guarded
 import util.runtime.{Graph, Live, Response as StreamResponse}
 import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
 import util.storage.{Content, Files, Key, Location, Root}
-import util.storage.inspection.{Inspector, Measurement}
 
 import org.ekrich.config.{Config, ConfigFactory}
-import sttp.tapir.model.ServerRequest
 
-import java.nio.charset.StandardCharsets.UTF_8
-import java.time.{Clock, Duration, Instant, ZoneOffset}
+import java.time.{Clock, Duration}
 import java.util.Random
 
 final case class TestComposition(
@@ -1032,12 +1018,7 @@ final case class TestComposition(
       .flatMap(layers => Ui.of(layers.resolved))
       .fold(problem => throw AssertionError(problem.toString), identity)
 
-object TestComposition:
-  def bundled: String =
-    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
-    try String(stream.readAllBytes(), UTF_8)
-    finally stream.close()
-
+object TestComposition extends TestDefaults:
   def scratchLimits: Scratch.Limits = Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(1048576))
 
   def toolResultCaps: ToolResultCap =
@@ -1414,10 +1395,6 @@ object TestComposition:
   def periodsBounds: PeriodoDataset.Bounds =
     PeriodoDataset.Bounds(minYear = Year(-3000000L), maxYear = Year(2100L))
 
-  def offline: Http = Http.scripted(request => Left(NonEmptyVector.one(HttpProblem.Malformed(request.url))))
-
-  def mcpLimits: Mcp.Limits = Mcp.Limits(Mcp.ResultMaxChars(100000), Mcp.ArgumentsMaxChars(67108864))
-
   def findingCheckSettings: FindingCheck.Settings =
     FindingCheck.Settings(
       placeholderMin = Geocode.PlaceholderMin(4),
@@ -1464,46 +1441,6 @@ object TestComposition:
       toleranceKm = GazetteerService.ToleranceKm(10.0)
     )
 
-  def basemapSite: BasemapService.Site = BasemapService.Site(
-    dir = Basemap.Status.Dir("Basemap"),
-    bbox = Basemap.Status.Bbox("world"),
-    fetchCommand = Basemap.Status.FetchCommand("histmersion basemap fetch"),
-    mapMaxZoom = Basemap.Status.MapMaxZoom(16),
-    tileCacheSeconds = BasemapService.TileCacheSeconds(86400),
-    language = Basemap.Language("el"),
-    sources = Vector(
-      BasemapService.LayerSource(
-        Basemap.Layer.Vector,
-        Url("https://pmtiles.test/vector.pmtiles"),
-        Basemap.Text("test attribution")
-      )
-    )
-  )
-
-  def basemap: BasemapService =
-    BasemapService(
-      StorageBasemapStore.inMemory,
-      HttpBasemapFetch(
-        offline,
-        Grants.none,
-        Response.Largest(1024L),
-        Clock.fixed(Instant.EPOCH, ZoneOffset.UTC),
-        PmTiles.ByteCount(1024L)
-      ),
-      basemapSite,
-      terrainSampler
-    )
-
-  def terrainSampler: TerrainSampler = RasterTerrainSampler(
-    TerrainSampler.Limits(
-      bytes = TerrainSampler.Bytes(1048576L),
-      pixels = TerrainSampler.Pixels(1048576),
-      decoded = TerrainSampler.Decoded(8),
-      rendered = TerrainSampler.Rendered(96),
-      maximumDepth = TerrainSampler.Depth(6)
-    )
-  )
-
   def gazetteerSettings: CatalogueJobs.Settings =
     CatalogueJobs.Settings(
       batch = GazetteerService.BatchSize(1000),
@@ -1520,57 +1457,6 @@ object TestComposition:
     maxPage = PlacesControllers.Limits.MaxPage(500)
   )
 
-  def owner: Roles.Name = Roles.Name("owner")
-  def reader: Roles.Name = Roles.Name("reader")
-  def researcher: Roles.Name = Roles.Name("researcher")
-
-  def build: BuildId = BuildId("0123456789abcdef0123456789abcdef")
-
-  def sessions: SessionKey =
-    new SessionKey(
-      SessionKey.Material.of("a test's session secret"),
-      () => SessionKey.Material.of("a nonce"),
-      clock,
-      SessionKey.Lifetime(168L)
-    )
-
-  def authentication(access: Access, trusted: Vector[Access.Network]): ServerAuthentication =
-    val keyed = ServerAuthentication(access, sessions)
-    if trusted.isEmpty then keyed else TrustedAsKeyed(keyed)
-
-  final private class TrustedAsKeyed(real: ServerAuthentication) extends ServerAuthentication:
-    def principal(request: ServerRequest): Either[Problems, Principal] =
-      real.principal(request).map {
-        case Principal.Anonymous => Principal.Local
-        case known @ (Principal.Local | Principal.Delegated | Principal.Person(_) | Principal.System(_)) => known
-      }
-    def reached(request: ServerRequest): Either[Problems, Unit] = real.reached(request)
-    def opening(request: ServerRequest): ServerAuthentication.Opening = real.opening(request)
-    def keyed(request: ServerRequest): Either[Problems, ServerAuthentication.Opened] = real.keyed(request)
-
-  def roles: Map[Roles.Name, Vector[Roles.Permission]] = Map(
-    owner -> Vector(Roles.Permission.every),
-    reader -> Vector(
-      Roles.Permission("instance.read"),
-      Roles.Permission("settings.read"),
-      Roles.Permission("catalogue.read")
-    ),
-    researcher -> Vector(Roles.Permission("research.read"), Roles.Permission("library.read")),
-    Roles.anonymousRole -> Vector(Roles.Permission("instance.read"))
-  )
-
-  def clock: Clock = Clock.fixed(Instant.parse("2026-12-05T10:15:30Z"), ZoneOffset.UTC)
-
-  def volumes: Inspector.Volumes = Inspector.Volumes.fixed(
-    Measurement.Volume(
-      Measurement.Volume.Id("fixture-disk"),
-      Measurement.Bytes(1000000000000L),
-      Measurement.Bytes(100000000000L)
-    )
-  )
-
-  def runTokenSeed: Long = 31L
-
   def passages: Passages.Limits =
     Passages.Limits(
       shown = Passages.Count(10),
@@ -1580,38 +1466,6 @@ object TestComposition:
       maxMatches = Passages.Count(10000),
       time = Passages.Millis(2000L)
     )
-
-  def origin: Id[Origin] = Id.v7[Origin](Instant.parse("2026-12-05T10:00:00Z"), Id.Random(high = 1L, low = 2L))
-
-  def recording: Recording =
-    Recording(
-      dir = Root("logs"),
-      retention =
-        Retention(ordinary = Retention.Days(30), problems = Retention.Days(90), largest = Retention.Bytes(1073741824L)),
-      queue = Recording.Queue(1000),
-      batch = Recording.Batch(500),
-      flush = Recording.Flush(200),
-      backlog = Recording.Backlog(1000),
-      pruneEvery = Retention.Minutes(60),
-      counted = Recording.Counted("/api/health")
-    )
-
-  def log: ServerLog =
-    val ids = Ids(clock, Random(37))
-    val journal = JournalFiles(Files.inMemory(Location.Logs))
-    val service = LogService.InMemory(SharedState(LogService.State.empty), journal, clock, ids)
-    val inbox = LogInbox(recording, clock, ids)
-    ServerLog(
-      service,
-      LogWriter(inbox, service, journal, recording, clock),
-      inbox,
-      Tracing(ids),
-      recording,
-      clock,
-      logPages
-    )
-
-  def logPages: Query.Limits = Query.Limits(standard = Query.Limit(100), most = Query.Limit(1000))
 
   def site: BookmarkService.Site =
     BookmarkService.Site(clock = clock, ids = Ids(clock, Random(17)), origin = origin, referables = Referables.none)
