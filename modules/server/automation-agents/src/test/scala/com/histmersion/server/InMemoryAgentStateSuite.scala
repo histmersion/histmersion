@@ -6,4 +6,4 @@ import util.database.SharedMemory
 
 final class InMemoryAgentStateSuite extends AgentStateServiceContract:
   protected def withStates[A](use: AgentStateService => A): A =
-    use(AgentStateService.InMemory(SharedMemory().cell(Map.empty), TestComposition.clock))
+    use(AgentStateService.InMemory(SharedMemory().cell(Map.empty), TestDefaults.clock))

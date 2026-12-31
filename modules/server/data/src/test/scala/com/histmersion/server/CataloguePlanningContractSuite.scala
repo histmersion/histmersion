@@ -109,7 +109,7 @@ final class CataloguePlanningContractSuite extends FunSuite:
           keys <- home.sources.citekeys
           known <- home.sources.known(keys.toSet, Set.empty)
         yield MergeRule.Set.Base(
-          Bundle.Instance(TestComposition.origin, Some(Origin.Label("home"))),
+          Bundle.Instance(TestDefaults.origin, Some(Origin.Label("home"))),
           Map.empty,
           Map.empty,
           Set.empty,

@@ -4,7 +4,7 @@ package server
 import api.catalogue.periods.PeriodsOperations
 import api.settings.instance.{About, Info}
 import config.automation.{ApprovalConfig, FocusConfig, ManagersConfig, SchedulerConfig}
-import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
+import config.catalogue.PlacesConfig
 import config.data.{BundlesConfig, DataConfig, HistoryConfig, LintConfig, MergeConfig, StorageBudgetsConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.media.{
@@ -30,17 +30,8 @@ import domain.automation.managers.{ManagerService, ManagerState, ScheduleService
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{SubjectService, SubjectState}
 import domain.automation.worklists.QueueService
-import domain.catalogue.events.{
-  CatalogueStanding,
-  Event,
-  EventImportService,
-  EventJobs,
-  EventsControllers,
-  EventService,
-  GeometryCodec
-}
-import domain.catalogue.evidence.{Attestation, AttestationService, EventLinkService, EventMatcher}
-import domain.catalogue.evidence.passages.Passage
+import domain.catalogue.events.{Event, EventJobs, EventsControllers, EventService, GeometryCodec}
+import domain.catalogue.evidence.{Attestation, AttestationService, EventLinkService}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
   FindingCheck,
@@ -48,11 +39,10 @@ import domain.catalogue.gazetteer.{
   Gazetteer,
   GazetteerControllers,
   GazetteerService,
-  Geocode,
-  StorageGazetteerFiles
+  Geocode
 }
 import domain.catalogue.maptiles.{MapTileService, MvtWriter}
-import domain.catalogue.periods.{HistoricalPeriod, PeriodoDataset, PeriodService, PeriodsSources}
+import domain.catalogue.periods.{HistoricalPeriod, PeriodService, PeriodsSources}
 import domain.catalogue.places.PictureEquivalentsService
 import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{
@@ -68,16 +58,13 @@ import domain.catalogue.places.{
 }
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.stored.SiteTypeDecoder
-import domain.kernel.contribution.PluginContribution
 import domain.kernel.creator.Creator
 import domain.kernel.database.WriteTx
 import domain.kernel.entity.Id
 import domain.kernel.entity.IdSource
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
-import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
-import domain.kernel.time.Year
 import domain.library.LibraryState
 import domain.library.acquisition.{
   Acquiring,
@@ -111,7 +98,6 @@ import domain.library.sources.{
   Body,
   EventSourceReferrer,
   MediaReferrer,
-  Passages,
   Source,
   SourceService
 }
@@ -148,7 +134,6 @@ import domain.research.articles.{Article, ArticleService, ResearchState}
 import domain.research.articles.review.LedgerService
 import kernel.Like
 import kernel.Secret
-import operations.grant.{Authorizer, Grant}
 import operations.registry.Mcp
 import plugin.api.UpstreamBudget
 import server.views.{ArticleMentioning, ArticleReadable, ArticleReferable, ArticleTitles, PictureReferable}
@@ -183,14 +168,13 @@ import util.identity.{Alias, IdentityExchange, Ids, Origin, OriginService, Recor
 import util.jobs.{Job, JobService, MergeApplyRuns}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
-import util.plugins.Grants
 import util.plugins.PluginSet
 import util.plugins.ProviderCalled
 import util.plugins.RelinkRecord
 import util.plugins.guard.Guarded
 import util.runtime.{Graph, Live, Response as StreamResponse}
 import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
-import util.storage.{Content, Files, Key, Location, Root}
+import util.storage.{Content, Files, Location, Root}
 
 import org.ekrich.config.{Config, ConfigFactory}
 

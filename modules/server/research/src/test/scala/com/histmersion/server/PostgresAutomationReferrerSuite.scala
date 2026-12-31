@@ -33,13 +33,13 @@ final class PostgresAutomationReferrerSuite extends AutomationReferrerContract:
         val here = OriginService(database.transactor, PostgresOriginRepository())
           .here()
           .fold(problems => fail(problems.toString), _.id)
-        val placed = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(43)), here)
+        val placed = Carried.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(43)), here)
         val references = GoalService.References(PostgresGoalRepository())
         val referrers = Vector(
           AutomationSourceReferrer(
             references,
             QueueService.Worklog(PostgresQueueRepository(), placed),
-            TestComposition.clock
+            TestDefaults.clock
           )
         ) ++ (refusing match
           case SourceReferralContract.Refusal.None          => Vector.empty
@@ -50,12 +50,12 @@ final class PostgresAutomationReferrerSuite extends AutomationReferrerContract:
               transactor = database.transactor,
               repository = PostgresSourceRepository(),
               site = SourceService.Site(
-                clock = TestComposition.clock,
-                passages = TestComposition.passages,
+                clock = TestDefaults.clock,
+                passages = TestLibraryDefaults.passages,
                 fullText = Body.Length(60000),
                 chunk = Body.Length(4000),
                 mentions = ArticleMentions.none,
-                ids = Ids(TestComposition.clock, Random(67)),
+                ids = Ids(TestDefaults.clock, Random(67)),
                 origin = here
               ),
               referrers = Source.Referrer.Registry(referrers)

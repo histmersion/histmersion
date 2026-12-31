@@ -44,16 +44,16 @@ final class RegisteredCataloguesSuite extends FunSuite:
       getClass.getClassLoader,
       pluginSettings,
       Map.empty,
-      TestComposition.clock,
-      IdSource.counting(TestComposition.clock.instant())
+      TestDefaults.clock,
+      IdSource.counting(TestDefaults.clock.instant())
     )
       .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using outbound)
     val catalogues = RegisteredCatalogues(
       Live.fixed(plugins),
-      Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
+      Guarded(Duration.ofSeconds(5L), TestDefaults.clock, ProviderCalled.Journal.none),
       outbound,
-      TestComposition.clock,
-      Live.fixed(TestComposition.bundledEvents.wikidata)
+      TestDefaults.clock,
+      Live.fixed(TestCatalogueDefaults.bundledEvents.wikidata)
     )
     val provider = Event.Catalogue("gvp")
     val query = EventJobs.Catalogues.Query(Some(Year(-2000L)), Year(-1000L), None)
@@ -91,7 +91,7 @@ final class RegisteredCataloguesSuite extends FunSuite:
     assertEquals(RegisteredCatalogues.names(Json.parse("{}").toOption.get), Some(Map.empty))
 
   test("Wikidata names request preserves the configured API, languages and item batch"):
-    val settings = TestComposition.bundledEvents.wikidata
+    val settings = TestCatalogueDefaults.bundledEvents.wikidata
       .modify(_.languages)
       .setTo(EventsConfig.Wikidata.Languages(" de, fr ,en "))
     assertEquals(

@@ -318,7 +318,7 @@ object CatalogueContributionSuite extends Assertions:
             EventService.InMemory(
               state,
               GeometryCodec(),
-              TestComposition.proximity,
+              TestCatalogueDefaults.proximity,
               sourceSite.clock,
               sourceSite.ids,
               exchange = Some(site),
@@ -330,7 +330,7 @@ object CatalogueContributionSuite extends Assertions:
               GeometryCodec(),
               naming = name => right(passages.naming(name, Passage.Source.Limit(100))(using new ReadTx {})),
               find = (key, search) => right(passages.find(key, search)(using new ReadTx {})),
-              settings = Live.fixed(TestComposition.linkSettings),
+              settings = Live.fixed(TestLibraryDefaults.linkSettings),
               exchange = Some(site),
               findings = Some(findings),
               canonical = key => right(lookup.canonical(key))
@@ -379,7 +379,7 @@ object CatalogueContributionSuite extends Assertions:
                   EventService.InMemory(
                     state,
                     GeometryCodec(),
-                    TestComposition.proximity,
+                    TestCatalogueDefaults.proximity,
                     active.clock,
                     active.ids,
                     exchange = Some(location),
@@ -391,7 +391,7 @@ object CatalogueContributionSuite extends Assertions:
                     GeometryCodec(),
                     naming = name => right(passages.naming(name, Passage.Source.Limit(100))(using new ReadTx {})),
                     find = (key, search) => right(passages.find(key, search)(using new ReadTx {})),
-                    settings = Live.fixed(TestComposition.linkSettings),
+                    settings = Live.fixed(TestLibraryDefaults.linkSettings),
                     exchange = Some(location),
                     findings = Some(findings),
                     canonical = key => right(lookup.canonical(key))
@@ -411,11 +411,11 @@ object CatalogueContributionSuite extends Assertions:
               SourceService(database.transactor, PostgresSourceRepository(), sourceSite, Source.Referrer.Registry.none)
             val eventRepository = PostgresEventRepository(
               Vector.empty,
-              linksKm = TestComposition.proximity.linksKm,
-              linksYears = TestComposition.proximity.linksYears,
-              TestComposition.proximity.findingsLimit,
-              leadsKm = TestComposition.proximity.leadsKm,
-              leadsYears = TestComposition.proximity.leadsYears,
+              linksKm = TestCatalogueDefaults.proximity.linksKm,
+              linksYears = TestCatalogueDefaults.proximity.linksYears,
+              TestCatalogueDefaults.proximity.findingsLimit,
+              leadsKm = TestCatalogueDefaults.proximity.leadsKm,
+              leadsYears = TestCatalogueDefaults.proximity.leadsYears,
               Some(site)
             )
             val evidenceRepository = PostgresAttestationRepository(Some(site), creation)
@@ -440,7 +440,7 @@ object CatalogueContributionSuite extends Assertions:
                   database.transactor,
                   PostgresEventLinkRepository(EventReadService(database.transactor, eventRepository), Some(site)),
                   passage(sources),
-                  Live.fixed(TestComposition.linkSettings),
+                  Live.fixed(TestLibraryDefaults.linkSettings),
                   evidenceRepository,
                   Event.Query.SourceFilter.none
                 ),
@@ -524,11 +524,11 @@ object CatalogueContributionSuite extends Assertions:
                     )
                     val events = PostgresEventRepository(
                       Vector.empty,
-                      linksKm = TestComposition.proximity.linksKm,
-                      linksYears = TestComposition.proximity.linksYears,
-                      TestComposition.proximity.findingsLimit,
-                      leadsKm = TestComposition.proximity.leadsKm,
-                      leadsYears = TestComposition.proximity.leadsYears,
+                      linksKm = TestCatalogueDefaults.proximity.linksKm,
+                      linksYears = TestCatalogueDefaults.proximity.linksYears,
+                      TestCatalogueDefaults.proximity.findingsLimit,
+                      leadsKm = TestCatalogueDefaults.proximity.leadsKm,
+                      leadsYears = TestCatalogueDefaults.proximity.leadsYears,
                       Some(location)
                     )
                     val evidence = PostgresAttestationRepository(Some(location), creation)
@@ -552,7 +552,7 @@ object CatalogueContributionSuite extends Assertions:
                         database.transactor,
                         PostgresEventLinkRepository(EventReadService(database.transactor, events), Some(location)),
                         passage(sources),
-                        Live.fixed(TestComposition.linkSettings),
+                        Live.fixed(TestLibraryDefaults.linkSettings),
                         evidence,
                         Event.Query.SourceFilter.none
                       ),

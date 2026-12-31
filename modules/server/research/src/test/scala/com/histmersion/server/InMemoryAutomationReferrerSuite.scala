@@ -21,7 +21,7 @@ final class InMemoryAutomationReferrerSuite extends AutomationReferrerContract:
     val goalState = memory.cell(GoalService.State.empty)
     val queues = QueueService.InMemory(memory.cell(Vector.empty), site(43))
     val references = GoalService.References.InMemory(goalState, site(47))
-    val referrers = Vector(AutomationSourceReferrer.Held(references, queues, TestComposition.clock)) ++
+    val referrers = Vector(AutomationSourceReferrer.Held(references, queues, TestDefaults.clock)) ++
       (refusing match
         case SourceReferralContract.Refusal.None          => Vector.empty
         case SourceReferralContract.Refusal.AfterResearch => Vector(SourceReferralContract.Refusing()))
@@ -30,13 +30,13 @@ final class InMemoryAutomationReferrerSuite extends AutomationReferrerContract:
         sources = SourceService.InMemory(
           state = memory.cell(LibraryState.empty),
           initial = SourceService.Site(
-            clock = TestComposition.clock,
-            passages = TestComposition.passages,
+            clock = TestDefaults.clock,
+            passages = TestLibraryDefaults.passages,
             fullText = Body.Length(60000),
             chunk = Body.Length(4000),
             mentions = ArticleMentions.none,
-            ids = Ids(TestComposition.clock, Random(67)),
-            origin = TestComposition.origin
+            ids = Ids(TestDefaults.clock, Random(67)),
+            origin = TestDefaults.origin
           ),
           referrers = Source.Referrer.Holding(referrers)
         ),

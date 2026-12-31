@@ -146,11 +146,11 @@ object DataServiceContract:
     )
 
   def site: SourceService.Site = SourceService.Site(
-    clock = TestComposition.clock,
-    passages = TestComposition.passages,
+    clock = TestDefaults.clock,
+    passages = TestLibraryDefaults.passages,
     fullText = Body.Length(60000),
     chunk = Body.Length(4000),
     mentions = ArticleMentions.none,
-    ids = Ids(TestComposition.clock, Random(81)),
-    origin = TestComposition.origin
+    ids = Ids(TestDefaults.clock, Random(81)),
+    origin = TestDefaults.origin
   )
