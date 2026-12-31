@@ -4,7 +4,7 @@ package server
 import munit.FunSuite
 
 final class BundleListingSuite extends FunSuite:
-  private val requests = DataReplay.requests("DataOracleSuite")
+  private val requests: Vector[DataReplay.Request] = DataReplay.requests("DataOracleSuite")
   private val answer = DataOracle.resource("data/bundle.txt")
   private val since = "# work, since the shared history\n"
 

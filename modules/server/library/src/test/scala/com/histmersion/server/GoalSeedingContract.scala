@@ -89,13 +89,13 @@ abstract class GoalSeedingContract extends FunSuite:
 
   private def seeding(world: World, settings: Seeding.Settings, works: Map[Goal.Slug, Vector[Work]]): GoalSeeding =
     val searching = Searching.Known(
-      works.map((slug, found) =>
+      works.map(work =>
         Candidate.WatchKey(
-          Worklist.Goal.lift.carried(slug),
+          Worklist.Goal.lift.carried(work._1),
           Candidate.WatchKind.Query,
           Candidate.Subject("Bronze Age walls"),
           Candidate.Index("openalex")
-        ) -> found
+        ) -> work._2
       ),
       Map.empty
     )

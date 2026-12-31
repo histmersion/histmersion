@@ -81,10 +81,14 @@ object DataOracle:
     }.toVector
 
   def digest(text: String): String =
-    digest(text.getBytes(UTF_8))
+    MessageDigest
+      .getInstance("SHA-256")
+      .digest(text.getBytes(UTF_8))
+      .toVector
+      .map(byte => f"${byte & 0xff}%02x")
+      .mkString
 
-  def digest(bytes: Array[Byte]): String =
-    MessageDigest.getInstance("SHA-256").digest(bytes).map(byte => f"${byte & 0xff}%02x").mkString
+  def digest(bytes: Vector[Byte]): String = ByteFixture.digest(bytes)
 
   def block(step: Step, following: Option[Step]): String =
     resource(step.answer).linesIterator.toVector

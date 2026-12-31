@@ -112,8 +112,8 @@ object MergeOracleView:
         s"AttestationFix(${anchor.uid.toString},$location,${anchor.chunk.toString},${anchor.action == PlanMerge.AnchorAction.Drop})"
       },
       "apply: tombstones" -> effects.tombstones.map(_.toString),
-      "apply: body renames" -> effects.bodyRenames.toVector.map { (uid, renames) =>
-        s"(${uid.toString},${renames.map(rename => s"(${Text.raw(rename.from)},${Text.raw(rename.to)})").mkString("List(", ", ", ")")})"
+      "apply: body renames" -> effects.bodyRenames.toVector.map { renamed =>
+        s"(${renamed._1.toString},${renamed._2.map(rename => s"(${Text.raw(rename.from)},${Text.raw(rename.to)})").mkString("List(", ", ", ")")})"
       }.sorted,
       "apply: reviews" -> effects.reviews.map(Text.raw(_)),
       "apply: remember" -> value.issues.remember.map((id, choice) => s"${Text.raw(id)} = ${Text.raw(choice.wire)}"),

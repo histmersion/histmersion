@@ -3,41 +3,40 @@ package server
 
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 
-import java.io.ByteArrayInputStream
 import java.lang.Long
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.Locale
-import java.util.zip.GZIPInputStream
 
 import scala.annotation.tailrec
 
 object BundleListing:
-  final case class Entry(path: String, data: Array[Byte])
+  final case class Entry(path: String, data: Vector[Byte]):
+    def text: String = ByteFixture.text(data)
 
   def entries(bundle: Vector[Byte]): Vector[Entry] =
-    val input = GZIPInputStream(ByteArrayInputStream(bundle.toArray))
-    @tailrec def loop(found: Vector[Entry]): Vector[Entry] =
-      val header = input.readNBytes(512)
-      if header.length < 512 || header.forall(_ == 0) then found
-      else
-        val name = String(header.take(100), UTF_8).takeWhile(_ != 0)
-        val prefix = String(header.slice(345, 500), UTF_8).takeWhile(_ != 0)
-        val size = Long.parseLong(String(header.slice(124, 136), UTF_8).trim.takeWhile(_ != 0), 8)
-        val data = input.readNBytes(size.toInt)
-        val _ = input.skip((512 - size % 512) % 512)
-        loop(found :+ Entry(if prefix.isEmpty then name else s"$prefix/$name", data))
-    try loop(Vector.empty)
-    finally input.close()
+    ByteFixture.gunzipped(bundle) { input =>
+      @tailrec def loop(found: Vector[Entry]): Vector[Entry] =
+        val header = input.readNBytes(512)
+        if header.length < 512 || header.forall(_ == 0) then found
+        else
+          val name = String(header, 0, 100, UTF_8).takeWhile(_ != 0)
+          val prefix = String(header, 345, 155, UTF_8).takeWhile(_ != 0)
+          val size = Long.parseLong(String(header, 124, 12, UTF_8).trim.takeWhile(_ != 0), 8)
+          val data = input.readNBytes(size.toInt).toVector
+          val _ = input.skip((512 - size % 512) % 512)
+          loop(found :+ Entry(if prefix.isEmpty then name else s"$prefix/$name", data))
+      loop(Vector.empty)
+    }
 
   def names(bundle: Vector[Byte], instance: String): Map[String, String] =
     val instances = entries(bundle)
       .filter(_.path == "manifest.json")
-      .map(entry => DataOracle.text(DataOracle.field(DataOracle.json(String(entry.data, UTF_8)), "instance"), "id"))
+      .map(entry => DataOracle.text(DataOracle.field(DataOracle.json(entry.text), "instance"), "id"))
       .map(_ -> s"instance:$instance")
       .toMap
     val parsed = entries(bundle).collect {
       case entry if entry.path.endsWith(".ndjson") =>
-        entry.path -> String(entry.data, UTF_8).linesIterator.filter(_.nonEmpty).map(DataOracle.json).toVector
+        entry.path -> entry.text.linesIterator.filter(_.nonEmpty).map(DataOracle.json).toVector
     }.toMap
     def rows(file: String): Vector[Json] = parsed.getOrElse(s"entities/$file.ndjson", Vector.empty)
     val citekeys = rows("sources").map(row => DataOracle.text(row, "uid") -> DataOracle.text(row, "citekey")).toMap
@@ -69,13 +68,13 @@ object BundleListing:
 
   def listed(bundle: Vector[Byte], names: Map[String, String]): String =
     entries(bundle).map { entry =>
-      if entry.path == "manifest.json" then s"== ${entry.path}\n${normal(manifest(String(entry.data, UTF_8)), names)}\n"
+      if entry.path == "manifest.json" then s"== ${entry.path}\n${normal(manifest(entry.text), names)}\n"
       else if entry.path.endsWith(".ndjson") then
-        val lines = String(entry.data, UTF_8).linesIterator.toVector
+        val lines = entry.text.linesIterator.toVector
         lines
           .map(line => normal(DataOracle.json(line), names).linesIterator.mkString(" "))
           .mkString(s"== ${entry.path} (${lines.size.toString} lines)\n", "\n", if lines.isEmpty then "" else "\n")
-      else s"== ${entry.path} ${entry.data.length.toString} bytes\n"
+      else s"== ${entry.path} ${entry.data.size.toString} bytes\n"
     }.mkString
 
   private def manifest(text: String): Json = DataOracle.json(text) match

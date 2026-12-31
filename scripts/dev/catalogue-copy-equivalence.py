@@ -192,9 +192,9 @@ class Copies(tiles.Tiles):
         class Fixture(http.server.BaseHTTPRequestHandler):
             def do_GET(handler):
                 if handler.path.startswith('/GVP-VOTW'):
-                    path = root / 'modules/server/src/test/resources/events/gvp.json'
+                    path = root / 'modules/server/util/src/test/resources/events/gvp.json'
                 elif handler.path.startswith('/wbgetentities'):
-                    path = root / 'modules/server/src/test/resources/events/copy-names.json'
+                    path = root / 'modules/server/util/src/test/resources/events/copy-names.json'
                 else:
                     path = root / 'modules/plugins/events/src/test/resources/events/wikidata_siege.json'
                 body = path.read_bytes()

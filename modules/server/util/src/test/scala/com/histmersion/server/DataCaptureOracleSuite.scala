@@ -3,8 +3,6 @@ package server
 
 import munit.FunSuite
 
-import java.nio.charset.StandardCharsets.UTF_8
-
 final class DataCaptureOracleSuite extends FunSuite:
   test("compact provenance retains the pin, original comparisons and source capture hash"):
     val provenance = DataReplay.document("provenance.json")
@@ -32,11 +30,11 @@ final class DataCaptureOracleSuite extends FunSuite:
       assert(!name.endsWith(".sql"), name)
       val content = DataReplay.bytes(name)
       assertEquals(DataOracle.digest(content), expected.asString.getOrElse(fail("invalid hash")), name)
-      val text = String(content, UTF_8)
+      val text = ByteFixture.text(content)
       assert(!text.contains("/Users/") && !text.contains("/var/folders/"), name)
-      content.length
+      content.size
     }
-    assert(sizes.sum + DataReplay.bytes("provenance.json").length < 4000000)
+    assert(sizes.sum + DataReplay.bytes("provenance.json").size < 4000000)
     assertEquals(artifacts.fields.count(_._1.endsWith("-base.json")), DataReplay.scenarios.size)
 
   test("all 763 HTTP requests retain their ordered inputs and paired master responses"):

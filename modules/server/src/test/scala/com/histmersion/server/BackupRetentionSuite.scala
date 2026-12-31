@@ -76,7 +76,7 @@ final class BackupRetentionSuite extends FunSuite:
                 while next.isDefined do
                   bytes = bytes ++ next.toVector.flatten
                   next = source.next().fold(problems => fail(problems.toString), identity)
-                assertEquals(DataOracle.digest(bytes.toArray), digest.shown)
+                assertEquals(DataOracle.digest(bytes), digest.shown)
               }
               (
                 created.map(value => DataOracle.json(writeToString(value))),

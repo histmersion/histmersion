@@ -1,8 +1,6 @@
 package com.histmersion
 package server
 
-import java.nio.charset.StandardCharsets.UTF_8
-
 import scala.annotation.tailrec
 
 final case class VectorTileFeature(text: Map[String, String])
@@ -43,7 +41,7 @@ object VectorTileFeature:
   private def messages(bytes: Vector[Byte], number: Int): Vector[Vector[Byte]] =
     fields(bytes, 0, Vector.empty).collect { case Field(`number`, 2, payload) => payload }
 
-  private def text(bytes: Vector[Byte]): String = String(bytes.toArray, UTF_8)
+  private def text(bytes: Vector[Byte]): String = ByteFixture.text(bytes)
 
   def decoded(tile: Vector[Byte]): Vector[VectorTileFeature] =
     messages(tile, 3).flatMap { layer =>

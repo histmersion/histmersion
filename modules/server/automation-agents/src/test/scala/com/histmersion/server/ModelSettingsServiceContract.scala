@@ -15,7 +15,7 @@ abstract class ModelSettingsServiceContract extends FunSuite:
   private val sonnetThenQwen = written(Chain.Spec.chain(Chain.Spec("claude-code:sonnet > local:qwen2.5-coder:32b")))
   private val haiku = written(Chain.Spec.chain(Chain.Spec("anthropic:claude-haiku-4-5")))
 
-  private val configured = written(
+  private val configured: Vector[Allowance] = written(
     Allowance.Spec.allowances(
       Allowance.Spec("claude-code:* = 2M tokens/5h, 20M tokens/7d, reserve 20%; local:qwen2.5-coder:32b = 1 usd/day")
     )

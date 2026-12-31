@@ -56,9 +56,9 @@ final case class DomainPlanOracle(names: Map[String, String], titleInIds: Boolea
     val issues = metadata
       .groupBy(_._2)
       .toVector
-      .flatMap { (name, same) =>
-        if same.size == 1 then same.map(value => value._1 -> name)
-        else same.sortBy(_._3).zipWithIndex.map((value, index) => value._1 -> s"$name#${index + 1}")
+      .flatMap { group =>
+        if group._2.size == 1 then group._2.map(value => value._1 -> group._1)
+        else group._2.sortBy(_._3).zipWithIndex.map((value, index) => value._1 -> s"${group._1}#${index + 1}")
       }
       .toMap
     OracleAnswer(names ++ issues ++ more)

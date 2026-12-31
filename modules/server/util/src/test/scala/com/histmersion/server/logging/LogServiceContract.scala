@@ -163,7 +163,7 @@ abstract class LogServiceContract extends FunSuite:
       triggers.tallied(log, finished)
       triggers.tallied(log, open)
       val pending = event(made, at("2026-11-20T11:00:00Z"), trace, Vector.empty, tool)
-      val taken = log.store(Vector(pending, pending), Query.Limit(1000)).getOrElse(fail("nothing stored"))
+      val taken = log.store(Vector(pending, pending), Query.Limit(1000)).fold(_ => fail("nothing stored"), identity)
       assertEquals(taken.map(_.kind), Vector(Event.Kind.Written, Event.Kind.WritesCounted))
       assertEquals(taken.headOption, Some(staged.event))
       assertEquals(taken.lift(1).map(_.what), Some(finished.event(made.next[Event](), trace).what))

@@ -190,7 +190,7 @@ def finalize(directory, tree, patch):
                  if json.loads(verify_artifact(directory, reference))["method"] != "FINAL"]
     if sorted(requested) != sorted(entry["request"]["sha256"] for entry in responses):
         raise ValueError("not every pre-request checkpoint has exactly one completed response")
-    manifest_path = ROOT / "modules/server/src/test/resources/oracle/m8/answers.json"
+    manifest_path = ROOT / "modules/server/util/src/test/resources/oracle/m8/answers.json"
     manifest = json.loads(manifest_path.read_text())
     for answer in manifest["answers"]:
         content = subprocess.check_output(["git", "-C", str(tree), "show", f"{PIN}:{answer['source']}"])
