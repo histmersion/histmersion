@@ -16,7 +16,7 @@ import api.research.articles.{ArticleOperations, Listing, Slug}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
-import web.explore.{Delay, Filter}
+import web.explore.{Delay, Filter, MapPoints, Pick}
 import web.explore.Delay.settled
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
@@ -40,6 +40,9 @@ final class Sidebar(
     transport: Fetcher,
     config: UiConfig,
     pictured: Picture => Unit,
+    picked: Var[Option[Pick]],
+    zoom: Pick => Unit,
+    activate: MapPoints => Unit,
     personal: MyLibrary^
 ):
   import Sidebar.given
@@ -50,7 +53,9 @@ final class Sidebar(
   private def choose(shown: Sidebar.Tab): Unit = hash.update(_.choosing(shown).unpresented)
 
   private val presented: Signal[Option[Preview.Item]] = hash.current.map(_.detail).distinct
-  private val listing: Signal[Boolean] = presented.map(_.isDefined)
+  private val picking: Signal[Option[Pick]] =
+    picked.signal.combineWith(presented).map((pick, detail) => pick.filter(_ => detail.isEmpty))
+  private val listing: Signal[Boolean] = presented.combineWith(picked.signal).map(_.isDefined || _.isDefined)
 
   private def refine(change: Filter => Filter): Unit = hash.update(_.filtered(change))
 
@@ -78,6 +83,7 @@ final class Sidebar(
       resizer,
       counting,
       child.maybe <-- presented.map(_.map(detail)),
+      child.maybe <-- picking.map(_.map(pickView)),
       div(
         Classes.of(Class.ResultsHead),
         Classes.when(listing, Class.IsHidden),
@@ -162,6 +168,65 @@ final class Sidebar(
           )
       },
       onMountCallback(_ => Preview.fetch(transport, item, held)(found => card.set(Some(found))))
+    )
+
+  private def pickView(pick: Pick): HtmlElement =
+    div(
+      Classes.of(Class.ResultDetail),
+      div(
+        Classes.of(Class.DetailBar),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm),
+          "← Results",
+          onClick --> (_ => picked.set(None))
+        ),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.BtnSm),
+          "Zoom to cluster",
+          onClick --> (_ => zoom(pick))
+        )
+      ),
+      h3(Classes.of(Class.PreviewTitle), pick.title),
+      div(
+        Classes.of(Class.ResultsList),
+        role := "list",
+        Sidebar.roving(s".${Class.Hit.name}"),
+        pick.sources.map(pickedSource),
+        pick.others.map(pickedPoint)
+      )
+    )
+
+  private def pickedSource(source: Pick.Source): HtmlElement =
+    val item = Preview.Item.Source(source.citekey)
+    articleTag(
+      Classes.of(Class.Hit),
+      role := "listitem",
+      tabIndex := 0,
+      Sidebar.activating --> (_ => open(WindowKey.Source(source.citekey))),
+      onClick.filter(event => !Sidebar.inControl(event)) --> (_ => open(WindowKey.Source(source.citekey))),
+      a(
+        Classes.of(Class.Citekey),
+        href := item.address,
+        Sidebar.written(source.citekey),
+        onClick.filter(Route.plain).preventDefault.stopPropagation --> (_ => open(WindowKey.Source(source.citekey)))
+      ),
+      div(Classes.of(Class.HitTitle), source.title),
+      p(Classes.of(Class.HitMeta), source.meta),
+      p(Classes.of(Class.HitSnippet), source.claim(Sidebar.claimShown))
+    )
+
+  private def pickedPoint(point: MapPoints): HtmlElement =
+    articleTag(
+      Classes.of(Class.Hit),
+      role := "listitem",
+      tabIndex := 0,
+      Sidebar.activating --> (_ => activate(point)),
+      onClick --> (_ => activate(point)),
+      div(Classes.of(Class.HitHead), span(Classes.of(Class.Muted), Pick.noun(point.kind))),
+      div(Classes.of(Class.HitTitle), point.title),
+      p(Classes.of(Class.HitMeta), MapPoints.hover(point.properties))
     )
 
   private def scopeButton(scope: Filter.Scope, name: String, hint: String): HtmlElement =
@@ -949,6 +1014,8 @@ object Sidebar:
   def aboutPeriod(reason: String): Boolean = reason.trim.toLowerCase(Locale.ROOT).startsWith("period")
 
   def matchesShown: Int = 2
+
+  def claimShown: Int = 140
 
   def inControl(event: MouseEvent): Boolean = event.target match
     case element: Element => Option(element.closest("a, button, input, select, textarea")).isDefined

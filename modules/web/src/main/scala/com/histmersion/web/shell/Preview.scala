@@ -221,6 +221,13 @@ object Preview:
         text = event.description.map(written(_))
       )
 
+  def view(card: Card): HtmlElement =
+    div(
+      div(Classes.of(Class.PreviewTitle), card.title),
+      card.lines.map(line => p(Classes.of(Class.Muted), line)),
+      card.text.fold(emptyNode)(text => p(Classes.of(Class.PreviewText), text))
+    )
+
   final case class Anchored(item: Item, x: Px, y: Px) derives CanEqual
 
   def within(card: HTMLElement, event: DomEvent): Boolean = event.target match

@@ -2,6 +2,7 @@ package com.histmersion
 package web.explore
 
 import api.catalogue.events.{Event, EventsOperations}
+import api.catalogue.places.Place
 import api.kernel.operation.Permission
 import api.kernel.problem.Problem
 import api.kernel.style.{Class, Token}
@@ -13,15 +14,17 @@ import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import web.explore.Delay.settled
 import web.kernel.entitlement.{Allowed, Entitlements}
-import web.kernel.map.{Camera, JsValue, MapColour, MapSurface, Viewport, Zoom}
+import web.kernel.map.{Camera, JsValue, MapColour, MapSurface, Position, Viewport, Zoom}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
+import web.layout.Sheet
+import web.shell.Preview
 import web.widgets.Icon
-import web.windows.{UiState, WindowKey}
+import web.windows.{Px, UiState, WindowKey}
 
 import com.raquo.laminar.api.L.*
-import org.scalajs.dom.{window as domWindow, Element as DomElement}
+import org.scalajs.dom.{window as domWindow, Element as DomElement, HTMLElement}
 
 import java.util.Locale
 
@@ -33,8 +36,12 @@ final class PointPanel(
     entitlements: Signal[Entitlements],
     hovered: Var[Option[HoverCard]],
     open: WindowKey => Unit,
-    pictured: Var[Option[Pictured]]
+    pictured: Var[Option[Pictured]],
+    picked: Var[Option[Pick]],
+    zoomed: EventStream[Pick],
+    activated: EventStream[MapPoints]
 )(using Allowed[Permission.CatalogueRead]):
+  private val pinned: Var[Option[Preview.Anchored]] = Var(None)
   private val findings: Var[List[MapPoints]] = Var(Nil)
   private val pictures: Var[List[MapPoints]] = Var(Nil)
   private val tiled: Var[List[MapPoints]] = Var(Nil)
@@ -187,6 +194,9 @@ final class PointPanel(
       proxies,
       child <-- popup.signal.map(_.fold(emptyNode)(point => popupView(point))),
       child <-- pictured.signal.map(_.fold(emptyNode)(shown => pictureView(shown))),
+      child <-- pinned.signal.combineWith(entitlements).map((at, held) => at.fold(emptyNode)(pinnedView(_, held))),
+      zoomed --> (pick => closer(pick.members)),
+      activated --> (point => activate(point, None)),
       child <-- entitlements.map(_.allowed[Permission.LibraryRead]).distinctBy(_.isDefined).map {
         case Some(allowed) => findingRequests(using allowed)
         case None          => div(onMountCallback(_ => findings.set(Nil)))
@@ -208,6 +218,8 @@ final class PointPanel(
         expanded.set(Set.empty)
         popup.set(None)
         pictured.set(None)
+        pinned.set(None)
+        picked.set(None)
         hovered.set(None)
       },
       child <-- events.state.map {
@@ -301,26 +313,90 @@ final class PointPanel(
         })
       },
       surface.flatMapSwitch(_.fold(EventStream.empty)(_.clicking(PointCloud.fill))) --> { hit =>
+        val at = PointPanel.Pressed(x = hit.x, y = hit.y)
         hit.features.headOption.foreach { properties =>
           properties.field("clusterKey").asText match
-            case Some(key) => expanded.update(_ + MapPoints.Key.read(key))
+            case Some(key) => clouds.now().find(_.key == MapPoints.Key.read(key)).foreach(chosen(_, Some(at)))
             case None      =>
-              properties.field("pointKey").asText.foreach(key => drawn.now().find(_.key.text == key).foreach(activate))
+              properties
+                .field("pointKey")
+                .asText
+                .foreach(key => drawn.now().find(_.key.text == key).foreach(activate(_, Some(at))))
         }
       }
     )
 
-  private def activate(point: MapPoints): Unit =
+  private def chosen(cloud: PointCloud, at: Option[PointPanel.Pressed]): Unit = cloud.members match
+    case Vector(one) => activate(one, at)
+    case members     =>
+      if Pick.listable(members, PointPanel.most(ui)) then
+        expanded.update(_ + cloud.key)
+        pinned.set(None)
+        picked.set(Some(Pick(title = s"${Pick.summary(members)} in this cluster", members = members)))
+        hash.update(state => (if state.sheet == Sheet.Peek then state.sheeted(_ => Sheet.Half) else state).unpresented)
+      else closer(members)
+
+  private def closer(members: Vector[MapPoints]): Unit =
+    PointPanel.centre(members).foreach { centre =>
+      mountedSurface.now().foreach { mounted =>
+        mounted.jump(Camera(centre, Zoom.level(mounted.camera.zoom.inLevels + 2)), MapSurface.Motion.Still)
+      }
+    }
+
+  private def activate(point: MapPoints, at: Option[PointPanel.Pressed]): Unit =
     if point.weight > 1 then
       mountedSurface.now().foreach { mounted =>
         mounted.jump(Camera(point.at, Zoom.level(mounted.camera.zoom.inLevels + 1)), MapSurface.Motion.Still)
       }
-    else if point.kind == PointLayers.Kind.Pictures then
-      popup.set(None)
-      pictured.set(Some(Pictured.of(point)))
     else
-      pictured.set(None)
-      popup.set(Some(point))
+      point.kind match
+        case PointLayers.Kind.Pictures =>
+          popup.set(None)
+          pictured.set(Some(Pictured.of(point)))
+        case PointLayers.Kind.Sites  => PointPanel.place(point).foreach(site(_, at))
+        case PointLayers.Kind.Events =>
+          PointPanel.event(point).foreach(id => pin(Preview.Item.Event(id), at))
+        case PointLayers.Kind.Findings =>
+          pictured.set(None)
+          popup.set(Some(point))
+
+  private def site(id: Place.Id, at: Option[PointPanel.Pressed]): Unit =
+    val chip = Filter.Chip.Gazetteer(id)
+    val item = Preview.Item.Place(id)
+    val chosenNow = !hash.now().filter.chips.contains(chip)
+    hash.update { state =>
+      val filtered = state.filtered(shown => if chosenNow then shown.adding(chip) else shown.removing(chip))
+      if chosenNow then filtered.presenting(item)
+      else if filtered.detail.contains(item) then filtered.unpresented
+      else filtered
+    }
+    if chosenNow then pin(item, at) else pinned.set(None)
+
+  private def pin(item: Preview.Item, at: Option[PointPanel.Pressed]): Unit =
+    at.flatMap(spot => mountedSurface.now().map(mounted => PointPanel.anchored(item, spot, mounted.container))) match
+      case Some(anchored) => pinned.set(Some(anchored))
+      case None           => hash.update(_.presenting(item))
+
+  private def pinnedView(at: Preview.Anchored, held: Entitlements): HtmlElement =
+    val card: Var[Option[Preview.Card]] = Var(None)
+    div(
+      Classes.of(Class.PreviewCard, Class.IsPinned),
+      role := "dialog",
+      aria.label := "Pinned card",
+      onMountCallback { context =>
+        Preview.place(context.thisNode.ref, at)
+        Preview.fetch(transport, at.item, held)(found => card.set(Some(found)))
+      },
+      onKeyDown.filter(_.key == "Escape").stopPropagation --> (_ => pinned.set(None)),
+      button(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnIcon, Class.PreviewClose),
+        aria.label := "Close the card",
+        "×",
+        onClick --> (_ => pinned.set(None))
+      ),
+      child <-- card.signal.map(_.fold(p(Classes.of(Class.Muted), "Loading…"))(Preview.view))
+    )
 
   private def proxies: HtmlElement =
     div(
@@ -345,10 +421,7 @@ final class PointPanel(
             )
           ),
           onBlur --> (_ => hovered.set(None)),
-          onClick(_.sample(cloud)) --> (shown =>
-            if shown.members.size > 1 then expanded.update(_ + shown.key)
-            else shown.members.headOption.foreach(activate)
-          )
+          onClick(_.sample(cloud)) --> (shown => chosen(shown, Some(PointPanel.Pressed.at(shown))))
         )
       },
       children <-- clouds.signal
@@ -372,7 +445,9 @@ final class PointPanel(
               )
             ),
             onBlur --> (_ => hovered.set(None)),
-            onClick(_.sample(point)) --> activate
+            onClick(_.sample(point)) --> (shown =>
+              activate(shown, clouds.now().find(_.members.exists(_.key == shown.key)).map(PointPanel.Pressed.at))
+            )
           )
         }
     )
@@ -385,30 +460,30 @@ final class PointPanel(
       button(Classes.of(Class.Btn), typ := "button", "Close", onClick --> (_ => popup.set(None))),
       onKeyDown.filter(_.key == "Escape").stopPropagation --> (_ => popup.set(None)),
       div(
-          h3(point.title),
-          p(point.note),
-          point.properties.field("citekey").asText.flatMap(summon[DomValue[Citekey]].read(_).toOption).fold(emptyNode) {
-            citekey =>
+        h3(point.title),
+        p(point.note),
+        point.properties.field("citekey").asText.flatMap(summon[DomValue[Citekey]].read(_).toOption).fold(emptyNode) {
+          citekey =>
+            div(
+              Classes.of(Class.Toolbar),
               div(
-                Classes.of(Class.Toolbar),
-                div(
-                  Classes.of(Class.BtnGroup),
-                  button(
-                    Classes.of(Class.Btn),
-                    typ := "button",
-                    "Source",
-                    onClick --> (_ => open(WindowKey.Source(citekey)))
-                  ),
-                  button(
-                    Classes.of(Class.Btn),
-                    typ := "button",
-                    "Citation graph",
-                    onClick --> (_ => open(WindowKey.Graph(citekey)))
-                  )
+                Classes.of(Class.BtnGroup),
+                button(
+                  Classes.of(Class.Btn),
+                  typ := "button",
+                  "Source",
+                  onClick --> (_ => open(WindowKey.Source(citekey)))
+                ),
+                button(
+                  Classes.of(Class.Btn),
+                  typ := "button",
+                  "Citation graph",
+                  onClick --> (_ => open(WindowKey.Graph(citekey)))
                 )
               )
-          }
-        )
+            )
+        }
+      )
     )
 
   private def pictureView(shown: Pictured): HtmlElement =
@@ -477,6 +552,35 @@ final class PointPanel(
     )
 
 object PointPanel:
+  final case class Pressed(x: Viewport.Pixels, y: Viewport.Pixels) derives CanEqual
+
+  object Pressed:
+    def at(cloud: PointCloud): Pressed =
+      Pressed(x = Viewport.Pixels.of(cloud.centre.x.number), y = Viewport.Pixels.of(cloud.centre.y.number))
+
+  def most(ui: UiConfig): Int = Preview.capacity(ui)
+
+  def centre(members: Vector[MapPoints]): Option[Position] =
+    Option.when(members.nonEmpty)(
+      Position.degrees(
+        latitude = members.map(_.at.latitude.inDegrees).sum / members.size,
+        longitude = members.map(_.at.longitude.inDegrees).sum / members.size
+      )
+    )
+
+  private def read[T](point: MapPoints, name: String)(using dom: DomValue[T]): Option[T] =
+    point.properties.field(name).asText.flatMap(text => dom.read(text).toOption)
+
+  def place(point: MapPoints): Option[Place.Id] =
+    Option.when(point.kind == PointLayers.Kind.Sites)(read[Place.Id](point, "id")).flatten
+
+  def event(point: MapPoints): Option[Event.Id] =
+    Option.when(point.kind == PointLayers.Kind.Events)(read[Event.Id](point, "id")).flatten
+
+  def anchored(item: Preview.Item, spot: Pressed, container: HTMLElement): Preview.Anchored =
+    val box = container.getBoundingClientRect()
+    Preview.Anchored(item, x = Px.of(box.left + spot.x.inPixels), y = Px.of(box.top + spot.y.inPixels))
+
   def markerRadius(element: DomElement): Option[Viewport.Pixels] =
     domWindow
       .getComputedStyle(element)
