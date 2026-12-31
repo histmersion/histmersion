@@ -6627,6 +6627,24 @@ a.chip:hover {
   gap: var(--space-1);
 }
 
+.manager-settings summary {
+  cursor: pointer;
+  font-weight: var(--fw-strong);
+}
+.manager-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 6px 12px;
+  margin: 6px 0;
+}
+.manager-setting {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: var(--fs-xs);
+  color: var(--ink-muted);
+}
+
 .goal-section {
   margin: var(--space-5) 0;
 }
