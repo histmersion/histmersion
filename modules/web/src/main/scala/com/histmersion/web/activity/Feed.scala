@@ -20,7 +20,12 @@ import com.raquo.laminar.api.L.*
 
 import scala.scalajs.js.URIUtils.encodeURIComponent
 
-final class Feed(router: Router[Route], transport: Fetcher, allowed: Allowed[Permission.ResearchRead]):
+final class Feed(
+    router: Router[Route],
+    transport: Fetcher,
+    allowed: Allowed[Permission.ResearchRead],
+    controls: Option[(RunInfo.Id, RunInfo.Status, () => Unit) -> Node] = None
+):
   private given Allowed[Permission.ResearchRead] = allowed
   private given Paged.Keyed[Entry, Entry.Key]:
     def key(row: Entry): Entry.Key = row.key
@@ -51,7 +56,12 @@ final class Feed(router: Router[Route], transport: Fetcher, allowed: Allowed[Per
         .map(_.rows.isEmpty)
         .distinct
         .map(empty => if empty then p(Classes.of(Class.Status), "Nothing here yet.") else emptyNode),
-      ul(Classes.of(Class.ActivityList), children <-- pages.rows.map(_.rows).split(_.key)((_, entry, _) => row(entry))),
+      ul(
+        Classes.of(Class.ActivityList),
+        children <-- pages.rows
+          .map(_.rows)
+          .split(entry => (entry.key, entry.state, entry.error))((_, entry, _) => row(entry, () => first()))
+      ),
       button(
         Classes.of(Class.Btn),
         "Show older",
@@ -68,28 +78,34 @@ final class Feed(router: Router[Route], transport: Fetcher, allowed: Allowed[Per
 
   def recent(goal: Option[ActivityPage.Goal], limit: ActivityPage.Limit): HtmlElement =
     val request = Request.of(ActivityOperations, ActivityOperations.Page, transport)
+    def reload(): Unit = request.run(Feed.asked(show = None, goal, limit = Some(limit), before = None))
     div(
       child <-- request.state.map {
         case Loaded.Ready(page) =>
           if page.entries.isEmpty then p(Classes.of(Class.CardRow, Class.Muted), "Nothing yet.")
-          else ul(Classes.of(Class.ActivityList), page.entries.map(row))
+          else ul(Classes.of(Class.ActivityList), page.entries.map(row(_, () => reload())))
         case loaded @ (Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_)) =>
           p(Classes.of(Sidebar.statusClasses(loaded)*), Feed.waiting(loaded))
       },
-      onMountCallback(_ => request.run(Feed.asked(show = None, goal, limit = Some(limit), before = None)))
+      onMountCallback(_ => reload())
     )
 
-  private def row(entry: Entry): HtmlElement =
+  private def row(entry: Entry, changed: () => Unit): HtmlElement =
     li(
       Classes.of(Class.ActivityRow),
-      timeTag(
-        if Feed.troubled(entry) then Classes.of(Class.StatusFailed) else emptyMod,
-        Feed.when(entry)
-      ),
+      if Feed.troubled(entry) then Classes.of(Class.IsProblem) else emptyMod,
+      span(Classes.of(Class.ActivityWhen), Feed.when(entry)),
       div(
-        p(Feed.headline(entry)),
-        div(Classes.of(Class.Toolbar), Feed.kind(entry), refs(entry))
-      )
+        Classes.of(Class.ActivityMain),
+        div(Classes.of(Class.ActivityWhat), Feed.headline(entry)),
+        entry.error.map(error => div(Classes.of(Class.ActivityError), Feed.written(error).take(300))),
+        div(Classes.of(Class.ActivityRefs, Class.Muted), Feed.kind(entry), refs(entry))
+      ),
+      Feed
+        .controlled(entry)
+        .fold(emptyNode)((id, status) =>
+          controls.fold(emptyNode)(made => div(Classes.of(Class.ActivityActions), made(id, status, changed)))
+        )
     )
 
   private def refs(entry: Entry): Seq[Modifier[HtmlElement]] =
@@ -148,7 +164,7 @@ object Feed:
   )
 
   def when(entry: Entry): String =
-    val minute = written(entry.at).take(16).replace('T', ' ')
+    val minute = written(entry.endedAt.getOrElse(entry.at)).take(16).replace('T', ' ')
     entry.kind match
       case Entry.Kind.Run | Entry.Kind.Job =>
         val state = entry.state
@@ -161,6 +177,19 @@ object Feed:
 
   def troubled(entry: Entry): Boolean = entry.state.contains(Entry.State("failed"))
 
+  private def steerable: Set[Entry.State] =
+    Set(Entry.State("running"), Entry.State("queued"), Entry.State("paused"), Entry.State("waiting"))
+
+  def controlled(entry: Entry): Option[(RunInfo.Id, RunInfo.Status)] =
+    if entry.kind != Entry.Kind.Run then None
+    else
+      for
+        state <- entry.state.filter(steerable)
+        job <- entry.job
+        id <- run(job)
+        status <- summon[DomValue[RunInfo.Status]].read(written(state)).toOption
+      yield (id, status)
+
   def kind(entry: Entry): String = entry.kind match
     case Entry.Kind.Run      => "Agent work"
     case Entry.Kind.Job      => "Background job"
@@ -171,7 +200,7 @@ object Feed:
     val what = entry.what.fold("")(written(_))
     val subject = entry.citekey.map(written(_)).orElse(entry.target.map(written(_))).fold("")(value => s" — $value")
     val line = entry.kind match
-      case Entry.Kind.Run | Entry.Kind.Job => what + subject + entry.error.fold("")(error => s" — ${written(error)}")
+      case Entry.Kind.Run | Entry.Kind.Job => what + subject
       case Entry.Kind.Log                  => entry.text.fold("")(written(_))
       case Entry.Kind.Decision             =>
         what + entry.state.fold("")(state => s" (${written(state)})") + entry.text.fold("")(text =>

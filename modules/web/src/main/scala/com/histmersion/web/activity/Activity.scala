@@ -33,8 +33,12 @@ final class Activity(
     ticks: UiConfig => EventStream[Unit] = Activity.ticks,
     worklog: Option[(Entitlements, EventStream[Unit]) -> HtmlElement] = None,
     agentWork: Option[(Activity.Tab, Entitlements) -> HtmlElement] = None,
-    jobPolls: UiConfig => EventStream[Unit] = Activity.jobPolls
+    jobPolls: UiConfig => EventStream[Unit] = Activity.jobPolls,
+    runControls: Option[(RunInfo.Id, RunInfo.Status, Entitlements, () => Unit) -> Node] = None
 ):
+  private def feed(allowed: Allowed[Permission.ResearchRead], held: Entitlements): Feed =
+    Feed(router, transport, allowed, runControls.map(made => (id, status, changed) => made(id, status, held, changed)))
+
   private val config: Request[Unit, UiConfig] =
     Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
 
@@ -65,7 +69,7 @@ final class Activity(
             case Activity.Tab.Everything =>
               held
                 .allowed[Permission.ResearchRead]
-                .fold(Sidebar.refused)(allowed => Feed(router, transport, allowed).full(None, ticks(settings)))
+                .fold(Sidebar.refused)(allowed => feed(allowed, held).full(None, ticks(settings)))
             case Activity.Tab.Problems | Activity.Tab.Log =>
               held.allowed[Permission.SettingsRead].fold(Sidebar.refused)(allowed => journal(tab, settings, allowed))
             case Activity.Tab.Worklog =>
@@ -81,7 +85,7 @@ final class Activity(
               held
                 .allowed[Permission.ResearchRead]
                 .fold(Sidebar.refused)(allowed =>
-                  Feed(router, transport, allowed).full(None, ticks(settings), Some(Activity.jobsShown))
+                  feed(allowed, held).full(None, ticks(settings), Some(Activity.jobsShown))
                 )
             case Activity.Tab.JobList =>
               JobList(hash, router, transport, clock, jobPolls(settings)).element(held)

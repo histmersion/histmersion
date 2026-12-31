@@ -3,6 +3,7 @@ package web.activity
 
 import api.automation.activity.ActivityPage
 import api.automation.activity.ActivityPage.Entry
+import api.automation.agents.RunInfo
 import api.kernel.ApiKey
 import api.kernel.operation.Permission
 import kernel.boundary.dom.DomValue
@@ -70,6 +71,50 @@ final class FeedSuite extends FunSuite:
       assert(container.textContent.contains("enriched smith2020"), container.textContent)
       assertEquals(container.querySelectorAll(".activity-row").length, 2)
     }
+
+  test("a row: its first words, what it was, its error on a line of its own, and controls for a run that goes"):
+    val failed = run
+      .modify(_.state)
+      .setTo(Some(Entry.State("failed")))
+      .modify(_.error)
+      .setTo(Some(Entry.Text("the model did not answer")))
+      .modify(_.key)
+      .setTo(Entry.Key("run:failed"))
+    val transport = Fetcher.scripted(call =>
+      Fetcher.Answer.Answered(
+        200,
+        if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+        else writeToString(page(Vector(run, failed), None))
+      )
+    )
+    val controlled = Var(Vector.empty[String])
+    val allowed = Entitlements.of(Vector(Permission.Name("research.read"))).allowed[Permission.ResearchRead].get
+    val feed = Feed(
+      Router[Route],
+      transport,
+      allowed,
+      Some((_, status, _) =>
+        controlled.update(_ :+ summon[DomValue[RunInfo.Status]].write(status))
+        span("controls")
+      )
+    )
+    window.history.replaceState(undefined, "", "/research/activity")
+    val container = document.createElement("div")
+    val _ = document.body.appendChild(container)
+    val root = render(container, feed.full(None, EventStream.empty))
+    try
+      val rows = container.querySelectorAll(".activity-row")
+      assertEquals(rows.length, 2)
+      assertEquals(rows(0).querySelector(".activity-when").textContent, "Running")
+      assertEquals(rows(0).querySelector(".activity-actions").textContent, "controls")
+      assert(rows(1).classList.contains("is-problem"))
+      assertEquals(rows(1).querySelector(".activity-error").textContent, "the model did not answer")
+      assertEquals(rows(1).querySelectorAll(".activity-actions").length, 0)
+      assertEquals(controlled.now(), Vector("running"))
+      assertEquals(Feed.controlled(note), None)
+    finally
+      val _ = root.unmount()
+      val _ = document.body.removeChild(container)
 
 object FeedSuite:
   private def at: ActivityPage.At =
