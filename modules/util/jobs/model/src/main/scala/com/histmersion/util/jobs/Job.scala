@@ -12,7 +12,7 @@ import util.nonempty.NonEmptyVector
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 
-import java.time.{Clock, Instant}
+import java.time.{Clock, Instant, LocalDate, ZoneOffset}
 import java.time.temporal.ChronoUnit
 import java.util.{Locale, UUID}
 
@@ -128,6 +128,7 @@ object Job:
   type Detail = Detail.T
   object Detail extends Newtype[String, Pure]:
     private[jobs] def lifted(raw: String): Detail = carry(raw)
+    private[jobs] def rawOf(detail: Detail): String = unwrap(detail)
 
   final case class Entry(group: Entry.Group, `case`: Entry.Case, text: Entry.Text) derives CanEqual
 
@@ -153,13 +154,23 @@ object Job:
     private[jobs] def at(instant: Instant): Time = carry(instant)
     private[jobs] def instantOf(time: Time): Instant = unwrap(time)
 
-  final case class Query(kind: Option[Kind], stage: Option[Stage], limit: Limit, before: Option[Cursor])
-      derives CanEqual:
+  final case class Query(
+      kind: Option[Kind],
+      stage: Option[Stage],
+      limit: Limit,
+      before: Option[Cursor],
+      since: Option[Time],
+      until: Option[Time],
+      subject: Option[Subject]
+  ) derives CanEqual:
     private[jobs] def admits(job: Job): Boolean =
       job.kind != Kind.agentRuns &&
         kind.forall(_ == job.kind) &&
         stage.forall(wanted => Stage.same(one = wanted, other = job.stage)) &&
-        before.forall(_.precedes(job))
+        before.forall(_.precedes(job)) &&
+        since.forall(start => !Time.instantOf(job.created).isBefore(Time.instantOf(start))) &&
+        until.forall(end => Time.instantOf(job.created).isBefore(Time.instantOf(end))) &&
+        subject.forall(_.matches(job))
 
     def paged(newestFirst: Vector[Job]): Page =
       val (rows, rest) = newestFirst.splitAt(Limit.rowsOf(limit))
@@ -201,6 +212,55 @@ object Job:
         case _ => None
 
       def written: Written = Written.lifted(unwrap(text))
+
+  type Subject = Subject.T
+  object Subject extends Newtype[String, Pure]:
+    extension (subject: Subject)
+      def present: Option[Subject] =
+        val trimmed = unwrap(subject).trim
+        Option.when(trimmed.nonEmpty)(carry(trimmed))
+
+      private[jobs] def matches(job: Job): Boolean =
+        val needle = unwrap(subject).toLowerCase(Locale.ROOT)
+        job.id.toString.startsWith(needle) ||
+        job.detail.exists(detail => Detail.rawOf(detail).toLowerCase(Locale.ROOT).contains(needle))
+
+  type Bound = Bound.T
+  object Bound extends Newtype[String, Pure]:
+    private val relative = "([0-9]{1,6})([dhm])".r
+
+    enum Side derives CanEqual:
+      case Start, End
+
+    extension (bound: Bound)
+      def present: Option[Bound] =
+        val trimmed = unwrap(bound).trim
+        Option.when(trimmed.nonEmpty)(carry(trimmed))
+
+      def at(side: Side, now: Time): Option[Time] =
+        val raw = unwrap(bound).trim
+        val read = raw.toLowerCase(Locale.ROOT) match
+          case relative(number: String, unit: String) =>
+            Some(
+              Time
+                .instantOf(now)
+                .minus(
+                  number.toLong,
+                  unit match
+                    case "d" => ChronoUnit.DAYS
+                    case "h" => ChronoUnit.HOURS
+                    case _   => ChronoUnit.MINUTES
+                )
+            )
+          case _ =>
+            Try(Instant.parse(raw)).toOption.orElse(
+              Try(LocalDate.parse(raw)).toOption.map(day =>
+                (if side == Side.End then day.plusDays(1) else day).atStartOfDay(ZoneOffset.UTC).toInstant
+              )
+            )
+        read.map(Time.at)
+
+      def written: Written = Written.lifted(unwrap(bound))
 
   type StatusText = StatusText.T
   object StatusText extends Newtype[String, Pure]:
@@ -267,6 +327,7 @@ object Job:
     case MalformedDetail(job: Id[Job])
     case UnknownStatus(asked: Written)
     case UnreadableCursor(asked: Written)
+    case UnreadableBound(asked: Written)
 
     def outcome: Outcome = this match
       case Missing(_)          => Outcome.NotFound
@@ -276,6 +337,7 @@ object Job:
       case MalformedDetail(_)  => Outcome.Fault
       case UnknownStatus(_)    => Outcome.Usage
       case UnreadableCursor(_) => Outcome.Usage
+      case UnreadableBound(_)  => Outcome.Usage
 
   trait Repository:
     def insert(job: Job)(using WriteTx): Either[Problems, Job]

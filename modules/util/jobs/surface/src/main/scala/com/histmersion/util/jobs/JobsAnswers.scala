@@ -35,6 +35,11 @@ object JobsAnswers:
         WireProblem.Case("UnreadableCursor"),
         WireProblem.Text("before takes the cursor a page of jobs gave, unchanged")
       )
+    case Job.Problem.UnreadableBound(_) =>
+      entry(
+        WireProblem.Case("UnreadableBound"),
+        WireProblem.Text("since and until take a date, an ISO instant or 7d / 12h / 30m ago")
+      )
 
   def wire(problem: Control.Problem): WireProblem = problem match
     case Control.Problem.Refused(_, _, reason) =>

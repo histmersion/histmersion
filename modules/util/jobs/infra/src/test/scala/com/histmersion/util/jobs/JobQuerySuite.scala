@@ -5,6 +5,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import util.jobs.verified.Stage
 
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
 import java.time.{Clock, Instant, ZoneOffset}
@@ -29,7 +30,7 @@ final class JobQuerySuite extends FunSuite:
   private val run = job("90000000-0000-7000-8000-000000000000", Job.Kind.agentRuns, at("2026-12-04T12:00:00Z"))
 
   private def query(limit: Job.Limit, before: Option[Job.Cursor]): Job.Query =
-    Job.Query(kind = None, stage = None, limit = limit, before = before)
+    Job.Query(kind = None, stage = None, limit = limit, before = before, since = None, until = None, subject = None)
 
   test("newest first orders by creation, then by UUID text, both descending"):
     assertEquals(Vector(older, tieLow, tieHigh).sorted(using Job.Query.newestFirst), Vector(tieHigh, tieLow, older))
@@ -53,10 +54,52 @@ final class JobQuerySuite extends FunSuite:
   test("agent runs are never admitted; kind and stage narrow"):
     val open = query(Job.Limit(9), None)
     assertEquals(Vector(run, older, tieHigh).filter(open.admits), Vector(older, tieHigh))
-    val ingest = Job.Query(kind = Some(Job.Kind("ingest")), stage = Some(Stage.Queued), limit = Job.Limit(9), None)
+    val ingest = open.modify(_.kind).setTo(Some(Job.Kind("ingest"))).modify(_.stage).setTo(Some(Stage.Queued))
     assertEquals(Vector(older, tieHigh).filter(ingest.admits), Vector(older))
-    val done = Job.Query(kind = None, stage = Some(Stage.Done), limit = Job.Limit(9), before = None)
+    val done = open.modify(_.stage).setTo(Some(Stage.Done))
     assertEquals(Vector(older, tieHigh).filter(done.admits), Vector.empty)
+
+  test("since admits from its moment on, until only before its moment"):
+    val open = query(Job.Limit(9), None)
+    val since = open.modify(_.since).setTo(Some(at("2026-12-04T11:00:00Z")))
+    assertEquals(Vector(older, tieLow, tieHigh).filter(since.admits), Vector(tieLow, tieHigh))
+    val until = open.modify(_.until).setTo(Some(at("2026-12-04T11:00:00Z")))
+    assertEquals(Vector(older, tieLow, tieHigh).filter(until.admits), Vector(older))
+
+  test("a subject matches text in the detail, ignoring case, or the start of the id"):
+    val detailed = Job.queued(
+      id = Id.of[Job](UUID.fromString("abcdef00-0000-7000-8000-000000000000")),
+      kind = Job.Kind("ingest"),
+      creator = Creator.unrecorded,
+      at = at("2026-12-04T10:00:00Z"),
+      detail = Some(Job.Detail("""{"citekey":"Smith_2020"}""")),
+      problems = None
+    )
+    def about(text: String): Vector[Job] =
+      val subject = Job.Subject.lift.carried(Job.Written.lifted(text))
+      Vector(detailed, older).filter(query(Job.Limit(9), None).modify(_.subject).setTo(Some(subject)).admits)
+    assertEquals(about("smith_2020"), Vector(detailed))
+    assertEquals(about("abcdef"), Vector(detailed))
+    assertEquals(about("ffffffff-0000"), Vector(older))
+    assertEquals(about("cdef00"), Vector.empty)
+    assertEquals(about("jones"), Vector.empty)
+    assertEquals(Job.Subject("   ").present, None)
+    assertEquals(Job.Subject(" smith ").present, Some(Job.Subject("smith")))
+
+  test("a bound reads a date, an ISO instant or a span back from now; anything else is unreadable"):
+    val now = at("2026-12-04T12:00:00Z")
+    def read(text: String, side: Job.Bound.Side): Option[Job.Time] =
+      Job.Bound.lift.carried(Job.Written.lifted(text)).at(side, now)
+    assertEquals(read("2026-12-01", Job.Bound.Side.Start), Some(at("2026-12-01T00:00:00Z")))
+    assertEquals(read("2026-12-01", Job.Bound.Side.End), Some(at("2026-12-02T00:00:00Z")))
+    assertEquals(read("2026-12-01T08:30:00Z", Job.Bound.Side.End), Some(at("2026-12-01T08:30:00Z")))
+    assertEquals(read("7d", Job.Bound.Side.Start), Some(at("2026-11-27T12:00:00Z")))
+    assertEquals(read(" 12H ", Job.Bound.Side.Start), Some(at("2026-12-04T00:00:00Z")))
+    assertEquals(read("30m", Job.Bound.Side.Start), Some(at("2026-12-04T11:30:00Z")))
+    assertEquals(read("yesterday", Job.Bound.Side.Start), None)
+    assertEquals(read("7w", Job.Bound.Side.Start), None)
+    assertEquals(read("2026-13-01", Job.Bound.Side.Start), None)
+    assertEquals(Job.Bound("  ").present, None)
 
   test("a cursor's text reads back as the cursor; anything else is unreadable"):
     val cursor = Job.Cursor.of(tieHigh)

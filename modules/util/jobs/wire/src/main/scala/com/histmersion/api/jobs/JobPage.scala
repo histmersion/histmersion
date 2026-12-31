@@ -29,9 +29,18 @@ object JobPage:
   type Limit = Limit.T
   object Limit extends Newtype[Int, Pure]
 
+  type Bound = Bound.T
+  object Bound extends Newtype[String, Pure]
+
+  type Subject = Subject.T
+  object Subject extends Newtype[String, Pure]
+
   final case class Asked(
       kind: Option[JobInfo.Kind],
       status: Option[JobInfo.Status],
       limit: Option[Limit],
-      before: Option[Cursor]
+      before: Option[Cursor],
+      since: Option[Bound],
+      until: Option[Bound],
+      subject: Option[Subject]
   ) derives CanEqual

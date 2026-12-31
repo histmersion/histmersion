@@ -78,7 +78,10 @@ final class ActivityControllers(
             kind = None,
             stage = query.show.phase.map(stageOf),
             limit = Job.Limit.lift.carried(query.limit),
-            before = anchor.map(found => Job.Cursor(created = Job.Time.lift.carried(found.at), id = found.id))
+            before = anchor.map(found => Job.Cursor(created = Job.Time.lift.carried(found.at), id = found.id)),
+            since = None,
+            until = None,
+            subject = None
           )
         )
       yield
@@ -95,7 +98,15 @@ final class ActivityControllers(
       gathered: Vector[Job]
   ): Either[Problems, Vector[Job]] =
     jobs.page(
-      Job.Query(kind = None, stage = Some(Stage.Failed), limit = Job.Limit.lift.carried(limits.most), before = before)
+      Job.Query(
+        kind = None,
+        stage = Some(Stage.Failed),
+        limit = Job.Limit.lift.carried(limits.most),
+        before = before,
+        since = None,
+        until = None,
+        subject = None
+      )
     ) match
       case Left(problems) => Left(problems)
       case Right(found)   =>
