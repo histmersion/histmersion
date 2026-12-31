@@ -120,6 +120,27 @@ final class AutomationViewSuite extends FunSuite:
       )
     }
 
+  test("a paused run resumes with a raised budget typed beside Resume, or with its own when the field is blank"):
+    val transport = Recording(call =>
+      config(call).getOrElse((200, writeToString(AutomationSamples.runIn(RunInfo.Status("running")))))
+    )
+    mounted(RunControls(transport, writer).element(AutomationSamples.runId, RunInfo.Status("paused"), () => ())) {
+      container =>
+        val field = container.querySelector("input[aria-label='new budget in USD']") match
+          case found: HTMLInputElement => found
+          case _                       => fail("no budget field")
+        field.value = "2.5"
+        val _ = field.dispatchEvent(new Event("input"))
+        button(container, "Resume").foreach(_.click())
+        assertEquals(transport.calls.now().flatMap(_.body), Vector("""{"budgetUsd":2.5}"""))
+    }
+    mounted(RunControls(transport, writer).element(AutomationSamples.runId, RunInfo.Status("running"), () => ())) {
+      container => assertEquals(container.querySelectorAll("input").length, 0)
+    }
+    assertEquals(RunControls.resumed(" ").budgetUsd, None)
+    assertEquals(RunControls.resumed("abc").budgetUsd, None)
+    assertEquals(RunControls.budgetHint(None), "budget USD")
+
   test("a run page shows its steps and trace as text, polls while live and stops once done"):
     val status = Var("running")
     val ticks = new EventBus[Unit]
