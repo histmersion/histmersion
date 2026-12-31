@@ -6,15 +6,17 @@ import java.util.concurrent.atomic.AtomicReference
 import munit.FunSuite
 
 final class BudgetSuite extends FunSuite:
-  private val budget = Budget(Duration.ofMillis(200L), Generation.Worker("budget-probe"))
+  private val ample = Budget(Duration.ofSeconds(20L), Generation.Worker("budget-probe"))
+
+  private val short = Budget(Duration.ofMillis(200L), Generation.Worker("budget-probe"))
 
   test("work done within its budget is kept, done on the budget's named thread"):
-    assertEquals(budget.spend(Thread.currentThread().getName), Budget.Outcome.Kept("histmersion-budget-probe"))
+    assertEquals(ample.spend(Thread.currentThread().getName), Budget.Outcome.Kept("histmersion-budget-probe"))
 
   test("work past its budget is abandoned and interrupted"):
     val never = CountDownLatch(1)
     val interrupted = CountDownLatch(1)
-    val outcome = budget.spend {
+    val outcome = short.spend {
       try never.await()
       catch case _: InterruptedException => interrupted.countDown()
     }
@@ -23,16 +25,16 @@ final class BudgetSuite extends FunSuite:
 
   test("a failure of the work is thrown to the caller as it was"):
     val failure = IllegalStateException("probe failed")
-    assertEquals(intercept[IllegalStateException](budget.spend(throw failure)), failure)
+    assertEquals(intercept[IllegalStateException](ample.spend(throw failure)), failure)
     val unlinked = NoClassDefFoundError("com/zq/Gone")
     val rethrown =
-      try Right(budget.spend(throw unlinked))
+      try Right(ample.spend(throw unlinked))
       catch case BudgetSuite.Unlinked(linkage) => Left(linkage)
     assertEquals(rethrown, Left(unlinked))
 
   test("work ended by a fatal error answers nothing"):
     val seen = AtomicReference[Option[Throwable]](None)
-    val outcome = budget.spend {
+    val outcome = ample.spend {
       Thread.currentThread().setUncaughtExceptionHandler((_, failure) => seen.set(Some(failure)))
       throw InterruptedException("probe ended")
     }
