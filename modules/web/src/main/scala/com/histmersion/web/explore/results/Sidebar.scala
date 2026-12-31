@@ -16,7 +16,7 @@ import api.research.articles.{ArticleOperations, Listing, Slug}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
-import web.explore.{Delay, Filter, MapPoints, Pick}
+import web.explore.{Delay, Filter, MapPoints, MarkerGlyph, Pick}
 import web.explore.Delay.settled
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
@@ -167,23 +167,23 @@ final class Sidebar(
 
   private def pickView(pick: Pick): HtmlElement =
     div(
-      Classes.of(Class.ResultDetail),
+      Classes.of(Class.Pick),
       div(
-        Classes.of(Class.DetailBar),
+        Classes.of(Class.PickHead),
         button(
           typ := "button",
-          Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm),
-          "← Results",
+          Classes.of(Class.Btn, Class.BtnBare, Class.BtnSm),
+          "◀ back to results",
           onClick --> (_ => picked.set(None))
         ),
+        div(Classes.of(Class.PickTitle), pick.title),
         button(
           typ := "button",
-          Classes.of(Class.Btn, Class.BtnSm),
-          "Zoom to cluster",
+          Classes.of(Class.Btn, Class.BtnSm, Class.PickZoom),
+          "zoom to cluster",
           onClick --> (_ => zoom(pick))
         )
       ),
-      h3(Classes.of(Class.PreviewTitle), pick.title),
       div(
         Classes.of(Class.ResultsList),
         role := "list",
@@ -201,11 +201,14 @@ final class Sidebar(
       tabIndex := 0,
       Sidebar.activating --> (_ => open(WindowKey.Source(source.citekey))),
       onClick.filter(event => !Sidebar.inControl(event)) --> (_ => open(WindowKey.Source(source.citekey))),
-      a(
+      div(
         Classes.of(Class.Citekey),
-        href := item.address,
-        Sidebar.written(source.citekey),
-        onClick.filter(Route.plain).preventDefault.stopPropagation --> (_ => open(WindowKey.Source(source.citekey)))
+        Preview.glyph(MarkerGlyph.FileText, Class.PickIcon),
+        a(
+          href := item.address,
+          Sidebar.written(source.citekey),
+          onClick.filter(Route.plain).preventDefault.stopPropagation --> (_ => open(WindowKey.Source(source.citekey)))
+        )
       ),
       div(Classes.of(Class.HitTitle), source.title),
       p(Classes.of(Class.HitMeta), source.meta),
@@ -219,8 +222,11 @@ final class Sidebar(
       tabIndex := 0,
       Sidebar.activating --> (_ => activate(point)),
       onClick --> (_ => activate(point)),
-      div(Classes.of(Class.HitHead), span(Classes.of(Class.Muted), Pick.noun(point.kind))),
-      div(Classes.of(Class.HitTitle), point.title),
+      div(
+        Classes.of(Class.HitTitle),
+        Preview.glyph(MarkerGlyph.of(point.kind, point.properties), Class.PickIcon),
+        point.title
+      ),
       p(Classes.of(Class.HitMeta), MapPoints.hover(point.properties))
     )
 

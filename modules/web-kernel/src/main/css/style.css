@@ -2139,6 +2139,30 @@ body {
   color: var(--accent);
 }
 
+.pick {
+  overflow-y: auto;
+}
+
+.pick-head {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sunk);
+}
+
+.pick-title {
+  margin-top: 3px;
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+}
+
+.pick-zoom {
+  margin-top: var(--space-3);
+}
+
+.pick-icon {
+  margin-right: var(--space-2);
+}
+
 .result-detail {
   padding: var(--space-4) var(--space-5) var(--space-6);
   overflow-y: auto;
