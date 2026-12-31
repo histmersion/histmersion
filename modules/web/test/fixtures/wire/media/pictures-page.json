@@ -1,0 +1,33 @@
+{
+  "total": 1,
+  "items": [
+    {
+      "uid": "00000000-0000-0000-0000-000000000001",
+      "revision": 1,
+      "name": "lion-gate.jpg",
+      "mime": "image/jpeg",
+      "bytes": 1024,
+      "citekey": null,
+      "provider": "fixture",
+      "providerKey": null,
+      "width": null,
+      "height": null,
+      "kind": "photo",
+      "caption": "The Lion Gate",
+      "license": "CC BY",
+      "licenseUrl": null,
+      "author": null,
+      "credit": "Museum",
+      "sourceUrl": null,
+      "originalUrl": null,
+      "retrievedAt": null,
+      "thumbUrl": null,
+      "fileUrl": "/media/00000000-0000-0000-0000-000000000001/file",
+      "targets": [
+        
+      ]
+    }
+  ],
+  "offset": 0,
+  "next": null
+}

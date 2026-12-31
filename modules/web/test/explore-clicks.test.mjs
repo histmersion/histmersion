@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { servePoints } from "./points-fixture.mjs";
+import { sample } from "./wire-samples.mjs";
+
+const event = sample("catalogue/event");
+const knossos = sample("catalogue/place-hit");
+
+const answers = {
+  "/api/sources": sample("library/sources"),
+  "/api/events": sample("catalogue/events-page"),
+  "/api/events/vesuvius-79": event,
+  "/api/places": [knossos],
+  "/api/media": sample("media/pictures-page"),
+};
+
+const withExplore = async (address, run) => {
+  const linked = process.env.HISTMERSION_WEB_LINKED;
+  assert.ok(linked, "HISTMERSION_WEB_LINKED names the linked web directory");
+  const server = await servePoints(linked, { answers });
+  const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const thrown = [];
+    page.on("pageerror", (error) => thrown.push(error.message));
+    await page.goto(`${server.origin}${address}`);
+    await page.locator(".explore-grid").waitFor();
+    await run(page, server);
+    assert.deepEqual(thrown, [], "application JavaScript errors");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+};
+
+const hashOf = (page, key) => page.evaluate((k) => new URLSearchParams(location.hash.slice(1)).get(k), key);
+
+test("an event row and a place row show their detail in place of the results, and a picture row its popup", { timeout: 60000 }, async () => {
+  await withExplore("/explore#q=knossos", async (page) => {
+    const results = page.locator(".explore-sidebar");
+    await results.getByRole("tab", { name: /^Events/ }).click();
+    await results.locator(".hit", { hasText: "The eruption of Vesuvius" }).click();
+    await results.locator(".result-detail").waitFor();
+    assert.equal(new URL(page.url()).pathname, "/explore", "the click stays in Explore");
+    assert.match(await hashOf(page, "detail"), /^\/event\/vesuvius-79$/);
+    await results.locator(".result-detail .preview-title", { hasText: "The eruption of Vesuvius" }).waitFor();
+    await results.getByRole("button", { name: "← Results" }).click();
+    await results.locator(".result-detail").waitFor({ state: "detached" });
+
+    await results.getByRole("tab", { name: /^Places/ }).click();
+    await results.locator(".hit", { hasText: "Knossos" }).click();
+    assert.equal(new URL(page.url()).pathname, "/explore");
+    assert.match(await hashOf(page, "detail"), /^\/place\/pleiades.*589796$/);
+    await results.getByRole("button", { name: "← Results" }).click();
+
+    await results.getByRole("tab", { name: /^Pictures/ }).click();
+    await results.locator(".hit", { hasText: "The Lion Gate" }).click();
+    const popup = page.getByRole("dialog", { name: "The Lion Gate" });
+    await popup.waitFor();
+    assert.match(await popup.textContent(), /Museum · CC BY · fixture/);
+  });
+});
+
+test("a site's marker filters by its place, an event's pins its card, and a bubble lists its points in the results", { timeout: 60000 }, async () => {
+  await withExplore("/explore#layer.sites=shown&layer.events=shown", async (page) => {
+    const cluster = page.locator(".point-proxies button").filter({ hasText: /nearby/ }).first();
+    await cluster.waitFor();
+    await cluster.focus();
+    await cluster.press("Enter");
+    const pick = page.locator(".explore-sidebar .result-detail");
+    await pick.waitFor();
+    assert.match(await pick.textContent(), /in this cluster/);
+    assert.match(await pick.textContent(), /A dated event/);
+
+    const event = page.getByRole("button", { name: "A dated event", exact: true });
+    await event.focus();
+    await event.press("Enter");
+    await page.getByRole("dialog", { name: "Pinned card" }).waitFor();
+
+    const site = page.getByRole("button", { name: "A dated site", exact: true });
+    await site.focus();
+    await site.press("Enter");
+    await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("placeId") === "dated-site");
+    assert.equal(await hashOf(page, "detail"), "/place/dated-site");
+    await site.focus();
+    await site.press("Enter");
+    await page.waitForFunction(() => !new URLSearchParams(location.hash.slice(1)).has("placeId"));
+  });
+});

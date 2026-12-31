@@ -61,8 +61,10 @@ final class WireSampleSuite extends FunSuite:
     roundTrips[Search.Found](LibrarySamples.found)
     roundTrips[Event.Geo.List](CatalogueSamples.eventsGeo)
     roundTrips[Event.Entry](CatalogueSamples.event)
+    roundTrips[Event.Page](CatalogueSamples.eventsPage)
     roundTrips[Place.Hit](CatalogueSamples.placeHit)
     roundTrips[Picture.Facets](MediaSamples.facets)
+    roundTrips[Picture.Page](MediaSamples.picturesPage)
 
   test("a variant changes only the field it names"):
     val done = AutomationSamples.runIn(RunInfo.Status("done"))
