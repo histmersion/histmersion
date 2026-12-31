@@ -1,7 +1,9 @@
-package com.histmersion.util.jobs
+package com.histmersion
+package util.jobs
 
-import com.histmersion.domain.kernel.entity.IdSource
-import com.histmersion.util.database.{Instance, TestDatabase}
+import domain.kernel.entity.IdSource
+import util.database.{Instance, TestDatabase}
+
 import munit.AnyFixture
 
 import java.time.Clock

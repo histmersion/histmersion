@@ -4,8 +4,8 @@ package util.database
 import domain.kernel.problem.Problems
 import kernel.Secret
 
-import munit.Assertions.fail
 import munit.Fixture
+import munit.Assertions.fail
 import org.flywaydb.core.Flyway
 
 import java.net.URI
