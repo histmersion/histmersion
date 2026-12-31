@@ -28,7 +28,7 @@ final class DataCheckSuite extends FunSuite:
   private def kinds(report: DataCheckReport): Vector[(DataCheckReport.Kind, Option[DataCheckReport.Name])] =
     report.problems.map(problem => problem.kind -> problem.table)
 
-  private val pending = SpanCorrection
+  private val pending: Vector[SpanCorrection.Pending] = SpanCorrection
     .verdict(SpanCorrection.Row.Span("[0,5)"))
     .map(verdict =>
       SpanCorrection.Pending(

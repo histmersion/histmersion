@@ -46,8 +46,8 @@ final class CapturedTileOrderSuite extends FunSuite:
 
   private val a = feature(1, Vector(0L, 0L, 1L, 0L, 2L, 2L))
   private val b = feature(2, Vector(0L, 1L, 1L, 1L, 2L, 2L))
-  private val next = reordered(tile(Vector(a, b)), Vector(0, 1))
-  private val master = reordered(next, Vector(1, 0))
+  private val next: Vector[Byte] = reordered(tile(Vector(a, b)), Vector(0, 1))
+  private val master: Vector[Byte] = reordered(next, Vector(1, 0))
 
   test("only a feature permutation in deterministic next order is intended"):
     assertEquals(verdict(next = next, master = next), Some(CatalogueOracle.Verdict.Same))

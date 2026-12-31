@@ -272,7 +272,7 @@ final class MergePlanScenariosSuite extends FunSuite:
         .effects(result)
         .toVector
         .sortBy(_._1)
-        .map((section, lines) => s"$section: ${lines.mkString("; ")}") ++
+        .map(section => s"${section._1}: ${section._2.mkString("; ")}") ++
       Vector(writeToString(MergeOracleView.tally(result))) ++
       MergeOracleView.lines(result).map((name, json) => s"$name ${writeToString(json)}")
 

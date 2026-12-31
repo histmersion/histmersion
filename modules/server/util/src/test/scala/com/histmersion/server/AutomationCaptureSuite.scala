@@ -4,14 +4,12 @@ package server
 import hearth.kindlings.jsoniterjson.Json
 import munit.FunSuite
 
-import java.nio.charset.StandardCharsets.UTF_8
-
 import scala.concurrent.duration.FiniteDuration
 
 final class AutomationCaptureSuite extends FunSuite:
   override val munitTimeout: FiniteDuration = FiniteDuration(3, "min")
 
-  private val roots = Vector("", "operations/")
+  private val roots: Vector[String] = Vector("", "operations/")
 
   test("every compact input retains its hash and size budget, with incomplete S0 status explicit"):
     roots.foreach { root =>
@@ -22,16 +20,15 @@ final class AutomationCaptureSuite extends FunSuite:
       val total = files.map { (name, hash) =>
         val content = capture.stored(name)
         assertEquals(DataOracle.digest(content), hash, name)
-        assert(!String(content, UTF_8).contains("/Users/") && !String(content, UTF_8).contains("/var/folders/"), name)
-        content.length
+        assert(!content.contains("/Users/") && !content.contains("/var/folders/"), name)
+        ByteFixture.size(content)
       }.sum
-      capture.inputs.foreach { (name, content) =>
-        if name != "scenario.json" then assertEquals(DataOracle.digest(content), name.stripSuffix(".json"))
-        val text = String(content, UTF_8)
+      capture.inputs.foreach { (name, text) =>
+        if name != "scenario.json" then assertEquals(DataOracle.digest(text), name.stripSuffix(".json"))
         assert(!text.contains("/Users/") && !text.contains("/var/folders/"), name)
       }
       assertEquals(total, AutomationCapture.number(manifest, "bytes"))
-      assert(total + capture.bytes("provenance.json").length < 4000000)
+      assert(total + ByteFixture.size(capture.content("provenance.json")) < 4000000)
       assertEquals(DataOracle.field(manifest, "complete").asBoolean, Some(false))
       val scenario = capture.document("scenario.json")
       assertEquals(DataOracle.text(scenario, "master"), AutomationLedger.manifest.master)

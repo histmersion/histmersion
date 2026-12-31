@@ -15,7 +15,7 @@ SPEC.loader.exec_module(m8)
 class M8CaptureTest(unittest.TestCase):
     def test_full_checkpoints_cannot_be_written_into_committed_resources(self):
         with self.assertRaisesRegex(ValueError, "never in the repository"):
-            m8.artifact(m8.ROOT / "modules/server/src/test/resources/oracle/m8/capture", b"SQL", "sql")
+            m8.artifact(m8.ROOT / "modules/server/util/src/test/resources/oracle/m8/capture", b"SQL", "sql")
         m8.scratch_output(m8.ROOT / "target/m8-capture")
 
     def test_only_the_isolated_test_target_is_accepted(self):

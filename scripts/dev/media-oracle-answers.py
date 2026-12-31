@@ -7,7 +7,7 @@ import xml.etree.ElementTree as ET
 
 MASTER = "4bbd94b987cfe7c8b8ad9aaab8f1c777d3c60e21"
 NAMES = ("covers", "exchange", "imports", "licences", "pictures")
-SOURCE = "modules/server/src/test/resources/oracle/media"
+SOURCE = "modules/server/util/src/test/resources/oracle/media"
 
 
 def answers(root):

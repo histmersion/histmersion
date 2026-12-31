@@ -8,8 +8,6 @@ import kernel.boundary.text.Show.shown
 
 import io.github.iltotore.iron.constraint.any.Pure
 
-import java.nio.charset.StandardCharsets.UTF_8
-
 object GridTileOrder:
   private object Whole extends Newtype[Int, Pure]:
     def zoom(value: Int): TileCoord.Zoom = TileCoord.Zoom.lift.rewrapped(carry(value))
@@ -52,11 +50,11 @@ object GridTileOrder:
     )
     val rows = layer.features.map { feature =>
       def value(name: String): Vector[CapturedTileOrder.Field] =
-        val found = feature.properties.filter((key, _) => String(key.toArray, UTF_8) == name)
+        val found = feature.properties.filter(property => ByteFixture.text(property._1) == name)
         require(found.size <= 1)
         found.headOption.map(_._2).getOrElse(Vector.empty)
       def text(name: String): Option[String] = value(name) match
-        case Vector(CapturedTileOrder.Field(1, 2, bytes)) => Some(String(bytes.toArray, UTF_8))
+        case Vector(CapturedTileOrder.Field(1, 2, bytes)) => Some(ByteFixture.text(bytes))
         case Vector()                                     => None
         case _                                            => throw IllegalArgumentException("non-text tile key")
       def whole(name: String): Option[Long] = value(name) match
@@ -108,8 +106,8 @@ object GridTileOrder:
       layer.features.map(
         _.properties
           .collectFirst {
-            case (key, Vector(CapturedTileOrder.Field(1, 2, bytes))) if String(key.toArray, UTF_8) == "k" =>
-              String(bytes.toArray, UTF_8)
+            case (key, Vector(CapturedTileOrder.Field(1, 2, bytes))) if ByteFixture.text(key) == "k" =>
+              ByteFixture.text(bytes)
           }
           .get
       )

@@ -57,7 +57,9 @@ final class ProposalProjectionSuite extends FunSuite:
       .setTo(payload.evidence)
     val state = OpenWork.Snapshot(Vector(decision), Vector.empty, Vector.empty)
     val controllers = OpenWorkControllers(OpenWorkService.InMemory(SharedState(state)), Live.fixed(Set.empty))
-    controllers.read(Worklist.Time.lift.carried(OpenWorkServiceContract.now), None, None).getOrElse(fail("read")) match
+    controllers
+      .read(Worklist.Time.lift.carried(OpenWorkServiceContract.now), None, None)
+      .fold(_ => fail("read"), identity) match
       case Vector((Research.Item.Decision(approval, _), _)) => approval
       case _                                                => fail("decision")
 

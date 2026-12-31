@@ -14,7 +14,7 @@ import java.util.Locale
 import java.util.concurrent.atomic.AtomicReference
 
 final class DiscoveryUpstream:
-  private val asked = AtomicReference(Vector.empty[String])
+  private val asked: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
 
   def taken(): Vector[String] = asked.getAndSet(Vector.empty)
 

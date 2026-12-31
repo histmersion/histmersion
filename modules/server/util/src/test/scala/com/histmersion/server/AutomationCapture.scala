@@ -12,19 +12,19 @@ import java.util.zip.GZIPInputStream
 
 import scala.annotation.tailrec
 
-final class AutomationCapture private (root: String, entries: Map[String, Array[Byte]]):
-  def stored(name: String): Array[Byte] = AutomationCapture.stored(root = root, name = name)
+final class AutomationCapture private (root: String, entries: Map[String, String]):
+  def stored(name: String): String = AutomationCapture.stored(root = root, name = name)
 
-  def bytes(name: String): Array[Byte] =
+  def content(name: String): String =
     require(
       name == "scenario.json" || name == "provenance.json" || name.matches("[0-9a-f]{64}\\.json"),
       "unsafe M9 capture reference"
     )
     entries.getOrElse(name, stored(name))
 
-  def document(name: String): Json = DataOracle.json(String(bytes(name), UTF_8))
+  def document(name: String): Json = DataOracle.json(content(name))
 
-  def inputs: Vector[(String, Array[Byte])] = entries.toVector.sortBy(_._1)
+  def inputs: Vector[(String, String)] = entries.toVector.sortBy(_._1)
 
   def files: Vector[(String, String)] =
     val manifest = document("provenance.json")
@@ -42,9 +42,9 @@ final class AutomationCapture private (root: String, entries: Map[String, Array[
     case Json.Obj(fields) if fields.fields.size == 1 && fields("input").isDefined =>
       val name = DataOracle.text(value, "input")
       require(name.matches("[0-9a-f]{64}\\.json"), "unsafe M9 input reference")
-      val content = bytes(name)
-      require(DataOracle.digest(content) == name.stripSuffix(".json"), "M9 input hash differs")
-      expand(DataOracle.json(String(content, UTF_8)))
+      val text = content(name)
+      require(DataOracle.digest(text) == name.stripSuffix(".json"), "M9 input hash differs")
+      expand(DataOracle.json(text))
     case Json.Obj(fields) if fields.fields.size == 1 && fields("$m9Text").isDefined =>
       Json.fromString(
         DataOracle
@@ -102,22 +102,22 @@ final class AutomationCapture private (root: String, entries: Map[String, Array[
     loop(DataOracle.array(document("scenario.json"), "states").toList, Map.empty, Nil)
 
 object AutomationCapture:
-  def stored(root: String, name: String): Array[Byte] =
+  def stored(root: String, name: String): String =
     require(root.matches("(?:[a-z0-9_-]+/)*"), "unsafe M9 capture root")
     require(
       name == "scenario.json" || name == "provenance.json" || name == "archive.json" ||
         name.matches("[0-9a-f]{64}\\.json"),
       "unsafe M9 capture reference"
     )
-    DataOracle.resource(s"m9/capture/$root$name").getBytes(UTF_8)
+    DataOracle.resource(s"m9/capture/$root$name")
 
   def open(root: String): AutomationCapture =
-    val wrapper = DataOracle.json(String(stored(root = root, name = "scenario.json"), UTF_8))
+    val wrapper = DataOracle.json(stored(root = root, name = "scenario.json"))
     val inputs =
-      if DataOracle.text(wrapper, "format") != "causal-automation-archive-v1" then Map.empty[String, Array[Byte]]
+      if DataOracle.text(wrapper, "format") != "causal-automation-archive-v1" then Map.empty[String, String]
       else
         require(DataOracle.text(wrapper, "archive") == "archive.json", "unsafe M9 archive reference")
-        val envelope = DataOracle.json(String(stored(root = root, name = "archive.json"), UTF_8))
+        val envelope = DataOracle.json(stored(root = root, name = "archive.json"))
         val compressed = Base64.getDecoder.decode(DataOracle.text(envelope, "gzip"))
         val stream = GZIPInputStream(ByteArrayInputStream(compressed))
         val decoded = try stream.readNBytes(64000001)
@@ -126,7 +126,7 @@ object AutomationCapture:
         val entries = DataOracle.array(DataOracle.json(String(decoded, UTF_8)), "entries")
         val retained = entries.map { entry =>
           val name = DataOracle.text(entry, "path")
-          name -> DataOracle.text(entry, "value").getBytes(UTF_8)
+          name -> DataOracle.text(entry, "value")
         }.toMap
         require(
           retained.size == entries.size && retained.size == number(wrapper, "inputs"),

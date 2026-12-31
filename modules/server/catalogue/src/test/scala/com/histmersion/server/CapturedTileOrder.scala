@@ -8,18 +8,14 @@ import kernel.boundary.text.Show.shown
 import hearth.kindlings.optics.syntax.*
 import munit.Assertions.*
 
-import java.nio.charset.StandardCharsets.UTF_8
-import java.security.MessageDigest
-import java.util.HexFormat
-
 object CapturedTileOrder:
   final case class Field(number: Int, wire: Int, bytes: Vector[Byte]) derives CanEqual
   final case class Feature(fields: Vector[Field], properties: Vector[(Vector[Byte], Vector[Field])]) derives CanEqual:
     def itemKey: Option[String] =
       def text(name: String): Option[String] =
         properties.collectFirst {
-          case (key, Vector(Field(1, 2, value))) if String(key.toArray, UTF_8) == name =>
-            String(value.toArray, UTF_8)
+          case (key, Vector(Field(1, 2, value))) if ByteFixture.text(key) == name =>
+            ByteFixture.text(value)
         }
       text("k").filter(key => text("id").contains(key) || text("uid").contains(key))
 
@@ -31,8 +27,7 @@ object CapturedTileOrder:
   )
   final case class Tile(metadata: Vector[Field], layers: Vector[Layer])
 
-  def sha(bytes: Vector[Byte]): String =
-    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes.toArray))
+  def sha(bytes: Vector[Byte]): String = ByteFixture.digest(bytes)
 
   private def integer(bytes: Vector[Byte], start: Int): (Long, Int) =
     var position = start

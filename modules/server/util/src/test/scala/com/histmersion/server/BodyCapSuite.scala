@@ -3,7 +3,7 @@ package server
 
 import util.runtime.Scope
 
-import io.netty.buffer.Unpooled
+import io.netty.buffer.ByteBuf
 import io.netty.channel.embedded.EmbeddedChannel
 import io.netty.handler.codec.http.{
   DefaultFullHttpResponse,
@@ -26,10 +26,9 @@ import sttp.tapir.{endpoint, inputStreamBody, path, query, stringBody, stringToP
 import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.{NettySyncServer, NettySyncServerOptions}
 
-import java.io.InputStream
+import java.io.{InputStream, OutputStream}
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Duration as Pause
-import java.util.Arrays
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicLong
 
@@ -57,7 +56,9 @@ final class BodyCapSuite extends FunSuite:
     if chunked then HttpUtil.setTransferEncodingChunked(head, true) else HttpUtil.setContentLength(head, 64L)
     head
 
-  private def chunk(bytes: Int): HttpContent = DefaultHttpContent(Unpooled.wrappedBuffer(Array.fill(bytes)(1.toByte)))
+  private def chunk(bytes: Int): HttpContent = DefaultHttpContent(ones(bytes))
+
+  private def ones(bytes: Int): ByteBuf = ByteFixture.buffer(Vector.fill(bytes)(1.toByte))
 
   private def refused(channel: EmbeddedChannel): FullHttpResponse =
     Option(channel.readOutbound[Object]())
@@ -119,7 +120,7 @@ final class BodyCapSuite extends FunSuite:
     val capped = channel
     assert(capped.writeInbound(request("/api/ingest", chunked = true)))
     assert(capped.writeInbound(chunk(8)))
-    assert(capped.writeInbound(DefaultLastHttpContent(Unpooled.wrappedBuffer(Array.fill(8)(1.toByte)))))
+    assert(capped.writeInbound(DefaultLastHttpContent(ones(8))))
     assert(capped.writeInbound(request("/api/sources", chunked = true)))
     assert(capped.writeInbound(chunk(64)))
     assert(capped.writeInbound(request("/api/ingest", chunked = true)))
@@ -135,7 +136,7 @@ final class BodyCapSuite extends FunSuite:
     assert(!paced.config.isAutoRead, "the body of an upload must be read on demand")
     assert(paced.writeInbound(chunk(8)))
     assert(!paced.config.isAutoRead)
-    assert(paced.writeInbound(DefaultLastHttpContent(Unpooled.wrappedBuffer(Array.fill(8)(1.toByte)))))
+    assert(paced.writeInbound(DefaultLastHttpContent(ones(8))))
     assert(paced.config.isAutoRead)
     val free = EmbeddedChannel(BodyCap(Vector(upload, BodyCap.Route.everything(limit, refusal))))
     assert(free.writeInbound(request("/api/sources", chunked = true)))
@@ -155,13 +156,7 @@ final class BodyCapSuite extends FunSuite:
         val first = stream.readNBytes(1 << 20).length.toLong
         started.countDown()
         val _ = release.await(60, TimeUnit.SECONDS)
-        val buffer = new Array[Byte](1 << 16)
-        var read = first
-        var count = stream.read(buffer)
-        while count >= 0 do
-          read += count
-          count = stream.read(buffer)
-        read.toString
+        (first + stream.transferTo(OutputStream.nullOutputStream())).toString
       }
     val routes = Vector(BodyCap.Route.of(imported.endpoint, BodyCap.Limit.streamed, refusal))
     val config =
@@ -210,12 +205,3 @@ object BodyCapSuite:
       else
         val _ = sent.incrementAndGet()
         1
-
-    override def read(into: Array[Byte], offset: Int, length: Int): Int =
-      val left = total - sent.get()
-      if left <= 0L then -1
-      else
-        val count = Math.min(left, length.toLong).toInt
-        Arrays.fill(into, offset, offset + count, 1.toByte)
-        val _ = sent.addAndGet(count.toLong)
-        count
