@@ -38,7 +38,7 @@ final class GazetteerHandlers(controllers: GazetteerControllers^, authorizer: Au
           .of(caller)
           .flatMap(creator =>
             given Creator = creator
-            authorizer.lend(Grant.CatalogueWrite, principal)(controllers.fetch(input)).flatten
+            authorizer.lend(Grant.CatalogueWrite, principal)(controllers.fetch(input._1, input._2)).flatten
           )
       case GazetteerOperations.Import =>
         RequestedCreator

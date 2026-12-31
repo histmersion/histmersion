@@ -119,6 +119,9 @@ object Gazetteer:
     private[gazetteer] def lifted(raw: Boolean): Apply = carry(raw)
     private[gazetteer] def rawOf(value: Apply.T): Boolean = unwrap(value)
 
+  type DryRun = DryRun.T
+  object DryRun extends Newtype[Boolean, Pure]
+
   type Fetch = Fetch.T
   object Fetch extends Newtype[Boolean, Pure]:
     private[gazetteer] def lifted(raw: Boolean): Fetch = carry(raw)

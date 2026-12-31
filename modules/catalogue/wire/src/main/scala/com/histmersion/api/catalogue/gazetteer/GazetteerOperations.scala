@@ -40,7 +40,9 @@ object GazetteerOperations extends Catalogue[GazetteerOperations], Rendered[Gaze
   case object Load
       extends GazetteerOperations[(Gazetteer.Source, Option[Gazetteer.Apply]), JobInfo]
       with Requires[Permission.CatalogueWrite]
-  case object Fetch extends GazetteerOperations[Gazetteer.Source, JobInfo] with Requires[Permission.CatalogueWrite]
+  case object Fetch
+      extends GazetteerOperations[(Gazetteer.Source, Option[Gazetteer.DryRun]), JobInfo]
+      with Requires[Permission.CatalogueWrite]
   case object Import
       extends GazetteerOperations[
         (Option[Gazetteer.Kind], Option[Gazetteer.Batch], Option[Gazetteer.Dataset], Document),
@@ -192,12 +194,20 @@ object GazetteerOperations extends Catalogue[GazetteerOperations], Rendered[Gaze
     case Fetch =>
       Operation(
         id = Operation.Id("places_fetch"),
-        summary =
-          Operation.Summary("download an external gazetteer source's extract and load it (job kind places-fetch)"),
+        summary = Operation.Summary(
+          "download an external gazetteer source's extract and load it (job kind places-fetch); with dryRun, " +
+            "report what it would load and keep nothing"
+        ),
         surfaces = bySomeone,
         exchange = Exchange.post(
           Input
-            .query(query[Gazetteer.Source]("source").description("which external source to fetch and load"))
+            .pair(
+              Input.query(query[Gazetteer.Source]("source").description("which external source to fetch and load")),
+              Input.query(
+                query[Option[Gazetteer.DryRun]]("dryRun")
+                  .description("fetch and count without importing: the job reports and keeps nothing")
+              )
+            )
             .at("api", "places", "fetch"),
           Output.body(Operation.json[JobInfo](using jobCodec, jobShape))
         )

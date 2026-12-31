@@ -97,7 +97,7 @@ enum Download derives CanEqual:
           Download.start(
             label,
             Request.of(GazetteerOperations, GazetteerOperations.Fetch, transport),
-            source,
+            (source, None),
             downloads,
             mode
           )
