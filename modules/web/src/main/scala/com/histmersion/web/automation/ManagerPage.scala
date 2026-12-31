@@ -82,6 +82,7 @@ final class ManagerPage(
           .map(_.shown.map(_.hints))
           .distinct
           .map(_.fold(emptyNode)(found => hints(id, found, held, () => load()))),
+        child <-- request.state.map(_.shown).distinct.map(_.fold(emptyNode)(sweeps)),
         child <-- request.state.map(_.shown.map(_.events)).distinct.map(_.fold(emptyNode)(events)),
         child <-- busy.map(polling => if polling then div(ticks --> (_ => load())) else emptyNode),
         onMountCallback(_ => load())
@@ -477,6 +478,28 @@ final class ManagerPage(
       Research.after(request, (_: ManagerInfo.HintAdded) => { text.set(ManagerInfo.Text("")); changed() })
     )
 
+  private def sweeps(detail: ManagerInfo.Detail): HtmlElement =
+    if !ManagerPage.watcher(detail.manager) then div()
+    else
+      val swept = ManagerPage.sweepEvents(detail.events)
+      div(
+        Classes.of(Class.GoalSection),
+        h4("Sweeps"),
+        p(Classes.of(Class.Muted), ManagerPage.sweepsLine(detail.manager)),
+        if swept.isEmpty then p(Classes.of(Class.Muted), "No sweep has settled yet.")
+        else
+          ul(
+            Classes.of(Class.ManagerEvents),
+            swept.map(event =>
+              li(
+                span(Classes.of(Class.Muted), s"${RunPage.moment(ManagersView.written(event.at))} · "),
+                strong(ManagersView.written(event.kind)),
+                s" ${ManagersView.written(event.text)}"
+              )
+            )
+          )
+      )
+
   private def events(found: Vector[ManagerInfo.Event]): HtmlElement =
     div(
       Classes.of(Class.GoalSection),
@@ -545,6 +568,23 @@ object ManagerPage:
   )
 
   def watcher(manager: ManagerInfo): Boolean = ManagersView.written(manager.kind) == "watch"
+
+  def sweepEvents(found: Vector[ManagerInfo.Event]): Vector[ManagerInfo.Event] =
+    found.filter(event => ManagersView.written(event.kind) == "swept" || ManagersView.written(event.kind) == "ingested")
+
+  def sweepsLine(manager: ManagerInfo): String =
+    val effective = values(manager.effective)
+    val ingest =
+      if effective.get("autoIngest").exists(on => on == "true" || on == "on" || on == "yes") then
+        s"Legal open-access picks are ingested, at most ${effective.get("autoIngestPerDay").fold("0")(identity)} a " +
+          "day (legal open access only)."
+      else "Its picks go to the acquisition list (auto-ingest off)."
+    manager.cron.fold("No cron: its sweeps run only when re-opened by hand.")(cron =>
+      s"Cron `${ManagersView.written(cron)}` (UTC)" +
+        manager.nextTick.fold("")(at => s", next ${RunPage.moment(ManagersView.written(at))}") +
+        (if ManagersView.written(manager.state) == "active" then "" else " — fires once it is resumed") +
+        s". $ingest"
+    )
 
   def cronOffered(manager: ManagerInfo): Boolean = ManagersView.written(manager.kind) != "enrich"
 

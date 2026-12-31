@@ -98,36 +98,46 @@ final class RunsView(
             Classes.of(Class.Btn, Class.BtnToggle),
             Classes.when(hash.current.map(_.runs.status == status), Class.IsCurrent),
             aria.pressed <-- hash.current.map(_.runs.status == status).map(_.toString),
+            title := RunsView.stateMeaning(status),
             child.text <-- state.map(
               _.shown.fold(RunsView.filterLabel(status))(listed => RunsView.countedLabel(status, listed.page.states))
             ),
-            onClick --> (_ =>
-              hash.update(current => current.selectingRuns(RunSelection(status, current.runs.pipeline)))
-            )
+            onClick --> (_ => hash.update(current => current.selectingRuns(current.runs.withStatus(status))))
           )
         }
       ),
-      select(
-        Classes.of(Class.Field),
-        aria.label := "Pipeline",
-        children <-- state
-          .map(_.shown.toVector.flatMap(RunsView.pipelines))
-          .combineWith(hash.current.map(_.runs.pipeline))
-          .map((offered, chosen) => RunsView.pipelineChoices(offered, chosen))
-          .distinct
-          .map(_.map { pipeline =>
-            option(
-              value := pipeline.fold("")(RunsView.written(_)),
-              selected := pipeline == hash.now().runs.pipeline,
-              pipeline.fold("Every pipeline")(RunsView.written(_))
-            )
-          }),
-        onChange.mapToValue --> (text =>
-          hash.update(current =>
-            current.selectingRuns(RunSelection(current.runs.status, RunSelection.entry[RunInfo.Pipeline](text)))
-          )
+      RunsView.Picker.values.toVector.map(picker => picked(picker, state)),
+      button(
+        typ := "button",
+        Classes.of(Class.Btn),
+        "Clear",
+        disabled <-- hash.current.map(!_.runs.filtered),
+        onClick --> (_ =>
+          hash.update(current => current.selectingRuns(RunSelection.none.withStatus(current.runs.status)))
         )
       )
+    )
+
+  private def picked(picker: RunsView.Picker, state: Signal[Loaded[RunInfo.Listed]]): HtmlElement =
+    select(
+      Classes.of(Class.Field),
+      aria.label := picker.label,
+      title := picker.about,
+      children <-- state
+        .map(_.shown.toVector.flatMap(listed => RunsView.offered(listed, picker.dimension)))
+        .combineWith(hash.current.map(current => picker.chosen(current.runs)))
+        .map((offered, chosen) => RunsView.choices(offered, chosen))
+        .distinct
+        .map(_.map { (choice, count) =>
+          option(
+            value := choice.fold("")(identity),
+            selected := choice == picker.chosen(hash.now().runs),
+            choice.fold(picker.every)(found =>
+              s"${RunsView.facetLabel(picker.dimension, found)}${count.fold("")(n => s" (${RunsView.written(n)})")}"
+            )
+          )
+        }),
+      onChange.mapToValue --> (text => hash.update(current => current.selectingRuns(picker.choose(current.runs, text))))
     )
 
   private def row(
@@ -251,19 +261,19 @@ object RunsView:
       case Scope.Running              => Some(Vector(queued, running, waiting))
       case Scope.Every                => selection.status.map(Vector(_))
       case Scope.Agents | Scope.Yours => None
+    val chosen = scope match
+      case Scope.Every                                => selection
+      case Scope.Running | Scope.Agents | Scope.Yours => RunSelection.none
     RunInfo.ListQuery(
       status = statuses,
-      pipeline = scope match
-        case Scope.Every                                => selection.pipeline.map(Vector(_))
-        case Scope.Running | Scope.Agents | Scope.Yours => None
-      ,
-      manager = None,
+      pipeline = chosen.pipeline.map(Vector(_)),
+      manager = chosen.manager.map(Vector(_)),
       goal = None,
-      model = None,
-      provider = None,
+      model = chosen.model.map(Vector(_)),
+      provider = chosen.provider.map(Vector(_)),
       origin = scope match
         case Scope.Yours                                => Some(Vector(RunInfo.Origin("person")))
-        case Scope.Every | Scope.Running | Scope.Agents => None
+        case Scope.Every | Scope.Running | Scope.Agents => chosen.origin.map(Vector(_))
       ,
       since = None,
       until = None,
@@ -273,17 +283,98 @@ object RunsView:
       upTo = None
     )
 
-  def pipelines(listed: RunInfo.Listed): Vector[RunInfo.Pipeline] =
-    listed.page.facets
-      .filter(_.dimension == RunInfo.Dimension.Pipeline)
-      .flatMap(_.values.map(found => RunInfo.Pipeline.lift.rewrapped(found.value)))
-      .distinct
+  enum Picker(
+      val dimension: RunInfo.Dimension,
+      val label: String,
+      val every: String,
+      val about: String
+  ) derives CanEqual:
+    case Pipeline
+        extends Picker(
+          RunInfo.Dimension.Pipeline,
+          "Pipeline",
+          "Every pipeline",
+          "Show only runs of this pipeline: what kind of work the run does."
+        )
+    case Origin
+        extends Picker(RunInfo.Dimension.Origin, "Started", "Started any way", "Show only runs started this way.")
+    case Manager
+        extends Picker(
+          RunInfo.Dimension.Manager,
+          "Manager",
+          "Every manager",
+          "Show only the runs one process manager dispatched."
+        )
+    case Provider
+        extends Picker(
+          RunInfo.Dimension.Provider,
+          "Provider",
+          "Every provider",
+          "Show only runs that used a model of this provider: started with it, or reported by a step."
+        )
+    case Model
+        extends Picker(
+          RunInfo.Dimension.Model,
+          "Model",
+          "Every model",
+          "Show only runs that used this model (provider:model): started with it, or reported by a step."
+        )
 
-  def pipelineChoices(
-      offered: Vector[RunInfo.Pipeline],
-      chosen: Option[RunInfo.Pipeline]
-  ): Vector[Option[RunInfo.Pipeline]] =
-    None +: (offered ++ chosen.toVector).distinct.sortBy(written(_)).map(Some(_))
+    def chosen(selection: RunSelection): Option[String] = this match
+      case Picker.Pipeline => selection.pipeline.map(written(_))
+      case Picker.Origin   => selection.origin.map(written(_))
+      case Picker.Manager  => selection.manager.map(written(_))
+      case Picker.Provider => selection.provider.map(written(_))
+      case Picker.Model    => selection.model.map(written(_))
+
+    def choose(selection: RunSelection, text: String): RunSelection = this match
+      case Picker.Pipeline => selection.withPipeline(RunSelection.entry[RunInfo.Pipeline](text))
+      case Picker.Origin   => selection.withOrigin(RunSelection.entry[RunInfo.Origin](text))
+      case Picker.Manager  => selection.withManager(RunSelection.entry[RunInfo.Manager](text))
+      case Picker.Provider => selection.withProvider(RunSelection.entry[RunInfo.Provider](text))
+      case Picker.Model    => selection.withModel(RunSelection.entry[RunInfo.Model](text))
+
+  def offered(listed: RunInfo.Listed, dimension: RunInfo.Dimension): Vector[(String, RunInfo.Count)] =
+    listed.page.facets
+      .filter(_.dimension == dimension)
+      .flatMap(_.values.map(found => written(found.value) -> found.count))
+      .distinctBy(_._1)
+
+  def choices(
+      offered: Vector[(String, RunInfo.Count)],
+      chosen: Option[String]
+  ): Vector[(Option[String], Option[RunInfo.Count])] =
+    val kept = chosen.filterNot(value => offered.exists(_._1 == value)).map(value => value -> None).toVector
+    val listed = (offered.map((value, count) => value -> Some(count)) ++ kept).sortBy(_._1)
+    (None, None) +: listed.map((value, count) => (Some(value), count))
+
+  def facetLabel(dimension: RunInfo.Dimension, value: String): String = dimension match
+    case RunInfo.Dimension.Origin =>
+      value match
+        case "person"    => "by a person"
+        case "manager"   => "by a manager"
+        case "ingest"    => "by an ingest (before the enrich manager)"
+        case "run"       => "by another run"
+        case "scheduler" => "by a goal's schedule"
+        case other       => other
+    case RunInfo.Dimension.Pipeline | RunInfo.Dimension.Manager | RunInfo.Dimension.Provider |
+        RunInfo.Dimension.Model =>
+      value
+
+  def stateMeaning(status: Option[RunInfo.Status]): String = status match
+    case None                            => "Every run, whatever its state."
+    case Some(found) if found == queued  => "Waiting for a free place among the runs at once; it starts by itself."
+    case Some(found) if found == running => "Its steps are being worked on now; the run's window shows each one."
+    case Some(found) if found == paused  =>
+      "Stopped for now, resumable: a budget or allowance reached, a server restart, or a pause. An allowance pause " +
+        "resumes by itself."
+    case Some(found) if found == waiting =>
+      "Waits for a person to decide its approval; it holds no worker and is queued again once decided."
+    case Some(found) if found == done      => "Finished every step."
+    case Some(found) if found == failed    => "Ended with the error shown on its row."
+    case Some(found) if found == cancelled =>
+      "Stopped for good by a person, or because its manager was stopped; it does not resume."
+    case Some(_) => ""
 
   def countLine(listed: RunInfo.Listed): String =
     val total = written(listed.page.total)
