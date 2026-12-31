@@ -21,9 +21,37 @@ final class MarkerGlyphSuite extends FunSuite:
     assertEquals(MarkerGlyph.sourceKind(None), MarkerGlyph.Unknown)
     val paper = JsValue.record("sourceKind" -> JsValue.Text("paper"))
     assertEquals(MarkerGlyph.of(PointLayers.Kind.Findings, paper), MarkerGlyph.FileText)
-    assertEquals(MarkerGlyph.of(PointLayers.Kind.Events, paper), MarkerGlyph.Event)
-    assertEquals(MarkerGlyph.of(PointLayers.Kind.Pictures, paper), MarkerGlyph.Picture)
-    assertEquals(MarkerGlyph.of(PointLayers.Kind.Sites, paper), MarkerGlyph.Site)
+    assertEquals(MarkerGlyph.of(PointLayers.Kind.Events, paper), MarkerGlyph.CircleDot)
+    assertEquals(MarkerGlyph.of(PointLayers.Kind.Pictures, paper), MarkerGlyph.Image)
+    assertEquals(MarkerGlyph.of(PointLayers.Kind.Sites, paper), MarkerGlyph.Unknown)
+
+  test("a site's marker shows its type's icon and an event's its kind's, as master's map does"):
+    assertEquals(
+      MarkerGlyph.of(PointLayers.Kind.Sites, JsValue.record("siteType" -> JsValue.Text("fortification"))),
+      MarkerGlyph.Castle
+    )
+    assertEquals(
+      MarkerGlyph.of(PointLayers.Kind.Sites, JsValue.record("siteType" -> JsValue.Text("sanctuary"))),
+      MarkerGlyph.Landmark
+    )
+    assertEquals(
+      MarkerGlyph.of(PointLayers.Kind.Events, JsValue.record("kind" -> JsValue.Text("battle"))),
+      MarkerGlyph.Swords
+    )
+    assertEquals(
+      MarkerGlyph.of(PointLayers.Kind.Events, JsValue.record("kind" -> JsValue.Text("Volcanic eruption"))),
+      MarkerGlyph.Mountain
+    )
+    assertEquals(EventKind.of(Some("byzantine_era")), EventKind.Era)
+    assertEquals(EventKind.of(Some("coronation")), EventKind.Other)
+    assertEquals(EventKind.values.map(_.wire).distinct.length, EventKind.values.length)
+    assertEquals(SiteKind.values.map(_.glyph).count(_ == MarkerGlyph.Unknown), 0)
+
+  test("a picture is a landscape print, wider than tall"):
+    val corners = PointCloud.print(10.0)
+    val width = corners.map(_._1).max - corners.map(_._1).min
+    val height = corners.map(_._2).max - corners.map(_._2).min
+    assert(width > height, s"$width x $height")
 
   test("every glyph has a name of its own and at least one path"):
     assertEquals(MarkerGlyph.values.map(_.name).distinct.length, MarkerGlyph.values.length)

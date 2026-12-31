@@ -101,7 +101,7 @@ object PointLayers:
     case Events
         extends Kind(wire = "events", label = "Events", shape = "■", tile = Some(MapTilesOperations.Layer("events")))
     case Pictures
-        extends Kind(wire = "media", label = "Pictures", shape = "▲", tile = Some(MapTilesOperations.Layer("media")))
+        extends Kind(wire = "media", label = "Pictures", shape = "▬", tile = Some(MapTilesOperations.Layer("media")))
 
   enum Field(val kind: Kind, val wire: String, val property: String, val label: String) derives CanEqual:
     case SourceKind extends Field(Kind.Findings, "sourceKind", "sourceKind", "Source kind")
