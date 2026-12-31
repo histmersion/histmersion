@@ -231,7 +231,7 @@ final class EventReadSuite extends FunSuite:
     ),
     TestComposition.clock,
     Ids(TestComposition.clock, Random(71)),
-    Composition.catalogueInfos(settings),
+    EventComponents.catalogueInfos(settings),
     sources = query =>
       if query.filter.tags.isEmpty && query.filter.q.isEmpty && query.filter.places.isEmpty then None
       else
@@ -281,7 +281,11 @@ final class EventReadSuite extends FunSuite:
           val _ = database.migrate().getOrElse(fail("migration"))
           seed(database.transactor)
           use(
-            EventComponents.postgres(database.transactor, TestComposition.clock),
+            EventComponents.postgres(
+              database.transactor,
+              TestComposition.clock,
+              LibraryEventSources.postgres(database.transactor)
+            ),
             PlaceScopeService(database.transactor, PostgresPlaceScopeRepository())
           )
         }
@@ -306,7 +310,7 @@ final class EventReadSuite extends FunSuite:
           val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, SettingsFile.InMemory(written))
           given Http = TestComposition.offline
           val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
-          val events = EventComponents.live(graph)(factory).getOrElse(fail("events node"))
+          val events = EventComponents.live(graph, LibraryEventSources.paging)(factory).getOrElse(fail("events node"))
           val pageSize = Composition.listLimit(graph).getOrElse(fail("page node"))
           val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("network"))
           val composition = TestComposition(

@@ -42,7 +42,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
           RunGenerations(graph, programs),
           clock,
           SharedMemory(),
-          RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+          RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
           RunSupervisorFixture.watchdog
         )
         val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("validation:1"), Lease.Ttl(300L)))
@@ -108,7 +108,11 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         workflows,
         clock,
         memory,
-        RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
+        RunErrors(
+          ServerAnswers(),
+          ids = RunServiceContract.ids(LeaseServiceContract.moving),
+          wording = RunErrors.Wording.none
+        ),
         RunSupervisorFixture.watchdog
       )
       val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("generation:1"), Lease.Ttl(30L)))
@@ -201,7 +205,11 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         workflows,
         clock,
         memory,
-        RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
+        RunErrors(
+          ServerAnswers(),
+          ids = RunServiceContract.ids(LeaseServiceContract.moving),
+          wording = RunErrors.Wording.none
+        ),
         RunSupervisorFixture.watchdog
       )
       val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("generation:1"), Lease.Ttl(300L)))
@@ -251,7 +259,11 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         programs,
         clock,
         memory,
-        RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
+        RunErrors(
+          ServerAnswers(),
+          ids = RunServiceContract.ids(LeaseServiceContract.moving),
+          wording = RunErrors.Wording.none
+        ),
         RunSupervisorFixture.watchdog
       )
       val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("generation:1"), Lease.Ttl(30L)))

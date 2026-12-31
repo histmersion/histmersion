@@ -80,7 +80,6 @@ import config.automation.{
   StepConfig,
   ToolResultCapConfig
 }
-import config.catalogue.EventsConfig
 import config.data.StorageBudgetsConfig
 import config.library.OcrConfig
 import config.library.{
@@ -446,7 +445,6 @@ import domain.research.workflows.{
   ProposeArticles,
   ReviewArticle
 }
-import kernel.Newtype
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
 import operations.grant.Authorizer
@@ -535,7 +533,6 @@ import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceIn
 import util.storage.{Files, Root}
 import util.storage.inspection.Measurement
 
-import com.github.plokhotnyuk.jsoniter_scala.core.writeToArray
 import hearth.kindlings.di.DI
 import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
@@ -1889,7 +1886,7 @@ final class Composition(
           programs,
           clock,
           SharedMemory(),
-          RunErrors(answers, ids),
+          RunErrors(answers, ids, EnrichmentWording()),
           watchdog,
           retention,
           Some(runApprovals),
@@ -2440,9 +2437,9 @@ final class Composition(
       .options
 
   private[server] def transport(base: NettyConfig): NettyConfig =
-    val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
-    val refusal = Composition.BodyLimit.refusal(limit, registry)
-    val streamed = Composition.BodyLimit.streamed
+    val limit: BodyCap.Limit = BodyCap.Limit.lift.carried(uploadLimit)
+    val refusal = BodyCap.Limit.refusal(limit, registry)
+    val streamed = BodyCap.Limit.streamed
     base.initPipeline(
       BodyCap.installed(
         registry.documented(IngestOperations).map(BodyCap.Route.of(_, limit, refusal)) ++
@@ -2560,8 +2557,8 @@ final class Composition(
       admitted[IiifOperations](IiifOperations, iiifHandlers) ++
       admitted[AssetLinkOperations](AssetLinkOperations, assetLinkHandlers) ++
       admitted[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
-        val limit: Composition.BodyLimit = Composition.BodyLimit.lift.carried(uploadLimit)
-        Composition.BodyLimit.bounded(limit, endpoint)
+        val limit: BodyCap.Limit = BodyCap.Limit.lift.carried(uploadLimit)
+        BodyCap.Limit.bounded(limit, endpoint)
       } ++
       admitted[ArticleOperations](ArticleOperations, articleHandlers) ++
       admitted[ResolveOperations](ResolveOperations, resolveHandlers) ++
@@ -2787,33 +2784,7 @@ object Composition:
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
-  def dataRegistry: DataRegistry = Contributions.registry
-    .fold(conflict => throw IllegalStateException(conflict.toString), identity)
-
-  private[server] type BodyLimit = BodyLimit.T
-  private[server] object BodyLimit extends Newtype[Long, Pure]:
-    def bounded(limit: BodyLimit, endpoint: ServerEndpoint[Any, Identity]): ServerEndpoint[Any, Identity] =
-      import sttp.tapir.server.model.EndpointExtensions.*
-      endpoint.maxRequestBodyLength(unwrap(limit))
-
-    def exceeded(limit: BodyLimit, bytes: Long): Boolean = bytes > unwrap(limit)
-
-    def streamed: BodyLimit = carry(Long.MaxValue)
-
-    def refusal(limit: BodyLimit, registry: Registry): BodyCap.Refusal =
-      val (status, error) = registry.oversized(unwrap(limit))
-      BodyCap.Refusal(status.code, writeToArray(error))
-
-  def catalogueInfos(conf: EventsConfig): Vector[Event.CatalogueInfo] =
-    conf.catalogues.map(c =>
-      Event.CatalogueInfo(
-        id = Event.CatalogueInfo.Id.lift.carried(c.id),
-        title = Event.CatalogueInfo.Title.lift.carried(c.title),
-        licence = Event.CatalogueInfo.Licence.lift.carried(c.licence),
-        citation = Event.CatalogueInfo.Citation.lift.carried(c.citation),
-        home = Event.CatalogueInfo.Home.lift.carried(c.home)
-      )
-    )
+  def dataRegistry: DataRegistry = Contributions.registered
 
   def contentPolicy: String = "default-src 'none'; frame-ancestors 'none'; sandbox"
 

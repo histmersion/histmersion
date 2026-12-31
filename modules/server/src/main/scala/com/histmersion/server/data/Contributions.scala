@@ -25,3 +25,5 @@ object Contributions:
   )
 
   def registry: Either[Registry.Conflict, Registry] = Registry.from(all)
+
+  def registered: Registry = registry.fold(conflict => throw IllegalStateException(conflict.toString), identity)

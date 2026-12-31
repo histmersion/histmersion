@@ -20,7 +20,8 @@ import domain.library.sources.{
   PostgresCoverSources,
   PostgresFigureSources,
   PostgresSourceFacts,
-  PostgresSourceRepository
+  PostgresSourceRepository,
+  Source
 }
 import domain.media.assets.AssetRepo
 import domain.media.assets.IdentityService
@@ -43,6 +44,7 @@ import domain.media.links.AssetLinkService
 import domain.media.links.CatalogueLinkAliases
 import domain.personal.{BookmarkService, PostgresBookmarkRepository}
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchLinkAliases}
+import server.views.{ArticleReadable, ArticleReferable, PictureReferable}
 import util.database.Database
 import util.http.Http
 import util.identity.{Ids, PostgresRecordRepository, RecordService}
@@ -85,7 +87,14 @@ object MediaOracleServer:
     )
     val articles = ArticleService(database.transactor, PostgresArticleRepository())
     val owners = PersonalOwners
-      .of(sources, articles, identities, RecordService(database.transactor, PostgresRecordRepository()))
+      .of(
+        Vector(
+          PersonalOwners.Targets.referable(PictureReferable(identities)),
+          PersonalOwners.Targets.owned(Vector(Source.Referable(sources)), Vector(Source.Readable(sources))),
+          PersonalOwners.Targets.owned(Vector(ArticleReferable(articles)), Vector(ArticleReadable(articles)))
+        ),
+        RecordService(database.transactor, PostgresRecordRepository())
+      )
       .fold(problems => Assertions.fail(problems.toString), identity)
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(Assertions.fail("no network"))
     val eventSettings = EventsConfig
@@ -114,8 +123,8 @@ object MediaOracleServer:
       events = EventService(
         database.transactor,
         EventComponents.repository(eventSettings),
-        EventComponents.sources(database.transactor),
-        Composition.catalogueInfos(eventSettings),
+        LibraryEventSources.postgres(database.transactor),
+        EventComponents.catalogueInfos(eventSettings),
         GeometryCodec(),
         clock
       ),

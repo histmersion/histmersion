@@ -7,6 +7,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.grant.Granted
 import domain.kernel.problem.Problems
 import kernel.boundary.config.NewtypeConfig.given
+import server.data.Contributions
 import util.data.backup.{Backup, BackupJobs, BackupService, LiveArchives}
 import util.data.exchange.MergeApply
 import util.data.maintenance.Permit
@@ -71,7 +72,7 @@ object BackupWiring:
       ,
       BackupsConfig.output,
       BackupsConfig.grace,
-      Composition.dataRegistry.contributions.flatMap(_.backup.rowsLeftOut),
+      Contributions.registered.contributions.flatMap(_.backup.rowsLeftOut),
       clock
     )
     val permit = Permit()

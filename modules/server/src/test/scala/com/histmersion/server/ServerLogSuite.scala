@@ -97,7 +97,7 @@ final class ServerLogSuite extends FunSuite:
           )
         )
     )
-    assertEquals(answered.`case`, ServerAnswers.unclassified.`case`)
+    assertEquals(answered.`case`, ServerLog.unclassified.`case`)
     val line = written.find(_.contains("server.Unclassified")).getOrElse(fail(written.mkString("\n")))
     assert(line.contains("java.lang.IllegalStateException"), line)
     assert(line.contains("stale page"), line)
@@ -105,7 +105,7 @@ final class ServerLogSuite extends FunSuite:
 
   test("a problem the server has words for is answered without an error log"):
     val (answered, written) = logged(TestComposition.log.answers(ServerAnswers()).wire(DatabaseProblem.Fenced))
-    assertNotEquals(answered.`case`, ServerAnswers.unclassified.`case`)
+    assertNotEquals(answered.`case`, ServerLog.unclassified.`case`)
     assert(!written.exists(_.contains("Fenced")), written.mkString("\n"))
 
   test("the MCP log tool and the log commands are offered"):

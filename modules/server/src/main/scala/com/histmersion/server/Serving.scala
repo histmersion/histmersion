@@ -3,7 +3,6 @@ package server
 
 import api.automation.agents.RunInfo as WireRunInfo
 import api.catalogue.periods.PeriodsOperations
-import api.kernel.BuildId
 import api.settings.instance.{About, Info}
 import config.automation.{
   AgentStateConfig,
@@ -74,7 +73,7 @@ import domain.automation.agents.{
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository, StoredProposals}
 import domain.automation.autopilot.{AutopilotService, PostgresAutopilotRepository}
 import domain.automation.focus.{FocusService, PostgresFocusRepository}
-import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
+import domain.automation.goals.{GoalRecordService, GoalReferable, GoalService, PostgresGoalRepository}
 import domain.automation.managers.{
   ManagerService,
   PostgresManagerRepository,
@@ -107,6 +106,7 @@ import domain.automation.workflows.Contributions
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
 import domain.catalogue.events.{
+  Event,
   EventImportService,
   EventJobs,
   EventService,
@@ -262,7 +262,7 @@ import operations.grant.{Authorizer, Grant}
 import operations.registry.Undecodable
 import plugin.api.{Credential, Plugin, Registry}
 import server.data.{Contributions as DataContributions, DataCheck, InstalledStores}
-import server.views.{ArticleMentioning, ArticleTitles}
+import server.views.{ArticleMentioning, ArticleReadable, ArticleReferable, ArticleTitles, PictureReferable}
 import util.basemap.{
   Basemap,
   BasemapRetry,
@@ -309,7 +309,7 @@ import util.storage.{Content, Files, Key, Location, Root, Watcher}
 import hearth.kindlings.sconfigderivation.ConfigReader
 import io.netty.buffer.{ByteBufAllocator, UnpooledByteBufAllocator}
 import io.scalaland.chimney.dsl.*
-import org.ekrich.config.{ConfigException, ConfigFactory, ConfigValueFactory}
+import org.ekrich.config.ConfigValueFactory
 import scribe.Logger
 import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 import sttp.tapir.server.netty.NettyConfig
@@ -328,49 +328,6 @@ object Serving:
     if hosts.nonEmpty && hosts.forall(host => Set("127.0.0.1", "localhost", "::1").contains(host)) then
       PluginModelClients.Listening.Loopback
     else PluginModelClients.Listening.Remote
-
-  final case class Bundled(
-      reference: String,
-      index: String,
-      built: Option[BuildId],
-      commit: Option[About.Build.Commit],
-      commitDate: Option[About.Build.Date],
-      loader: ClassLoader
-  )
-
-  object Bundled:
-    def text(loader: ClassLoader, key: Key): Either[String, String] =
-      Files
-        .resource(Location.Install, loader, key)
-        .left
-        .map(_.toString)
-        .map(_.text)
-        .filterOrElse(_.nonEmpty, s"empty bundled resource: ${key.shown}")
-
-    def read(loader: ClassLoader): Bundled =
-      val reference =
-        text(loader, Key("reference.conf")).fold(reason => throw IllegalStateException(reason), identity)
-      val index =
-        text(loader, Key("web/index.html")).fold(reason => throw IllegalStateException(reason), identity)
-      val built = Option(loader.getResourceAsStream(WebPage.buildResource)).flatMap { buildStream =>
-        try BuildId.read(String(buildStream.readAllBytes(), "UTF-8").trim)
-        finally buildStream.close()
-      }
-      val stamp = text(loader, Key("histmersion/build-stamp.properties"))
-      Bundled(
-        reference = reference,
-        index = index,
-        built = built,
-        commit = stamp.toOption.flatMap(written => stamped[About.Build.Commit](properties = written, key = "commit")),
-        commitDate = stamp.toOption.flatMap(written => stamped[About.Build.Date](properties = written, key = "date")),
-        loader = loader
-      )
-
-    private[server] def stamped[A](properties: String, key: String)(using reader: ConfigReader[A]): Option[A] =
-      try
-        val read = ConfigFactory.parseString(properties)
-        Option.when(read.hasPath(key))(read.getValue(key)).flatMap(value => reader.from(value).toOption)
-      catch case _: ConfigException => None
 
   trait Listening:
     def listening(composition: Composition^, port: Int, stop: ServerStop): ServerExit
@@ -576,7 +533,7 @@ object Serving:
         workflows,
         clock,
         memory,
-        RunErrors(ServerAnswers(), ids),
+        RunErrors(ServerAnswers(), ids, EnrichmentWording()),
         Live.fixed(watchdog),
         Live.fixed(policy.retention)
       )
@@ -1013,28 +970,36 @@ object Serving:
               OriginService(transactor, PostgresOriginRepository()),
               clock
             )
+            val events = EventService(
+              transactor,
+              PostgresEventRepository(
+                catalogues = Vector.empty,
+                linksKm = EventService.Tolerance.Km(0.0),
+                linksYears = EventService.Tolerance.Years(0L),
+                nearFindingsLimit = EventService.Limit(0),
+                leadsKm = EventService.Tolerance.Km(0.0),
+                leadsYears = EventService.Tolerance.Years(0L)
+              ),
+              LibraryEventSources.postgres(transactor),
+              Vector.empty,
+              GeometryCodec(),
+              clock
+            )
+            val pictures =
+              IdentityService(transactor, IdentityStore(), RecordService(transactor, PostgresRecordRepository()))
             PersonalOwners
               .of(
-                sources,
-                articles,
-                EventService(
-                  transactor,
-                  PostgresEventRepository(
-                    catalogues = Vector.empty,
-                    linksKm = EventService.Tolerance.Km(0.0),
-                    linksYears = EventService.Tolerance.Years(0L),
-                    nearFindingsLimit = EventService.Limit(0),
-                    leadsKm = EventService.Tolerance.Km(0.0),
-                    leadsYears = EventService.Tolerance.Years(0L)
+                Vector(
+                  PersonalOwners.Targets
+                    .owned(Vector(GoalReferable(GoalService(transactor, PostgresGoalRepository()))), Vector.empty),
+                  PersonalOwners.Targets.owned(
+                    Vector(Event.Referable(events, EventReading(Authorizer(ServerPolicy(roles, systemRoles))))),
+                    Vector.empty
                   ),
-                  EventComponents.sources(transactor),
-                  Vector.empty,
-                  GeometryCodec(),
-                  clock
+                  PersonalOwners.Targets.referable(PictureReferable(pictures)),
+                  PersonalOwners.Targets.owned(Vector(Source.Referable(sources)), Vector(Source.Readable(sources))),
+                  PersonalOwners.Targets.owned(Vector(ArticleReferable(articles)), Vector(ArticleReadable(articles)))
                 ),
-                EventReading(Authorizer(ServerPolicy(roles, systemRoles))),
-                GoalService(transactor, PostgresGoalRepository()),
-                IdentityService(transactor, IdentityStore(), RecordService(transactor, PostgresRecordRepository())),
                 RecordService(transactor, PostgresRecordRepository())
               )
               .map(owners => (schema, origin, owners, sources, articles))
@@ -1105,7 +1070,13 @@ object Serving:
                     candidateLimits <- Composition.candidateLimits(graph)
                     acquirePolicy <- Composition.acquirePolicy(graph)
                     fetchSettings <- Composition.fetchSettings(graph)
-                    eventComponents <- EventComponents.live(graph)(EventComponents.postgres(opened.transactor, clock))
+                    eventComponents <- EventComponents.live(graph, LibraryEventSources.paging)(
+                      EventComponents.postgres(
+                        opened.transactor,
+                        clock,
+                        LibraryEventSources.postgres(opened.transactor)
+                      )
+                    )
                     mapTiles <- MapTilesComponents.live(graph, opened.transactor)
                     imageSettings <- Composition.imageSettings(graph)
                     backupSettings <- BackupWiring.nodes(
@@ -1492,8 +1463,7 @@ object Serving:
                                     nearFindingsLimit =
                                       EventMatcher.Weights.NearFindingsLimit.lift.carried(links.nearFindings)
                                   ),
-                                  passageTimeoutMs = Passage.Source.Search.TimeoutMs.lift
-                                    .carried(eventComponents.current.paging.limits.time)
+                                  passageTimeoutMs = Passage.Source.Search.TimeoutMs.lift.carried(library.limits.time)
                                 )
                             val evidenceEvents = EventComponents.repository(eventsSettings)
                             val eventLinksService = EventLinkService(
@@ -1503,7 +1473,7 @@ object Serving:
                               sources = passageSource,
                               settings = linkSettings,
                               attestations = PostgresAttestationRepository(),
-                              filter = EventComponents.sources(opened.transactor)
+                              filter = LibraryEventSources.postgres(opened.transactor)
                             )
                             val backups = BackupWiring.live(backupSettings, database, environment.get("PATH"), clock)
                             val retainedHome = CodexHome(

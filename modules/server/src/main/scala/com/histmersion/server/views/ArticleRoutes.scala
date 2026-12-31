@@ -10,7 +10,7 @@ import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Answers
-import server.{ServerAnswers, ServerAuthentication, ServerPages, WebPage}
+import server.{ServerAuthentication, ServerPages, WebPage}
 
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
@@ -21,7 +21,7 @@ final class ArticleRoutes(
     pages: ArticlePages,
     authentication: ServerAuthentication,
     authorizer: Authorizer,
-    answers: ServerAnswers,
+    answers: Answers,
     build: BuildId
 ):
   def endpoints: List[ServerEndpoint[Any, Identity]] = List(page, redirect)

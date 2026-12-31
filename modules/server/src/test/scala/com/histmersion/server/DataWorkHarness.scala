@@ -264,7 +264,7 @@ object DataWorkHarness:
   def production(context: SystemContext^, conversation: Conversation): ServerExit =
     Serving.serve(
       context,
-      Serving.Bundled.read(classOf[Composition].getClassLoader),
+      Bundled.read(classOf[Composition].getClassLoader),
       (_, port, _) =>
         val client: SyncBackend = DefaultSyncBackend()
         try

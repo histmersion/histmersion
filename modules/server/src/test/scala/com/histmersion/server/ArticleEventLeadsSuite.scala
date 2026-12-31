@@ -48,7 +48,11 @@ final class ArticleEventLeadsSuite extends FunSuite:
       TestDatabase.opened(settings, Instance.Holder("article-event-leads")) { (database: Database) =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         seed(database.transactor)
-        val events = EventComponents.postgres(database.transactor, TestComposition.clock)(TestComposition.bundledEvents)
+        val events = EventComponents.postgres(
+          database.transactor,
+          TestComposition.clock,
+          LibraryEventSources.postgres(database.transactor)
+        )(TestComposition.bundledEvents)
         LibraryOracleServer.served(database, LibraryOracleServer.Places.InMemory, events = Some(events)) {
           (client: SyncBackend, port: Int) =>
             use((method, path, body) =>

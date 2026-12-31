@@ -26,7 +26,7 @@ import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Sc
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.approvals.{ApprovalService, StoredProposals}
 import domain.automation.focus.FocusService
-import domain.automation.goals.{GoalRecordService, GoalService}
+import domain.automation.goals.{GoalRecordService, GoalReferable, GoalService}
 import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{SubjectService, SubjectState}
@@ -152,7 +152,7 @@ import kernel.Secret
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Mcp
 import plugin.api.UpstreamBudget
-import server.views.{ArticleMentioning, ArticleTitles}
+import server.views.{ArticleMentioning, ArticleReadable, ArticleReferable, ArticleTitles, PictureReferable}
 import util.basemap.{
   Basemap,
   BasemapService,
@@ -578,12 +578,15 @@ final case class TestComposition(
     val queued = Ingest.Queue(sources, originals, jobs, items, ingest.limits.uploadBytes, details = StoredIngest)
     val owners = PersonalOwners
       .of(
-        sources,
-        articles,
-        events,
-        TestComposition.eventReading,
-        goals,
-        storedMediaIdentity.getOrElse(IdentityService.InMemory(library, Source.Media())),
+        Vector(
+          PersonalOwners.Targets.owned(Vector(GoalReferable(goals)), Vector.empty),
+          PersonalOwners.Targets.owned(Vector(Event.Referable(events, TestComposition.eventReading)), Vector.empty),
+          PersonalOwners.Targets.referable(
+            PictureReferable(storedMediaIdentity.getOrElse(IdentityService.InMemory(library, Source.Media())))
+          ),
+          PersonalOwners.Targets.owned(Vector(Source.Referable(sources)), Vector(Source.Readable(sources))),
+          PersonalOwners.Targets.owned(Vector(ArticleReferable(articles)), Vector(ArticleReadable(articles)))
+        ),
         RecordService.InMemory(transactions.cell(Record.Fates.none))
       )
       .fold(problems => throw AssertionError(problems.toString), identity)
@@ -1295,7 +1298,7 @@ object TestComposition:
       ),
       clock = clock,
       ids = Ids(clock, Random(61)),
-      catalogues = Composition.catalogueInfos(bundledEvents)
+      catalogues = EventComponents.catalogueInfos(bundledEvents)
     )
 
   def placeScope(state: SharedState[CatalogueState]): PlaceScopeService =
@@ -1344,7 +1347,7 @@ object TestComposition:
         geometry = GeometryCodec(),
         clock = clock,
         ids = Ids(clock, Random(67)),
-        catalogues = Composition.catalogueInfos(bundledEvents)
+        catalogues = EventComponents.catalogueInfos(bundledEvents)
       ),
       eventLinks(state)
     )
