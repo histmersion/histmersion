@@ -32,7 +32,8 @@ final class PointPanel(
     ui: UiConfig,
     entitlements: Signal[Entitlements],
     hovered: Var[Option[HoverCard]],
-    open: WindowKey => Unit
+    open: WindowKey => Unit,
+    pictured: Var[Option[Pictured]]
 )(using Allowed[Permission.CatalogueRead]):
   private val findings: Var[List[MapPoints]] = Var(Nil)
   private val pictures: Var[List[MapPoints]] = Var(Nil)
@@ -44,7 +45,7 @@ final class PointPanel(
   private val camera: Var[Option[Camera]] = Var(None)
   private val expanded: Var[Set[MapPoints.Key]] = Var(Set.empty)
   private val popup: Var[Option[MapPoints]] = Var(None)
-  private val enlarged: Var[Option[MapPoints]] = Var(None)
+  private val enlarged: Var[Option[Pictured]] = Var(None)
   private val events: Request[EventsOperations.ListInput, Event.Geo.List] =
     Request.of(EventsOperations, EventsOperations.Geo, transport)
   private val layers = hash.current.map(_.layers).distinct
@@ -185,6 +186,7 @@ final class PointPanel(
       MapKey.element(layers, period, view),
       proxies,
       child <-- popup.signal.map(_.fold(emptyNode)(point => popupView(point))),
+      child <-- pictured.signal.map(_.fold(emptyNode)(shown => pictureView(shown))),
       child <-- entitlements.map(_.allowed[Permission.LibraryRead]).distinctBy(_.isDefined).map {
         case Some(allowed) => findingRequests(using allowed)
         case None          => div(onMountCallback(_ => findings.set(Nil)))
@@ -205,6 +207,7 @@ final class PointPanel(
         }
         expanded.set(Set.empty)
         popup.set(None)
+        pictured.set(None)
         hovered.set(None)
       },
       child <-- events.state.map {
@@ -312,7 +315,12 @@ final class PointPanel(
       mountedSurface.now().foreach { mounted =>
         mounted.jump(Camera(point.at, Zoom.level(mounted.camera.zoom.inLevels + 1)), MapSurface.Motion.Still)
       }
-    else popup.set(Some(point))
+    else if point.kind == PointLayers.Kind.Pictures then
+      popup.set(None)
+      pictured.set(Some(Pictured.of(point)))
+    else
+      pictured.set(None)
+      popup.set(Some(point))
 
   private def proxies: HtmlElement =
     div(
@@ -376,10 +384,7 @@ final class PointPanel(
       aria.label := point.title,
       button(Classes.of(Class.Btn), typ := "button", "Close", onClick --> (_ => popup.set(None))),
       onKeyDown.filter(_.key == "Escape").stopPropagation --> (_ => popup.set(None)),
-      if point.kind == PointLayers.Kind.Pictures then
-        MediaPopup.element(point, citekey => open(WindowKey.Source(citekey)), value => enlarged.set(Some(value)))
-      else
-        div(
+      div(
           h3(point.title),
           p(point.note),
           point.properties.field("citekey").asText.flatMap(summon[DomValue[Citekey]].read(_).toOption).fold(emptyNode) {
@@ -404,6 +409,16 @@ final class PointPanel(
               )
           }
         )
+    )
+
+  private def pictureView(shown: Pictured): HtmlElement =
+    div(
+      Classes.of(Class.PointPopup),
+      role := "dialog",
+      aria.label := shown.title,
+      button(Classes.of(Class.Btn), typ := "button", "Close", onClick --> (_ => pictured.set(None))),
+      onKeyDown.filter(_.key == "Escape").stopPropagation --> (_ => pictured.set(None)),
+      MediaPopup.element(shown, citekey => open(WindowKey.Source(citekey)), value => enlarged.set(Some(value)))
     )
 
   private def findingRequests(using Allowed[Permission.LibraryRead]): HtmlElement =

@@ -39,7 +39,7 @@ final class Sidebar(
     held: Entitlements,
     transport: Fetcher,
     config: UiConfig,
-    go: Route => Unit,
+    pictured: Picture => Unit,
     personal: MyLibrary^
 ):
   import Sidebar.given
@@ -649,18 +649,33 @@ final class Sidebar(
       row = eventRow
     )
 
+  private def shown(item: Preview.Item): Modifier[HtmlElement] =
+    Seq(
+      Sidebar.activating --> (_ => present(item)),
+      onClick.filter(event => !Sidebar.inControl(event)) --> (_ => present(item))
+    )
+
+  private def titled(item: Preview.Item, heading: String): HtmlElement =
+    a(
+      Classes.of(Class.HitTitle),
+      href := item.address,
+      heading,
+      onClick.filter(Route.plain).preventDefault.stopPropagation --> (_ => present(item))
+    )
+
   private def eventRow(event: Event.Summary): HtmlElement =
+    val item = Preview.Item.Event(event.id)
     articleTag(
       Classes.of(Class.Hit),
       role := "listitem",
       tabIndex := 0,
-      Sidebar.activating --> (_ => go(Route.EventPage(event.id))),
+      shown(item),
       div(
         Classes.of(Class.HitHead),
         span(Classes.of(Class.Muted), Sidebar.written(event.kind)),
         span(Classes.of(Class.Muted), Year.span(start = event.timeSpan.notBefore, end = event.timeSpan.notAfter))
       ),
-      a(Classes.of(Class.HitTitle), Route.followed(Route.EventPage(event.id), go), Sidebar.written(event.label)),
+      titled(item, Sidebar.written(event.label)),
       p(Classes.of(Class.HitMeta), Sidebar.written(event.historicity)),
       event.description.fold(emptyNode)(text => p(Classes.of(Class.HitSnippet), Sidebar.written(text)))
     )
@@ -681,17 +696,18 @@ final class Sidebar(
     )
 
   private def placeRow(place: Place.Hit): HtmlElement =
+    val item = Preview.Item.Place(place.id)
     articleTag(
       Classes.of(Class.Hit),
       role := "listitem",
       tabIndex := 0,
-      Sidebar.activating --> (_ => go(Route.PlacePage(place.id))),
+      shown(item),
       div(
         Classes.of(Class.HitHead),
         span(Classes.of(Class.Muted), Sidebar.written(place.kind)),
         span(Classes.of(Class.Muted), Year.span(start = place.periodStart, end = place.periodEnd))
       ),
-      a(Classes.of(Class.HitTitle), Route.followed(Route.PlacePage(place.id), go), Sidebar.written(place.label))
+      titled(item, Sidebar.written(place.label))
     )
 
   private def pictures(allowed: Allowed[Permission.MediaRead]): HtmlElement =
@@ -713,6 +729,8 @@ final class Sidebar(
       Classes.of(Class.Hit, Class.HitPicture),
       role := "listitem",
       tabIndex := 0,
+      Sidebar.activating --> (_ => pictured(picture)),
+      onClick --> (_ => pictured(picture)),
       img(
         Classes.of(Class.HitThumb),
         src := Sidebar.written(Picture.Url.thumbnail(picture.uid)),

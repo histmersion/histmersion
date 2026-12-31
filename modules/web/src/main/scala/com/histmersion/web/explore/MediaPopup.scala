@@ -67,7 +67,7 @@ object MediaPopup:
       .distinct
       .mkString(" · ")
 
-  def element(point: MapPoints, open: Citekey => Unit, enlarge: MapPoints => Unit): HtmlElement =
+  def element(point: Pictured, open: Citekey => Unit, enlarge: Pictured => Unit): HtmlElement =
     val properties = point.properties
     div(
       h3(point.title),
@@ -102,7 +102,7 @@ object MediaPopup:
       )
     )
 
-  def lightbox(point: MapPoints, transport: Fetcher, close: () => Unit)(using
+  def lightbox(point: Pictured, transport: Fetcher, close: () => Unit)(using
       Allowed[Permission.MediaRead]
   ): HtmlElement =
     val info = Request.of(IiifOperations, IiifOperations.Info, transport)
