@@ -118,10 +118,10 @@ final class MasterArchiveImportSuite extends FunSuite:
   private def captured: Vector[Byte] =
     val hash = "24a7d6af6a47577b9baa9cb2991b02b857d2e5d3187f4a656f0ffe39ad9589f7"
     val stream = getClass.getClassLoader.getResourceAsStream(s"oracle/m8/capture/$hash.bin")
-    val bytes = try stream.readAllBytes()
+    val bytes = try stream.readAllBytes().toVector
     finally stream.close()
     assertEquals(DataOracle.digest(bytes), hash)
-    bytes.toVector
+    bytes
 
   private def landed(
       files: Map[String, String],
