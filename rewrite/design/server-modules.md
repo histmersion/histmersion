@@ -448,8 +448,13 @@ generator (`PartExtras.scala:88`) writes a `test-support` row per entry into `pr
   writes its own identical `histmersion/test-database.tsv`. Suites take their scratch databases by suite name, and suite
   names are unique across the parts.
 - `WebAssets.server` (the linked page, `style.css`, `build-id.txt`) moves from `server` to `server-util`, the part that
-  holds `WebPage` and whose `WebPageSuite` reads them. As built, E1 left it on `server`, so the page's generated and
-  static assets stay in one jar until C2 moves both, with `WebPage`, in one commit. At run
+  holds `WebPage` and whose `WebPageSuite` reads them. As built, it cannot move: sbt 2 compiles a part against its
+  dependencies' jars, resources included, and `web`'s compile checks the stylesheet against every part that names a
+  style class, compiling them first. Generated in `server-util`, the assets would make `web`'s compile wait on
+  `server`'s, `server`'s on `server-util`'s jar and that jar on `web`'s linked page; sbt did not report the cycle, it
+  stopped with no task running. So the generator and the static `web/` files stay on `server`, the one part no other
+  compiles against, and `BuildStampReadSuite`, `ThemeTokensSuite` and `WebPageSuite`, which read them, stay in the root's
+  tests. At run
   time the assets are on `server`'s class path through `server-util`, and the native image's resource globs
   (`reachability-metadata.json`) name paths, not jars.
 - `NativeImage.settings`, `PluginRepository.server` (`pluginRepo`, `pluginPlatformCheck` over `server`'s `Runtime /
