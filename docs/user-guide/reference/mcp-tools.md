@@ -162,9 +162,11 @@ demanded-tile caches, volume space and shrink advice. A partial size is a lower 
 measurement problems appear in the report. It shares the implementation of
 `GET /api/data/storage` and `histmersion data storage`.
 
-**83 tools**, wired for Claude Code through `.mcp.json` (`type: http`, `<public-url>/mcp`, written
-by `just mcp-json`, which `just install` runs). Every tool returns Markdown. The table below is refreshed from the server's own
-`tools/list` — that endpoint, not this file, is the authority on what exists.
+Claude Code reaches the tools through `.mcp.json` (`type: http`, `<public-url>/mcp`), which sends the
+assistant key `mcp.key` as `Authorization: Bearer <key>`. In a checkout, `just mcp-json` writes it, copying the key the
+server drew on its first start (or `$HISTMERSION_MCP_TOKEN`); without a key only `version`, `health` and `session`
+answer ([Access and keys](../how-to/access.md)). Every tool returns Markdown. The table below is generated from the
+server's tool registry; your server's `tools/list`, not this file, is the authority on what exists.
 
 Deep time everywhere is a **signed integer year**: 1200 BCE → `-1200`.
 
@@ -173,11 +175,11 @@ the call), its result is flagged `isError: true`. Its text is the reason in ital
 where to look next; its `structuredContent` is the same `{"problems": [...], "code": ...}` body the REST
 API answers with, so a client can branch on the problem's case instead of the sentence.
 
-**Name yourself on a write.** Every tool that creates a record (`put_source`, `patch_source`, `put_article`,
-`patch_article`, `ingest_doi`, `refs`/`assess`/`followups` with `apply`, `put_goal`, `add_place`, `put_attestation`,
-`start_run`, …) takes `createdBy`: the `plugin` and `workflow` you run in (both), and your agent as `agentDefinition`,
-`provider` and `model` (all three, or none for code without a model). What you create is recorded as that agent's,
-through the MCP; without `createdBy` it is recorded as an unnamed MCP caller's. `queue` `add` refuses an item without it.
+**Name yourself on a write.** A tool whose REST body takes `createdBy` takes it inside its `body` argument
+(`put_source`, `patch_source`, `start_run`, `queue_add`, …; the [REST API](rest-api.md) lists the bodies): the `plugin`
+and `workflow` you run in (both), and your agent as `agentDefinition`, `provider` and `model` (all three, or none for
+code without a model). What you create is recorded as that agent's, through the MCP; without `createdBy` it is
+recorded as an unnamed MCP caller's, and `queue_add` accepts the item as such.
 A record's Markdown names its creator in one line, "Created by … via … at …" ([Who created a
 record](../exploring/who-created-what.md)).
 

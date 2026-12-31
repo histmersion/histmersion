@@ -6,7 +6,7 @@ runs adversarial reviews — all through one plugin install.
 
 | component | what |
 |---|---|
-| MCP server `histmersion` | **83 tools**, all returning Markdown — listed below |
+| MCP server `histmersion` | every tool of the server's registry, all returning Markdown — see [The MCP tools](#the-mcp-tools) |
 | agents | the four review subagents `article-rules-reviewer`, `article-cold-reader`, `article-skeptic`, `article-fixer` — the `review-article` panel |
 
 ### Skills — core
@@ -42,151 +42,44 @@ The four review agents and the skills under `plugin/` are **generated** — the 
 rendering of the canonical definitions (`agents/<name>.md`, `skills/<name>/SKILL.md` at the repo root,
 which name tools by placeholder, `{{tool:get_source}}`). The server bundles the same definitions for
 its own pipelines and renders them for every CLI runtime (`rewrite/design/agents.md`). Edit the
-canonical files, then `just plugin`; `PluginTreeSuite` fails while `plugin/` is stale. A workspace
-that still has its own `.claude/agents/article-*.md` or `.claude/skills/` can drop them once the plugin
-is installed.
+canonical files, then `just plugin`; `AgentTreesSuite` fails while `plugin/` is stale. This README is
+written by hand and kept by the generator. A workspace that still has its own `.claude/agents/article-*.md`
+or `.claude/skills/` can drop them once the plugin is installed.
 
 ### The server-generated copy
 
 A running server (agents on, or `histmersion agent generate`) writes the same plugin, plus its own MCP
-connection, as a local marketplace under its data directory — on macOS
-`~/Library/Application Support/Histmersion/agents/claude-code/` (marketplace `histmersion-local`,
-plugin `histmersion`). Installing from there keeps a workspace on whatever the server generated last:
+connection, as a local marketplace under its data directory, `<data>/agents/claude-code/` (on macOS
+`<data>` is `~/Library/Application Support/Histmersion`; marketplace `histmersion-local`, plugin
+`histmersion`). Installing from there keeps a workspace on whatever the server generated last:
 `/reload-plugins` picks up a regeneration, no reinstall.
 
-## The 72 MCP tools
+## The MCP tools
 
-Generated from the server's own `tools/list` (`POST <public-url>/mcp`,
-`{"method":"tools/list"}`), which is the only authority on what exists. Regenerate after any tool
-change:
+Every tool the server offers, with its permission and arguments, is in the generated reference,
+[`docs/user-guide/reference/mcp-tools.md`](../docs/user-guide/reference/mcp-tools.md): `bash
+tools/gen-reference-docs.sh` rewrites it from the server's tool registry, and `--check` refuses a stale page. A
+running server's `tools/list` (`POST <public-url>/mcp`) is the authority on what exists.
 
-```bash
-curl -s -X POST "$HISTMERSION_PUBLIC_URL/mcp" \
-  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' \
-  | python3 -c 'import sys,json; [print("-", t["name"]) for t in json.load(sys.stdin)["result"]["tools"]]'
-```
-
-**Read** — answering questions
-
-| tool | one line |
-|---|---|
-| `ping` | liveness + schema version |
-| `search` | search the corpus: free text plus tags/authors/places/topics/status/years/deep-time/bbox; `groupBy` returns a time × region tree of counts instead of a list |
-| `facets` | the vocabulary of one dimension (`tags`\|`authors`\|`places`\|`topics`\|`status`) inside the current filter, with distinct-source counts |
-| `get_source` | one source: frontmatter, summary, findings, optionally the full body |
-| `passages` | `grep` inside one source's body: the passages around each match, with heading and the offset `get_source` reads on from |
-| `geo_when` | findings at a place (region name or bbox) and/or a deep-time range |
-| `histogram` | sources or findings per adaptive time bucket — table + bar chart |
-| `neighbors` | the typed edges to and from a source, and the articles citing it |
-| `graph` | the citation network around a source, breadth-first to `depth` |
-| `contradictions` | disagreement edges and contested statuses, for one source or corpus-wide |
-| `places` | the gazetteer: a name → a place id, its geometry, validity, parents and subtree |
-| `periods` | named periods (PeriodO): a period name → its span, region and the authority that dates it, what it is part of and its divisions |
-| `list_articles` | list/search the compiled articles (by kind, full text, title, or the tag of a source they cite) |
-| `get_article` | one article: body, the generated Not used + Method sections, backlinks, and the sources it cites with title · year · status |
-| `article_coverage` | an article's recorded filter against the corpus: cited, not used with reasons, statuses, edges, drift — and the generated sections |
-| `article_review` | an article's review state (queued, in review, passed, majors open, stopped), the goals linking it, and every review finding with what became of it |
-| `article_versions` / `article_version` | an article's edit history, and the full body of one past version |
-| `check_edits` | dry-run edits to an article (or a whole draft body) against the checks `review-article` runs on its fixer — writes nothing |
-| `schema` | the tables and columns `query` can read |
-| `query` | one read-only SQL statement against Postgres/PostGIS |
-| `lint` | health-check the corpus, grouped by rule; `fix` applies the safe repairs |
-
-**Write** — getting sources and articles in
-
-| tool | one line |
-|---|---|
-| `put_source` | create or **replace** a whole source under one citekey |
-| `patch_source` | **the enrichment tool** — send only the parts that change; `ifUpdatedAt` guards |
-| `rename_source` | give a source a new citekey; links, findings and tables follow, the old key stays an alias |
-| `rename_label` | give an article, an event or a goal a new slug/id; what points at it follows, the old label stays an alias |
-| `place_names` | names added by hand to gazetteer places (kept by every re-seed): list, add, remove |
-| `place_override` | curate a gazetteer place by hand (kept by every re-seed): set its kind/period or correct its point, reset, merge a duplicate into the place it is, remove one nothing refers to; list the overrides |
-| `add_place` | a point place the gazetteer lacks, with the source of its coordinates |
-| `put_article` | create or **replace** a whole article under one slug |
-| `patch_article` | extend (`append`) or correct an article; `ifUpdatedAt` guards |
-| `queue` | the three bookkeeping lists: `acquire`, `tasks`, `log` |
-
-**Acquisition** — bringing literature in
-
-| tool | one line |
-|---|---|
-| `discover` | literature **not** in the corpus yet: OpenAlex search, DOI metadata, Wikipedia-reference harvest |
-| `ingest_doi` | by identifier: metadata → legal OA PDF (Unpaywall → CORE → OpenAlex OA → Europe PMC/PMC → arXiv → repository landing pages; else PMC's JATS full text) → OCR job → reference edges → assessment |
-| `ingest` | OCR a PDF/EPUB into a source, keeping its figures; returns a job id |
-| `job_status` | where an OCR job got to (`queued\|running\|done\|failed`) |
-| `job_control` | pause, resume or cancel a job (a long background job stops after the part it is on) |
-| `activity` | runs, jobs, worklog lines and the person's decisions in one list, newest first |
-| `log` | the structured log: what happened to a request, job, source or around a problem, step by step, by trace |
-| `research_state` | every open item and who acts next: what waits for the person, what the agents will handle (`who`, `goal`, `kind`) |
-| `acquire_why` | one acquisition item's verdict and its kept attempts, with what each provider answered |
-| `bookmarks` | the person's own bookmarks (items, places on the map, saved views, periods) — read only |
-| `notes` | the person's own notes and what each was left on — read only |
-| `assets` | the figures stored with a source and the URLs they are served at |
-| `archive` | Internet Archive: search, inspect, import **public** texts only |
-| `collection` | the library's source collections — the user's Calibre library: search, import, link, push, update, set, audit, gaps, sync |
-| `candidates` | new sources found for the goals without a model: list the unseen, mark decisions, sweep a goal's watches |
-| `refs` | the reference list a paper deposited with Crossref, resolved against the corpus |
-| `assess` | retraction / correction / impact verdict, from Retraction Watch + Crossref notices + metrics |
-| `followups` | the citation graph forward: citing papers with intents and a proposed edge kind |
-
-**Export and operations**
-
-| tool | one line |
-|---|---|
-| `export_source` | one source as the Markdown note it would be on disk |
-| `export_article` | one article as the Markdown note it would be at `wiki/<kind>/<slug>.md` |
-| `backup` | a server-side `pg_dump`, returning file name, size and SHA-256 |
-| `config` | `action: "reload"` — the server reads its config file again and applies it in place, no restart (a broken config changes nothing) |
-| `vacuum` | VACUUM [(ANALYZE)] of the tables a re-seed rewrites (or the named ones), as a server job — after a re-seed or a place clean-up |
-| `backups` | the archives on the server, newest first |
-| `merge_plan` | read-only plan of importing another collection's uploaded bundle: every match and every issue (stable ids, the evidence, the allowed decisions) in one run — present it; the decisions are the user's |
-| `merges` | read-only: past merges, one merge's report and remembered decisions, a record's merge ledger (where it came from) |
-
-**Events, evidence, assets and research memory**
-
-| tool | one line |
-|---|---|
-| `events` / `patch_event` | the events database: events with time-spans, hierarchy, edges, participants and scale (local · regional); change one's place, point or scale |
-| `event_links` | the sources that may discuss an event (findings near it, passages naming it — unconfirmed), confirm one into an attestation (only from a passage naming it), or the leads: catalogue events no source discusses |
-| `event_corrections` | the fields of catalogue events corrected by hand with `patch_event` — kept over the catalogue on every re-import, retired once it agrees, flagged `conflict` when it changes to something else |
-| `attestations` / `put_attestation` / `delete_attestation` | link a finding, event, place or edge to the exact passage of a source |
-| `patch_asset` | a stored figure's kind, caption, licence, location and period |
-| `asset_links` / `delete_asset_link` | typed links between figures and events, findings, places, sources or articles |
-| `goals` / `put_goal` / `patch_goal` | research programmes and their status |
-| `agent_state` / `delete_agent_state` | a small key-value store an agent keeps across sessions |
-
-**Embedded agents** — off unless the server enables them
-
-| tool | one line |
-|---|---|
-| `start_run` | start a server-side pipeline (`enrich-source <citekey>`, `review-article <slug>` with optional `fix`, `compile-article <slug>`, `plan-goal <goal>`, `currency-check <goal>`, `acquisition-sweep <goal>`): checkpointed, budgeted, resumable |
-| `run_status` | list runs (by state — `waiting` for an approval — goal, or manager), or one run's steps, cost, warnings and trace |
-| `list_approvals` | statuses, disagreement edges, goal plans and articles to publish that runs proposed, waiting for a person |
-| `decide_approval` | approve (apply, or let the waiting run go on) or reject one of them |
-| `goal_links` | link a goal to a source, article, search query or queue item, or unlink it |
-| `goal_schedule` | set, remove or list a goal's currency and acquisition schedules |
-| `agent_models` | each role's model chain, the allowances (used, left, when a window frees); `doctor: true` checks every provider without spending anything |
-| `set_agent_models` | change a role's chain or an allowance (tokens/USD per rolling window, a reserve), saved over the server's config |
-| `manager` | the persistent process managers: list, show, pause (with its runs), resume, enqueue an article for review, hold one, or leave a hint its runs read |
-| `scheduler` | the central agent scheduler: status and queue (why each item waits, behind what), why one item waits, switch the strategy live (type-balanced, goal-first) |
-
-The CLI is the twin of all of it — `histmersion <command>`, same handlers, same Markdown. Every command
-and every tool name used in the skills is verified by `./tools/check_skills.sh`.
+The CLI is the twin of it: `histmersion <command>`, the same operations, the same Markdown. `SkillSurfaceSuite`
+(server tests) checks that every `{{tool:x}}` placeholder and MCP call example in the canonical skills, agents and
+writing guide names a tool the server offers, and every `histmersion …` line a command it has.
 
 ## Prerequisites
 
-The Histmersion server must be running, and `plugin/.mcp.json` must point at it. `just install`
-does both: it builds and installs the native bundle, then writes `.mcp.json` and `plugin/.mcp.json`
-from the configured public URL (`just mcp-json` rewrites only the two files):
+The Histmersion server must be running, and `plugin/.mcp.json` must reach it with the assistant key. The
+server draws that key, `mcp.key`, beside the owner key on its first start (ADR 0102). `just mcp-json`
+writes `.mcp.json` and `plugin/.mcp.json` (mode 0600, git-ignored) for `$HISTMERSION_PUBLIC_URL`, with the
+key from `mcp.key` (or `$HISTMERSION_MCP_TOKEN`) sent as `Authorization: Bearer`:
 
 ```bash
 cd /path/to/histmersion
-just install
+HISTMERSION_PUBLIC_URL=http://localhost:8000 just mcp-json
 ```
 
-Check it: `curl -fsS "$HISTMERSION_PUBLIC_URL/api/health"` (or `just health`).
+Without the key only `version`, `health` and `session` answer; see
+[Who can reach your server](../docs/user-guide/how-to/access.md). Check the server:
+`curl -fsS "$HISTMERSION_PUBLIC_URL/api/health"`.
 
 ## Install (verified on Claude Code, this machine)
 
