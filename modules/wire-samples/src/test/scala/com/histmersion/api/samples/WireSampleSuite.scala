@@ -10,6 +10,7 @@ import api.automation.scheduler.SchedulerInfo
 import api.basemap.Basemap
 import api.catalogue.events.Event
 import api.catalogue.places.Place
+import api.jobs.JobPage
 import api.library.citations.Graph
 import api.library.search.{Search, Spot}
 import api.media.pictures.Picture
@@ -17,6 +18,7 @@ import api.personal.Seen
 import api.samples.automation.AutomationSamples
 import api.samples.basemap.BasemapSamples
 import api.samples.catalogue.CatalogueSamples
+import api.samples.jobs.JobsSamples
 import api.samples.library.LibrarySamples
 import api.samples.media.MediaSamples
 import api.samples.personal.PersonalSamples
@@ -68,6 +70,7 @@ final class WireSampleSuite extends FunSuite:
     roundTrips[Picture.Facets](MediaSamples.facets)
     roundTrips[Picture.Page](MediaSamples.picturesPage)
     roundTrips[Seen.Counters](PersonalSamples.counters)
+    roundTrips[JobPage](JobsSamples.page)
 
   test("a variant changes only the field it names"):
     val done = AutomationSamples.runIn(RunInfo.Status("done"))

@@ -4,6 +4,7 @@ package api.samples
 import api.samples.automation.AutomationSamples
 import api.samples.basemap.BasemapSamples
 import api.samples.catalogue.CatalogueSamples
+import api.samples.jobs.JobsSamples
 import api.samples.library.LibrarySamples
 import api.samples.media.MediaSamples
 import api.samples.personal.PersonalSamples
@@ -30,4 +31,5 @@ object WireSample:
 
   def all: Vector[WireSample] =
     AutomationSamples.exported ++ SettingsSamples.exported ++ BasemapSamples.exported ++ LibrarySamples.exported ++
-      CatalogueSamples.exported ++ MediaSamples.exported ++ PersonalSamples.exported
+      CatalogueSamples.exported ++ MediaSamples.exported ++ PersonalSamples.exported ++
+      JobsSamples.exported

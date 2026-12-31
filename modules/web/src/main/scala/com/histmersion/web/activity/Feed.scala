@@ -25,7 +25,11 @@ final class Feed(router: Router[Route], transport: Fetcher, allowed: Allowed[Per
   private given Paged.Keyed[Entry, Entry.Key]:
     def key(row: Entry): Entry.Key = row.key
 
-  def full(goal: Option[ActivityPage.Goal], ticks: EventStream[Unit]): HtmlElement =
+  def full(
+      goal: Option[ActivityPage.Goal],
+      ticks: EventStream[Unit],
+      show: Option[ActivityPage.Show] = None
+  ): HtmlElement =
     val request = Request.of(ActivityOperations, ActivityOperations.Page, transport)
     val pages = Pages[ActivityPage.Asked, ActivityPage, Entry, ActivityPage.Cursor, Entry.Key](
       request,
@@ -34,7 +38,7 @@ final class Feed(router: Router[Route], transport: Fetcher, allowed: Allowed[Per
     val turn = Var(Pages.Turn.First)
     def first(): Unit =
       turn.set(Pages.Turn.First)
-      pages.ask(Feed.asked(goal, limit = None, before = None))
+      pages.ask(Feed.asked(show, goal, limit = None, before = None))
     div(
       Classes.of(Class.ActivityPane),
       pages.binders,
@@ -56,7 +60,7 @@ final class Feed(router: Router[Route], transport: Fetcher, allowed: Allowed[Per
           .map((page, state) => page.next.isEmpty || Activity.loading(state)),
         onClick --> { _ =>
           turn.set(Pages.Turn.More)
-          pages.more(cursor => Feed.asked(goal, limit = None, before = Some(cursor)))
+          pages.more(cursor => Feed.asked(show, goal, limit = None, before = Some(cursor)))
         }
       ),
       onMountCallback(_ => first())
@@ -72,7 +76,7 @@ final class Feed(router: Router[Route], transport: Fetcher, allowed: Allowed[Per
         case loaded @ (Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_)) =>
           p(Classes.of(Sidebar.statusClasses(loaded)*), Feed.waiting(loaded))
       },
-      onMountCallback(_ => request.run(Feed.asked(goal, limit = Some(limit), before = None)))
+      onMountCallback(_ => request.run(Feed.asked(show = None, goal, limit = Some(limit), before = None)))
     )
 
   private def row(entry: Entry): HtmlElement =
@@ -124,11 +128,12 @@ final class Feed(router: Router[Route], transport: Fetcher, allowed: Allowed[Per
 
 object Feed:
   def asked(
+      show: Option[ActivityPage.Show],
       goal: Option[ActivityPage.Goal],
       limit: Option[ActivityPage.Limit],
       before: Option[ActivityPage.Cursor]
   ): ActivityPage.Asked =
-    ActivityPage.Asked(show = None, since = None, goal = goal, limit = limit, before = before)
+    ActivityPage.Asked(show = show, since = None, goal = goal, limit = limit, before = before)
 
   private def going: Vector[(Entry.State, String)] = Vector(
     Entry.State("running") -> "Running",

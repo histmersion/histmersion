@@ -80,6 +80,7 @@ final class Shell(
     hash,
     router,
     transport,
+    clock,
     worklog = Some((held, ticks) => research.lists(ListState.Kind.Log, held, ticks)),
     agentWork = Some((tab, held) => automation.page(Route.Activity(tab), held))
   )

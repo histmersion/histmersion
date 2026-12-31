@@ -2,18 +2,21 @@ package com.histmersion
 package web.activity
 
 import api.automation.worklists.{QueueImported, QueueItem}
+import api.jobs.JobInfo
 import api.kernel.{ApiKey, BuildId}
 import api.kernel.creator.Creation
 import api.kernel.operation.Permission
+import api.kernel.style.Class
 import api.kernel.time.Year
 import api.log.{LogEvent, LogPage}
+import api.samples.jobs.JobsSamples
 import api.samples.settings.SettingsSamples
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import web.activity.Activity.Tab as ActivityTab
 import web.kernel.entitlement.Entitlements
 import web.kernel.request.{Call, Fetcher}
-import web.kernel.route.{HashState, Router}
+import web.kernel.route.{Hashed, HashState, Router}
 import web.shell.Route
 import web.windows.UiState
 
@@ -21,7 +24,18 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import com.raquo.laminar.api.L.*
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
-import org.scalajs.dom.{document, window, Element, Event, HTMLElement, HTMLInputElement, HTMLTextAreaElement}
+import org.scalajs.dom.{
+  document,
+  window,
+  Element,
+  Event,
+  HTMLElement,
+  HTMLInputElement,
+  HTMLSelectElement,
+  HTMLTextAreaElement
+}
+
+import java.time.{Clock, Instant, ZoneOffset}
 
 import scala.scalajs.js.undefined
 
@@ -32,7 +46,14 @@ final class ActivitySuite extends FunSuite:
     window.history.replaceState(undefined, "", "/research/activity")
     val container = document.createElement("div")
     val _ = document.body.appendChild(container)
-    val view = Activity(HashState[UiState], Router[Route], transport, _ => tick.events)
+    val view = Activity(
+      HashState[UiState],
+      Router[Route],
+      transport,
+      ActivitySuite.clock,
+      _ => tick.events,
+      jobPolls = _ => tick.events
+    )
     val root = render(container, view.element(tab, held))
     try run(container)
     finally
@@ -138,8 +159,8 @@ final class ActivitySuite extends FunSuite:
     mounted(ActivityTab.Log, transport, new EventBus[Unit], Entitlements.none) { container =>
       assert(container.textContent.contains("not permitted"), container.textContent)
     }
-    mounted(ActivityTab.JobList, transport, new EventBus[Unit], reader) { container =>
-      assert(container.textContent.contains("not available yet"))
+    mounted(ActivityTab.JobList, transport, new EventBus[Unit], Entitlements.none) { container =>
+      assert(container.textContent.contains("not permitted"), container.textContent)
     }
     assert(calls.now().forall(_.segments == Vector("api", "config")))
 
@@ -223,7 +244,78 @@ final class ActivitySuite extends FunSuite:
         case _                         => fail("no entry field after adding")
     }
 
+  test("every background job lists its rows, filters by state and kind in the hash and pages older jobs"):
+    val calls = Var(Vector.empty[Call])
+    val ticks = new EventBus[Unit]
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        val body = if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+        else
+          calls.update(_ :+ call)
+          writeToString(JobsSamples.page)
+        EventStream.fromValue(Fetcher.Answer.Answered(200, body))
+    mounted(ActivityTab.JobList, transport, ticks, reader) { container =>
+      val rows = container.querySelectorAll(".activity-row")
+      assertEquals(rows.length, 2)
+      assert(rows(0).textContent.contains("smith2020 · Ingest · for acquisition item 7"), rows(0).textContent)
+      assert(rows(0).textContent.contains("page 12 of 40"), rows(0).textContent)
+      assert(rows(0).textContent.contains("started 30 minutes ago · updated 10 minutes ago"), rows(0).textContent)
+      assertEquals(rows(0).querySelector(".job-state").textContent, "Running")
+      assertEquals(rows(0).querySelector("code").textContent, "smith2020")
+      assertEquals(rows(1).querySelector(".job-error").textContent, "The catalogue did not answer.")
+      assertEquals(rows(1).querySelector("a").getAttribute("href"), "/job/1c0f7d2b-6e5a-4f3b-9d8c-2b3c4d5e6f70")
+      assertEquals(calls.now().last.segments, Vector("api", "jobs"))
+      assert(calls.now().last.query.contains("limit" -> "100"), calls.now().last.query)
+      click(container, "Failed")
+      assert(window.location.hash.contains("jobStatus=failed"), window.location.hash)
+      assert(calls.now().last.query.contains("status" -> "failed"), calls.now().last.query)
+      container.querySelector("select[aria-label='Job kind']") match
+        case select: HTMLSelectElement =>
+          assertEquals(select.options.length, 3)
+          select.value = "events-import"
+          val _ = select.dispatchEvent(new Event("change"))
+        case _ => fail("no kind filter")
+      assert(window.location.hash.contains("jobKind=events-import"), window.location.hash)
+      assert(calls.now().last.query.contains("kind" -> "events-import"), calls.now().last.query)
+      click(container, "Show older")
+      assert(calls.now().last.query.contains("before" -> "older"), calls.now().last.query)
+    }
+
+  test("the job list polls while a job is queued or running, and the Background jobs tab shows the jobs feed"):
+    assert(JobList.live(JobInfo.Status.Running))
+    assert(JobList.live(JobInfo.Status.Queued))
+    assert(!JobList.live(JobInfo.Status.Done))
+    assertEquals(JobList.stateClass(JobInfo.Status.Failed), Class.StateMajorsOpen)
+    assertEquals(JobList.kindLabel(JobInfo.Kind.EventsImport), "Events import")
+    assertEquals(JobList.emptyLine(JobSelection.none), "No background jobs yet.")
+    assertEquals(JobList.emptyLine(JobSelection(Some(JobInfo.Status.Paused), None)), "No paused jobs.")
+    assertEquals(JobList.emptyLine(JobSelection(None, Some(JobInfo.Kind.Init))), "No jobs match the filter.")
+    val shown = summon[Hashed[JobSelection]]
+    val chosen = JobSelection(Some(JobInfo.Status.Failed), Some(JobInfo.Kind.Init))
+    assertEquals(shown.state(shown.entries(chosen)), chosen)
+    val calls = Var(Vector.empty[Call])
+    val transport = new Fetcher:
+      def open(key: ApiKey): EventStream[Fetcher.Answer] = EventStream.empty
+      def send(call: Call): EventStream[Fetcher.Answer] =
+        calls.update(_ :+ call)
+        val body = if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+        else if call.segments == Vector("api", "jobs") then writeToString(JobsSamples.page)
+        else """{"entries":[],"next":null}"""
+        EventStream.fromValue(Fetcher.Answer.Answered(200, body))
+    val ticks = new EventBus[Unit]
+    mounted(ActivityTab.JobList, transport, ticks, reader) { _ =>
+      val before = calls.now().size
+      ticks.emit(())
+      assertEquals(calls.now().size, before + 1, "a running job: the list asks again")
+    }
+    mounted(ActivityTab.Jobs, transport, new EventBus[Unit], reader) { _ =>
+      assert(calls.now().exists(call => call.query.contains("show" -> "jobs")), calls.now().map(_.path))
+    }
+
 object ActivitySuite:
+  def clock: Clock = Clock.fixed(Instant.parse("2026-12-20T12:30:00Z"), ZoneOffset.UTC)
+
   def worklog: QueueItem.Listing =
     def item(id: QueueItem.Id, day: QueueItem.Topic): QueueItem = QueueItem(
       id = id,

@@ -413,6 +413,7 @@ final class ResearchViewSuite extends FunSuite:
           hash,
           Router[Route],
           transport,
+          Clock.fixed(Instant.parse("2026-12-28T12:00:00Z"), ZoneOffset.UTC),
           _ => ticks.events,
           Some((held, events) => links.lists(ListState.Kind.Log, held, events))
         ).element(Activity.Tab.Worklog, reader),

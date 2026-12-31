@@ -3,7 +3,7 @@ package web.windows
 
 import api.data.exchange.Bundle
 import kernel.boundary.dom.DomValue
-import web.activity.LogSelection
+import web.activity.{JobSelection, LogSelection}
 import web.automation.RunSelection
 import web.explore.{Filter, MapPrefs, PointLayers}
 import web.explore.results.Sidebar
@@ -26,6 +26,7 @@ final case class UiState(
     log: LogSelection = LogSelection.none,
     sheet: Sheet = Sheet.Peek,
     runs: RunSelection = RunSelection.none,
+    jobs: JobSelection = JobSelection.none,
     detail: Option[Preview.Item] = None,
     bundle: Option[Bundle.Digest] = None
 ) derives CanEqual:
@@ -43,6 +44,8 @@ final case class UiState(
   def unpresented: UiState = this.modify(_.detail).setTo(None)
 
   def selectingRuns(selection: RunSelection): UiState = this.modify(_.runs).setTo(selection)
+
+  def selectingJobs(selection: JobSelection): UiState = this.modify(_.jobs).setTo(selection)
 
   def sheeted(change: Sheet => Sheet): UiState = this.modify(_.sheet).using(change)
 
@@ -72,6 +75,7 @@ object UiState:
         summon[Hashed[ListState]].entries(state.lists) ++
         summon[Hashed[LogSelection]].entries(state.log) ++
         summon[Hashed[RunSelection]].entries(state.runs) ++
+        summon[Hashed[JobSelection]].entries(state.jobs) ++
         Option.when(state.tab != Sidebar.Tab.Sources)(Hashed.Entry(key = "tab", text = state.tab.key)).toVector ++
         Option.when(state.sheet != Sheet.Peek)(Hashed.Entry(key = "sheet", text = state.sheet.key)).toVector ++
         state.open.distinct.map(key => Hashed.Entry(key = "open", text = key.wire)) ++
@@ -96,6 +100,7 @@ object UiState:
         sheet =
           entries.filter(_.key == "sheet").flatMap(entry => Sheet.keyed(entry.text)).lastOption.getOrElse(Sheet.Peek),
         runs = summon[Hashed[RunSelection]].state(entries),
+        jobs = summon[Hashed[JobSelection]].state(entries),
         detail = entries.filter(_.key == "detail").flatMap(entry => Preview.Item.of(entry.text)).lastOption,
         bundle = entries
           .filter(entry => entry.key == "bundle" && entry.text.trim.nonEmpty)
