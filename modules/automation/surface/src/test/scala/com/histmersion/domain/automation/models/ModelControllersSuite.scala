@@ -69,13 +69,16 @@ final class ModelControllersSuite extends FunSuite:
   private def controllers: ModelControllers = controllers(ModelCooldownService.InMemory(SharedMemory().cell(Map.empty)))
 
   private def controllers(cooldowns: ModelCooldownService): ModelControllers =
+    controllers(cooldowns, Admissions.of(Vector.empty, Vector.empty))
+
+  private def controllers(cooldowns: ModelCooldownService, admissions: Admissions): ModelControllers =
     val saved = ModelSettingsService.InMemory(SharedMemory().cell(ModelSettings.none))
     val pools = PlanPoolService.InMemory(SharedMemory().cell(PlanPoolService.Pools.none))
     val spending = new ReservingClients.Settings:
       def spending: Either[Problems, Spending] =
         saved.saved.flatMap(settings => Spending.of(budgets, PlanPool.Logins.plans, settings, defaults))
     val refresh = PlanRefresh(pools, PlanRefresh.Reader.none, Live.fixed(plans), clock)
-    val picker = ModelPicker(Ready(), spending, Admissions.of(Vector.empty, Vector.empty), refresh, cooldowns, clock)
+    val picker = ModelPicker(Ready(), spending, admissions, refresh, cooldowns, clock)
     ModelControllers(
       saved,
       Live.fixed(defaults),
@@ -227,6 +230,60 @@ final class ModelControllersSuite extends FunSuite:
       models.removeAllowance(ModelsInfo.Target("local:*")).map(_.reset),
       Right(ModelsInfo.Reset.Unchanged)
     )
+
+  test("models: each allowance shows every limit's use — used, left, reserve, usable — and when a spent one frees"):
+    val now = Spend.At.now(clock)
+    val hourly = Limit.Spec.limit(Limit.Spec("1000 tokens/1h")).getOrElse(fail("limit"))
+    val daily = Limit.Spec.limit(Limit.Spec("5 usd/day")).getOrElse(fail("limit"))
+    val local = Allowance.Target.Provider(ModelRef.Provider("local"))
+    val spentAt = Spend.At.later(now, -600L)
+    val models = controllers(
+      ModelCooldownService.InMemory(SharedMemory().cell(Map.empty)),
+      Admissions.of(
+        Vector.empty,
+        Vector(Admissions.Entry(Spending.limitKey(local, hourly), spentAt, Admissions.Units.counted(BigInt(900))))
+      )
+    )
+    val _ = models
+      .setAllowance(
+        ModelsInfo.AllowanceSet(
+          ModelsInfo.Target("local:*"),
+          Vector(ModelsInfo.Limit("1000 tokens/1h"), ModelsInfo.Limit("5 usd/day")),
+          Some(ModelsInfo.Reserve(20))
+        )
+      )
+      .fold(problems => fail(problems.toString), identity)
+    val shown = models.models.fold(problems => fail(problems.toString), identity)
+    val allowance = shown.allowances.find(_.target == ModelsInfo.Target("local:*")).getOrElse(fail("no allowance"))
+    def amount(text: String): ModelsInfo.Amount = ModelsInfo.Amount.lift.carried(Limit.Amount.of(BigDecimal(text)))
+    val freed = ModelsInfo.At.lift.carried(Spend.At.later(spentAt, 3_600L))
+    assertEquals(
+      allowance.usage,
+      Vector(
+        ModelsInfo.LimitUse(
+          ModelWording.limit(hourly),
+          used = amount("900"),
+          remaining = amount("100"),
+          reserve = amount("200"),
+          usable = ModelsInfo.Usability.Unusable,
+          freesAt = Some(freed)
+        ),
+        ModelsInfo.LimitUse(
+          ModelWording.limit(daily),
+          used = amount("0"),
+          remaining = amount("5"),
+          reserve = amount("1"),
+          usable = ModelsInfo.Usability.Usable,
+          freesAt = None
+        )
+      )
+    )
+    assertEquals(allowance.usable, Some(ModelsInfo.Usability.Unusable))
+    assertEquals(allowance.freesAt, Some(freed))
+    val text = ModelsInfo.markdown(shown).shown
+    assert(text.contains(s"below its reserve until ${freed.shown}"), text)
+    assert(text.contains(s"900 used, 100 left, reserve 200 — spent until ${freed.shown}"), text)
+    assert(text.contains("0 used, 5 left, reserve 1"), text)
 
   test("quota: the hold blocks a pool and is released; floors saved over config and dropped; fallthrough per role"):
     val models = controllers

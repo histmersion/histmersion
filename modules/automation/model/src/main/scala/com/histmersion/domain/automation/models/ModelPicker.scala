@@ -31,6 +31,22 @@ final class ModelPicker(
 
   def billing(ref: ModelRef): Either[Problems, Billing] = settings.spending.flatMap(_.billing(ref))
 
+  def allowances: Either[Problems, Vector[ModelPicker.AllowanceUse]] =
+    settings.spending.map { spending =>
+      admissions.configure(spending.caps)
+      val now = Spend.At.now(clock)
+      val standings = admissions.standing(now).map(standing => standing.cap.key -> standing).toMap
+      spending.allowances.map(allowance =>
+        ModelPicker.AllowanceUse(
+          allowance.target,
+          allowance.limits.map { limit =>
+            val key = Spending.limitKey(allowance.target, limit)
+            Limit.admitted(limit, allowance.reserve, standings.get(key), admissions.frees(key, now))
+          }
+        )
+      )
+    }
+
   def cooling: Either[Problems, Vector[ModelCooldown]] =
     cooldowns
       .cooling(Spend.At.now(clock))
@@ -273,6 +289,7 @@ object ModelPicker:
   final case class Picked(choice: Chain.Choice, standings: Vector[(ModelRef, Chain.Standing)])
 
   final case class AllowanceLimit(limit: Limit, reserve: Allowance.Reserve) derives CanEqual
+  final case class AllowanceUse(target: Allowance.Target, limits: Vector[Limit.State]) derives CanEqual
   final case class Exhaustion(standing: Admissions.Standing, allowance: Option[AllowanceLimit]) derives CanEqual
 
   private def unknown(ref: ModelRef): Problems = NonEmptyVector.one(Problem.Unpicked(ref))

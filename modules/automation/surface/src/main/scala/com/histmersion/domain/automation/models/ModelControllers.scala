@@ -8,9 +8,11 @@ import domain.automation.scheduler.Pass
 import domain.automation.workflows.WorkflowDefinition
 import domain.kernel.contribution.PluginContribution
 import domain.kernel.problem.{Outcome, Problem as KernelProblem, Problems}
+import kernel.Newtype
 import util.nonempty.NonEmptyVector
 import util.runtime.Live
 
+import io.github.iltotore.iron.constraint.any.Pure
 import io.scalaland.chimney.dsl.*
 
 import java.time.Clock
@@ -36,9 +38,10 @@ final class ModelControllers(
       roles <- AgentRole.values.toVector.foldLeft[Either[Problems, Vector[ModelsInfo.RoleChain]]](Right(Vector.empty))(
         (before, role) => before.flatMap(done => chained(saved, role).map(done :+ _))
       )
+      used <- usage
     yield ModelsInfo(
       roles,
-      saved.allowancesIn(defaults.current).map(allowance),
+      saved.allowancesIn(defaults.current).map(inEffect => allowance(inEffect, used)),
       engine.pipelines.sorted.map(ModelsInfo.Pipeline.lift.rewrapped(_)),
       engine.maxRuns.map(ModelsInfo.Runs.lift.rewrapped(_))
     )
@@ -78,8 +81,10 @@ final class ModelControllers(
             .left
             .map(NonEmptyVector.one(_))
           saved <- settings.allowanceSet(read)
+          used <- usage
         yield allowance(
-          ModelSettings.InEffect(ModelSettings.Saved(saved.target.wire, Right(saved)), ModelSettings.Source.Saved)
+          ModelSettings.InEffect(ModelSettings.Saved(saved.target.wire, Right(saved)), ModelSettings.Source.Saved),
+          used
         )
 
   def removeAllowance(target: ModelsInfo.Target): Either[Problems, ModelsInfo.Removed] =
@@ -103,13 +108,14 @@ final class ModelControllers(
         (before, pool) => before.flatMap(done => status(pool).map(done :+ _))
       )
       cooling <- picker.cooling
+      used = usage.fold(_ => Map.empty, identity)
     yield QuotaInfo(
       plans,
       AgentRole.values.toVector.map { role =>
         val inEffect = saved.fallthroughOf(role, defaults.current)
         QuotaInfo.RoleFallthrough(name(role), fallthrough(inEffect.value), source(inEffect.source))
       },
-      saved.allowancesIn(defaults.current).map(allowance),
+      saved.allowancesIn(defaults.current).map(inEffect => allowance(inEffect, used)),
       cooling.map(cooldown =>
         cooldown
           .into[QuotaInfo.Cooldown]
@@ -240,15 +246,26 @@ final class ModelControllers(
       why = state.blocking.map(blocking => ModelWording.blocked(PlanStanding.Why.Window(blocking)))
     )
 
-  private def allowance(inEffect: ModelSettings.InEffect[ModelSettings.Saved]): ModelsInfo.AllowanceStatus =
+  private def usage: Either[Problems, Map[Allowance.Target.Wire, Vector[Limit.State]]] =
+    picker.allowances.map(_.map(use => use.target.wire -> use.limits).toMap)
+
+  private def allowance(
+      inEffect: ModelSettings.InEffect[ModelSettings.Saved],
+      used: Map[Allowance.Target.Wire, Vector[Limit.State]]
+  ): ModelsInfo.AllowanceStatus =
     inEffect.value.read match
       case Right(read) =>
+        val states = used.getOrElse(inEffect.value.target, Vector.empty)
+        val verdict = Option.when(states.nonEmpty)(Limit.verdict(states))
         ModelsInfo.AllowanceStatus(
           ModelsInfo.Target.lift.carried(inEffect.value.target),
           source(inEffect.source),
           read.limits.map(ModelWording.limit),
           ModelsInfo.Reserve.lift.carried(read.reserve),
-          ModelsInfo.Readable.Readable
+          ModelsInfo.Readable.Readable,
+          states.map(limitUse),
+          verdict.map(found => usability(found.usable)),
+          verdict.flatMap(_.freesAt).map(at)
         )
       case Left(_) =>
         ModelsInfo.AllowanceStatus(
@@ -256,7 +273,10 @@ final class ModelControllers(
           source(inEffect.source),
           Vector.empty,
           ModelsInfo.Reserve(0),
-          ModelsInfo.Readable.Unreadable
+          ModelsInfo.Readable.Unreadable,
+          Vector.empty,
+          None,
+          None
         )
 
   private def plugin(ref: ModelRef): PluginStanding =
@@ -302,6 +322,26 @@ object ModelControllers:
         ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Unavailable, whys(problems), None, plugin)
       case Chain.Standing.Exhausted(problems, frees, _, _) =>
         ModelsInfo.ChainEntry(model(ref), ModelsInfo.Standing.Exhausted, whys(problems), frees.map(at), plugin)
+
+  private def limitUse(state: Limit.State): ModelsInfo.LimitUse =
+    ModelsInfo.LimitUse(
+      limit = ModelWording.limit(state.limit),
+      used = figure(state.used),
+      remaining = figure(state.remaining),
+      reserve = figure(state.reserve),
+      usable = usability(state.usable),
+      freesAt = state.freesAt.map(at)
+    )
+
+  private def usability(usable: Limit.Usable): ModelsInfo.Usability = usable match
+    case Limit.Usable.Usable   => ModelsInfo.Usability.Usable
+    case Limit.Usable.Unusable => ModelsInfo.Usability.Unusable
+
+  private def figure(amount: BigDecimal): ModelsInfo.Amount = ModelsInfo.Amount.lift.carried(Figure.of(amount))
+
+  private type Figure = Figure.T
+  private object Figure extends Newtype[BigDecimal, Pure]:
+    private[ModelControllers] def of(amount: BigDecimal): Figure = carry(amount)
 
   private def usable(use: PlanStanding.Use): QuotaInfo.Usable = use match
     case PlanStanding.Use.Usable  => QuotaInfo.Usable.Usable
