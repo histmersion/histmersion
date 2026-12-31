@@ -60,13 +60,13 @@ final class RunPage(
         ),
         child <-- request.state.map(_.shown.map(_.run)).distinct.map(_.fold(emptyNode)(head)),
         child <-- request.state
-          .map(_.shown.map(_.run.status))
+          .map(_.shown.map(detail => (detail.run.status, detail.run.context.budgetUsd)))
           .distinct
           .map(
-            _.fold(emptyNode)(status =>
+            _.fold(emptyNode)((status, budget) =>
               div(
                 Classes.of(Class.RunControls),
-                RunControls(transport, held).element(id, status, () => request.run(id))
+                RunControls(transport, held).element(id, status, () => request.run(id), budget)
               )
             )
           ),
