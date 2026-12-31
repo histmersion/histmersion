@@ -83,7 +83,11 @@ final class RunSupervisorFixture(runs: RunService, leases: LeaseService, journal
       workflows,
       clock,
       memory,
-      RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
+      RunErrors(
+        ServerAnswers(),
+        ids = RunServiceContract.ids(LeaseServiceContract.moving),
+        wording = RunErrors.Wording.none
+      ),
       RunSupervisorFixture.watchdog
     )
   private val ownerNumber = AtomicInteger()

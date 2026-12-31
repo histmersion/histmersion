@@ -55,7 +55,7 @@ abstract class RunRetryContract extends RunFailureContract:
         workflows,
         clock,
         SharedMemory(),
-        RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
         RunSupervisorFixture.watchdog
       )
       val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("version:1"), Lease.Ttl(300L)))
@@ -108,7 +108,7 @@ abstract class RunRetryContract extends RunFailureContract:
         workflows,
         clock,
         SharedMemory(),
-        RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
         RunSupervisorFixture.watchdog
       )
       val first = engine
@@ -175,7 +175,7 @@ abstract class RunRetryContract extends RunFailureContract:
             workflows,
             clock,
             SharedMemory(),
-            RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+            RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
             RunSupervisorFixture.watchdog
           )
           val queued = value(
@@ -216,7 +216,7 @@ abstract class RunRetryContract extends RunFailureContract:
         workflows,
         clock,
         SharedMemory(),
-        RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
         RunSupervisorFixture.watchdog
       )
       val first = engine
@@ -262,7 +262,7 @@ abstract class RunRetryContract extends RunFailureContract:
         workflows,
         clock,
         SharedMemory(),
-        RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
         RunSupervisorFixture.watchdog
       )
       val first = engine

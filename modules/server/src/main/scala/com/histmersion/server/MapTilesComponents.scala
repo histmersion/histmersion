@@ -23,7 +23,7 @@ object MapTilesComponents:
   private[server] def repository(transactor: Transactor & SharedTransactor, events: EventsConfig): TileRepo =
     TileRepo(
       TileRead(EventComponents.repository(events)),
-      EventComponents.sources(transactor),
+      LibraryEventSources.postgres(transactor),
       Some(MediaMapLayer(transactor, MapRepo(), PictureMapProjection()))
     )
 

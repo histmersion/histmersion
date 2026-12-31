@@ -23,7 +23,7 @@ final class ServerPages(
     sources: SourcePages,
     authentication: ServerAuthentication,
     authorizer: Authorizer,
-    answers: ServerAnswers,
+    answers: Answers,
     build: BuildId,
     theme: Live[PageTheme]
 ):
@@ -117,7 +117,7 @@ object ServerPages:
       citekey: Citekey,
       problems: Problems,
       shell: SourcePage.Shell,
-      answers: ServerAnswers,
+      answers: Answers,
       frame: Frame
   ): (StatusCode, String) =
     Answers.outcome(problems) match

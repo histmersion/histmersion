@@ -199,7 +199,7 @@ abstract class CurrencyWorkflowContract extends FunSuite:
       world.storage.leases,
       world.clock,
       SharedState(Checkpoint.Seq.first),
-      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock))
+      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording())
     )
     assertEquals(program.run(run, steps, noModels), Right(()))
 
@@ -264,7 +264,7 @@ abstract class CurrencyWorkflowContract extends FunSuite:
         world.storage.leases,
         world.clock,
         SharedState(Checkpoint.Seq.first),
-        RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock))
+        RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording())
       )
       assert(program.run(run, steps, noModels).isLeft)
       assertEquals(value(world.sources.get(old)).status, Source.Status.Unassessed)

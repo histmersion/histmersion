@@ -23,7 +23,7 @@ import org.ekrich.config.{ConfigRenderOptions, ConfigValueFactory}
 import java.time.Clock
 
 object RunCheckClients:
-  def open[A](bundled: Serving.Bundled, clock: Clock)(
+  def open[A](bundled: Bundled, clock: Clock)(
       use: (ModelClients, ReservingClients.Settings) => Either[Problems, A]
   ): Either[Problems, A] =
     Files

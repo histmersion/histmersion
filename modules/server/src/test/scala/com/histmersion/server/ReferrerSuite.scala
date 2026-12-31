@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import domain.automation.goals.{GoalRecordService, GoalService, PostgresGoalRepository}
+import domain.automation.goals.{GoalRecordService, GoalReferable, GoalService, PostgresGoalRepository}
 import domain.automation.subjects.Goal
 import domain.catalogue.events.{Event, EventService, GeometryCodec, PostgresEventRepository}
 import domain.kernel.creator.Creator
@@ -46,7 +46,7 @@ import domain.research.articles.{
 }
 import kernel.Words
 import kernel.boundary.json.Uuid
-import server.views.ArticleTitles
+import server.views.{ArticleReadable, ArticleReferable, ArticleTitles, PictureReferable}
 import util.data.exchange.Carried
 import util.database.{Database, Instance, TestDatabase}
 import util.identity.{
@@ -224,15 +224,22 @@ final class ReferrerSuite extends FunSuite:
         )
         val owners = PersonalOwners
           .of(
-            library,
-            articles,
-            happenings,
-            TestComposition.eventReading,
-            GoalService(database.transactor, PostgresGoalRepository()),
-            IdentityService(
-              database.transactor,
-              IdentityStore(),
-              RecordService(database.transactor, PostgresRecordRepository())
+            Vector(
+              PersonalOwners.Targets
+                .owned(Vector(GoalReferable(GoalService(database.transactor, PostgresGoalRepository()))), Vector.empty),
+              PersonalOwners.Targets
+                .owned(Vector(Event.Referable(happenings, TestComposition.eventReading)), Vector.empty),
+              PersonalOwners.Targets.referable(
+                PictureReferable(
+                  IdentityService(
+                    database.transactor,
+                    IdentityStore(),
+                    RecordService(database.transactor, PostgresRecordRepository())
+                  )
+                )
+              ),
+              PersonalOwners.Targets.owned(Vector(Source.Referable(library)), Vector(Source.Readable(library))),
+              PersonalOwners.Targets.owned(Vector(ArticleReferable(articles)), Vector(ArticleReadable(articles)))
             ),
             RecordService(database.transactor, PostgresRecordRepository())
           )

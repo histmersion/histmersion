@@ -32,7 +32,11 @@ final class RunErrorsSuite extends FunSuite:
         NonEmptyVector.one(quote)
       )
     )
-    val errors = RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving))
+    val errors = RunErrors(
+      ServerAnswers(),
+      ids = RunServiceContract.ids(LeaseServiceContract.moving),
+      wording = EnrichmentWording()
+    )
     assertEquals(
       StoredEntry.canonical(errors.entries(problems).shown),
       StoredEntry.canonical(writeToString(expected))
@@ -48,7 +52,11 @@ final class RunErrorsSuite extends FunSuite:
         StoredEntry.canonical(writeToString(Json.fromValues(entries))).getOrElse(fail("invalid frozen error"))
       )
       .toVector
-    val errors = RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving))
+    val errors = RunErrors(
+      ServerAnswers(),
+      ids = RunServiceContract.ids(LeaseServiceContract.moving),
+      wording = EnrichmentWording()
+    )
     val silent = RunWatchdog.Stalled(
       Checkpoint.Seq(1),
       RunWatchdog.Minutes(36L),

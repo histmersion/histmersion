@@ -1,6 +1,11 @@
 package com.histmersion
 package server
 
+import kernel.Newtype
+import operations.registry.Registry
+
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToArray
+import io.github.iltotore.iron.constraint.any.Pure
 import io.netty.buffer.Unpooled
 import io.netty.channel.{ChannelDuplexHandler, ChannelFutureListener, ChannelHandler, ChannelHandlerContext}
 import io.netty.channel.{ChannelPipeline, ChannelPromise}
@@ -21,7 +26,9 @@ import io.netty.handler.codec.http.{
 }
 import io.netty.util.ReferenceCountUtil
 import scribe.Logger
+import sttp.shared.Identity
 import sttp.tapir.AnyEndpoint
+import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.NettyConfig
 
 import java.util.concurrent.atomic.AtomicReference
@@ -106,6 +113,20 @@ final class BodyCap(routes: Vector[BodyCap.Route]) extends ChannelDuplexHandler:
 object BodyCap:
   final case class Refusal(status: Int, json: Array[Byte])
 
+  private[server] type Limit = Limit.T
+  private[server] object Limit extends Newtype[Long, Pure]:
+    def bounded(limit: Limit, endpoint: ServerEndpoint[Any, Identity]): ServerEndpoint[Any, Identity] =
+      import sttp.tapir.server.model.EndpointExtensions.*
+      endpoint.maxRequestBodyLength(unwrap(limit))
+
+    def exceeded(limit: Limit, bytes: Long): Boolean = bytes > unwrap(limit)
+
+    def streamed: Limit = carry(Long.MaxValue)
+
+    def refusal(limit: Limit, registry: Registry): Refusal =
+      val (status, error) = registry.oversized(unwrap(limit))
+      Refusal(status.code, writeToArray(error))
+
   enum Segment derives CanEqual:
     case Fixed(text: String)
     case One
@@ -134,20 +155,20 @@ object BodyCap:
   final case class Route(
       method: Option[String],
       path: Vector[Segment],
-      limit: Composition.BodyLimit,
+      limit: Limit,
       refusal: Refusal,
       pace: Pace
   ):
     def caps(asked: String, segments: Vector[String]): Boolean =
       method.forall(_.equalsIgnoreCase(asked)) && Segment.matches(path.toList, segments.toList)
 
-    def exceeded(bytes: Long): Boolean = Composition.BodyLimit.exceeded(limit, bytes)
+    def exceeded(bytes: Long): Boolean = Limit.exceeded(limit, bytes)
 
   object Route:
-    def everything(limit: Composition.BodyLimit, refusal: Refusal): Route =
+    def everything(limit: Limit, refusal: Refusal): Route =
       Route(None, Vector(Segment.Rest), limit, refusal, Pace.Free)
 
-    def of(endpoint: AnyEndpoint, limit: Composition.BodyLimit, refusal: Refusal): Route =
+    def of(endpoint: AnyEndpoint, limit: Limit, refusal: Refusal): Route =
       val template = endpoint.showPathTemplate(
         showPathParam = (_, _) => Segment.capturedOne,
         showQueryParam = None,

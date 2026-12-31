@@ -39,7 +39,7 @@ final class BodyCapSuite extends FunSuite:
   override def munitTimeout: Duration = Duration(3, "min")
 
   private val refusal = BodyCap.Refusal(413, """{"outcome":"usage"}""".getBytes(UTF_8))
-  private val limit: Composition.BodyLimit = Composition.BodyLimit(16L)
+  private val limit: BodyCap.Limit = BodyCap.Limit(16L)
 
   private val upload = BodyCap.Route.of(
     endpoint.post.in("api" / "ingest").in(query[Option[String]]("citekey")),
@@ -82,7 +82,7 @@ final class BodyCapSuite extends FunSuite:
     val capped = EmbeddedChannel(BodyCap(Vector(upload, everything)))
     assert(!capped.writeInbound(request("/mcp", chunked = false)))
     assertEquals(refused(capped).status, HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE)
-    assert(!Composition.BodyLimit.exceeded(Composition.BodyLimit.streamed, Long.MaxValue))
+    assert(!BodyCap.Limit.exceeded(BodyCap.Limit.streamed, Long.MaxValue))
 
   test("segments match one by one, a capture takes one, a rest takes all that is left"):
     import BodyCap.Segment.{matches, Fixed, One, Rest}
@@ -163,7 +163,7 @@ final class BodyCapSuite extends FunSuite:
           count = stream.read(buffer)
         read.toString
       }
-    val routes = Vector(BodyCap.Route.of(imported.endpoint, Composition.BodyLimit.streamed, refusal))
+    val routes = Vector(BodyCap.Route.of(imported.endpoint, BodyCap.Limit.streamed, refusal))
     val config =
       NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio).initPipeline(BodyCap.installed(routes))
     val server = NettySyncServer(NettySyncServerOptions.default, config).host("127.0.0.1").port(0).addEndpoint(imported)

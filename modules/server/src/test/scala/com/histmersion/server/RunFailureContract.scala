@@ -42,7 +42,7 @@ abstract class RunFailureContract extends RunStorageJsonContract:
       val queued = value(runs.start(lease, request))
       val running = value(runs.transition(lease, queued.row.id, expected = RunState.Queued, to = RunState.Running))
       val memory = SharedMemory()
-      val errors = RunErrors(ServerAnswers(), RunServiceContract.ids(clock))
+      val errors = RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none)
       def steps: RunSteps =
         RunSteps(running, lease, runs, journal, leases, clock, memory.cell(Checkpoint.Seq.first), errors)
       val refusal = NonEmptyVector.one(Engine.Refused.UnknownPipeline(RunJobs.Pipeline("absent")))
@@ -89,7 +89,7 @@ abstract class RunFailureContract extends RunStorageJsonContract:
         leases,
         clock,
         SharedMemory().cell(Checkpoint.Seq.first),
-        RunErrors(ServerAnswers(), RunServiceContract.ids(clock))
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none)
       )
       val result = steps.code(Checkpoint.Name("code"), codec) { _ =>
         val _ =
@@ -126,7 +126,7 @@ abstract class RunFailureContract extends RunStorageJsonContract:
         leases,
         clock,
         SharedMemory().cell(Checkpoint.Seq.first),
-        RunErrors(ServerAnswers(), RunServiceContract.ids(clock))
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none)
       )
       val result = steps.code(Checkpoint.Name("code"), invalid) { _ =>
         runs
@@ -156,7 +156,7 @@ abstract class RunFailureContract extends RunStorageJsonContract:
         workflows,
         clock,
         SharedMemory(),
-        RunErrors(ServerAnswers(), RunServiceContract.ids(clock)),
+        RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
         Live.fixed(RunSupervisorFixture.watchdog.current)
       )
       val queued = value(engine.start(lease, request))

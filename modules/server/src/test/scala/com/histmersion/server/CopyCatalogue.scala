@@ -103,7 +103,11 @@ object CopyCatalogue:
       TestComposition.clock,
       Live.fixed(TestComposition.bundledEvents.wikidata)
     )
-    val events = EventComponents.postgres(database.transactor, TestComposition.clock)(TestComposition.bundledEvents)
+    val events = EventComponents.postgres(
+      database.transactor,
+      TestComposition.clock,
+      LibraryEventSources.postgres(database.transactor)
+    )(TestComposition.bundledEvents)
     val repository = EventComponents.repository(TestComposition.bundledEvents)
     val jobs = TestComposition.eventJobs(
       EventImportService(

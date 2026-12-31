@@ -98,7 +98,11 @@ final class CatalogueLintSuite extends FunSuite:
           finally statement.close()
         finally connection.close()
         val checks = CatalogueChecks(
-          EventComponents.postgres(database.transactor, TestComposition.clock)(TestComposition.bundledEvents),
+          EventComponents.postgres(
+            database.transactor,
+            TestComposition.clock,
+            LibraryEventSources.postgres(database.transactor)
+          )(TestComposition.bundledEvents),
           PlaceCheckService(
             database.transactor,
             PostgresPlaceCheckRepository(),
@@ -200,7 +204,11 @@ final class CatalogueLintSuite extends FunSuite:
               TestComposition.clock
             )
           ),
-          events = EventComponents.postgres(database.transactor, TestComposition.clock)(TestComposition.bundledEvents)
+          events = EventComponents.postgres(
+            database.transactor,
+            TestComposition.clock,
+            LibraryEventSources.postgres(database.transactor)
+          )(TestComposition.bundledEvents)
         )
         val answered = DataWorkHarness.asked(composition, Vector("/api/lint"))
         val added = answered.flatMap(exchange => sourcePlacesReports(exchange.text))
@@ -228,7 +236,11 @@ final class CatalogueLintSuite extends FunSuite:
             val _ = statement.execute(CatalogueOracle.resource("fixture.sql"))
           finally statement.close()
         finally connection.close()
-        val events = EventComponents.postgres(database.transactor, TestComposition.clock)(TestComposition.bundledEvents)
+        val events = EventComponents.postgres(
+          database.transactor,
+          TestComposition.clock,
+          LibraryEventSources.postgres(database.transactor)
+        )(TestComposition.bundledEvents)
         val controllers = EventsControllers(
           events,
           PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),

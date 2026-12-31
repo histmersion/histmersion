@@ -487,7 +487,11 @@ object SupervisorContract:
       ,
       TestComposition.clock,
       memory,
-      RunErrors(ServerAnswers(), ids = RunServiceContract.ids(LeaseServiceContract.moving)),
+      RunErrors(
+        ServerAnswers(),
+        ids = RunServiceContract.ids(LeaseServiceContract.moving),
+        wording = RunErrors.Wording.none
+      ),
       RunSupervisorFixture.watchdog
     )
 

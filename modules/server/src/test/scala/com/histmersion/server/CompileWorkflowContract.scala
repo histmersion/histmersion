@@ -705,7 +705,7 @@ object CompileWorkflowContract:
       programs,
       world.clock,
       SharedMemory(),
-      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock)),
+      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
       RunSupervisorFixture.watchdog,
       approvals = Some(RunApprovalStore(world.approvals))
     )

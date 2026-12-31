@@ -85,7 +85,7 @@ abstract class QuotaPublicationContract extends FunSuite:
         storage.leases,
         clock,
         SharedState(Checkpoint.Seq.first),
-        errors = RunErrors(ServerAnswers(), RunServiceContract.ids(clock))
+        errors = RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none)
       )
     val tokens = RunTokens(clock, SplittableRandom(7L), SharedState(Vector.empty))
     val _ = tokens.scoped(

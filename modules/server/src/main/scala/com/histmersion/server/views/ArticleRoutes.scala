@@ -10,7 +10,7 @@ import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Answers
-import server.{PageTheme, ServerAnswers, ServerAuthentication, ServerPages, WebPage}
+import server.{PageTheme, ServerAuthentication, ServerPages, WebPage}
 import util.runtime.Live
 
 import sttp.model.{Header, HeaderNames, StatusCode}
@@ -22,7 +22,7 @@ final class ArticleRoutes(
     pages: ArticlePages,
     authentication: ServerAuthentication,
     authorizer: Authorizer,
-    answers: ServerAnswers,
+    answers: Answers,
     build: BuildId,
     theme: Live[PageTheme]
 ):

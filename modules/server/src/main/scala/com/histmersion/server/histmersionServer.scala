@@ -17,7 +17,7 @@ import scala.jdk.CollectionConverters.*
 
 @main def histmersionServer(arguments: String*): Unit = Startup.onMain {
   val _ = System.setProperty("io.netty.allocator.type", "unpooled")
-  val bundled = Serving.Bundled.read(classOf[Composition].getClassLoader)
+  val bundled = Bundled.read(classOf[Composition].getClassLoader)
   val context = SystemContext(
     environment = System.getenv().asScala.toMap,
     userHome = System.getProperty("user.home"),

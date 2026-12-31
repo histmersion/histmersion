@@ -4,7 +4,6 @@ package server
 import domain.automation.agents.{Engine, RunErrors as Encoding, RunFault, RunSteps, RunWatchdog, StepAttempt}
 import domain.kernel.entity.IdSource
 import domain.kernel.problem.{Problem, Problems}
-import domain.library.workflows.EnrichmentCheck
 import kernel.Newtype
 import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
@@ -21,7 +20,7 @@ import scribe.Logger
 
 import java.util.Locale
 
-final class RunErrors(answers: Answers, ids: IdSource) extends Encoding:
+final class RunErrors(answers: Answers, ids: IdSource, wording: RunErrors.Wording) extends Encoding:
   def entries(problems: Problems): RunJobs.Entries = halted(RunSteps.Halt.Fail(problems))
 
   def failed(problems: Problems): StepAttempt.Error =
@@ -123,17 +122,7 @@ final class RunErrors(answers: Answers, ids: IdSource) extends Encoding:
         ),
         RunErrors.Words.of(children.map(_.text.shown).mkString("; "))
       )
-    case quote @ EnrichmentCheck.Refused.QuoteNotInWindow(at, best) =>
-      StoredEntry(
-        StoredEntry.Group("Content"),
-        StoredEntry.Case("Proposal"),
-        Json.obj(
-          "at" -> RunErrors.json(at),
-          "rule" -> Json.obj("QuoteInWindow" -> Json.obj("best" -> RunErrors.json(best)))
-        ),
-        StoredEntry.Text.lift.carried(EnrichmentCheck.Refused.sentence(quote))
-      )
-    case _ => ordinary(problem)
+    case _ => wording.stored(problem).getOrElse(ordinary(problem))
 
   private def ordinary(problem: Problem): StoredEntry =
     val wire = answers.wire(problem)
@@ -152,6 +141,12 @@ final class RunErrors(answers: Answers, ids: IdSource) extends Encoding:
     )
 
 object RunErrors:
+  trait Wording:
+    def stored(problem: Problem): Option[StoredEntry]
+
+  object Wording:
+    def none: Wording = _ => None
+
   private enum Mode:
     case Resumable, Terminal
 
@@ -159,7 +154,7 @@ object RunErrors:
   private object Words extends Newtype[String, Pure]:
     def of(text: String): T = carry(text)
 
-  private def json[A: JsonValueCodec](value: A): Json = readFromString[Json](writeToString(value))
+  private[server] def json[A: JsonValueCodec](value: A): Json = readFromString[Json](writeToString(value))
 
   private def entry(kind: StoredEntry.Case, data: Json, words: Words.T): StoredEntry =
     StoredEntry(StoredEntry.Group("Run"), kind, data, StoredEntry.Text.lift.carried(words))

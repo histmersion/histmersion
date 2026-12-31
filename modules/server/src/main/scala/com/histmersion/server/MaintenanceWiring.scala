@@ -7,6 +7,7 @@ import config.settings.Layers
 import domain.automation.agents.RunSupervisor
 import domain.kernel.problem.Problems
 import domain.library.checks.Check
+import server.data.Contributions
 import util.data.backup.LiveRestore
 import util.data.maintenance.{Maintenance, MaintenanceService, Relocation, StoredMaintenance, StoredRelocation}
 import util.database.{Database, DatabaseSettings, QueryAccess, Writes}
@@ -117,7 +118,7 @@ object MaintenanceWiring:
       BackupsConfig.grace,
       clock
     )
-    val registered = Composition.dataRegistry.tables.map(_._2.name).toSet
+    val registered = Contributions.registered.tables.map(_._2.name).toSet
     MaintenanceWiring(
       configured.maintenance,
       configured.budget,

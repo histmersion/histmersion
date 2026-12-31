@@ -1,6 +1,8 @@
 package com.histmersion
 package server.views
 
+import domain.automation.goals.GoalReferable
+import domain.catalogue.events.Event
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.grant.Granted
@@ -171,12 +173,17 @@ final class ArticlePersonalSuite extends FunSuite:
     ).composition
     val owners = PersonalOwners
       .of(
-        composition.sources,
-        articles,
-        composition.events,
-        TestComposition.eventReading,
-        composition.goals,
-        IdentityService.InMemory(SharedState(LibraryState.empty), Source.Media()),
+        Vector(
+          PersonalOwners.Targets.owned(Vector(GoalReferable(composition.goals)), Vector.empty),
+          PersonalOwners.Targets
+            .owned(Vector(Event.Referable(composition.events, TestComposition.eventReading)), Vector.empty),
+          PersonalOwners.Targets.referable(
+            PictureReferable(IdentityService.InMemory(SharedState(LibraryState.empty), Source.Media()))
+          ),
+          PersonalOwners.Targets
+            .owned(Vector(Source.Referable(composition.sources)), Vector(Source.Readable(composition.sources))),
+          PersonalOwners.Targets.owned(Vector(ArticleReferable(articles)), Vector(ArticleReadable(articles)))
+        ),
         RecordService.InMemory(fates)
       )
       .getOrElse(fail("owners"))

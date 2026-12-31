@@ -34,7 +34,7 @@ import scribe.Logger
     checkout <- arguments match
       case Seq(only) => Right(only)
       case _         => Left(s"expected one argument, the checkout's path, got ${arguments.size.toString}")
-    reference <- Serving.Bundled.text(classOf[Composition].getClassLoader, Key("reference.conf"))
+    reference <- Bundled.text(classOf[Composition].getClassLoader, Key("reference.conf"))
     layers <- Layers.of(reference, Layers.UserFile.none, Map.empty).left.map(_.toString)
     settings <- GenerationConfig.settings(layers.resolved).left.map(_.toString)
     root <- ConfigReader[Root].from(ConfigValueFactory.fromAnyRef(checkout)).left.map(_.getMessage)

@@ -2,9 +2,7 @@ package com.histmersion
 package server
 
 import config.catalogue.EventsConfig
-import config.library.LibraryConfig
 import config.settings.{Layers, Ui}
-import domain.automation.goals.{GoalService, PostgresGoalRepository}
 import domain.catalogue.events.{
   CatalogueStanding,
   Event,
@@ -19,7 +17,6 @@ import domain.catalogue.places.PlaceScopeService
 import domain.kernel.database.Transactor
 import domain.kernel.problem.Problems
 import domain.kernel.time.Year
-import domain.library.search.{GoalLinks, PostgresEventSourceFilter}
 import util.http.Http
 import util.nonempty.NonEmptyVector
 import util.runtime.{Graph, Hot, Live, Plan}
@@ -33,7 +30,7 @@ final case class EventComponents(
     service: EventService,
     settings: EventsConfig,
     map: Ui.Events,
-    paging: LibraryConfig,
+    paging: EventComponents.Paging,
     jobs: EventJobs.Settings
 ):
   def controllers(
@@ -45,9 +42,9 @@ final case class EventComponents(
 
   def limits: EventsControllers.Limits =
     EventsControllers.Limits(
-      pageSize = EventsControllers.Limits.PageSize.lift.carried(paging.search),
+      pageSize = paging.pageSize,
       correctionsPageSize = EventsControllers.Limits.PageSize.lift.carried(settings.correctionsLimit),
-      maxPage = EventsControllers.Limits.MaxPage.lift.carried(paging.maxPage),
+      maxPage = paging.maxPage,
       fullSetMax = EventsControllers.Limits.FullSetMax.lift.carried(settings.fullSetMax),
       citingArticles = EventsControllers.Limits.CitingArticles.lift.carried(settings.citingArticles),
       mapLimit = EventsControllers.Limits.MapLimit.lift.carried(map.mapLimit),
@@ -58,6 +55,19 @@ final case class EventComponents(
     )
 
 object EventComponents:
+  final case class Paging(pageSize: EventsControllers.Limits.PageSize, maxPage: EventsControllers.Limits.MaxPage)
+
+  def catalogueInfos(conf: EventsConfig): Vector[Event.CatalogueInfo] =
+    conf.catalogues.map(c =>
+      Event.CatalogueInfo(
+        id = Event.CatalogueInfo.Id.lift.carried(c.id),
+        title = Event.CatalogueInfo.Title.lift.carried(c.title),
+        licence = Event.CatalogueInfo.Licence.lift.carried(c.licence),
+        citation = Event.CatalogueInfo.Citation.lift.carried(c.citation),
+        home = Event.CatalogueInfo.Home.lift.carried(c.home)
+      )
+    )
+
   def nearby(settings: EventsConfig): Event.Lead.Nearby.Settings =
     Event.Lead.Nearby.Settings(
       km = EventService.Tolerance.Km.lift.carried(settings.leads.articleKm),
@@ -67,7 +77,8 @@ object EventComponents:
     )
 
   def live(
-      graph: Graph[Layers, Http^{}]
+      graph: Graph[Layers, Http^{}],
+      readPaging: Layers -> Either[Problems, Paging]
   )(service: EventsConfig -> EventService)(using outbound: Http^): Either[Problems, Live[EventComponents]] =
     graph
       .node[EventComponents](
@@ -84,10 +95,7 @@ object EventComponents:
             .from(building.config.resolved.getValue("histmersion.ui.events"))
             .left
             .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.ui.events"))))
-          paging <- LibraryConfig
-            .settings(building.config.resolved)
-            .left
-            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.limits"))))
+          paging <- readPaging(building.config)
           jobs <- jobSettings(events)
         yield EventComponents(service(events), events, map, paging, jobs)
       }(using Hot.Release.nothing, outbound)
@@ -103,7 +111,7 @@ object EventComponents:
         .parse(Event.Query.Area.Raw.lift.carried(conf.region))
         .toRight(NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.events.region"))))
     yield EventJobs.Settings(
-      catalogues = Composition.catalogueInfos(conf),
+      catalogues = catalogueInfos(conf),
       maxYear = maxYear,
       defaultLimit = EventJobs.Limit.lift.carried(conf.defaultLimit),
       tolerance = EventMerge.Tolerance(
@@ -120,22 +128,14 @@ object EventComponents:
       kindOrder = EventJobs.kindOrder(EventJobs.Classes.lift.carried(conf.wikidata.classes))
     )
 
-  def postgres(transactor: Transactor, clock: Clock)(settings: EventsConfig): EventService =
-    EventService(
-      transactor,
-      repository(settings),
-      sources(transactor),
-      Composition.catalogueInfos(settings),
-      GeometryCodec(),
-      clock
-    )
-
-  def sources(transactor: Transactor): PostgresEventSourceFilter =
-    PostgresEventSourceFilter(GoalLinks(GoalService(transactor, PostgresGoalRepository())))
+  def postgres(transactor: Transactor, clock: Clock, sources: Event.Query.SourceFilter)(
+      settings: EventsConfig
+  ): EventService =
+    EventService(transactor, repository(settings), sources, catalogueInfos(settings), GeometryCodec(), clock)
 
   def repository(settings: EventsConfig): PostgresEventRepository =
     PostgresEventRepository(
-      catalogues = Composition.catalogueInfos(settings),
+      catalogues = catalogueInfos(settings),
       linksKm = EventService.Tolerance.Km.lift.carried(settings.links.km),
       linksYears = EventService.Tolerance.Years.lift.carried(settings.links.years),
       nearFindingsLimit = EventService.Limit.lift.carried(settings.links.nearFindings),

@@ -161,7 +161,7 @@ object RunStartContract:
       workflows,
       world.clock,
       SharedMemory(),
-      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock)),
+      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
       RunSupervisorFixture.watchdog
     )
     private val lease: Lease =
