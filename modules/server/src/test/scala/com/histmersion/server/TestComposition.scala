@@ -1018,25 +1018,7 @@ final case class TestComposition(
       .flatMap(layers => Ui.of(layers.resolved))
       .fold(problem => throw AssertionError(problem.toString), identity)
 
-object TestComposition extends TestDefaults:
-  def scratchLimits: Scratch.Limits = Scratch.Limits(Scratch.Digits(1000), Scratch.Bytes(1048576))
-
-  def toolResultCaps: ToolResultCap =
-    ToolResultCap(ToolResultCap.Chars(8000), ToolResultCap.Chars(4000), ToolResultCap.Rows(50))
-
-  def agentGeneration: AgentGeneration =
-    AgentGeneration.served(
-      AgentGeneration
-        .Served(publicUrl = AgentGeneration.Url("http://localhost:8000"), agentMcp = AgentGeneration.Url("")),
-      claudeMod = AgentGeneration.Mod.On,
-      interactiveMod = AgentGeneration.Mod.Off,
-      codexToolOutputTokens = AgentGeneration.Tokens(6000),
-      codexBase = AgentGeneration.CodexBase.Lean,
-      homepage = AgentGeneration.Url("https://github.com/histmersion/histmersion"),
-      author = AgentGeneration.Author("Histmersion"),
-      opencodeSchema = AgentGeneration.Url("https://opencode.ai/config.json")
-    )
-
+object TestComposition extends TestLibraryDefaults:
   def merges(config: Config, backups: BackupWiring^): MergeWiring =
     val settings = HistoryConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
     val memory = SharedMemory()
@@ -1067,12 +1049,6 @@ object TestComposition extends TestDefaults:
       ),
       Live.fixed(MergeConfig.waitForRequest(config).fold(error => throw AssertionError(error.toString), identity))
     )
-
-  def tileSettings: MapTileService.Settings =
-    val config = ConfigFactory.parseString(TestComposition.bundled).resolve()
-    val tiles = MapTilesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
-    val places = PlacesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
-    MapTilesComponents.settings(tiles, places).fold(p => throw AssertionError(p.toString), identity)
 
   def bundles(config: Config, backups: BackupWiring^): BundleWiring^ =
     val settings = BundlesConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
@@ -1212,12 +1188,6 @@ object TestComposition extends TestDefaults:
     )
   def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)
 
-  def searching: Search.Limits = Search.Limits(
-    page = Paging.Size(20),
-    most = Paging.Size(500),
-    snippet = Search.SnippetChars(240),
-    points = Search.Points(4000)
-  )
   def noConverter: Converter = new Converter:
     def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
       Left(NonEmptyVector.one(Converter.Problem.Refused))
@@ -1254,146 +1224,8 @@ object TestComposition extends TestDefaults:
         .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using offline)
     )
 
-  def bundledEvents: EventsConfig =
-    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
-    val bundled =
-      try String(stream.readAllBytes(), "UTF-8")
-      finally stream.close()
-    Layers
-      .of(bundled, Layers.UserFile.none, Map.empty)
-      .left
-      .map(_.toString)
-      .flatMap(layers => EventsConfig.settings(layers.resolved).left.map(_.toString))
-      .fold(problem => throw AssertionError(problem), identity)
-
-  def events(state: SharedState[CatalogueState]): EventService =
-    EventService.InMemory(
-      state,
-      geometry = GeometryCodec(),
-      proximity = EventService.Proximity(
-        linksKm = EventService.Tolerance.Km(150.0),
-        linksYears = EventService.Tolerance.Years(100L),
-        findingsLimit = EventService.Limit(12),
-        leadsKm = EventService.Tolerance.Km(300.0),
-        leadsYears = EventService.Tolerance.Years(100L)
-      ),
-      clock = clock,
-      ids = Ids(clock, Random(61)),
-      catalogues = EventComponents.catalogueInfos(bundledEvents)
-    )
-
-  def placeScope(state: SharedState[CatalogueState]): PlaceScopeService =
-    PlaceScopeService.InMemory(state)
-
-  def proximity: EventService.Proximity =
-    EventService.Proximity(
-      linksKm = EventService.Tolerance.Km(150.0),
-      linksYears = EventService.Tolerance.Years(100L),
-      findingsLimit = EventService.Limit(12),
-      leadsKm = EventService.Tolerance.Km(300.0),
-      leadsYears = EventService.Tolerance.Years(100L)
-    )
-
-  def linkSettings: EventLinkService.Settings =
-    val links = bundledEvents.links
-    EventLinkService.Settings(
-      weights = EventMatcher.Weights(
-        km = EventMatcher.Weights.Km.lift.carried(links.km),
-        years = EventMatcher.Weights.Years.lift.carried(links.years),
-        name = EventMatcher.Weights.Name.lift.carried(links.nameWeight),
-        finding = EventMatcher.Weights.Finding.lift.carried(links.findingWeight),
-        minScore = EventMatcher.Weights.MinScore.lift.carried(links.minScore),
-        minNameChars = EventMatcher.Weights.MinNameChars.lift.carried(links.minNameChars),
-        maxCandidates = EventMatcher.Weights.MaxCandidates.lift.carried(links.maxCandidates),
-        sourcesPerName = EventMatcher.Weights.SourcesPerName.lift.carried(links.sourcesPerName),
-        nearFindingsLimit = EventMatcher.Weights.NearFindingsLimit.lift.carried(links.nearFindings)
-      ),
-      passageTimeoutMs = Passage.Source.Search.TimeoutMs.lift.carried(passages.time)
-    )
-
   def attestations(state: SharedState[CatalogueState]): AttestationService =
     AttestationService.InMemory(state)
-
-  def eventLinks(state: SharedState[CatalogueState]): EventLinkService =
-    EventLinkService.InMemory(
-      state,
-      GeometryCodec(),
-      settings = Live.fixed(linkSettings)
-    )
-
-  def eventJobs(state: SharedState[CatalogueState]): EventJobs^ =
-    eventJobs(
-      EventImportService.InMemory(
-        state = state,
-        geometry = GeometryCodec(),
-        clock = clock,
-        ids = Ids(clock, Random(67)),
-        catalogues = EventComponents.catalogueInfos(bundledEvents)
-      ),
-      eventLinks(state)
-    )
-
-  def eventJobs(
-      store: EventImportService,
-      links: EventLinkService,
-      catalogues: EventJobs.Catalogues^ = EventJobs.Catalogues.unregistered
-  ): EventJobs^ =
-    EventJobs(
-      store = store,
-      catalogues = catalogues,
-      links = links,
-      settings = Live.fixed(
-        EventComponents.jobSettings(bundledEvents).fold(problems => throw AssertionError(problems.toString), identity)
-      ),
-      clock = clock
-    )
-
-  def eventReading: Event.Referable.Reading =
-    EventReading(
-      Authorizer(
-        new Authorizer.Policy:
-          def permits(principal: Principal): Set[Grant.Name] = Set(Grant.CatalogueRead.name)
-      )
-    )
-
-  def catalogueStanding: CatalogueStanding =
-    CatalogueStanding(
-      PluginContribution.Directory.of(installed = Map.empty, known = Map.empty),
-      JobService.InMemory(SharedState(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(41))),
-      CatalogueStanding.Registered.none
-    )
-
-  def eventsLimits: EventsControllers.Limits =
-    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
-    val bundled =
-      try String(stream.readAllBytes(), "UTF-8")
-      finally stream.close()
-    val layers = Layers
-      .of(bundled, Layers.UserFile.none, Map.empty)
-      .left
-      .map(_.toString)
-      .fold(problem => throw AssertionError(problem), identity)
-    val ui = Ui.of(layers.resolved).left.map(_.toString).fold(problem => throw AssertionError(problem), identity)
-    val conf = EventsConfig
-      .settings(layers.resolved)
-      .left
-      .map(_.toString)
-      .fold(problem => throw AssertionError(problem), identity)
-    EventsControllers.Limits(
-      pageSize = EventsControllers.Limits.PageSize.lift.carried(searching.page),
-      correctionsPageSize = EventsControllers.Limits.PageSize.lift.carried(conf.correctionsLimit),
-      maxPage = EventsControllers.Limits.MaxPage.lift.carried(searching.most),
-      fullSetMax = EventsControllers.Limits.FullSetMax.lift.carried(conf.fullSetMax),
-      citingArticles = EventsControllers.Limits.CitingArticles.lift.carried(conf.citingArticles),
-      mapLimit = EventsControllers.Limits.MapLimit.lift.carried(ui.events.mapLimit),
-      outlineTolerance = EventsControllers.Limits.OutlineTolerance.lift.carried(ui.events.outlineToleranceDeg),
-      leadsKm = EventsControllers.Limits.LeadsKm.lift.carried(conf.leads.km),
-      leadsYears = EventsControllers.Limits.LeadsYears.lift.carried(conf.leads.years),
-      nearby = EventComponents.nearby(conf)
-    )
-
-  def periodsBounds: PeriodoDataset.Bounds =
-    PeriodoDataset.Bounds(minYear = Year(-3000000L), maxYear = Year(2100L))
 
   def findingCheckSettings: FindingCheck.Settings =
     FindingCheck.Settings(
@@ -1422,32 +1254,6 @@ object TestComposition extends TestDefaults:
       )
     )
 
-  def gazetteerFiles: Gazetteer.Files^ =
-    val folder = Files.inMemory(Location.GazetteerFolder)
-    val _ = folder.write(Key("manifest.json"), Content.utf8("""{"extracts":[]}"""))
-    StorageGazetteerFiles(
-      manifestKey = Gazetteer.Files.Name("manifest.json"),
-      folder = folder,
-      extracts = Files.inMemory(Location.GazetteerExtracts),
-      drop = Files.inMemory(Location.GazetteerDrop),
-      seed = Files.inMemory(Location.GazetteerSeed),
-      http = offline,
-      grants = Grants.none
-    )
-
-  def gazetteerLimits: GazetteerControllers.Limits =
-    GazetteerControllers.Limits(
-      importBatch = GazetteerService.BatchSize(400),
-      toleranceKm = GazetteerService.ToleranceKm(10.0)
-    )
-
-  def gazetteerSettings: CatalogueJobs.Settings =
-    CatalogueJobs.Settings(
-      batch = GazetteerService.BatchSize(1000),
-      toleranceKm = GazetteerService.ToleranceKm(10.0),
-      pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet
-    )
-
   def placesLimits: PlacesControllers.Limits = PlacesControllers.Limits(
     search = PlacesControllers.Limits.Search(20),
     children = PlacesControllers.Limits.Children(200),
@@ -1456,16 +1262,6 @@ object TestComposition extends TestDefaults:
     geoMax = PlacesControllers.Limits.GeoMax(2000),
     maxPage = PlacesControllers.Limits.MaxPage(500)
   )
-
-  def passages: Passages.Limits =
-    Passages.Limits(
-      shown = Passages.Count(10),
-      maxShown = Passages.Count(50),
-      context = Body.Length(600),
-      maxContext = Body.Length(3000),
-      maxMatches = Passages.Count(10000),
-      time = Passages.Millis(2000L)
-    )
 
   def site: BookmarkService.Site =
     BookmarkService.Site(clock = clock, ids = Ids(clock, Random(17)), origin = origin, referables = Referables.none)
