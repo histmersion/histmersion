@@ -323,6 +323,66 @@ final class AutomationViewSuite extends FunSuite:
       assert(transport.calls.now().exists(_.segments.lastOption.contains("stop")))
     }
 
+  test("a writer edits a manager's settings and cron; blank fields go back to the default; a reader gets no form"):
+    val detail = AutomationSamples.managerDetail
+    val transport = Recording(call =>
+      config(call).getOrElse {
+        if call.segments.lastOption.contains("items") then
+          (
+            200,
+            writeToString(
+              ManagerInfo.ItemPage(
+                items = Vector.empty,
+                total = ManagerInfo.Count(0),
+                offset = ManagerInfo.Count(0),
+                limit = ManagerInfo.Count(20)
+              )
+            )
+          )
+        else if call.body.isDefined then (200, writeToString(detail.manager))
+        else (200, writeToString(detail))
+      }
+    )
+    mounted(automation(transport).manager(ManagerInfo.Id("seed:bronze-age"), writer)) { container =>
+      def field(name: String): HTMLInputElement = container.querySelector(s"input[aria-label='$name']") match
+        case found: HTMLInputElement => found
+        case _                       => fail(s"no field $name")
+      assertEquals(field("runs at once").placeholder, "2")
+      assertEquals(container.querySelectorAll("input[aria-label='watch: sweeps (acquisition, currency)']").length, 0)
+      field("runs at once").value = "3"
+      val _ = field("runs at once").dispatchEvent(new Event("input"))
+      field("cron").value = "@daily"
+      val _ = field("cron").dispatchEvent(new Event("input"))
+      button(container, "Save settings").foreach(_.click())
+      val saved = transport.calls.now().filter(_.body.isDefined)
+      assertEquals(saved.map(_.path), Vector("/api/agents/managers/seed%3Abronze-age"))
+      assertEquals(saved.flatMap(_.body), Vector("""{"settings":["maxRuns=3"],"cron":"@daily"}"""))
+    }
+    mounted(automation(transport).manager(ManagerInfo.Id("seed:bronze-age"), reader)) { container =>
+      assertEquals(button(container, "Save settings"), None)
+    }
+
+  test(
+    "the settings form keeps what a person set, offers a watcher's settings only to a watcher, sends a cron only when changed"
+  ):
+    val manager = AutomationSamples.managerDetail.manager
+    assertEquals(
+      ManagerPage.values(Vector(ManagerInfo.Spec("max-runs=2"), ManagerInfo.Spec("budgetUsd=0.5"))),
+      Map("maxRuns" -> "2", "budgetUsd" -> "0.5")
+    )
+    assert(!ManagerPage.offered(manager).exists(_._1 == "sweeps"))
+    val watcher = manager.modify(_.kind).setTo(ManagerInfo.Kind("watch"))
+    assert(ManagerPage.offered(watcher).exists(_._1 == "sweeps"))
+    assert(!ManagerPage.offered(watcher).exists(_._1 == "rounds"))
+    assertEquals(ManagerPage.update(manager, Map("maxRuns" -> " ", "rounds" -> "4"), "").cron, None)
+    assertEquals(
+      ManagerPage.update(manager, Map("maxRuns" -> " ", "rounds" -> "4"), "").settings,
+      Some(Vector(ManagerInfo.Spec("rounds=4")))
+    )
+    val timed = manager.modify(_.cron).setTo(Some(ManagerInfo.Cron("@weekly")))
+    assertEquals(ManagerPage.update(timed, Map.empty, "").cron, Some(ManagerInfo.Cron("")))
+    assertEquals(ManagerPage.update(timed, Map.empty, "@weekly").cron, None)
+
   test("the pills count running work and waiting decisions and poll on the counters' tick"):
     val ticks = new EventBus[Unit]
     val transport = Recording(call =>

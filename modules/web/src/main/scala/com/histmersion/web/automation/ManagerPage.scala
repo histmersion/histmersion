@@ -8,6 +8,7 @@ import api.kernel.style.Class
 import api.research.articles.Slug
 import api.settings.instance.UiConfig
 import kernel.Newtype
+import kernel.boundary.dom.DomValue
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
@@ -53,6 +54,16 @@ final class ManagerPage(
           child.text <-- request.state.map(Sidebar.line[ManagerInfo.Detail](_ => ""))
         ),
         child <-- request.state.map(_.shown.map(_.manager)).distinct.map(_.fold(emptyNode)(summary)),
+        held
+          .allowed[Permission.ResearchWrite]
+          .fold[Modifier[HtmlElement]](emptyMod)(write =>
+            child <-- request.state
+              .map(_.shown.map(_.manager))
+              .distinctBy(
+                _.map(manager => (manager.id, manager.kind, manager.settings, manager.effective, manager.cron))
+              )
+              .map(_.fold(emptyNode)(manager => settingsForm(manager, write, () => load())))
+          ),
         child <-- request.state
           .map(_.shown.map(_.manager.state))
           .distinct
@@ -131,6 +142,65 @@ final class ManagerPage(
         dt("created"),
         dd(manager.creator.line(Some(RunPage.moment(ManagersView.written(manager.createdAt)))))
       )
+    )
+
+  private def settingsForm(
+      manager: ManagerInfo,
+      allowed: Allowed[Permission.ResearchWrite],
+      changed: () => Unit
+  ): HtmlElement =
+    given Allowed[Permission.ResearchWrite] = allowed
+    val request = Request.of(ManagerOperations, ManagerOperations.UpdateManager, transport)
+    val form = Var(ManagerPage.values(manager.settings))
+    val defaults = ManagerPage.values(manager.effective)
+    val cron = Var(manager.cron.fold("")(ManagersView.written(_)))
+    htmlTag("details")(
+      Classes.of(Class.GoalSection, Class.ManagerSettings),
+      htmlTag("summary")("Settings"),
+      p(Classes.of(Class.Muted), "Blank = the server's default (shown as the placeholder)."),
+      if ManagerPage.cronOffered(manager) then
+        label(
+          Classes.of(Class.ManagerSetting),
+          span("cron (UTC: five fields, or @daily/@weekly/@monthly; blank = none)"),
+          input(
+            typ := "text",
+            Classes.of(Class.Field),
+            aria.label := "cron",
+            placeholder := (if ManagerPage.watcher(manager) then "@weekly" else "none"),
+            controlled(value <-- cron.signal, onInput.mapToValue --> cron.writer)
+          )
+        )
+      else emptyNode,
+      div(
+        Classes.of(Class.ManagerSettingsGrid),
+        ManagerPage.offered(manager).map { (key, wording) =>
+          label(
+            Classes.of(Class.ManagerSetting),
+            span(wording),
+            input(
+              typ := "text",
+              Classes.of(Class.Field),
+              aria.label := wording,
+              defaults.get(key).map(shown => placeholder := shown),
+              controlled(
+                value <-- form.signal.map(_.get(key).fold("")(identity)),
+                onInput.mapToValue --> (typed => form.update(_.updated(key, typed)))
+              )
+            )
+          )
+        }
+      ),
+      buttonTag(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnPrimary),
+        "Save settings",
+        onClick --> (_ => request.run((manager.id, ManagerPage.update(manager, form.now(), cron.now()))))
+      ),
+      Research.after(request, (_: ManagerInfo) => changed()),
+      child <-- request.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => p(Classes.of(Class.Status, Class.StatusFailed), reason)))
     )
 
   private def itemRow(
@@ -430,6 +500,82 @@ final class ManagerPage(
 
 object ManagerPage:
   def busy(detail: ManagerInfo.Detail): Boolean = detail.current.nonEmpty
+
+  def settingWords: Vector[(String, String)] = Vector(
+    "maxRuns" -> "runs at once",
+    "maxOpen" -> "open runs (incl. paused)",
+    "rounds" -> "rounds per run",
+    "maxRunsPerArticle" -> "runs per article",
+    "noProgressRuns" -> "no-progress window (runs)",
+    "reopenLimit" -> "reopen limit",
+    "cooldownMinutes" -> "cooldown (minutes)",
+    "lowWater" -> "refill below",
+    "refillBatch" -> "refill batch",
+    "maxFailures" -> "failures before stop",
+    "budgetUsd" -> "budget per run (USD)",
+    "dailyUsd" -> "daily cap (USD of metered spend; plan-billed runs count 0; 0 = none)",
+    "includeTags" -> "only articles tagged (comma-separated)",
+    "includeGoal" -> "only a goal's articles",
+    "models" -> "models (role=provider:model; …)",
+    "staleAfterDays" -> "review again after (days; 0 never)",
+    "inferFilter" -> "infer a missing filter first (on/off)",
+    "minSources" -> "seed: sources per article at least",
+    "maxArticles" -> "seed: articles per plan at most",
+    "sweeps" -> "watch: sweeps (acquisition, currency)",
+    "autoIngest" -> "watch: ingest legal open-access finds (on/off; legal open access only)",
+    "autoIngestPerDay" -> "watch: ingests a day at most",
+    "autoApprove" -> "decide its runs' plans and drafts by code checks (on/off; blank = agents.approvals)",
+    "extendMinNew" -> "extend an article at this many new sources (0 never)"
+  )
+
+  private def watchOnly: Set[String] = Set("sweeps", "autoIngest", "autoIngestPerDay")
+
+  private def reviewOnly: Set[String] = Set(
+    "rounds",
+    "maxRunsPerArticle",
+    "noProgressRuns",
+    "reopenLimit",
+    "lowWater",
+    "refillBatch",
+    "includeTags",
+    "includeGoal",
+    "staleAfterDays",
+    "inferFilter",
+    "extendMinNew"
+  )
+
+  def watcher(manager: ManagerInfo): Boolean = ManagersView.written(manager.kind) == "watch"
+
+  def cronOffered(manager: ManagerInfo): Boolean = ManagersView.written(manager.kind) != "enrich"
+
+  def offered(manager: ManagerInfo): Vector[(String, String)] =
+    if watcher(manager) then settingWords.filterNot((key, _) => reviewOnly(key))
+    else settingWords.filterNot((key, _) => watchOnly(key))
+
+  def values(specs: Vector[ManagerInfo.Spec]): Map[String, String] =
+    specs
+      .map(spec => ManagersView.written(spec))
+      .flatMap(text =>
+        text.indexOf('=') match
+          case -1 => None
+          case at => Some(camel(text.take(at).trim) -> text.drop(at + 1).trim)
+      )
+      .toMap
+
+  private def camel(key: String): String =
+    val parts = key.split("-").toVector.filter(_.nonEmpty)
+    (parts.take(1) ++ parts.drop(1).map(_.capitalize)).mkString
+
+  def update(manager: ManagerInfo, form: Map[String, String], cron: String): ManagerInfo.Update =
+    val specs = settingWords
+      .flatMap((key, _) => form.get(key).map(_.trim).filter(_.nonEmpty).map(typed => s"$key=$typed"))
+      .flatMap(text => summon[DomValue[ManagerInfo.Spec]].read(text).toOption)
+    val typedCron = cron.trim
+    val changedCron =
+      Option
+        .when(cronOffered(manager) && typedCron != manager.cron.fold("")(ManagersView.written(_)))(typedCron)
+        .flatMap(text => summon[DomValue[ManagerInfo.Cron]].read(text).toOption)
+    ManagerInfo.Update(settings = Some(specs), cron = changedCron)
 
   type Rows = Rows.T
   object Rows extends Newtype[Int, Pure]:
