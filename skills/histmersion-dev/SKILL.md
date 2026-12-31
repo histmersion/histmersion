@@ -1,363 +1,166 @@
 ---
 name: histmersion-dev
-description: Build, test, run and package the Histmersion Scala codebase — sbt 2 gotchas, the GraalVM native-image workflow and its tracing-agent metadata, Flyway migrations, the native bundle, and plugins (the SPI, writing one, plugin add/rebuild, relink, JVM mode, signing, config reload, secret references). Use when changing Histmersion's Scala sources, adding a dependency, writing or installing a plugin, or when a native image, relink or bundle build fails.
+description: Build, test and package the Histmersion Scala codebase on next — the parts and the enforcement that fails the build, sbt 2 under a 4 GB heap, the test cluster, migrations, the native proof on the owner's Mac and its tracing-agent metadata, the relink kit and release, and plugins (SPI 26, the testkit, plugin add/rebuild). Use when changing Histmersion's Scala sources, adding a dependency or a migration, writing a plugin, or when a native image, relink or bundle build fails.
 ---
 
 # Developing Histmersion
 
-Repo conventions and code rules: **[`AGENTS.md`](../../AGENTS.md)**. This skill is the mechanical
-build/test/run workflow.
+The rules: **`AGENTS.md`** and **`CONTRIBUTING.md`** (one short skill per rule in `docs/contributing/`). The design
+is `rewrite/`; the contributor pages of the documentation site are `docs/user-guide/contributing/`. This skill is
+the mechanical workflow and points at the pages that hold the details.
 
 ## Toolchain
 
-Pinned: **GraalVM CE 25.6** (JDK 25.0.5.1) in `scripts/bundle/graalvm-pins.txt` (URL + SHA-256 per
-platform); `.sdkmanrc` names the same build (`java=25.6.5.1-graalce`), sbt 2.1.2 and Scala 3.10.
+`.sdkmanrc` pins the JDK (GraalVM CE, JDK 25.0.5.1) and Scala; `project/build.properties` pins sbt.
+`scripts/bundle/graalvm-pins.txt` holds the same GraalVM per platform with its SHA-256, for machines without sdkman
+(ADR 0083). Moving the pin is one commit: the pins file, `.sdkmanrc`, the docs naming it and the re-traced metadata.
 
 ```bash
-sdk env install && sdk env   # once per checkout, then `sdk env` per shell (or sdkman_auto_env=true)
+sdk env install && sdk env   # once per checkout, then `sdk env` per shell
 ```
 
-Everything uses the active JDK and refuses any other version, naming `sdk env install`: `nativeImage`
-and the tracing-agent run (`project/NativeImage.scala`), the justfile's sbt recipes (`scripts/dev/sbt.sh`) and
-`scripts/bundle/server.sh`. `histmersion-toolchain` (`scripts/bundle/toolchain.sh`) is for the relink kit
-and CI only, on machines without sdkman. 25.4 is an innovation release — no fixes after the next one — so the pin moves
-with each new one: the pins file (version, URLs, SHA-256 against the release's `.sha256` and GitHub's
-digest), the `java=` line of `.sdkmanrc`, the docs naming it, and the tracing-agent metadata re-checked, in one commit
-(`scripts/bundle/server.sh` refuses any other version). Its builder refuses `java.*` classes on the class
-path: build.sbt excludes `scala-java-time-tzdb_3` (scribe → perfolation); never pass
-`-H:+AllowDeprecatedBuilderClassesOnImageClasspath`. It sat at 22.0.2 through waves 1–2 because `tapir-netty-server-sync`
-1.11.x pulled ox 0.5.x, whose `DoNothingScope extends StructuredTaskScope` — an interface since JEP
-505, so the server logged "listening" and then died in `NettySyncServer.startAndWait`. tapir 1.13.31
-pulls ox 1.0.2, which uses its own `ox.internal.ThreadHerd` over virtual threads and touches no
-preview API.
+## The build is the enforcement
 
-## Everyday commands
+`build.sbt` declares no project: `project/enforcement/` generates every part (an area's model, wire, infra and
+surface parts, the clients, the plugins) and its edges from the architecture table, checks each part's resolved
+libraries against its allow-list, sets the compiler flags and pins the applied migrations. The compiler plugin
+`histmersion-rules` (`modules/enforcement-rules`) refuses the rest at compile time, `modules/enforcement-canaries`
+holds one failing source per rule, and `modules/architecture` tests the whole build. A violation fails `sbt compile`
+or `sbt test`; there is no suppression of any kind. Every rule and its mechanism: `rewrite/enforcement.md`.
+Enforcement changes go in an enforcement-only pull request, and may only add or tighten a rule
+(`docs/contributing/changing-rules/SKILL.md`).
+
+## sbt
+
+- `sbt --server -batch <task>` when the environment matters (the thin client drops the caller's environment, so
+  `HISTMERSION_TEST_DB_URL` goes missing); `sbt --client "a; b"` otherwise. One sbt server per checkout; shut it
+  down when you are done.
+- Heap: 4 GB on the shared machine (`-mem 4096` in `~/.config/sbt/sbtopts`). The repository's `.sbtopts` adds
+  `-J-Xss16m -J-Xms1g` back after it. Outside CI, `project/enforcement/LocalLimits.scala` allows 3 compiles,
+  2 forked test JVMs (`-Xmx2g` each) and 1 Stainless fork (`-Xmx4g`) at a time (ADR 0085). A build that runs out
+  of memory once may pass on a retry with the cache warm; do not raise the cap.
+- `sbt "testOnly *"` is the only proof that tests ran: sbt 2 caches results. The disk cache is per checkout
+  (`target/sbt-cache`).
+- Output is under `target/out/jvm/<scalaVersion>/<name>/`, not `modules/<m>/target/`.
+- Formatting: scalafmt formats on compile; `just fmt-check` is the gate (`scripts/enforcement/format-check.sh`).
+
+## Recipes
+
+`just` lists them; each dispatches to `scripts/dev/recipes.sh` (details in `scripts/dev/README.md`).
 
 ```bash
-just                 # list every recipe
-just test            # sbt test — pure suites
-just test-it         # every suite, DB-backed ones on a throwaway Postgres (removed afterwards) — the gate
-just test-quick      # while iterating: modules changed since master + their dependents (or: just test-quick db cli)
-just fmt             # scalafmt over every Scala source and build file (compiling formats a module too)
-just fmt-check       # fails on an unformatted file — the first step of test-quick and of CI
-just native          # both native images, built with the pinned JDK (scripts/bundle/server.sh)
-just install         # build the native bundle and install it (LaunchAgent, ~/Applications/Histmersion)
-just restart · just logs [server|postgres|converter] · just health
+just test-db              # a disposable cluster on 127.0.0.1:55473 with histmersion_test
+just test-db-down         # stops and removes only the cluster this recipe made
+just test-quick [part …]  # format gate + uncached tests of the changed parts and their dependents (base next-base)
+just test-it              # every suite, uncached, on the test cluster: the gate (10–11 GB peak)
+just test-scripts         # the tooling's own tests, on fakes
+just fmt · just fmt-check
+just docs-build · just docs-serve   # the documentation site (Zensical), every link checked
+just plugin               # regenerate plugin/ from skills/ and agents/
+just mcp-json             # .mcp.json and plugin/.mcp.json with the server's mcp.key (HISTMERSION_PUBLIC_URL)
+just licences [--check]   # THIRD-PARTY report
+just bundle <name>        # stage already-built native binaries under target/bundle/<name>
 ```
 
-The server supervises the bundled PostgreSQL 18 + PostGIS and the OCR converter as child processes. To run a development server against the installed bundle's database and converter:
-
-```bash
-just stop                                                   # free :8000 and the cluster
-HISTMERSION_RUNTIME=true HISTMERSION_HOME=~/Applications/Histmersion sbt server/run
-```
+`just cli-docs` and `just api-docs` wait for `scripts/docs/references.sh`; until then the reference pages are
+regenerated by `bash tools/gen-reference-docs.sh` (`--check` refuses a stale page).
 
 ## Tests
 
-- **Pure tests** run with no setup: `sbt test`.
-- **DB and HTTP suites are gated** on `HISTMERSION_TEST_DB_URL`; unset, they skip with a visible reason.
-  They WRITE fixtures, so `TestDb` refuses any database not named `*_test` — never point them at the
-  live corpus.
-
-```bash
-just test-db                                                 # throwaway histmersion_test on :55432
-HISTMERSION_TEST_DB_URL=jdbc:postgresql://127.0.0.1:55432/histmersion_test sbt --server -batch 'db/testOnly *'
-just test-db-down
-```
-
-**Iterate with `just test-quick`, gate with `just test-it`.** `test-quick` asks
-`scripts/dev/affected.py` which modules the branch touched (committed, staged, unstaged, untracked)
-and tests them and their dependents (files → core, cli; core → db, plugin-host, server; db → server; plugin-host → testkit, server; plugin-api → vaults,
-server); a change to build.sbt or project/ tests everything. `--explain` shows why:
-`python3 scripts/dev/affected.py --explain`. Pass a test DB port when :55432 is taken:
-`just test_db_port=55561 test-quick`.
-
-**Forked suites.** Every JVM part forks its suites into one test JVM with `-Xmx2g`
-(`project/enforcement/HistmersionBuild.scala`). There are no test groups and no `HISTMERSION_TEST_FORKS`. A suite
-that creates a scratch database gives it a name of its own (`TestDatabase.scopedName`): the forks share the cluster.
-
-**Memory limits (docs/adr/0076).** When `CI` is unset, `project/enforcement/LocalLimits.scala` lets sbt run at
-most 3 compiles, 2 test JVMs and 1 Stainless fork (`-Xmx4g`) at a time; CI keeps 3 test JVMs and sbt's defaults
-otherwise. Local sbt runs under the owner's machine cap, `-mem 4096` in `~/.config/sbt/sbtopts`. Never raise it: a
-build that does not fit is a setup problem to fix. The launcher's `-mem` evicts `.jvmopts`' `-Xmx`/`-Xss` and sets
-`-Xms` equal to `-Xmx` and `-Xss4M`. The repository's `.sbtopts` adds `-J-Xss16m -J-Xms1g` back after it (4 MB
-stacks crash the compiler). A `-mem` on the command line evicts them again, so follow it with `-J-Xss16m`. To
-measure, use top's MEM (`top -l 1 -pid <pid> -stats pid,mem`), not `ps` RSS, which leaves out compressed pages.
-`jcmd <pid> VM.metaspace` shows the macro class loaders' share.
-
-**The cache is per checkout.** sbt 2's disk cache is `target/sbt-cache` in each checkout (build.sbt
-and project/plugins.sbt), not the machine-wide `~/Library/Caches/sbt/v2` — never set
-`Global / cacheStores := Seq.empty` (it only forces full recompiles, Scala.js linking included).
-`just cache-check` proves two worktrees stay apart. A NEW worktree can start from a copy of another
-checkout's cache: `just cache-seed <worktree>` (from the main worktree; never shares a store, never copies
-`target/out`), then `just cache-seed --verify <worktree>` after its first build.
-
-```bash
-just test-quick                     # what the branch changed, and what depends on it
-just test-quick server              # one module (and nothing else)
-```
-
-The names are sbt project ids. `values`, `api` and `core` are `projectMatrix` rows: the JVM row is
-`values`, `api`, `core`, the Scala.js row `valuesJS`, `apiJS` (`just test-quick api apiJS`). Their shared
-sources sit in `src/main/scala`, a platform's own in `src/main/scalajvm` / `src/main/scalajs`.
-
-Every pure function needs a test. `Filter → SQL`, markdown rendering, the frontmatter parser, the
-time parser, bbox splitting — all pure, all testable without a database.
-
-## sbt 2 gotchas (they will bite)
-
-| gotcha | consequence | do this |
-|---|---|---|
-| The thin client shares one server across invocations and **drops the caller's environment** | `HISTMERSION_TEST_DB_URL` silently missing; stale settings | `sbt --server -batch <task>` |
-| Test results are **cached** | "tests pass" when they were never run | `sbt "testOnly *"` to force (`test-it`/`test-quick` do) |
-| Settings are keyed by **source position** | `key := value` inside a shared `def` makes the last caller win **for every project** | set per-project inline (see `Compile / mainClass` in `build.sbt`) |
-| Classpath entries are **virtual file refs** | `.data` is not a `File` | convert via `fileConverter.value.toPath(...)` |
-| Module output moved | it is **not** `modules/<m>/target/` | `target/out/jvm/<scalaVersion>/<name>/` — find the binary, don't hardcode the path |
-
-## Native images
-
-```bash
-sbt --server -batch cli/nativeImage      # → target/out/jvm/*/histmersion-cli/histmersion-cli
-sbt --server -batch server/nativeImage   # → target/out/jvm/*/histmersion-server/histmersion-server
-```
-
-~35–60 s each. The custom `nativeImage` task (`project/NativeImage.scala`, enabled on server and cli) shells out
-to GraalVM's `native-image` over the module's Sloth-patched class path (`project/Sloth.scala`) with the module's
-`nativeImageOptions` (no sbt-native-image plugin exists for sbt 2 yet). `show server/nativeImageOptions`
-prints the server's flags, which the relink kit carries too.
-
-### The tracing-agent rule
-
-Reachability metadata lives in `modules/<m>/src/main/resources/META-INF/native-image/*.json`. It is
-collected automatically: `sbt server/run` and `sbt cli/run` fork under
-`-agentlib:native-image-agent=config-merge-dir=…`, so **just exercising the app keeps the metadata
-current**.
-
-> **After adding or upgrading a dependency, run the app once (`sbt server/run`, hit the endpoints you
-> care about, `sbt "cli/run search x"`), then commit the changed JSON.** Skipping this produces a
-> binary that builds cleanly and fails at runtime with `ClassNotFoundException` or a missing resource.
-
-- The committed file is **one `reachability-metadata.json` per module** (the JDK-25 agent format). The
-  legacy split files (`reflect-config.json`, `resource-config.json`, …) were deleted with the JDK bump
-  and must not come back beside it: the JDK-25 agent EMPTIES a legacy `resource-config.json` it finds
-  in the merge dir, which silently drops every resource.
-- Regenerate metadata **only with the pinned JDK** (GraalVM CE 25.6, active after `sdk env`). Agents disagree across JDKs — the JDK-24 one
-  rejects `jniAccessible`, the JDK-22 one writes the legacy format back.
-- `resources` are recorded file by file, as requested. Exercising one page is not enough: hit every
-  asset under `web/`, and boot once against an EMPTY database so Flyway reads every migration.
-- A killed agent run leaves `agent-pid*/` scratch dirs; they are gitignored and the `nativeImage` task
-  deletes them, but check `git status` after a hard interrupt.
-
-### Native-image constraints in the code
-
-- **Load config eagerly on the main thread.** `AppConfig.load()` uses GraalVM `StackValue` to read the
-  environment and must not run on an Ox virtual thread.
-- **Config never parses system properties.** `ConfigFactory.load()` folds every system property into
-  HOCON; dotted keys like `io.netty.allocator.type` then collide and blow up sconfig under native
-  image. `AppConfig` parses `reference.conf` and resolves `${?ENV}` against the environment only.
-  The server and CLI also read the user's `histmersion.conf` (`AppConfig.loadWithUserFile`, plain
-  `ConfigFactory.parseFile`): environment > that file > `reference.conf`; `AppConfig.load()` (tests) skips it.
-- **netty:** unpooled allocator (`io.netty.allocator.type=unpooled` — the pooled one mishandles
-  `ByteBuf` refCnt natively) and NIO transport (the kqueue/epoll JNI transports are excluded in
-  `build.sbt` and initialised at run time).
-- **Logging is scribe** (`scribe-slf4j` bridges Flyway). Do not add a reflective logging backend.
-- **Flyway** loads migrations through a `ResourceProvider` fed by a generated
-  `db/migration/index.txt`, because classpath scanning does not work in a native image. Adding a
-  migration file is enough — the index is regenerated by a `resourceGenerator`.
+- Every pure function gets a test with no database; services run on their `InMemory` twins, and contract suites run
+  on both (`docs/contributing/testing/SKILL.md`, `services/SKILL.md`).
+- Database suites need `HISTMERSION_TEST_DB_URL`, a database ending in `_test` on the test cluster (55473); a skipped
+  database suite fails the run. Never point them at the live corpus. A suite that creates a scratch database names it
+  its own (`TestDatabase.scopedName`).
+- Snapshots (`openapi.json`, `mcp-tools.json`, `cli-help.txt`, …) are re-recorded only on purpose, with the
+  `HISTMERSION_UPDATE_*` variable the failing suite names, and the diff is checked.
+- Check free memory before a heavy job (`docs/contributing/shared-machine/SKILL.md`).
 
 ## Migrations
 
-Plain SQL at `modules/db/src/main/resources/db/migration/V###__name.sql`, applied by the server at
-startup **before** it binds the port; a failed migration exits 3. Never edit an applied migration —
-add the next number. `histmersion health` reports the current schema version.
+Plain SQL in the owning area's infra part, `modules/<area>/infra/src/main/resources/db/migration/`, named
+`V<n>__<area>_<what>.sql`, numbered consecutively across the build (V117 onwards; the next is one above the highest
+present). V109–V116 are applied and pinned by SHA-256 in `util-database-infra`; an applied migration is never
+edited. `project/enforcement/Migrations.scala` fails the build on any of it, and `MigrationIndex` writes the index
+Flyway reads in a native image. The server migrates before it binds its port. Stored data rules:
+`docs/contributing/stored-data/SKILL.md`.
 
-## The bundle
+## Native images
 
-```bash
-just bundle                                   # dist/histmersion: postgres.sh → converter.sh → server.sh
-scripts/bundle/smoke.sh dist/histmersion      # isolated end-to-end run on offset ports (what CI runs)
-just install                                  # replace the installed app with it — the live corpus's server
-```
+Only the owner's Mac builds images (ADR 0117): its pre-push queue builds and self-checks both for a branch that
+touches the server, the native metadata, the build or the plugin SPI and host, and a nightly job builds `next`.
+`native.py build` refuses to run elsewhere (`HISTMERSION_NATIVE_HOST=owner-mac`). The builder heap is
+`-J-Xmx16g`, one build at a time. **A lane never runs native-image on the shared machine.**
 
-`scripts/bundle/postgres.sh` copies PostgreSQL 18 + PostGIS from the pixi environment in
-`runtime/postgres`; `converter.sh` builds a python-build-standalone Python with the locked `ocr`
-extra and downloads docling's models; `server.sh` builds both native images with the pinned JDK.
-`.github/workflows/bundle.yml` builds and smoke-tests the bundle per platform, and publishes each platform's
-relink kit with a release.
+- `sbt --client "cli/nativeImageCommand; server/nativeImageCommand"` writes the commands without linking;
+  `nativeImage` and `nativeHello` (`project/enforcement/NativeImage.scala`) link and self-check.
+- Metadata is one `reachability-metadata.json` per module under `META-INF/native-image/`; never the legacy split
+  files (`python3 scripts/bundle/native.py check`). After adding or upgrading a dependency, regenerate it with the
+  pinned tracing agent: `native.py prepare` (Sloth-patched jars), `native.py trace`, review, commit.
+- Code constraints: configuration loads eagerly on the main thread, netty is unpooled over NIO, logging is scribe,
+  no reflection.
+
+The steps in full: `docs/user-guide/contributing/native-image.md` and `docs/contributing/native-image/SKILL.md`.
+
+## Bundle, relink kit, release
+
+`scripts/bundle/README.md` is the reference.
+
+- `just bundle <name>` (`stage-native.sh`) stages built binaries with the launcher and relink scripts.
+- `server/relinkKit` writes `target/kit` (the server's Sloth-patched jars, `nativeImageOptions`, checksums) without
+  linking; it needs `SLOTH_JAR` exported before the sbt server starts.
+- `scripts/bundle/postgres.sh` and `converter.sh` build the runtimes into a fresh directory below `target/`.
+- `bash scripts/bundle/release-local.sh <ref>` builds the macOS arm64 native and JVM releases on the owner's Mac
+  (ADR 0123), with `--jvm-only`, `--smoke`, `--prove-runtimes`.
+- `scripts/bundle/smoke.sh` runs a bundle on offset ports beside the live install; no staging or smoke run may touch
+  the live install or its data.
+- Script suites run on fakes: `python3 -m unittest discover -s scripts/bundle/tests -p 'test_*.py'` and
+  `/bin/bash scripts/bundle/tests/relink-test.sh`.
 
 ## Plugins
 
-The decisions: `docs/adr/0078-plugin-decisions.md`; the design: `rewrite/design/plugins.md`; for users:
-`docs/user-guide/plugins/`.
-
-**The SPI** (`modules/plugin-api`, `com.histmersion.plugin`; a plugin sees nothing else — no core, db or
-server). ONE ServiceLoader service, `Plugin` (listed in `META-INF/services/com.histmersion.plugin.Plugin`,
-a public class with a no-argument constructor):
-
-- `info = Plugin.Info(id, version, Spi.Version)` — `id` is kebab-case and the config key
-  `histmersion.plugins.<id>`; another SPI version is refused (SPI 2: `Spi.Version` is an `inline val`, so it
-  is compiled into the plugin; an SPI-1 jar fails to link on it and is told to rebuild).
-- The values the SPI exchanges are plugin-api's own Iron newtypes — `Year`, `Period`, `Latitude`,
-  `Longitude`, `Doi`, `WikidataId`, `Licence` (`Doi("10.1/x")` checked at compile time, `Doi.option(raw)`
-  at run time, `.value` out). The host converts them to `values`' in `pluginhost/SpiValues`, checking
-  each one a plugin hands over again (a newtype is erased).
-- `type Config` with `given configReader` — path-dependent: derive it (`final case class XConfig(…) derives
-  ConfigReader`, with `import com.histmersion.plugin.PluginConfig.given` for env-friendly numbers and
-  booleans); the host decodes the block with THIS plugin's reader and hands it to THIS plugin only.
-- Defaults in `META-INF/histmersion/plugins/<id>.conf` — also the key schema (every key has a default, `null`
-  for optional ones; an unknown key fails that plugin alone). `enabled` is the host's key: absent = disabled.
-  Env overrides go in the defaults: `key = ${?HISTMERSION_PLUGIN_<ID>_<KEY>}`.
-- `register(config, ctx): Either[String, Unit]` — called once per config generation, only when enabled,
-  after every `Secret` in the config was resolved. Add contributions to `ctx`'s registries:
-  `secretVaults`, `sourceFetchers`, `mediaCollections`, `eventCatalogues` (`Registry.add(id, impl)`; staged
-  — a `Left` discards all this plugin added). Outbound HTTP only through `ctx.http`; logs through `ctx.log`.
-
-**Writing one outside this repo: `histmersion plugin new <id> [--kind source-fetcher|media-collection|
-event-catalogue|ai-provider|secret-vault] [--with-agent-notes]`** (no checkout needed; the plugin API is not
-on Maven Central — Histmersion is an app — but every install carries a Maven repository of its own, `maven/`:
-`histmersion plugin repo [--url]`; `plugin repo --m2` copies it into `~/.m2/repository`, which the installers
-and `plugin new` do too, so a project names `m2Local`, never a path of this machine). It holds
-`com.histmersion::histmersion-plugin-api` (jar, sources, POM), the testkit and
-`com.histmersion::histmersion-plugin-platform`, a POM-only artifact whose dependencies are the libraries the
-server provides to plugins at the versions it ships (sconfig, kindlings, jsoniter-scala, sttp client, tapir,
-ox, iron; the contract is `modules/plugin-api/plugin-platform.txt`, checked by `PluginPlatformSuite`). `new`
-writes a scala-cli project: `project.scala`, the build with EVERY directive (`//> using repository m2Local`,
-the API and the platform as `compileOnly.dep`, `resourceDir`, `publish.organization/name/version`,
-`publish.doc false` — scaladoc warns on links into the compile-only API — then munit, the platform and the
-**testkit** as `test.dep` (the testkit brings the API; compile-only deps are not on the test class path, so
-the Histmersion version is on four lines: scala-cli has no variables), `test.resourceDir test-resources`
-and `test.javaProp histmersion.plugin.project=${.}`, against which `HttpMode.fromEnv` resolves a relative
-recordings dir); `<Name>.scala` (a working plugin of that kind, no directives); `<Name>.test.scala` (unit
-tests through `PluginHarness` on `HttpMode.Stub`, a gated `<Name>LiveSuite` for fetchers/collections/
-catalogues that prints `SKIPPED <suite>: <why>` before its munit `assume`, plus packaging checks — the
-services file names the class, the defaults decode, every `$lzy<n>` field is in the native metadata);
-`README.md` (build, install from source step by step, record → replay) and `resources/` (services file,
-defaults, `META-INF/native-image/<publish.organization>/<publish.name>/reachability-metadata.json`). More
-files keep their directives in `project.scala`. A library of its own is a plain
-`//> using dep`: never shade. Loop: `scala-cli test .` → `scala-cli --power publish . --publish-repository
-./repo` (the jar and a POM listing its own libraries, not the compile-only ones) → `histmersion plugin add
-<org>::<id>:0.1.0 --repo ./repo` → `plugin rebuild`. `--repo <dir|url>` on `new` for a repository unzipped
-from a release (`histmersion-maven-<tag>.zip`); `histmersion plugin api-jar [--sources]` prints the API
-jar's path in the repository. Editors: `scala-cli setup-ide .`, then Metals (sources come from the
-repository). `just plugin-template-check [dir] [kind…]` (scripts/bundle/plugin-template-check.sh; smoke.sh
-runs it when scala-cli is on PATH) builds, tests and publishes every kind against a bundle under a scratch
-HOME (scala-cli gets `-Duser.home` too: coursier's m2Local follows user.home) and fails on a warning, a jar
-holding more than the plugin's classes/services/defaults/metadata, or a POM listing the API, platform or
-testkit. sbt alternative: `resolvers += Resolver.mavenLocal`, the API and platform
-`% Provided`, own libraries as usual, `publishTo` a directory. Code and generator: `cli/PluginTemplate.scala`,
-`cli/PluginTemplateKinds.scala`; the user docs page is `docs/user-guide/plugins/developing.md`.
-
-**Testing a plugin without a server: `com.histmersion::histmersion-plugin-testkit`** (`modules/plugin-testkit`,
-shipped in `maven/` with `histmersion-plugin-host` and `histmersion-core`). `PluginHarness.load(id, config)`
-runs the server's own `PluginHost` (moved to `modules/plugin-host` for this; the server and the testkit
-share it, and the acquisition client, `FetchChain`, `WorkLookup`, `PluginMedia`/`PluginEvents`/`PluginAi`)
-→ `fetch`/`searchMedia`/`readCatalogue`/`aiTurn`/`resolveSecret`, `WorkKey.fromDoi`. HTTP is the server's
-client over `HttpMode.Live|Record(dir)|Replay(dir)|Stub`; `HttpMode.fromEnv(dir)` reads
-`HISTMERSION_PLUGIN_HTTP` (live/record/replay), else replays recordings, else live with
-`HISTMERSION_PLUGIN_LIVE=1`, else skip. Recordings: `NNN-<host>.http` + body file; no secrets, cookies or
-contact e-mail. Its public API is listed in `modules/plugin-testkit/plugin-testkit-api.txt`
-(`TestkitApiSuite`; `HISTMERSION_UPDATE_TESTKIT_API=1` rewrites it). User docs: developing.md "Testing";
-design: `rewrite/design/plugins.md`.
-
-**Dependencies at install.** `plugin add` fetches the plugin's POM with its jar (beside a path or URL, or
-from the Maven repository) and runs `histmersion-relink --resolve`, the relink kit's plugin resolver
-(`modules/plugin-resolver`, coursier's Java API, in `kit/tools/resolver/` — never on the server's class
-path). Each plugin is resolved alone against `kit/modules` (the server's resolved modules) and refused when
-it needs a NEWER version of a shipped module (library and both versions named); then all plugins together
-with the server's modules excluded; the rest goes to `<data>/plugins/lib/` (`classpath`, `inputs`,
-`repositories`). The relink resolves again in its pre-flight, links `lib/` (Sloth-patched) beside the
-plugins and checks duplicate classes across kit, plugins and `lib/`; JVM mode re-resolves when `lib/inputs`
-no longer matches. A bare jar without a POM has no dependencies; a missing class then fails that plugin with
-"class … is missing" (`PluginHost.failure`). Offline tests: the `hello-deps` fixture (POM lists `hello-lib`)
-in the repository `sbt pluginHelloDeps/fixturesRepo` writes.
-
-**Inside this repo: `modules/plugin-fixtures/hello`** (build.sbt `pluginHello`: `dependsOn(pluginApi)` only,
-packaged as its own jar) is the test fixture. It shows the provider, a derived `Config`, the defaults resource, one
-`SourceFetcher`, and — because its greeter is chosen by name — its OWN
-`META-INF/native-image/<group>/<artifact>/reachability-metadata.json`. A plugin jar must carry that
-metadata (Scala 3 lazy val fields included; record the rest with the tracing agent in the plugin's build)
-and declare every dependency the server does not ship in its POM; a relink fails at the new binary's
-self-check otherwise. Built-in plugins (`modules/plugin-vaults`, the `oa-*`/`media-*`/`events-*` ones) follow the same SPI.
-
-**Config and secrets.** Plugin settings live in `histmersion.conf` under `histmersion.plugins.<id>`. A
-settings change (`enabled` included) needs no restart: `histmersion config reload` (or `config.watch`)
-rebuilds the changed plugins in place; a failed reload changes nothing. Credentials are `Secret` fields
-holding a REFERENCE, never the value: `env:NAME`, `<vault>:<ref>` (resolved by a registered `Secret.Vault`,
-e.g. `keepassxc:Group/entry#password`), or `value:<literal>` (allowed, warned about, masked everywhere).
-The `keepassxc` vault also opens YubiKey-protected databases: `yubikey = "2:<serial>"` or a list tried in
-order (`ykman list --serials`, when installed, limits it to the connected keys); test it with fake
-`keepassxc-cli`/`ykman` scripts only, never a real database or key.
-
-**Installing and linking** (local only — they act on this machine's install and data directory, never
-the database):
+The SPI is `modules/plugin-api` (`com.histmersion.plugin.api`), generation 26 (`Plugin.Spi.current`). A plugin
+implements `Plugin` with `register(settings, context)`, reaches HTTP, files and processes only through the
+capture-checked `Plugin.Context` and only as its grants (`META-INF/histmersion/grants/<id>.conf`) allow. First-party
+plugins live in `modules/plugins/` (fetchers, events, media, gazetteers, ai-http, ai-cli, calibre, vaults), fixtures
+in `modules/plugin-fixtures/`. A public-surface change bumps the generation and records its API
+(`modules/plugin-api/spi/README.md`; `SpiSurfaceSuite`). Tests go through `PluginHarness.run`
+(`modules/plugin-testkit`):
 
 ```bash
-histmersion plugin add <group::artifact:version | jar | url> [--repo <dir|url>] [--yes]   # describes it and its dependencies first; refuses a foreign SPI or a newer library than the server ships
-histmersion plugin list ; histmersion plugin status          # REBUILD NEEDED / RESTART NEEDED / up to date
-histmersion plugin rebuild [--jvm] [--check] [--no-restart]   # bin/histmersion-relink over the bundle's kit/
-histmersion plugin rollback ; histmersion plugin rm <id>
+sbt --client "plugin-api/compile; plugin-testkit/testOnly *"
 ```
 
-- A native binary cannot load classes, so a changed plugin SET needs a relink: `native-image` over the
-  bundle's `kit/` (the server's Sloth-patched jars, flags, `kit.json` + `SHA256SUMS`) plus the plugin jars —
-  no sbt. JVM pre-flight first, then ~2 min and ~13.5 GB; the new binary must pass `--self-check` before it
-  is swapped in (`.prev` kept; failure to come up rolls back). Log: `<data>/logs/relink.log`.
-- JVM mode (`rebuild --jvm`): the same kit on a JDK, plugins found at each start; no native link.
-- Installers link the server on the machine by default (D5); `--prebuilt` takes the bundle's binary,
-  `--jvm` JVM mode; a machine that cannot link falls back to the prebuilt binary. Each platform's kit is
-  also published by CI (`…-kit.tar.zst`).
-- Signing is optional: `bin/histmersion-signing setup-macos [--trust]` (a stable code-signing identity, untrusted by default,
-  so macOS permissions survive relinks), `use-gpg <key>` (GPG provenance: signed plugin manifest, signed
-  binary checksums, and the service starts through `libexec/histmersion-server-verified`, which refuses an
-  unsigned or changed binary), `off-gpg`, `status`.
-- Testing the scripts: `just test-scripts` (fakes and temporary dirs only); the real relink is
-  `scripts/bundle/smoke.sh`. Never run them against `~/Applications/Histmersion` or the real data dir.
-
-## Docs and skills that are generated or checked
-
-Three artefacts must not drift from the code. None of them is edited by hand alone.
-
-| artefact | kept honest by |
-|---|---|
-| the **CLI reference table** in `docs/user-guide/reference/cli.md` | `./tools/gen-cli-docs.sh` (`just cli-docs`; `--check` in CI) — regenerates it from the CLI's own `--help` |
-| the **REST endpoint index** in `docs/user-guide/reference/rest-api.md` | `just api-docs` — regenerates it from `Api.all`; `ApiSurfaceSuite` fails when stale |
-| the `histmersion …` commands and `{{tool:*}}` names in `skills/*/SKILL.md` | `./tools/check_skills.sh` — every command must `--help` with exit 0, every tool name must appear in the live `tools/list` |
-| the **MCP tool table** in `docs/user-guide/reference/mcp-tools.md` and `plugin/README.md` | generated from `tools/list` against a running server; regenerate both after adding, renaming or removing a tool (`OpsHttpSuite` checks every tool and the count) |
+Installing and linking act on the local install, never the database:
 
 ```bash
-./tools/check_skills.sh                       # against $HISTMERSION_SERVER_URL or http://localhost:8000
-HISTMERSION_CLI=/path/to/histmersion-cli ./tools/check_skills.sh
+histmersion plugin add <jar|https-url|group:artifact:version> [--rebuild]
+histmersion plugin status
+histmersion plugin rebuild [--jvm] [--check]
+histmersion plugin rollback
 ```
 
-**Adding or renaming an MCP tool is a docs change too.** The tool's own `description` is what an
-agent reads first, so it belongs in the same commit as the handler; then run `check_skills.sh` and
-refresh both MCP tool tables.
+A native binary cannot load classes, so a changed plugin set needs a relink (`bin/histmersion-relink` over the kit);
+JVM mode finds plugins at each start. Details: `docs/user-guide/plugins/developing.md`, `installing.md`,
+`rewrite/design/plugins.md`, `docs/contributing/plugins/SKILL.md`.
 
-### Adding a lint rule
+## Skills, agents and reference pages
 
-Rules are a catalog in `modules/api/src/main/scala/com/histmersion/api/Lint.scala` (`Rule(name,
-description)`, wire spelling `--rule dangling-edges`) with the SQL in
-`modules/db/src/main/scala/com/histmersion/db/LintRepo.scala`. Adding one means: the catalog entry, the
-query, a `LintRepoSuite` case, and the count in every description that says "13 rules" — the CLI
-help string, the MCP tool description and the docs' reference pages. The writing guide also names two prose rules
-(`article-filler`, `article-uncited-paragraph`).
+- `skills/<name>/SKILL.md` and `agents/<name>.md` are canonical; `plugin/` is generated from them (`just plugin`,
+  or `sbt --server -batch "server/Test/runMain com.histmersion.server.generatePlugin <checkout>"`), and `AgentTreesSuite`
+  fails while it is stale. `plugin/README.md` is written by hand.
+- `SkillSurfaceSuite` (server tests) checks every tool placeholder, MCP call example and `histmersion …`
+  line in the canonical texts against the server's tools and commands; `PromptTrimSuite` holds each role's prompt.
+- Adding or renaming an MCP tool, a command, an endpoint or a setting updates `docs/user-guide/reference/` in the
+  same commit (`bash tools/gen-reference-docs.sh`).
 
-## The writing rules apply to the docs too
-
-`docs/writing-guide.md` governs compiled prose, but its plain-language half — numbers over
-adjectives, no banned filler, no sentence that survives a topic swap, define a term on first use —
-is the house style for `README.md`, the documentation site (`docs/user-guide/`), `AGENTS.md`, the skills and every tool description.
-
-## Before you commit
+## Before you push
 
 ```bash
-just fmt-check                   # formatted (just fmt fixes it)
-sbt "testOnly *"                 # bypass the result cache
-sbt cli/nativeImage server/nativeImage
-./tools/gen-cli-docs.sh --check  # the docs' CLI table still matches the binary
-just docs-build                  # the documentation site builds, every link checked
-./tools/check_skills.sh          # skills name only commands and tools that exist
-git status                       # no agent-pid*/ dirs, metadata JSON changes intentional
+just fmt-check
+just test-it            # or the parts you touched, uncached, with memory checked first
+just docs-build         # when docs changed
+git status              # no agent-pid*/ dirs, no stray files
 ```
 
-Code rules, module boundaries and commit conventions: **`AGENTS.md`**.
+Then the pre-push gates (`docs/contributing/push-gates/SKILL.md`); the native proof runs in the owner's queue.
