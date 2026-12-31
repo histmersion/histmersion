@@ -102,7 +102,7 @@ object HistmersionBuild extends AutoPlugin {
              Seq(
                Test / ScalaJSPlugin.autoImport.jsEnv := Def.uncached(new org.scalajs.jsenv.jsdomnodejs.JSDOMNodeJSEnv())
              )
-           else Seq.empty)
+           else Seq.empty) ++ JsTestTimeLimit.settings
     }) ++ serverCompileLimit(part) ++ PartExtras.settings(part)
   }
 

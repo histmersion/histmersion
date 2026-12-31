@@ -140,6 +140,8 @@ jobs:
           apps: sbt
       - name: every build rule fails its canary with its own id
         run: scripts/enforcement/build-canaries.sh
+      - name: a Scala.js test run that never finishes is stopped at its time limit and fails
+        run: scripts/enforcement/tests/js-time-limit-test.sh
       - name: E-GRAPH admits only setup-scala's global mirror resolvers, nothing else written by hand
         run: scripts/enforcement/tests/egraph-mirror-test.sh
       - name: a test that times out in a forked JVM leaves a thread dump of that JVM in the log
