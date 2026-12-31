@@ -142,6 +142,8 @@ jobs:
         run: scripts/enforcement/build-canaries.sh
       - name: E-GRAPH admits only setup-scala's global mirror resolvers, nothing else written by hand
         run: scripts/enforcement/tests/egraph-mirror-test.sh
+      - name: a test that times out in a forked JVM leaves a thread dump of that JVM in the log
+        run: scripts/enforcement/tests/timeout-thread-dump-test.sh
       - name: no cache store keeps or serves a failed compile, and successes are still served
         run: scripts/enforcement/tests/cached-failure-test.sh
       - name: no cache store keeps or serves a compile result whose classes directory is empty, and the scrub finds them

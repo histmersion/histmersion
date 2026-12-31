@@ -94,7 +94,7 @@ object HistmersionBuild extends AutoPlugin {
       Compile / compile := (Compile / compile).dependsOn(Formatting.checked(Compile)).value,
       Test / compile := (Test / compile).dependsOn(Formatting.checked(Test)).value,
       update := Def.uncached(LibraryCheck.verified(part, update.value))
-    ) ++ (part.platform match {
+    ) ++ TimeoutThreadDump.settings ++ (part.platform match {
       case Target.JVM => Seq(Test / fork := true, Test / javaOptions += "-Xmx2g") ++ VolumeTests.settings
       case Target.JS  =>
         Seq(Compile / scalacOptions += "-scalajs", Test / scalacOptions += "-scalajs") ++
