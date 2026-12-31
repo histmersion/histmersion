@@ -69,6 +69,7 @@ milestone; **after** = after the cut-over (`../roadmap.md` M13+), with its seam 
 | Cost per task advanced and comparing models on results (from VirtusLab's Orca) | #48 | after |
 | Switch AI providers on and off from the web UI; a clear state when none is on | #116 | parity+ |
 | Local models: a measured trial on the extractor role, then local embeddings | #82 | after |
+| Semantic search | #865 | after |
 | Notifications: one server-side feed, an in-app inbox, CLI and MCP | #95 | after (seam: the structured log's typed events) |
 | A research assistant in the app (progress, creating goals and tasks, job status) | #112 | after |
 | An admin assistant (configuration, debugging, fixing jobs) | #113 | after |
