@@ -276,6 +276,7 @@ final class Research(
       ),
       div(
         Classes.of(Class.BtnGroup, Class.GoalActions),
+        held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => planNow(goal.slug, note, write, changed)),
         held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => checkNow(goal.slug, note, write, changed)),
         held
           .allowed[Permission.ResearchWrite]
@@ -303,6 +304,31 @@ final class Research(
             buttonTag(typ := "button", Classes.of(Class.Btn, Class.BtnGhost), "Edit", onClick --> (_ => edit()))
           )
       )
+    )
+
+  private def planNow(
+      slug: Goal.Slug,
+      note: Var[Option[String]],
+      allowed: Allowed[Permission.ResearchWrite],
+      changed: () => Unit
+  ): HtmlElement =
+    given Allowed[Permission.ResearchWrite] = allowed
+    val start = Request.of(RunOperations, RunOperations.Start, transport)
+    buttonTag(
+      typ := "button",
+      Classes.of(Class.Btn, Class.BtnPrimary),
+      "Plan this goal",
+      title := "Sub-goals, search queries and works to read; you approve them before anything is created.",
+      onClick --> (_ => start.run(Research.planGoal(slug))),
+      start.state --> {
+        case Loaded.Ready(run) =>
+          note.set(Some("The planner is running; its plan will wait here for your approval."))
+          open(WindowKey.Run(run.id))
+          changed()
+        case failed @ (Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_)) =>
+          note.set(Some(s"Could not start the planner: ${Sidebar.line[RunInfo](_ => "")(failed)}"))
+        case Loaded.Idle | Loaded.Loading(_) => ()
+      }
     )
 
   private def checkNow(
@@ -891,9 +917,13 @@ object Research:
     ).flatten
     if parts.isEmpty then "" else parts.mkString(" · ", " · ", "")
 
-  def currencyCheck(slug: Goal.Slug): RunInfo.Start =
+  def currencyCheck(slug: Goal.Slug): RunInfo.Start = started(RunInfo.Pipeline("currency-check"), slug)
+
+  def planGoal(slug: Goal.Slug): RunInfo.Start = started(RunInfo.Pipeline("plan-goal"), slug)
+
+  private def started(pipeline: RunInfo.Pipeline, slug: Goal.Slug): RunInfo.Start =
     RunInfo.Start(
-      pipeline = RunInfo.Pipeline("currency-check"),
+      pipeline = pipeline,
       target = RunInfo.Target.lift.rewrapped(slug),
       params = None,
       dryRun = None,
