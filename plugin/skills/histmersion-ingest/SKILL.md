@@ -54,7 +54,7 @@ histmersion seed --force              # also overwrite rows newer than the files
 ```
 
 The path is resolved **on the host when it exists there, otherwise asked of the server**. With no
-path the server reads its configured corpus dir (`HISTMERSION_CORPUS_DIR`, set by `just install`). `seed` upserts by citekey and re-resolves the typed edges afterwards;
+path the server reads its configured corpus dir (`histmersion.corpus.dir`, or `HISTMERSION_CORPUS_DIR` in the service's environment). `seed` upserts by citekey and re-resolves the typed edges afterwards;
 it reports `imported`, `failed` (with reasons) and `edgesResolved`.
 
 Each file's **frontmatter is the record**:
