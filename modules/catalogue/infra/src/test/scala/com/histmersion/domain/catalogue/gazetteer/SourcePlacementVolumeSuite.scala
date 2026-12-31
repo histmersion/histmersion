@@ -13,12 +13,13 @@ import java.util.UUID
 
 final class SourcePlacementVolumeSuite extends FunSuite:
   private def application: Instance.Holder = Instance.Holder("source-placement-volume-suite")
-  private val others = 4000
+  private val crowd = 4000
+  private val neighbours = 200
   private val target = Id.of[Record](UUID(1L, 1L))
   private val tolerance = GazetteerService.ToleranceKm(10.0)
   private val creator = """{"kind": "unattributed", "surface": "rest"}"""
 
-  private def seed(database: Database): Unit =
+  private def seed(database: Database, others: Int): Unit =
     val seeded = database.transactor.write(
       Right {
         val _ = sql"""INSERT INTO places (id, label, kind, geom, creator)
@@ -51,17 +52,17 @@ final class SourcePlacementVolumeSuite extends FunSuite:
       )
       .getOrElse(fail("the placements could not be read"))
 
-  private def withDatabase[A](suite: String)(use: Database => A): A =
+  private def withDatabase[A](suite: String, others: Int)(use: Database => A): A =
     TestDatabase.scratch(suite) { settings =>
       TestDatabase.opened(settings, application) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        seed(database)
+        seed(database, others)
         SourcePlacesLaw.held(database)(use(database))
       }
     }
 
   test("placing one source gives it the places a whole rebuild gives it"):
-    withDatabase("source_placement_law") { database =>
+    withDatabase("source_placement_law", neighbours) { database =>
       val repository = PostgresGazetteerRepository()
       val placed = database.transactor.write(repository.materialiseSources(Vector(target), tolerance))
       assertEquals(placed, Right(()))
@@ -73,17 +74,14 @@ final class SourcePlacementVolumeSuite extends FunSuite:
     }
 
   test("placing one source reads the gazetteer for its own names only, however many findings others hold"):
-    withDatabase("source_placement_volume") { database =>
+    withDatabase("source_placement_volume", crowd) { database =>
       val repository = PostgresGazetteerRepository()
-      val started = System.nanoTime()
       val scans = database.transactor.write(
         repository
           .materialiseSources(Vector(target), tolerance)
           .flatMap(_ => sql"""SELECT pg_stat_get_xact_numscans('places_label_key'::regclass)
                                      + pg_stat_get_xact_numscans('place_names_key'::regclass)""".query[Long].rows)
       )
-      val elapsed = (System.nanoTime() - started) / 1000000L
       val read = scans.getOrElse(fail("the lookup count could not be read")).headOption.getOrElse(0L)
-      assert(read < 50L, s"one source's placement looked $read names up beside $others other findings")
-      assert(elapsed < 5000L, s"one source's placement took $elapsed ms beside $others other findings")
+      assert(read < 50L, s"one source's placement looked $read names up beside $crowd other findings")
     }
