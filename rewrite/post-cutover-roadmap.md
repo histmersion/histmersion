@@ -47,7 +47,7 @@ the day.
 |---|---|---|---|---|
 | 179 | Re-implementation plan | closes at the cut-over | the plan's own tracking issue | close when `next` becomes `master` |
 | 626 | Retire the master oracle replays | in progress (M12 S5), finishes at the cut-over | `rewrite/m12/oracle-retirement.md`: 15 suites retired, reduced or converted (`02558979b2` and earlier) | close at the cut-over |
-| 67 | Regenerate the stale engine transcripts | **superseded** by #626 | `milestone-status.md` M9 S0: "no longer required (#626)". `migration.md` §4.2 and `m9/acceptance.md:555` still ask for it and need aligning | close; fix the two docs |
+| 67 | Regenerate the stale engine transcripts | **superseded** by #626 | `milestone-status.md` M9 S0: "no longer required (#626)". `migration.md` §4.2 and `m9/acceptance.md` §5 no longer ask for it (`ac7ff76e64`) | close |
 | 171 | Drop the netty override | **done on next** | `3a35472e24`: tapir 1.14.2, whose POM depends on `netty-all` 4.2.21.Final; next has no override | close |
 | 255 | plugin-api POM needs histmersion-lint_3 | **done on next** | `c274c38939`: generated plugin projects compile and package against the installed `maven/` offline, "without a resolver or the caller's Maven repository"; recorded in `dc2065c47b` (M11 S4) | close after M11 S4 is accepted |
 | 10 | Legacy `oa-index` mapping | **decided** (owner, 2026-12-23: drop it); removed | `design/plugin-ids-at-rest.md` §1. The smoke block went in `2569b0bca3`; the plugin-ids lane reports a block naming no installed plugin (§3.5) | close when that lane lands, before the cut-over |
