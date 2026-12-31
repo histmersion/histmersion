@@ -75,6 +75,29 @@ final class PostgresApprovalRepository extends ApprovalService.Repository:
       )
     }
 
+  def outlines(using ReadTx): Either[Problems, Vector[ApprovalService.Outline]] =
+    sql"$outlined ORDER BY created_at DESC, id DESC".query[Outlined].rows.flatMap { found =>
+      found.foldLeft[Either[Problems, Vector[ApprovalService.Outline]]](Right(Vector.empty))((before, row) =>
+        for
+          done <- before
+          outline <- outlineOf(row)
+        yield done :+ outline
+      )
+    }
+
+  def chosen(ids: Set[Approval.Id])(using ReadTx): Either[Problems, Vector[ApprovalService.Record]] =
+    ids.toVector
+      .foldLeft[Either[Problems, Vector[ApprovalService.Record]]](Right(Vector.empty))((before, id) =>
+        for
+          done <- before
+          rows <- sql"$select WHERE id = $id ORDER BY id".query[Row].rows
+          records <- rows.foldLeft[Either[Problems, Vector[ApprovalService.Record]]](Right(done))((kept, row) =>
+            kept.flatMap(records => decoded(row).map(records :+ _))
+          )
+        yield records
+      )
+      .map(ApprovalService.ordered)
+
   def pending(since: ApprovalService.At)(using ReadTx): Either[Problems, Vector[ApprovalService.Record]] =
     sql"""$select WHERE state = ${DecisionState.Open.wire} OR decided_at >= $since
           ORDER BY created_at DESC, id DESC""".query[Row].rows.flatMap { found =>
@@ -127,6 +150,44 @@ object PostgresApprovalRepository:
       (ApprovalService.At, Option[ApprovalService.At], Option[ApprovalService.Note], Option[ApprovalService.Result]),
       ((Option[Subject], Option[OpenWork.Text], Option[OpenWork.Text]), (Option[OpenWork.Text], Option[Subject]))
   )
+
+  private def outlined =
+    sql"""SELECT id, job_id, seq, kind, COALESCE(subject, citekey), state, creator::text,
+    created_at, decided_at, note, result, citekey, status, current_status, edge_kind, target FROM approvals"""
+
+  private type Outlined = (
+      (Approval.Id, Option[AgentRun.Id], Option[Checkpoint.Seq], Approval.Kind),
+      (Option[Subject], Approval.State, String),
+      (ApprovalService.At, Option[ApprovalService.At], Option[ApprovalService.Note], Option[ApprovalService.Result]),
+      ((Option[Subject], Option[OpenWork.Text], Option[OpenWork.Text]), (Option[OpenWork.Text], Option[Subject]))
+  )
+
+  private def outlineOf(row: Outlined): Either[Problems, ApprovalService.Outline] =
+    val (
+      (id, run, seq, kind),
+      (subject, wire, creator),
+      (created, decided, note, result),
+      ((citekey, status, current), (edgeKind, target))
+    ) = row
+    (for
+      state <- DecisionState.parsed(wire)
+      by <- StoredCreator.read(creator)
+      about <- subject
+    yield ApprovalService.Outline(
+      id = id,
+      kind = kind,
+      subject = about,
+      run = run,
+      seq = seq,
+      details = ApprovalService
+        .Details(citekey = citekey, status = status, current = current, edgeKind = edgeKind, target = target),
+      state = state,
+      creator = by,
+      created = created,
+      decided = decided,
+      note = note,
+      result = result
+    )).toRight(NonEmptyVector.one(ApprovalService.Refused.Unreadable(id)))
 
   private def one(id: Approval.Id, rows: Vector[Row]): Either[Problems, ApprovalService.Record] =
     rows.headOption.toRight(NonEmptyVector.one(ApprovalService.Refused.Missing(id))).flatMap(decoded)

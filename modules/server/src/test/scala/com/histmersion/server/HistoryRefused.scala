@@ -20,6 +20,9 @@ final class HistoryRefused(inner: ApprovalService) extends ApprovalService:
   def found(id: Approval.Id): Either[Problems, ApprovalService.Record] = inner.found(id)
   def snapshot: Either[Problems, Vector[ApprovalService.Record]] =
     Left(NonEmptyVector.one(DatabaseProblem.Quiescing))
+  def outlines: Either[Problems, Vector[ApprovalService.Outline]] =
+    Left(NonEmptyVector.one(DatabaseProblem.Quiescing))
+  def chosen(ids: Set[Approval.Id]): Either[Problems, Vector[ApprovalService.Record]] = inner.chosen(ids)
   def pending(since: ApprovalService.At): Either[Problems, Vector[ApprovalService.Record]] = inner.pending(since)
   def tally: Either[Problems, ApprovalService.Tally] = inner.tally
   def forRun(run: AgentRun.Id): Either[Problems, Vector[ApprovalService.Record]] = inner.forRun(run)

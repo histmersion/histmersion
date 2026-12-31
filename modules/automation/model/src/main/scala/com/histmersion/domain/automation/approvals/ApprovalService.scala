@@ -25,6 +25,8 @@ trait ApprovalService:
   ): Either[Problems, ApprovalService.Record]
   def found(id: Approval.Id): Either[Problems, ApprovalService.Record]
   def snapshot: Either[Problems, Vector[ApprovalService.Record]]
+  def outlines: Either[Problems, Vector[ApprovalService.Outline]]
+  def chosen(ids: Set[Approval.Id]): Either[Problems, Vector[ApprovalService.Record]]
   def pending(since: ApprovalService.At): Either[Problems, Vector[ApprovalService.Record]]
   def tally: Either[Problems, ApprovalService.Tally]
   def forRun(run: AgentRun.Id): Either[Problems, Vector[ApprovalService.Record]]
@@ -53,10 +55,10 @@ object ApprovalService:
     type Wire = Wire.T
     object Wire extends Newtype[String, Pure]
 
-    def of(record: Record): Option[Decider] =
-      if record.state == DecisionState.Open then None
-      else if record.note.exists(Note.byAutopilot) then Some(Autopilot)
-      else if record.note.isEmpty && Result.actor(record.result) == OpenWork.Actor.Agents then Some(Auto)
+    def of(outline: Outline): Option[Decider] =
+      if outline.state == DecisionState.Open then None
+      else if outline.note.exists(Note.byAutopilot) then Some(Autopilot)
+      else if outline.note.isEmpty && Result.actor(outline.result) == OpenWork.Actor.Agents then Some(Auto)
       else Some(Person)
   type Result = Result.T
   object Result extends Newtype[String, Pure]:
@@ -131,6 +133,35 @@ object ApprovalService:
       decided: Option[At],
       note: Option[Note],
       result: Option[Result]
+  ) derives CanEqual:
+    def outline: Outline = Outline(
+      id = id,
+      kind = proposed.kind,
+      subject = proposed.subject,
+      run = proposed.run,
+      seq = proposed.seq,
+      details = proposed.details,
+      state = state,
+      creator = creator,
+      created = created,
+      decided = decided,
+      note = note,
+      result = result
+    )
+
+  final case class Outline(
+      id: Approval.Id,
+      kind: Approval.Kind,
+      subject: Subject,
+      run: Option[AgentRun.Id],
+      seq: Option[Checkpoint.Seq],
+      details: Details,
+      state: DecisionState,
+      creator: Creator,
+      created: At,
+      decided: Option[At],
+      note: Option[Note],
+      result: Option[Result]
   ) derives CanEqual
 
   trait Effects:
@@ -191,6 +222,8 @@ object ApprovalService:
     def found(id: Approval.Id)(using ReadTx): Either[Problems, Record]
     def locked(id: Approval.Id)(using WriteTx): Either[Problems, Record]
     def snapshot(using ReadTx): Either[Problems, Vector[Record]]
+    def outlines(using ReadTx): Either[Problems, Vector[Outline]]
+    def chosen(ids: Set[Approval.Id])(using ReadTx): Either[Problems, Vector[Record]]
     def pending(since: At)(using ReadTx): Either[Problems, Vector[Record]]
     def tally(using ReadTx): Either[Problems, Tally]
     def forRun(run: AgentRun.Id)(using ReadTx): Either[Problems, Vector[Record]]
@@ -233,6 +266,9 @@ object ApprovalService:
     ): Either[Problems, Record] = shared.atomically(ApprovalService.propose(this, proposed, policy, effects))
     def found(id: Approval.Id): Either[Problems, Record] = transactor.read(repository.found(id))
     def snapshot: Either[Problems, Vector[Record]] = transactor.read(repository.snapshot)
+    def outlines: Either[Problems, Vector[Outline]] = transactor.read(repository.outlines)
+    def chosen(ids: Set[Approval.Id]): Either[Problems, Vector[Record]] =
+      if ids.isEmpty then Right(Vector.empty) else transactor.read(repository.chosen(ids))
     def pending(since: At): Either[Problems, Vector[Record]] = transactor.read(repository.pending(since))
     def tally: Either[Problems, Tally] = transactor.read(repository.tally)
     def forRun(run: AgentRun.Id): Either[Problems, Vector[Record]] = transactor.read(repository.forRun(run))
@@ -300,6 +336,9 @@ object ApprovalService:
     def found(id: Approval.Id): Either[Problems, Record] =
       state.get().find(_.id == id).toRight(NonEmptyVector.one(Refused.Missing(id)))
     def snapshot: Either[Problems, Vector[Record]] = Right(ordered(state.get()))
+    def outlines: Either[Problems, Vector[Outline]] = Right(ordered(state.get()).map(_.outline))
+    def chosen(ids: Set[Approval.Id]): Either[Problems, Vector[Record]] =
+      Right(ordered(state.get().filter(row => ids(row.id))))
     def pending(since: At): Either[Problems, Vector[Record]] =
       Right(ordered(state.get().filter(row => ApprovalService.pending(row, since))))
     def tally: Either[Problems, Tally] = Right(Tally.of(state.get()))

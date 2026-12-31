@@ -298,7 +298,7 @@ object ActivityControllers:
     )
 
   private def person(record: ApprovalService.Record): Boolean =
-    record.decided.nonEmpty && ApprovalService.Decider.of(record).contains(ApprovalService.Decider.Person)
+    record.decided.nonEmpty && ApprovalService.Decider.of(record.outline).contains(ApprovalService.Decider.Person)
 
   private def articleKinds: Set[Approval.Kind] = Set(Approval.Kind("article-publish"), Approval.Kind("article-filter"))
 

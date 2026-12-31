@@ -17,8 +17,8 @@ final case class DecisionPolicy(
       OpenWork.Actor.Agents
     else OpenWork.Actor.Owner
 
-  def deadline(record: ApprovalService.Record): Option[ApprovalService.At] =
+  def deadline(outline: ApprovalService.Outline): Option[ApprovalService.At] =
     Option
-      .when(record.state == DecisionState.Open && automatic(record.proposed.kind))(autoWait)
+      .when(outline.state == DecisionState.Open && automatic(outline.kind))(autoWait)
       .flatten
-      .map(wait => ApprovalService.At.after(record.created, wait))
+      .map(wait => ApprovalService.At.after(outline.created, wait))
