@@ -5,8 +5,10 @@ import api.automation.agents.{RunInfo, RunOperations}
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.models.ProbeInfo
+import api.automation.worklists.QueueItem
 import api.kernel.operation.Permission
 import api.kernel.style.Class
+import kernel.boundary.dom.DomValue
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
@@ -26,7 +28,8 @@ final class RunPage(
     router: Router[Route],
     transport: Fetcher,
     ticks: EventStream[Unit],
-    open: WindowKey -> Unit
+    open: WindowKey -> Unit,
+    listed: Option[(QueueItem.Job, Entitlements) -> HtmlElement] = None
 ):
   def element(id: RunInfo.Id, held: Entitlements, pin: Option[WindowKey]): HtmlElement =
     held.allowed[Permission.ResearchRead].fold(Sidebar.refused) { allowed =>
@@ -69,6 +72,10 @@ final class RunPage(
           ),
         child <-- request.state.map(_.shown.map(_.run.observed.warnings)).distinct.map(_.fold(emptyNode)(warnings)),
         child <-- request.state.map(_.shown.map(_.steps)).distinct.map(_.fold(emptyNode)(steps)),
+        summon[DomValue[QueueItem.Job]]
+          .read(RunsView.written(id))
+          .toOption
+          .fold(emptyNode)(job => listed.fold(emptyNode)(view => view(job, held))),
         child <-- request.state
           .map(_.shown.flatMap(_.run.observed.result))
           .distinct

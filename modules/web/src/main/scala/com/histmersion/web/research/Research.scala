@@ -545,6 +545,42 @@ final class Research(
       }
     )
 
+  def jobItems(job: QueueItem.Job, held: Entitlements): HtmlElement =
+    held.allowed[Permission.ResearchRead].fold(div()) { allowed =>
+      given Allowed[Permission.ResearchRead] = allowed
+      val asked = ListState.Kind.values.toVector
+        .map(kind => kind -> Request.of(QueueOperations, QueueOperations.ListQueue, transport))
+      val found = Signal.combineSeq(asked.map((_, request) => request.state.map(_.shown.toVector.flatMap(_.items))))
+      div(
+        Classes.of(Class.GoalSection),
+        child <-- found.map(_.flatten.distinctBy(_.id)).distinct.map { items =>
+          if items.isEmpty then emptyNode
+          else
+            div(
+              h4("In the lists"),
+              ul(
+                Classes.of(Class.ActivityList),
+                items.flatMap(item =>
+                  ListState.Kind
+                    .read(Research.written(item.list))
+                    .map(kind =>
+                      li(
+                        span(Classes.of(Class.Muted), Research.jobDid(job, item)),
+                        listLink(kind, Some(item.id), s"${kind.label}: ${Research.written(item.text).take(120)}")
+                      )
+                    )
+                )
+              )
+            )
+        },
+        onMountCallback(_ =>
+          asked.foreach((kind, request) =>
+            request.run((Lists.name(kind), Some(QueueItem.All(literal = true)), None, Some(job), None, None))
+          )
+        )
+      )
+    }
+
   def listLink(
       kind: ListState.Kind,
       item: Option[QueueItem.Id],
@@ -817,6 +853,9 @@ final class Research(
 
 object Research:
   given Paged.Keyed[Goal, Goal.Slug] = _.slug
+
+  def jobDid(job: QueueItem.Job, item: QueueItem): String =
+    if item.closedBy.contains(job) then "ticked off · " else "wrote · "
 
   enum GoalCommand derives CanEqual:
     case Pause, Resume

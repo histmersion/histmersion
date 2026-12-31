@@ -1,6 +1,7 @@
 package com.histmersion
 package web.shell
 
+import api.automation.worklists.QueueItem
 import api.kernel.operation.Permission
 import api.kernel.problem.Error
 import api.kernel.style.Class
@@ -71,7 +72,8 @@ final class Shell(
   private val library: LibraryPage =
     LibraryPage(hash, desk.open, route => router.go(route), transport, desk.retitle, clock, chrome)
 
-  private val automation: Automation = Automation(hash, router, desk.open, transport, clock)
+  private val automation: Automation =
+    Automation(hash, router, desk.open, transport, clock, listed = Some((job, held) => research.jobItems(job, held)))
 
   private val research: Research =
     Research(hash, router, desk.open, transport, clock, Some((slug, held) => automation.schedules(slug, held)))
@@ -263,7 +265,12 @@ final class Shell(
       div(child <-- entitlements.map(activity.element(ActivityTab.Everything, _)))
     case Route.PlacePage(id) => div(child <-- entitlements.map(held => ItemPage(held, transport).place(id)))
     case Route.EventPage(id) => div(child <-- entitlements.map(held => ItemPage(held, transport).event(id)))
-    case Route.JobPage(id)   => div(child <-- entitlements.map(held => ItemPage(held, transport).job(id)))
+    case Route.JobPage(id)   =>
+      div(
+        child <-- entitlements.map(held =>
+          ItemPage(held, transport).job(id, research.jobItems(QueueItem.Job.lift.rewrapped(id), held))
+        )
+      )
     case Route.RunPage(_) | Route.ManagerPage(_) =>
       div(child <-- entitlements.map(held => automation.page(route, held)))
     case Route.Research(
