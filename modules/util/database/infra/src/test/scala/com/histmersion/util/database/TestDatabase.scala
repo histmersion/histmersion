@@ -5,6 +5,7 @@ import domain.kernel.problem.Problems
 import kernel.Secret
 
 import munit.Assertions.fail
+import munit.Fixture
 import org.flywaydb.core.Flyway
 
 import java.net.URI
@@ -12,6 +13,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
 import java.sql.{Connection, DriverManager}
 import java.util.{HexFormat, Locale}
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
 import scala.io.Source
@@ -338,13 +340,41 @@ object TestDatabase:
     try
       if start == Start.Migrated then reidentified(name)
       use(settingsOf(name, query))
-    finally
-      execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
-      Replacement.Name.of(settingsOf(name, query).url).foreach { live =>
-        val restoring = Replacement.Names.of(live)
-        discard(Replacement.Name.text(restoring.scratch))
-        discard(Replacement.Name.text(restoring.replaced))
+    finally retired(name)
+
+  private def retired(name: String): Unit =
+    execute(s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
+    Replacement.Name.of(settingsOf(name, queryRole).url).foreach { live =>
+      val restoring = Replacement.Names.of(live)
+      discard(Replacement.Name.text(restoring.scratch))
+      discard(Replacement.Name.text(restoring.replaced))
+    }
+
+  final class Shared(suite: String, application: Instance.Holder) extends Fixture[DatabaseSettings](suite):
+    private val held = AtomicReference(Option.empty[DatabaseSettings])
+
+    def apply(): DatabaseSettings = held.get().getOrElse(fail(s"the shared database of $suite is not open"))
+
+    def emptied(tables: Vector[String]): DatabaseSettings =
+      scripted(suite = suite, script = emptying(tables))
+      apply()
+
+    override def beforeAll(): Unit =
+      val name = scratchName(suite)
+      administered { connection =>
+        run(connection, s"DROP DATABASE IF EXISTS $name WITH (FORCE)")
+        cloned(connection, name, Collation.Cluster)
       }
+      reidentified(name)
+      val settings = settingsOf(name, queryRole)
+      opened(settings, application)(
+        _.migrate().fold(problems => fail(s"the migration chain did not apply: ${problems.toString}"), _ => ())
+      )
+      held.set(Some(settings))
+
+    override def afterAll(): Unit =
+      held.set(None)
+      retired(scratchName(suite))
 
   def discard(name: String): Unit =
     require(name.endsWith("_test") && name.forall(c => c.isLetterOrDigit || c == '_'), s"not a test database: $name")

@@ -2,22 +2,26 @@ package com.histmersion.util.jobs
 
 import com.histmersion.domain.kernel.entity.IdSource
 import com.histmersion.util.database.{Instance, TestDatabase}
+import munit.AnyFixture
+
 import java.time.Clock
 
-final class PostgresJobServiceSuite extends JobServiceContract:
-  private def application: Instance.Holder = Instance.Holder("job-service-suite")
+final class PostgresJobServiceSuite private (application: Instance.Holder, database: TestDatabase.Shared)
+    extends JobServiceContract:
+  def this(application: Instance.Holder) = this(application, TestDatabase.Shared("jobs", application))
+
+  def this() = this(Instance.Holder("job-service-suite"))
+
+  override def munitFixtures: Seq[AnyFixture[?]] = Seq(database)
 
   protected def withService[A](clock: Clock, ids: IdSource)(use: JobService => A): A =
-    TestDatabase.scratch("jobs") { settings =>
-      TestDatabase.opened(settings, application) { database =>
-        val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        use(
-          JobService(
-            transactor = database.transactor,
-            repository = PostgresJobRepository(),
-            clock = clock,
-            ids = ids
-          )
+    TestDatabase.opened(database.emptied(Vector("jobs")), application) { opened =>
+      use(
+        JobService(
+          transactor = opened.transactor,
+          repository = PostgresJobRepository(),
+          clock = clock,
+          ids = ids
         )
-      }
+      )
     }
