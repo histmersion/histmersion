@@ -10,7 +10,7 @@ import util.database.SharedState
 import io.github.iltotore.iron.constraint.any.Pure
 
 final class RunOwners(ids: IdSource) extends RunSupervisor.Owners:
-  private val issued = SharedState(Vector.empty[Lease.Owner])
+  private val issued: SharedState[Vector[Lease.Owner]] = SharedState(Vector.empty)
 
   def fresh: Lease.Owner =
     val owner = RunOwners.Text.of(ids.next[Lease]())
