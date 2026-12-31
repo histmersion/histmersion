@@ -28,7 +28,8 @@ object HistmersionBuild extends AutoPlugin {
       val previous = (Global / onLoad).value
       (state: State) => LoadCheck.verified(previous(state))
     },
-    Global / concurrentRestrictions ++= LocalLimits.restrictions(sys.env) :+ Tags.limit(serverCompile, 1)
+    Global / concurrentRestrictions ++= LocalLimits.restrictions(sys.env) :+ Tags.limit(serverCompile, 1),
+    Global / localCacheDirectory := appConfiguration.value.baseDirectory.getCanonicalFile / "target" / "sbt-cache"
   ) ++ CiRemoteCache.settings(sys.env, sys.props.get("user.home")) ++ SuccessfulResultsCache.settings
 
   def root: Project =

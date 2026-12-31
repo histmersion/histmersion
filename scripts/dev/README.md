@@ -2,7 +2,11 @@
 
 Run `just` at the checkout root to list recipes. Every recipe dispatches to a committed script. Set the active
 JDK before invoking sbt; the build needs Java 25. `scripts/dev/sbt.sh` uses `sbt --server -batch`, preserving the
-caller's environment, and binds its disk cache to this checkout's `target/sbt-cache`. The sbt version lives only
+caller's environment, and binds the global-plugins project's disk cache to this checkout's `target/sbt-cache`,
+where the build itself keeps its own however sbt is started (`HistmersionBuild`). The cache never stores or
+serves a failed task, nor a compile result whose packed classes directory is empty (#860). `just cache-scrub
+[--dry-run] [cache]` deletes such results from a cache written before that guard, by default sbt's shared cache of
+this user; it needs no JVM and deletes only results whose packed directory's manifest lists no file. The sbt version lives only
 in `project/build.properties`; sbt-kubuszok lives only in `project/plugins.sbt`. SDKMAN selects the JDK and Scala,
 and the sbt launcher reads the project's pin.
 

@@ -23,6 +23,9 @@ test-quick *parts:
 test-scripts:
     bash scripts/dev/recipes.sh test-scripts
 
+cache-scrub *args:
+    bash scripts/dev/recipes.sh cache-scrub "$@"
+
 licences *args:
     bash scripts/dev/recipes.sh licences "$@"
 

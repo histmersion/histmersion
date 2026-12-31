@@ -10,6 +10,7 @@ case "$recipe" in
   test-db) exec bash scripts/dev/test-db.sh up ;;
   test-db-down) exec bash scripts/dev/test-db.sh down ;;
   test-it|test-quick) exec python3 scripts/dev/test_run.py "$recipe" "$@" ;;
+  cache-scrub) exec python3 scripts/dev/cache_scrub.py "$@" ;;
   test-scripts) exec python3 -m unittest discover -s scripts/dev/tests -p 'test_tooling*.py' -v ;;
   licences) exec python3 scripts/dev/licences.py "$@" ;;
   fmt) exec scalafmt --non-interactive ;;

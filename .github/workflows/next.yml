@@ -144,6 +144,10 @@ jobs:
         run: scripts/enforcement/tests/egraph-mirror-test.sh
       - name: no cache store keeps or serves a failed compile, and successes are still served
         run: scripts/enforcement/tests/cached-failure-test.sh
+      - name: no cache store keeps or serves a compile result whose classes directory is empty, and the scrub finds them
+        run: |
+          python3 -m unittest discover -s scripts/dev/tests -p test_tooling_cache_scrub.py -v
+          scripts/enforcement/tests/empty-classes-test.sh
 
   browser:
     runs-on: ubuntu-24.04
