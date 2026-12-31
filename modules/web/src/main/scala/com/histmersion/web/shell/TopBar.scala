@@ -19,7 +19,7 @@ final class TopBar(
     entitlements: Signal[Entitlements],
     config: Signal[Loaded[UiConfig]]
 ):
-  val theme: Var[Theme] = Var(Theme.System)
+  val theme: Var[Theme] = Var(Theme.served())
 
   def element(search: UiConfig => HtmlElement, status: Signal[Node]): HtmlElement =
     headerTag(

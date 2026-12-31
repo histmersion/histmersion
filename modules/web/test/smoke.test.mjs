@@ -13,7 +13,8 @@ const linked = process.env.HISTMERSION_WEB_LINKED;
 const page = async () =>
   (await readFile(join(repository, "modules/server/src/main/resources/web/index.html"), "utf8"))
     .replaceAll("{{session}}", "")
-    .replaceAll("{{build}}", "smoke");
+    .replaceAll("{{build}}", "smoke")
+    .replaceAll("{{theme}}", "system");
 
 const assets = {
   "/web/main.js": ["text/javascript", () => readFile(join(linked, "main.js"))],

@@ -10,7 +10,8 @@ import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Answers
-import server.{ServerAnswers, ServerAuthentication, ServerPages, WebPage}
+import server.{PageTheme, ServerAnswers, ServerAuthentication, ServerPages, WebPage}
+import util.runtime.Live
 
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
@@ -22,7 +23,8 @@ final class ArticleRoutes(
     authentication: ServerAuthentication,
     authorizer: Authorizer,
     answers: ServerAnswers,
-    build: BuildId
+    build: BuildId,
+    theme: Live[PageTheme]
 ):
   def endpoints: List[ServerEndpoint[Any, Identity]] = List(page, redirect)
 
@@ -40,7 +42,7 @@ final class ArticleRoutes(
       .serverLogicSuccess[Identity] { (slug, fragment, query, request) =>
         val shell = if fragment then SourcePage.Shell.Fragment else SourcePage.Shell.Page
         val opened = ServerPages.Opened.of(authentication, request, shell)
-        val frame = ServerPages.Frame(build, opened.session)
+        val frame = ServerPages.Frame(build, opened.session, theme.current)
         val answer = authentication
           .principal(request)
           .flatMap(principal => authorizer.lend(Grant.ResearchRead, principal)(pages.page(slug, query)).flatten)

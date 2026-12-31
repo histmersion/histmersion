@@ -11,6 +11,7 @@ import kernel.boundary.json.NewtypeJson.given
 import kernel.boundary.text.Show.shown
 import operations.grant.{Authorizer, Grant}
 import operations.registry.Answers
+import util.runtime.Live
 
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
@@ -23,7 +24,8 @@ final class ServerPages(
     authentication: ServerAuthentication,
     authorizer: Authorizer,
     answers: ServerAnswers,
-    build: BuildId
+    build: BuildId,
+    theme: Live[PageTheme]
 ):
   def endpoints: List[ServerEndpoint[Any, Identity]] = List(source)
 
@@ -44,7 +46,7 @@ final class ServerPages(
         val full = if whole then SourcePage.Full.Full else SourcePage.Full.SummaryOnly
         val shell = if fragment then SourcePage.Shell.Fragment else SourcePage.Shell.Page
         val opened = ServerPages.Opened.of(authentication, request, shell)
-        val frame = ServerPages.Frame(build, opened.session)
+        val frame = ServerPages.Frame(build, opened.session, theme.current)
         val answer = authentication
           .principal(request)
           .flatMap(principal =>
@@ -71,7 +73,7 @@ object ServerPages:
     case Source extends Kind("source")
     case Article extends Kind("article")
 
-  final case class Frame(build: BuildId, session: Option[SessionToken])
+  final case class Frame(build: BuildId, session: Option[SessionToken], theme: PageTheme)
 
   final case class Opened(cookies: List[Header], session: Option[SessionToken])
 
@@ -96,7 +98,7 @@ object ServerPages:
         )
         Html.joined(
           Vector(
-            html"""<!doctype html><html lang="en"><head><meta charset="utf-8">""",
+            html"""<!doctype html><html lang="en" data-theme="${frame.theme.word}"><head><meta charset="utf-8">""",
             html"""<meta name="viewport" content="width=device-width,initial-scale=1"><title>$title · Histmersion</title>""",
             session ++ html"""<link rel="stylesheet" href="/web/style.css?v=$version"></head>""" ++
               html"""<body${Html.classes(Class.ArticlePage)} data-page="${kind.word}">""",

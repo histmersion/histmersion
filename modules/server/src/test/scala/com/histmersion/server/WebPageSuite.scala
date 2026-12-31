@@ -2,13 +2,16 @@ package com.histmersion
 package server
 
 import api.kernel.BuildId
-import util.runtime.Scope
+import config.settings.Ui
+import util.runtime.{Live, Scope}
 import util.settings.Access
 
 import munit.FunSuite
 import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.model.HeaderNames
 import sttp.tapir.server.netty.sync.NettySyncServer
+
+import java.util.concurrent.atomic.AtomicReference
 
 final class WebPageSuite extends FunSuite:
   private def served(paths: Vector[String]): Vector[(String, Int, Option[String], Option[String])] =
@@ -17,7 +20,8 @@ final class WebPageSuite extends FunSuite:
       classOf[WebPage].getClassLoader,
       TestComposition.build,
       WebPageSuite.authentication,
-      WebPageSuite.tiles
+      WebPageSuite.tiles,
+      Live.fixed(PageTheme.System)
     )
     Scope.supervised {
       val binding =
@@ -132,7 +136,8 @@ final class WebPageSuite extends FunSuite:
       loader,
       TestComposition.build,
       WebPageSuite.authentication,
-      WebPageSuite.tiles
+      WebPageSuite.tiles,
+      Live.fixed(PageTheme.System)
     )
     val body = Scope.supervised {
       val binding =
@@ -149,7 +154,8 @@ final class WebPageSuite extends FunSuite:
       classOf[WebPage].getClassLoader,
       TestComposition.build,
       WebPageSuite.authentication,
-      WebPageSuite.tiles
+      WebPageSuite.tiles,
+      Live.fixed(PageTheme.System)
     )
     val answers = Scope.supervised {
       val binding =
@@ -168,6 +174,40 @@ final class WebPageSuite extends FunSuite:
       assertEquals(answer.header(HeaderNames.CacheControl), Some("no-store"))
       assertEquals(answer.header(WebPage.policyHeader), Some(WebPage.mapPolicy(WebPageSuite.tiles)))
     }
+
+  test("the page carries the theme setting as it is at each request, so a reload needs no restart"):
+    val held = AtomicReference(PageTheme.System)
+    val live = new Live[PageTheme]:
+      def current: PageTheme = held.get()
+    val page = WebPage(
+      """<html data-theme="{{theme}}">""",
+      classOf[WebPage].getClassLoader,
+      TestComposition.build,
+      WebPageSuite.authentication,
+      WebPageSuite.tiles,
+      live
+    )
+    val bodies = Scope.supervised {
+      val binding =
+        summon[Scope].lending(NettySyncServer().host("127.0.0.1").port(0).addEndpoints(page.endpoints).start())
+      val backend = DefaultSyncBackend()
+      try
+        Vector(PageTheme.System, PageTheme.Dark, PageTheme.Light).map { theme =>
+          held.set(theme)
+          basicRequest.get(uri"http://127.0.0.1:${binding.port}/explore").send(backend).body
+        }
+      finally backend.close()
+    }
+    assertEquals(
+      bodies,
+      Vector("system", "dark", "light").map(word => Right(s"""<html data-theme="$word">"""))
+    )
+
+  test("a theme setting reads as one of the three the page knows, anything else as the system's"):
+    assertEquals(PageTheme.of(Ui.Theme("dark")), PageTheme.Dark)
+    assertEquals(PageTheme.of(Ui.Theme(" Light ")), PageTheme.Light)
+    assertEquals(PageTheme.of(Ui.Theme("system")), PageTheme.System)
+    assertEquals(PageTheme.of(Ui.Theme("\"><script>")), PageTheme.System)
 
 object WebPageSuite:
   def tiles: WebPage.TileOrigins = WebPage.TileOrigins.of("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png")
