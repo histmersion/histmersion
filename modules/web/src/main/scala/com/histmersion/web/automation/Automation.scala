@@ -4,6 +4,7 @@ package web.automation
 import api.automation.agents.RunInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
+import api.automation.worklists.QueueItem
 import api.kernel.style.Class
 import api.settings.instance.{InstanceOperations, UiConfig}
 import web.activity.Activity
@@ -28,7 +29,8 @@ final class Automation(
     transport: Fetcher,
     clock: Clock,
     counters: UiConfig -> EventStream[Unit] = Activity.ticks,
-    polls: UiConfig -> EventStream[Unit] = Automation.polls
+    polls: UiConfig -> EventStream[Unit] = Automation.polls,
+    listed: Option[(QueueItem.Job, Entitlements) -> HtmlElement] = None
 ):
   def overview(held: Entitlements): HtmlElement = configured { settings =>
     val decisions = DecisionsView(router, transport, settings)
@@ -52,11 +54,11 @@ final class Automation(
   }
 
   def run(id: RunInfo.Id, held: Entitlements): HtmlElement = configured { settings =>
-    RunPage(router, transport, polls(settings), open).element(id, held, pin = None)
+    RunPage(router, transport, polls(settings), open, listed).element(id, held, pin = None)
   }
 
   def runPage(id: RunInfo.Id, held: Entitlements): HtmlElement = configured { settings =>
-    RunPage(router, transport, polls(settings), open).element(id, held, pin = Some(WindowKey.Run(id)))
+    RunPage(router, transport, polls(settings), open, listed).element(id, held, pin = Some(WindowKey.Run(id)))
   }
 
   def managers(held: Entitlements): HtmlElement = configured { settings =>

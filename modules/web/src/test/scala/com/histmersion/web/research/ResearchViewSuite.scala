@@ -22,6 +22,7 @@ import web.windows.{UiState, WindowKey}
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.*
+import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.scalajs.dom.{document, window, Element, Event, HTMLElement, HTMLInputElement}
 
@@ -429,6 +430,35 @@ final class ResearchViewSuite extends FunSuite:
         )
       )
       assertEquals(asked.count(_.method == Command.Method.Get), 2)
+    }
+
+  test("a run's or job's page lists what it wrote and ticked off in every list, each linking to its row"):
+    val job = QueueItem.Job("6f1c2b0a-1d2e-4f3a-9b8c-7d6e5f4a3b2c")
+    val wrote = item(3).modify(_.createdBy).setTo(Some(job))
+    val ticked = item(4, "done").modify(_.closedBy).setTo(Some(job))
+    val asked = ArrayBuffer.empty[Call]
+    val answer: Call -> Fetcher.Answer = call =>
+      asked += call
+      if call.path.startsWith("/api/queue/tasks") then
+        Fetcher.Answer.Answered(200, writeToString(listing(Vector(wrote, ticked))))
+      else Fetcher.Answer.Answered(200, writeToString(listing(Vector.empty)))
+    mounted("", (_, links) => links.jobItems(job, reader), answer) { (container, hash) =>
+      assertEquals(asked.map(_.segments.last).toSet, Set("tasks", "acquire", "log"))
+      assert(asked.forall(_.query.contains("job" -> "6f1c2b0a-1d2e-4f3a-9b8c-7d6e5f4a3b2c")), asked.map(_.query))
+      assert(asked.forall(_.query.contains("all" -> "true")), asked.map(_.query))
+      val rows = container.querySelectorAll("li")
+      assertEquals(rows.length, 2)
+      assert(rows(0).textContent.startsWith("wrote · Backlog: Read **Bronze**"), rows(0).textContent)
+      assert(rows(1).textContent.startsWith("ticked off · "), rows(1).textContent)
+      rows(1).querySelector("a") match
+        case anchor: HTMLElement => anchor.click()
+        case _                   => fail("no item link")
+      assertEquals(hash.now().lists.target, Some(QueueItem.Id(4)))
+      assertEquals(window.location.pathname, "/research/backlog")
+    }
+    val none: Call -> Fetcher.Answer = _ => Fetcher.Answer.Answered(200, writeToString(listing(Vector.empty)))
+    mounted("", (_, links) => links.jobItems(job, reader), none) { (container, _) =>
+      assertEquals(container.textContent, "")
     }
 
   test("activity Worklog keeps linked items and rich text while polling only when mounted"):

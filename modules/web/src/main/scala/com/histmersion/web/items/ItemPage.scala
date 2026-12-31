@@ -55,54 +55,56 @@ final class ItemPage(held: Entitlements, transport: Fetcher, ticks: UiConfig => 
     )
   }
 
-  def job(id: JobInfo.Id): HtmlElement = held.allowed[Permission.SettingsRead].fold(Sidebar.refused) { allowed =>
-    given Allowed[Permission.SettingsRead] = allowed
-    val request = Request.of(JobsOperations, JobsOperations.Show, transport)
-    val config = Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
-    div(
-      Classes.of(Class.ItemPage),
-      ItemPage.link(Route.Activity(ActivityTab.JobList), "All background jobs"),
-      p(
-        Classes.bound(request.state.map(Sidebar.statusClasses)),
-        child.text <-- request.state.map(Sidebar.line[JobInfo](_ => ""))
-      ),
-      child <-- request.state
-        .map(_.shown)
-        .map(_.fold[HtmlElement](div()) { job =>
-          div(
-            h1(ItemPage.written(job.kind)),
-            dl(
-              Classes.of(Class.Facts),
-              dt("Job"),
-              dd(ItemPage.written(job.id)),
-              dt("State"),
-              dd(ItemPage.written(job.status)),
-              dt("Created"),
-              dd(ItemPage.written(job.createdAt)),
-              dt("Updated"),
-              dd(ItemPage.written(job.updatedAt))
-            ),
-            JobInfo.Subject.of(job).map(subject => p(ItemPage.written(subject))),
-            job.citekey.map(key => a(href := s"/source/${ItemPage.segment(key)}", ItemPage.written(key))),
-            job.progress.map(progress => p(ItemPage.written(progress))),
-            job.problems.map(problems =>
-              ul(Classes.of(Class.StatusFailed), problems.toVector.map(problem => li(ItemPage.written(problem.text))))
+  def job(id: JobInfo.Id, listed: Node = emptyNode): HtmlElement =
+    held.allowed[Permission.SettingsRead].fold(Sidebar.refused) { allowed =>
+      given Allowed[Permission.SettingsRead] = allowed
+      val request = Request.of(JobsOperations, JobsOperations.Show, transport)
+      val config = Request.bootstrap(InstanceOperations, InstanceOperations.Config, transport)
+      div(
+        Classes.of(Class.ItemPage),
+        ItemPage.link(Route.Activity(ActivityTab.JobList), "All background jobs"),
+        p(
+          Classes.bound(request.state.map(Sidebar.statusClasses)),
+          child.text <-- request.state.map(Sidebar.line[JobInfo](_ => ""))
+        ),
+        child <-- request.state
+          .map(_.shown)
+          .map(_.fold[HtmlElement](div()) { job =>
+            div(
+              h1(ItemPage.written(job.kind)),
+              dl(
+                Classes.of(Class.Facts),
+                dt("Job"),
+                dd(ItemPage.written(job.id)),
+                dt("State"),
+                dd(ItemPage.written(job.status)),
+                dt("Created"),
+                dd(ItemPage.written(job.createdAt)),
+                dt("Updated"),
+                dd(ItemPage.written(job.updatedAt))
+              ),
+              JobInfo.Subject.of(job).map(subject => p(ItemPage.written(subject))),
+              job.citekey.map(key => a(href := s"/source/${ItemPage.segment(key)}", ItemPage.written(key))),
+              job.progress.map(progress => p(ItemPage.written(progress))),
+              job.problems.map(problems =>
+                ul(Classes.of(Class.StatusFailed), problems.toVector.map(problem => li(ItemPage.written(problem.text))))
+              )
             )
-          )
-        }),
-      controls(request.state.map(_.shown.map(_.status)).distinct, id, () => request.run(id)),
-      p(Classes.of(Class.Status), child.text <-- config.state.map(Explore.settingsLine)),
-      child <-- config.state
-        .map(Explore.ready)
-        .distinct
-        .combineWith(request.state.map(_.shown.forall(job => ItemPage.live(job.status))).distinct)
-        .map {
-          case (Some(settings), true) => div(ticks(settings) --> (_ => request.run(id)))
-          case (None, _) | (_, false) => emptyNode
-        },
-      onMountCallback { _ => request.run(id); config.run(()) }
-    )
-  }
+          }),
+        controls(request.state.map(_.shown.map(_.status)).distinct, id, () => request.run(id)),
+        listed,
+        p(Classes.of(Class.Status), child.text <-- config.state.map(Explore.settingsLine)),
+        child <-- config.state
+          .map(Explore.ready)
+          .distinct
+          .combineWith(request.state.map(_.shown.forall(job => ItemPage.live(job.status))).distinct)
+          .map {
+            case (Some(settings), true) => div(ticks(settings) --> (_ => request.run(id)))
+            case (None, _) | (_, false) => emptyNode
+          },
+        onMountCallback { _ => request.run(id); config.run(()) }
+      )
+    }
 
   private def controls(status: Signal[Option[JobInfo.Status]], id: JobInfo.Id, changed: () => Unit): HtmlElement =
     held.allowed[Permission.SettingsWrite].fold(div()) { allowed =>
