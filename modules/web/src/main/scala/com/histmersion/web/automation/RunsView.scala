@@ -107,6 +107,33 @@ final class RunsView(
         }
       ),
       RunsView.Picker.values.toVector.map(picker => picked(picker, state)),
+      div(
+        Classes.of(Class.BtnGroup),
+        typed(
+          caption = "goal",
+          kind = "search",
+          _.goal,
+          (current, text) => current.withGoal(RunSelection.entry(text.trim))
+        ),
+        typed(
+          caption = "target: a citekey or slug",
+          kind = "search",
+          _.subject,
+          (current, text) => current.withSubject(RunSelection.entry(text.trim))
+        ),
+        typed(
+          caption = "started on or after",
+          kind = "date",
+          _.since,
+          (current, text) => current.withSince(RunSelection.entry(text))
+        ),
+        typed(
+          caption = "started on or before",
+          kind = "date",
+          _.until,
+          (current, text) => current.withUntil(RunSelection.entry(text))
+        )
+      ),
       button(
         typ := "button",
         Classes.of(Class.Btn),
@@ -116,6 +143,22 @@ final class RunsView(
           hash.update(current => current.selectingRuns(RunSelection.none.withStatus(current.runs.status)))
         )
       )
+    )
+
+  private def typed[A](
+      caption: String,
+      kind: String,
+      shown: RunSelection -> Option[A],
+      change: (RunSelection, String) -> RunSelection
+  )(using dom: DomValue[A]): HtmlElement =
+    input(
+      typ := kind,
+      Classes.of(Class.Field),
+      aria.label := caption,
+      title := caption,
+      placeholder := caption,
+      value <-- hash.current.map(current => shown(current.runs).fold("")(dom.write)).distinct,
+      onChange.mapToValue --> (text => hash.update(current => current.selectingRuns(change(current.runs, text))))
     )
 
   private def picked(picker: RunsView.Picker, state: Signal[Loaded[RunInfo.Listed]]): HtmlElement =
@@ -268,16 +311,16 @@ object RunsView:
       status = statuses,
       pipeline = chosen.pipeline.map(Vector(_)),
       manager = chosen.manager.map(Vector(_)),
-      goal = None,
+      goal = chosen.goal,
       model = chosen.model.map(Vector(_)),
       provider = chosen.provider.map(Vector(_)),
       origin = scope match
         case Scope.Yours                                => Some(Vector(RunInfo.Origin("person")))
         case Scope.Every | Scope.Running | Scope.Agents => chosen.origin.map(Vector(_))
       ,
-      since = None,
-      until = None,
-      subject = None,
+      since = chosen.since,
+      until = chosen.until,
+      subject = chosen.subject,
       limit = Some(RunInfo.Count.lift.rewrapped(settings.pageSize)),
       before = before,
       upTo = None
