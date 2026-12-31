@@ -38,7 +38,7 @@ import scala.concurrent.duration.Duration
 final class BodyCapSuite extends FunSuite:
   override def munitTimeout: Duration = Duration(3, "min")
 
-  private val refusal = BodyCap.Refusal(413, """{"outcome":"usage"}""".getBytes(UTF_8))
+  private val refusal = BodyCap.Refusal(413, """{"outcome":"usage"}""")
   private val limit: BodyCap.Limit = BodyCap.Limit(16L)
 
   private val upload = BodyCap.Route.of(

@@ -6,12 +6,12 @@ import api.kernel.{ApiKey, BuildId, SessionToken}
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
 import sttp.tapir.{
-  byteArrayBody,
   endpoint,
   extractFromRequest,
   header,
   headers,
   htmlBodyUtf8,
+  inputStreamBody,
   oneOfBody,
   path,
   paths,
@@ -26,6 +26,7 @@ import sttp.tapir.{
 }
 import sttp.tapir.server.ServerEndpoint
 
+import java.io.InputStream
 import java.util.Locale
 
 import scala.util.matching.Regex
@@ -59,7 +60,7 @@ final class WebPage(
         .errorOut(statusCode(StatusCode.NotFound))
         .out(header(Header(WebPage.policyHeader, WebPage.mapPolicy(tiles))))
         .out(header[String](HeaderNames.ContentType))
-        .out(oneOfBody(byteArrayBody, WebPage.jsonBytes))
+        .out(oneOfBody(inputStreamBody, WebPage.jsonStream))
         .serverLogic[Identity](segments => WebPage.resource(segments).flatMap(asset).toRight(()))
     )
 
@@ -98,11 +99,8 @@ final class WebPage(
           .map(_ => ())
       }
 
-  private def asset(name: String): Option[(String, Array[Byte])] =
-    Option(loader.getResourceAsStream(name)).map { stream =>
-      try (WebPage.contentType(name), stream.readAllBytes())
-      finally stream.close()
-    }
+  private def asset(name: String): Option[(String, InputStream)] =
+    Option(loader.getResourceAsStream(name)).map(stream => (WebPage.contentType(name), stream))
 
 object WebPage:
   def served: String = "web"
@@ -110,10 +108,10 @@ object WebPage:
   def buildResource: String = "web/build-id.txt"
   def buildToken: String = "{{build}}"
   def sessionMark: String = "{{session}}"
-  def jsonBytes: EndpointIO.Body[Array[Byte], Array[Byte]] =
+  def jsonStream: EndpointIO.Body[InputStream, InputStream] =
     EndpointIO.Body(
-      RawBodyType.ByteArrayBody,
-      Codec.id(CodecFormat.Json(), Schema.schemaForByteArray),
+      RawBodyType.InputStreamBody,
+      Codec.id(CodecFormat.Json(), Schema.schemaForInputStream),
       EndpointIO.Info.empty
     )
 

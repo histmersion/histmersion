@@ -4,7 +4,7 @@ package server
 import kernel.Newtype
 import operations.registry.Registry
 
-import com.github.plokhotnyuk.jsoniter_scala.core.writeToArray
+import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import io.github.iltotore.iron.constraint.any.Pure
 import io.netty.buffer.Unpooled
 import io.netty.channel.{ChannelDuplexHandler, ChannelFutureListener, ChannelHandler, ChannelHandlerContext}
@@ -31,6 +31,7 @@ import sttp.tapir.AnyEndpoint
 import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.NettyConfig
 
+import java.nio.charset.StandardCharsets.UTF_8
 import java.util.concurrent.atomic.AtomicReference
 
 import scala.annotation.tailrec
@@ -98,20 +99,20 @@ final class BodyCap(routes: Vector[BodyCap.Route]) extends ChannelDuplexHandler:
     if answered then
       val _ = context.close()
     else
-      val body = route.refusal.json
+      val body = Unpooled.copiedBuffer(route.refusal.json, UTF_8)
       val response = DefaultFullHttpResponse(
         HttpVersion.HTTP_1_1,
         HttpResponseStatus.valueOf(route.refusal.status),
-        Unpooled.wrappedBuffer(body)
+        body
       )
       val _ = response.headers
         .set(HttpHeaderNames.CONTENT_TYPE, HttpHeaderValues.APPLICATION_JSON)
-        .setInt(HttpHeaderNames.CONTENT_LENGTH, body.length)
+        .setInt(HttpHeaderNames.CONTENT_LENGTH, body.readableBytes)
         .set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE)
       val _ = context.writeAndFlush(response).addListener(ChannelFutureListener.CLOSE)
 
 object BodyCap:
-  final case class Refusal(status: Int, json: Array[Byte])
+  final case class Refusal(status: Int, json: String)
 
   private[server] type Limit = Limit.T
   private[server] object Limit extends Newtype[Long, Pure]:
@@ -125,7 +126,7 @@ object BodyCap:
 
     def refusal(limit: Limit, registry: Registry): Refusal =
       val (status, error) = registry.oversized(unwrap(limit))
-      Refusal(status.code, writeToArray(error))
+      Refusal(status.code, writeToString(error))
 
   enum Segment derives CanEqual:
     case Fixed(text: String)

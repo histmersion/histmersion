@@ -12,7 +12,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.security.{MessageDigest, SecureRandom}
 import java.time.{Clock, Duration, Instant}
 import java.util.Base64
-import javax.crypto.Mac
+import javax.crypto.{KeyGenerator, Mac}
 import javax.crypto.spec.SecretKeySpec
 
 final class SessionKey(
@@ -53,7 +53,7 @@ final class SessionKey(
 
   private def signed(text: String): String =
     val mac = Mac.getInstance(SessionKey.algorithm)
-    mac.init(SecretKeySpec(secret.bytes, SessionKey.algorithm))
+    mac.init(secret.key)
     SessionKey.encoder.encodeToString(mac.doFinal(text.getBytes(UTF_8)))
 
   private def same(offered: String, expected: String): Boolean =
@@ -63,6 +63,7 @@ object SessionKey:
   private def algorithm: String = "HmacSHA256"
   private def local: String = "local"
   private def encoder: Base64.Encoder = Base64.getUrlEncoder.withoutPadding
+  private def decoder: Base64.Decoder = Base64.getUrlDecoder
   private def skew: Duration = Duration.ofMinutes(5)
 
   def cookieName: String = "histmersion-session"
@@ -70,16 +71,18 @@ object SessionKey:
   def random(source: SecureRandom, clock: Clock, lifetime: Lifetime): SessionKey =
     SessionKey(Material.drawn(source), () => Material.drawn(source), clock, lifetime)
 
-  final class Material(private[SessionKey] val bytes: Array[Byte]):
-    private[SessionKey] def written: String = encoder.encodeToString(bytes)
+  final class Material private (private[SessionKey] val written: String):
+    private[SessionKey] def key: SecretKeySpec = SecretKeySpec(decoder.decode(written), algorithm)
 
   object Material:
-    def drawn(source: SecureRandom): Material =
-      val bytes = new Array[Byte](32)
-      source.nextBytes(bytes)
-      Material(bytes)
+    private def bits: Int = 256
 
-    def of(text: String): Material = Material(text.getBytes(UTF_8))
+    def drawn(source: SecureRandom): Material =
+      val generator = KeyGenerator.getInstance(algorithm)
+      generator.init(bits, source)
+      Material(encoder.encodeToString(generator.generateKey().getEncoded))
+
+    def of(text: String): Material = Material(encoder.encodeToString(text.getBytes(UTF_8)))
 
   trait Nonces:
     def next(): Material
