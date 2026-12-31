@@ -24,7 +24,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString
 import com.raquo.laminar.api.L.*
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
-import org.scalajs.dom.{document, window, Element, Event, HTMLElement, HTMLInputElement}
+import org.scalajs.dom.{document, window, Element, Event, HTMLElement, HTMLInputElement, HTMLTextAreaElement}
 
 import java.time.{Clock, Instant, ZoneOffset}
 
@@ -119,6 +119,13 @@ final class ResearchViewSuite extends FunSuite:
     container.querySelector(s"input[aria-label='$label']") match
       case box: HTMLInputElement => box.click()
       case _                     => fail(s"no tick box $label")
+
+  private def write(container: Element, label: String, text: String): Unit =
+    container.querySelector(s"textarea[aria-label='$label']") match
+      case area: HTMLTextAreaElement =>
+        area.value = text
+        val _ = area.dispatchEvent(new Event("input"))
+      case _ => fail(s"no text area $label")
 
   private def enter(container: Element, label: String, text: String): Unit =
     container.querySelector(s"input[aria-label='$label']") match
@@ -443,8 +450,9 @@ final class ResearchViewSuite extends FunSuite:
       assert(container.querySelector("input[aria-label='Mark done']") == null)
       assert(!buttonLabels(container).contains("edit"))
       click(container, "add entry")
-      enter(container, label = "New item text", text = "Read the source")
-      click(container, "Add item")
+      write(container, label = "entry", text = "Read the source")
+      assertEquals(container.querySelectorAll("input[aria-label='reason']").length, 0)
+      click(container, "add")
       assert(
         asked.exists(call =>
           call.method == Command.Method.Post && call.path == "/api/queue/log" &&
@@ -474,8 +482,19 @@ final class ResearchViewSuite extends FunSuite:
       assert(!buttonLabels(container).contains("edit"))
       assert(container.querySelector("input[aria-label='Mark done']") == null)
       click(container, "add item")
-      enter(container, label = "New item text", text = "A wanted source")
-      click(container, "Add item")
+      write(container, label = "item", text = "A wanted source")
+      enter(container, label = "topic", text = "Bronze")
+      assertEquals(
+        container.querySelector("input[aria-label='topic']").getAttribute("list"),
+        Lists.topicsId
+      )
+      click(container, "add")
+      container.querySelector("textarea[aria-label='item']") match
+        case area: HTMLTextAreaElement => assertEquals(area.value, "")
+        case _                         => fail("no item field after adding")
+      container.querySelector("input[aria-label='topic']") match
+        case field: HTMLInputElement => assertEquals(field.value, "Bronze", "the topic stays for the next item")
+        case _                       => fail("no topic field after adding")
       assert(
         asked.exists(call =>
           call.method == Command.Method.Post && call.path == "/api/queue/acquire" &&

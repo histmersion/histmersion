@@ -41,6 +41,10 @@ final class Lists(
 ):
   private val state: Signal[ListState] = hash.current.map(_.lists).distinct
 
+  private val adding: Var[Boolean] = Var(false)
+
+  private val topics: Var[Vector[QueueItem.Topic]] = Var(Vector.empty)
+
   private val rechecked: Var[Option[Loaded[Rechecked]]] = Var(None)
 
   def element(kind: ListState.Kind): HtmlElement = kind match
@@ -116,14 +120,14 @@ final class Lists(
       input: (ListState, Option[QueueItem.Id]) => I,
       olderOf: O => Option[QueueItem.Id],
       rows: O => Vector[Lists.Row],
-      adding: (() => Unit) => Modifier[HtmlElement]
+      addition: (() => Unit) => Modifier[HtmlElement]
   ): HtmlElement =
     val size = ListPage.Size.configured(settings.pageSize)
     val allRows = Var(Vector.empty[Lists.Row])
     val visible = Var(ListPage.first(Vector.empty[Lists.Row], size))
     val older: Var[Option[QueueItem.Id]] = Var(None)
     val replacing: Var[Lists.Refresh] = Var(Lists.Refresh.Replace)
-    val addingOpen = Var(false)
+    val addingOpen = adding
     def reset(rows: Vector[Lists.Row], shown: ListState): Unit =
       val filtered = Lists.filtered(Lists.ordered(kind, rows), shown)
       val page = ListPage.first(filtered, size)
@@ -196,7 +200,12 @@ final class Lists(
         query.field(label = "Filter list", hint = "Filter list"),
         goal.field(label = "Filter by goal", hint = "Goal slug")
       ),
-      child <-- addingOpen.signal.map(open => if open then div(adding(() => load())) else emptyNode),
+      child <-- addingOpen.signal.map(open => if open then div(addition(() => load())) else emptyNode),
+      allRows.signal.map(Lists.topicsOf) --> topics.writer,
+      dataList(
+        idAttr := Lists.topicsId,
+        children <-- topics.signal.map(_.map(topic => option(value := Research.written(topic))))
+      ),
       child <-- rechecked.signal.map(_.fold(emptyNode)(recheckNote)),
       Research.status(request, (_: O) => ""),
       request.state --> {
@@ -573,13 +582,13 @@ final class Lists(
           )
         else
           div(
-            Classes.of(Class.ResearchForm),
-            Research.field(text, "Item text"),
-            Research.field(topic, "Item topic"),
-            Research.field(reason, "Item reason"),
-            Research.field(goal, "Item goal"),
+            Classes.of(Class.QueueAdd),
+            Lists.labelled("item", Lists.writing(text, "what is left to do")),
+            Lists.labelled("topic", Lists.typing(topic, "topic — empty moves it out of its group", suggested = true)),
+            Lists.labelled("reason", Lists.typing(reason, "optional — why it is wanted", suggested = false)),
+            Lists.labelled("goal", Lists.typing(goal, "optional — the goal it serves", suggested = false)),
             div(
-              Classes.of(Class.BtnGroup),
+              Classes.of(Class.FormActions),
               Research.button(
                 "save",
                 () =>
@@ -628,6 +637,7 @@ final class Lists(
     given Allowed[Permission.ResearchWrite] = allowed
     val request = Request.of(QueueOperations, QueueOperations.AddItem, transport)
     addForm(
+      kind,
       (text, topic, reason, goal) =>
         request.run(
           (
@@ -646,13 +656,20 @@ final class Lists(
           )
         ),
       Research.status(request, (_: QueueItem) => "Item added."),
-      Research.after(request, (_: QueueItem) => refresh())
+      cleared =>
+        Research.after(
+          request,
+          (_: QueueItem) =>
+            cleared()
+            refresh()
+        )
     )
 
   private def addAcquire(allowed: Allowed[Permission.LibraryWrite], refresh: () => Unit): HtmlElement =
     given Allowed[Permission.LibraryWrite] = allowed
     val request = Request.of(AcquisitionOperations, AcquisitionOperations.Add, transport)
     addForm(
+      ListState.Kind.Acquire,
       (text, topic, reason, goal) =>
         request.run(
           Worklist.New(
@@ -666,36 +683,110 @@ final class Lists(
           )
         ),
       Research.status(request, (_: Worklist) => "Item added."),
-      Research.after(request, (_: Worklist) => refresh())
+      cleared =>
+        Research.after(
+          request,
+          (_: Worklist) =>
+            cleared()
+            refresh()
+        )
     )
 
   private def addForm(
+      kind: ListState.Kind,
       save: (QueueItem.Text, Option[QueueItem.Topic], Option[QueueItem.Reason], Option[QueueItem.Goal]) => Unit,
       status: HtmlElement,
-      after: Modifier[HtmlElement]
+      after: (() => Unit) => Modifier[HtmlElement]
   ): HtmlElement =
     val text = Var(QueueItem.Text(""))
     val topic = Var(QueueItem.Topic(""))
     val reason = Var(QueueItem.Reason(""))
     val goal = Var(hash.now().lists.goal.map(QueueItem.Goal.lift.rewrapped(_)).getOrElse(QueueItem.Goal("")))
     div(
-      Classes.of(Class.ResearchForm, Class.QueueAdd),
-      Research.field(text, "New item text"),
-      Research.field(topic, "New item topic"),
-      Research.field(reason, "New item reason"),
-      Research.field(goal, "New item goal"),
-      Research.button(
-        "Add item",
-        () =>
-          save(text.now(), Research.present(topic.now()), Research.present(reason.now()), Research.present(goal.now()))
+      Classes.of(Class.QueueAdd),
+      Lists.labelled(Lists.itemWord(kind), Lists.writing(text, Lists.itemHint(kind))),
+      Lists.labelled(
+        if kind == ListState.Kind.Log then "date" else "topic",
+        Lists.typing(topic, Lists.topicHint(kind), suggested = true)
+      ),
+      if kind == ListState.Kind.Log then emptyNode
+      else Lists.labelled("reason", Lists.typing(reason, "optional — why it is wanted", suggested = false)),
+      Lists.labelled("goal", Lists.typing(goal, "optional — the goal it serves", suggested = false)),
+      div(
+        Classes.of(Class.FormActions),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn, Class.BtnPrimary),
+          "add",
+          onClick --> (_ =>
+            save(
+              text.now(),
+              Research.present(topic.now()),
+              Research.present(reason.now()),
+              Research.present(goal.now())
+            )
+          )
+        ),
+        button(typ := "button", Classes.of(Class.Btn), "close", onClick --> (_ => adding.set(false)))
       ),
       status,
-      after
+      after(() =>
+        text.set(QueueItem.Text(""))
+        reason.set(QueueItem.Reason(""))
+      )
     )
 
 object Lists:
   enum Group derives CanEqual:
     case First, Following
+
+  def topicsId: String = "queue-topics"
+
+  def topicsOf(rows: Vector[Row]): Vector[QueueItem.Topic] =
+    rows
+      .flatMap(_.item.topic)
+      .filter(topic => Research.written(topic).trim.nonEmpty)
+      .distinct
+      .sortBy(Research.written(_))
+
+  def itemWord(kind: ListState.Kind): String = kind match
+    case ListState.Kind.Log                            => "entry"
+    case ListState.Kind.Tasks | ListState.Kind.Acquire => "item"
+
+  def itemHint(kind: ListState.Kind): String = kind match
+    case ListState.Kind.Acquire => "e.g. Author, Title (Publisher, 2024; 10.…) — why it is wanted"
+    case ListState.Kind.Tasks   => "what is left to do"
+    case ListState.Kind.Log     => "what was done"
+
+  def topicHint(kind: ListState.Kind): String = kind match
+    case ListState.Kind.Log                            => "optional — today when left empty"
+    case ListState.Kind.Tasks | ListState.Kind.Acquire => "optional — groups the item"
+
+  def labelled(caption: String, control: HtmlElement): HtmlElement =
+    div(Classes.of(Class.FormField), label(caption, control.amend(aria.label := caption)))
+
+  def writing[A](state: Var[A], hint: String)(using dom: DomValue[A]): HtmlElement =
+    textArea(
+      Classes.of(Class.Field),
+      rows := 3,
+      placeholder := hint,
+      controlled(
+        value <-- state.signal.map(dom.write),
+        onInput.mapToValue --> (text => dom.read(text).toOption.foreach(state.set))
+      )
+    )
+
+  def typing[A](state: Var[A], hint: String, suggested: Boolean)(using dom: DomValue[A]): HtmlElement =
+    inputTag(
+      typ := "text",
+      Classes.of(Class.Field),
+      placeholder := hint,
+      if suggested then listId := topicsId else emptyMod,
+      controlled(
+        value <-- state.signal.map(dom.write),
+        onInput.mapToValue --> (text => dom.read(text).toOption.foreach(state.set))
+      )
+    )
 
   enum Refresh derives CanEqual:
     case Replace, Merge
