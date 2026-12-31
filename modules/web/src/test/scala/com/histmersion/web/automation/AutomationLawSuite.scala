@@ -226,6 +226,21 @@ final class AutomationLawSuite extends FunSuite:
       .withManager(Some(RunInfo.Manager("seed:rome")))
       .withProvider(Some(RunInfo.Provider("anthropic")))
       .withModel(Some(RunInfo.Model("anthropic:claude")))
+      .withGoal(Some(RunInfo.Goal("rome")))
+      .withSubject(Some(RunInfo.Subject("smith2020")))
+      .withSince(Some(RunInfo.TimeBound("2026-12-01")))
+      .withUntil(Some(RunInfo.TimeBound("2026-12-20")))
+    assertEquals(
+      RunsView.query(RunsView.Scope.Every, chosen, ActivitySuite.config, before = None).since,
+      Some(RunInfo.TimeBound("2026-12-01"))
+    )
+    assertEquals(
+      RunsView.query(RunsView.Scope.Every, chosen, ActivitySuite.config, before = None).subject,
+      Some(RunInfo.Subject("smith2020"))
+    )
+    assertEquals(RunsView.query(RunsView.Scope.Every, chosen, ActivitySuite.config, before = None).goal, chosen.goal)
+    assertEquals(RunsView.query(RunsView.Scope.Agents, chosen, ActivitySuite.config, before = None).goal, None)
+    assert(RunSelection.none.withUntil(Some(RunInfo.TimeBound("2026-12-20"))).filtered)
     val hashed = summon[Hashed[RunSelection]]
     assertEquals(hashed.state(hashed.entries(chosen)), chosen)
     assertEquals(RunsView.Picker.Origin.choose(chosen, "person").origin, Some(RunInfo.Origin("person")))
