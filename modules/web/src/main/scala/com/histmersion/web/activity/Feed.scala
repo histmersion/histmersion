@@ -24,7 +24,8 @@ final class Feed(
     router: Router[Route],
     transport: Fetcher,
     allowed: Allowed[Permission.ResearchRead],
-    controls: Option[(RunInfo.Id, RunInfo.Status, () => Unit) -> Node] = None
+    controls: Option[(RunInfo.Id, RunInfo.Status, () => Unit) -> Node] = None,
+    jobControls: Option[(JobInfo.Id, JobInfo.Status, () => Unit) -> Node] = None
 ):
   private given Allowed[Permission.ResearchRead] = allowed
   private given Paged.Keyed[Entry, Entry.Key]:
@@ -105,6 +106,11 @@ final class Feed(
         .controlled(entry)
         .fold(emptyNode)((id, status) =>
           controls.fold(emptyNode)(made => div(Classes.of(Class.ActivityActions), made(id, status, changed)))
+        ),
+      Feed
+        .controlledJob(entry)
+        .fold(emptyNode)((id, status) =>
+          jobControls.fold(emptyNode)(made => div(Classes.of(Class.ActivityActions), made(id, status, changed)))
         )
     )
 
@@ -179,6 +185,16 @@ object Feed:
 
   private def steerable: Set[Entry.State] =
     Set(Entry.State("running"), Entry.State("queued"), Entry.State("paused"), Entry.State("waiting"))
+
+  def controlledJob(entry: Entry): Option[(JobInfo.Id, JobInfo.Status)] =
+    if entry.kind != Entry.Kind.Job then None
+    else
+      for
+        state <- entry.state.filter(steerable)
+        job <- entry.job
+        id <- summon[DomValue[JobInfo.Id]].read(written(job)).toOption
+        status <- summon[DomValue[JobInfo.Status]].read(written(state)).toOption
+      yield (id, status)
 
   def controlled(entry: Entry): Option[(RunInfo.Id, RunInfo.Status)] =
     if entry.kind != Entry.Kind.Run then None

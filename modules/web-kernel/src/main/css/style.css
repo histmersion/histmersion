@@ -5573,6 +5573,9 @@ a.chip:hover {
 .activity-actions {
   flex: none;
 }
+.activity-details {
+  margin: var(--space-5) 0;
+}
 .is-narrow .activity-row {
   flex-wrap: wrap;
 }
