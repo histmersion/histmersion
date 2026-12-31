@@ -6,6 +6,7 @@ import api.automation.approvals.Approval
 import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
+import api.automation.scheduler.SchedulerInfo
 import api.kernel.operation.Permission
 import api.samples.automation.AutomationSamples
 import web.activity.ActivitySuite
@@ -20,7 +21,7 @@ import com.github.plokhotnyuk.jsoniter_scala.core.writeToString
 import com.raquo.laminar.api.L.*
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
-import org.scalajs.dom.window
+import org.scalajs.dom.{window, Event, HTMLInputElement}
 
 import java.time.{Clock, Instant, ZoneOffset}
 
@@ -225,6 +226,68 @@ final class AutomationViewSuite extends FunSuite:
       button(container, "Pause now").foreach(_.click())
       assert(container.textContent.contains("Research agents are paused"), container.textContent)
     }
+
+  test("the overview's focus: a writer pins, unpins, sets the cap and goes back to the default; a reader only reads"):
+    val transport = Recording(call =>
+      config(call).getOrElse {
+        if call.segments == Vector("api", "agents", "autopilot", "focus") then
+          (200, writeToString(AutomationSamples.focus))
+        else if call.segments.contains("autopilot") then (200, writeToString(AutomationSamples.autopilot))
+        else if call.segments == Vector("api", "agents", "managers") then
+          (200, writeToString(AutomationSamples.managers))
+        else if call.segments == Vector("api", "agents", "scheduler") then
+          (200, writeToString(AutomationSamples.scheduler))
+        else if call.segments == Vector("api", "goals") then (200, writeToString(AutomationSamples.goals))
+        else (404, """{"outcome":"NotFound","problems":[{"group":"test","case":"Missing","text":"not here"}]}""")
+      }
+    )
+    def posted: Vector[String] =
+      transport.calls.now().filter(call => call.segments.lastOption.contains("focus")).flatMap(_.body)
+    mounted(automation(transport).overview(writer)) { container =>
+      assert(
+        container.textContent.contains("Focus: at most 2 active goals (cap set by a person)"),
+        container.textContent
+      )
+      button(container, "Unpin").foreach(_.click())
+      button(container, "Pin").foreach(_.click())
+      button(container, "Default").foreach(_.click())
+      container.querySelector("input[aria-label='the cap of active goals']") match
+        case field: HTMLInputElement =>
+          assertEquals(field.value, "2")
+          field.value = "3"
+          val _ = field.dispatchEvent(new Event("input"))
+        case _ => fail("no cap field")
+      button(container, "Set cap").foreach(_.click())
+      assertEquals(
+        posted,
+        Vector(
+          """{"action":"unpin","goal":"bronze-age","value":null}""",
+          """{"action":"pin","goal":"iron-age","value":null}""",
+          """{"action":"max","goal":null,"value":null}""",
+          """{"action":"max","goal":null,"value":3}"""
+        )
+      )
+    }
+    mounted(automation(transport).overview(reader)) { container =>
+      assert(container.textContent.contains("pinned by a person"), container.textContent)
+      assertEquals(button(container, "Unpin"), None)
+      assertEquals(button(container, "Set cap"), None)
+    }
+
+  test("the focus's words: the cap, its source, the pin wording and a cap typed"):
+    assertEquals(
+      SchedulerView.focusHead(AutomationSamples.focus),
+      "Focus: at most 2 active goals (cap set by a person)"
+    )
+    assertEquals(
+      SchedulerView.focusHead(AutomationSamples.focus.modify(_.inForce).setTo(SchedulerInfo.Flag(literal = false))),
+      "Focus: not in force (cap set by a person)"
+    )
+    assertEquals(SchedulerView.pinWording(AutomationSamples.focus.active.head)._1, "Unpin")
+    assertEquals(SchedulerView.pinWording(AutomationSamples.focus.queued.head)._1, "Pin")
+    assertEquals(SchedulerView.capped("abc"), None)
+    assertEquals(SchedulerView.capped("-1"), None)
+    assertEquals(SchedulerView.capped(" 0 ").flatMap(_.value), Some(SchedulerInfo.Level(0)))
 
   test("a manager page needs a confirmation to stop and lists its items, hints and events"):
     val detail = AutomationSamples.managerDetail

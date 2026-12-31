@@ -33,11 +33,8 @@ final class Automation(
   def overview(held: Entitlements): HtmlElement = configured { settings =>
     val decisions = DecisionsView(router, transport, settings)
     val managers = ManagersView(router, open, transport, counters(settings))
-    OverviewView(router, transport, decisions, managers).element(held)
-  }
-
-  def scheduler(held: Entitlements): HtmlElement = configured { settings =>
-    SchedulerView(router, transport, settings, counters(settings)).element(held)
+    val scheduler = SchedulerView(router, transport, settings, counters(settings))
+    OverviewView(router, transport, decisions, managers, scheduler).element(held)
   }
 
   def decisions(held: Entitlements): HtmlElement = configured { settings =>

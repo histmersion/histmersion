@@ -1,0 +1,24 @@
+{
+  "max": 2,
+  "from": "person",
+  "active": [
+    {
+      "goal": "bronze-age",
+      "stage": "seeding",
+      "why": "pinned by a person",
+      "pinned": true,
+      "priority": 0
+    }
+  ],
+  "queued": [
+    {
+      "goal": "iron-age",
+      "stage": "planned",
+      "why": "next by priority",
+      "pinned": false,
+      "priority": 1
+    }
+  ],
+  "queuedTotal": 1,
+  "inForce": true
+}
