@@ -30,19 +30,45 @@ object NameTestDefaults:
     "logPages"
   )
 
-  private val holders: Map[String, Set[String]] =
-    Map("TestComposition" -> defaults, "LibraryOracleServer" -> Set("bundled"))
+  val agentDefaults: Set[String] = Set("scratchLimits", "toolResultCaps", "agentGeneration")
+
+  val catalogueDefaults: Set[String] = Set(
+    "bundledEvents",
+    "proximity",
+    "events",
+    "placeScope",
+    "eventReading",
+    "catalogueStanding",
+    "periodsBounds",
+    "gazetteerFiles",
+    "gazetteerLimits",
+    "gazetteerSettings"
+  )
+
+  val libraryDefaults: Set[String] =
+    Set("passages", "searching", "linkSettings", "eventLinks", "eventJobs", "tileSettings", "eventsLimits")
+
+  private def holderOf(member: String): Option[String] =
+    if defaults(member) then Some("TestDefaults")
+    else if agentDefaults(member) then Some("TestAgentDefaults")
+    else if catalogueDefaults(member) then Some("TestCatalogueDefaults")
+    else if libraryDefaults(member) then Some("TestLibraryDefaults")
+    else None
 
   def rewritten(source: String): String =
     given Dialect = dialects.Scala3.withAllowCaptureChecking(true)
     val tree = source.parse[Source].get
     val holdersAt = tree
       .collect {
-        case Term.Select(holder @ Term.Name(name), Term.Name(member)) if holders.get(name).exists(_(member)) =>
-          holder.pos
+        case Term.Select(holder @ Term.Name("TestComposition"), Term.Name(member)) if holderOf(member).isDefined =>
+          holder.pos -> holderOf(member).get
+        case Term.Select(holder @ Term.Name("LibraryOracleServer"), Term.Name("bundled")) =>
+          holder.pos -> "TestDefaults"
       }
-      .sortBy(-_.start)
-    holdersAt.foldLeft(source)((text, position) => text.take(position.start) + "TestDefaults" + text.drop(position.end))
+      .sortBy(-_._1.start)
+    holdersAt.foldLeft(source) { case (text, (position, name)) =>
+      text.take(position.start) + name + text.drop(position.end)
+    }
 
   @main def nameTestDefaults(paths: String*): Unit =
     paths.map(Path.of(_)).foreach { path =>
