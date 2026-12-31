@@ -160,12 +160,7 @@ final class Sidebar(
       child <-- card.signal.map {
         case None        => p(Classes.of(Class.Muted), "Loading…")
         case Some(shown) =>
-          div(
-            Classes.of(Class.DetailCard),
-            h3(Classes.of(Class.PreviewTitle), shown.title),
-            shown.lines.map(line => p(Classes.of(Class.Muted), line)),
-            shown.text.fold(emptyNode)(text => p(Classes.of(Class.PreviewText), text))
-          )
+          div(Classes.of(Class.DetailCard), Preview.view(shown))
       },
       onMountCallback(_ => Preview.fetch(transport, item, held)(found => card.set(Some(found))))
     )

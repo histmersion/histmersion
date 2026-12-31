@@ -2054,6 +2054,91 @@ body {
   font-weight: var(--fw-strong);
 }
 
+.cite-tip-icon {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: var(--space-2);
+  vertical-align: -2px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cite-tip-tier {
+  margin-left: var(--space-3);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+  font-weight: normal;
+}
+
+.cite-tip-tier.tier-catalogue {
+  border-style: dashed;
+}
+
+.cite-tip-meta,
+.cite-tip-ident,
+.cite-tip-geo,
+.cite-tip-credit {
+  margin-top: 2px;
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+}
+
+.cite-tip-ident {
+  font-family: var(--font-mono);
+}
+
+.cite-tip-geo {
+  margin-top: 4px;
+}
+
+.cite-tip-credit {
+  overflow-wrap: anywhere;
+}
+
+.cite-tip-media {
+  margin: 6px 0 0;
+}
+
+.cite-tip-thumb {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--line);
+}
+
+.cite-tip-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 6px;
+}
+
+.cite-tip-status,
+.cite-tip-fact,
+.cite-tip-links {
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+}
+
+.cite-tip-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.cite-tip-link {
+  color: var(--accent);
+}
+
 .result-detail {
   padding: var(--space-4) var(--space-5) var(--space-6);
   overflow-y: auto;
