@@ -6,6 +6,7 @@ import api.samples.basemap.BasemapSamples
 import api.samples.catalogue.CatalogueSamples
 import api.samples.library.LibrarySamples
 import api.samples.media.MediaSamples
+import api.samples.personal.PersonalSamples
 import api.samples.settings.SettingsSamples
 import kernel.Newtype
 
@@ -29,4 +30,4 @@ object WireSample:
 
   def all: Vector[WireSample] =
     AutomationSamples.exported ++ SettingsSamples.exported ++ BasemapSamples.exported ++ LibrarySamples.exported ++
-      CatalogueSamples.exported ++ MediaSamples.exported
+      CatalogueSamples.exported ++ MediaSamples.exported ++ PersonalSamples.exported

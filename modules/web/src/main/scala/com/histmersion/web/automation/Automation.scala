@@ -76,13 +76,6 @@ final class Automation(
 
   def schedules(slug: Goal.Slug, held: Entitlements): HtmlElement = GoalSchedules(router, transport).element(slug, held)
 
-  def sideCount(route: Route, settings: UiConfig, held: Entitlements): Node = route match
-    case Route.Research(ResearchSection.Decisions) => SideCount(transport, counters(settings)).decisions(held)
-    case Route.Explore | Route.Library(_) | Route.Research(_) | Route.GoalPage(_) | Route.Activity(_) |
-        Route.PlacePage(_) | Route.EventPage(_) | Route.JobPage(_) | Route.RunPage(_) | Route.ManagerPage(_) |
-        Route.Settings(_) | Route.Setup =>
-      emptyNode
-
   def pills(held: Entitlements): HtmlElement =
     configured(settings => TopPills(router.go, transport, counters(settings)).element(held))
 
