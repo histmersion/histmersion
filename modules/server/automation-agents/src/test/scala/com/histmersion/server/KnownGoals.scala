@@ -18,7 +18,7 @@ object KnownGoals:
   def of(memory: SharedMemory, slugs: Vector[Goal.Slug]): ManagerService.Goals =
     val state = memory.cell(GoalService.State.empty)
     val identity = IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty))
-    val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(83)), TestComposition.origin)
+    val site = Carried.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(83)), TestDefaults.origin)
     val records = GoalRecordService.InMemory(state, identity, site)
     slugs.foreach(slug =>
       records

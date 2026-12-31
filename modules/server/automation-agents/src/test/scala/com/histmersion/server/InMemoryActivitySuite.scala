@@ -29,7 +29,7 @@ final class InMemoryActivitySuite extends ActivityContract:
           RunServiceContract.documents
         ),
         queues = QueueService
-          .InMemory(memory.cell(Vector.empty), Carried.Site(clock, Ids(clock, Random(19)), TestComposition.origin)),
+          .InMemory(memory.cell(Vector.empty), Carried.Site(clock, Ids(clock, Random(19)), TestDefaults.origin)),
         approvals = ApprovalService.InMemory(memory, memory.cell(Vector.empty), clock),
         clock = clock
       )

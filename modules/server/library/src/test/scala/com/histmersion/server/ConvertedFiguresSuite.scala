@@ -96,12 +96,12 @@ final class ConvertedFiguresSuite extends FunSuite:
       )
     )
     val settings = OcrConfig
-      .settings(ConfigFactory.parseString(LibraryOracleServer.bundled).resolve())
+      .settings(ConfigFactory.parseString(TestDefaults.bundled).resolve())
       .fold(problem => fail(problem.toString), _.converter.settings.at(Url("http://converter.test")))
     val conversion = HttpConversion(
       http,
       settings,
-      Ids(TestComposition.clock, Random(19)),
+      Ids(TestDefaults.clock, Random(19)),
       HttpConversion.Figures(Live.fixed(Bytes.Limit(1024L)), FigureHeader)
     )
     val original = Originals.Download(Upload.Name("input.pdf"), Upload.Bytes.lift.carried(Bytes.from(Vector[Byte](1))))

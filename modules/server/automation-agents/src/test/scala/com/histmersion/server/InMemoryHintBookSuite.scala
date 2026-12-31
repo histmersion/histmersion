@@ -7,7 +7,7 @@ import util.database.SharedMemory
 
 final class InMemoryHintBookSuite extends HintBookContract:
   protected def withBook[A](use: HintBookContract.World => A): A =
-    val clock = TestComposition.clock
+    val clock = TestDefaults.clock
     val memory = SharedMemory()
     val managers = ManagerService.InMemory(memory.cell(ManagerState.empty), KnownGoals.none(memory), clock)
     val approvals = ApprovalService.InMemory(memory, memory.cell(Vector.empty), clock)

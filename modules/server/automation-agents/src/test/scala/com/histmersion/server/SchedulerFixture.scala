@@ -48,7 +48,7 @@ object SchedulerFixture:
       SharedState(Option.empty[SchedulerService.Chosen]),
       Snapshots(managers, runs, kinds, Vector.empty, Pass.Drain.Working),
       settings,
-      TestComposition.clock
+      TestDefaults.clock
     )
 
   final class Snapshots(

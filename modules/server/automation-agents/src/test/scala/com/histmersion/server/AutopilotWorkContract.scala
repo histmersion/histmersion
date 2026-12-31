@@ -201,7 +201,7 @@ object AutopilotWorkContract:
       queues: QueueService
   )
 
-  def clock: Clock = TestComposition.clock
+  def clock: Clock = TestDefaults.clock
 
   def seed: Manager.Id = Manager.Id("seed:goal-a")
 

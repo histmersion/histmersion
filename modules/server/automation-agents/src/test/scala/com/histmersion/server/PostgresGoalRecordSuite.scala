@@ -23,7 +23,7 @@ final class PostgresGoalRecordSuite extends GoalServiceContract:
         val here = OriginService(database.transactor, PostgresOriginRepository())
           .here()
           .fold(problems => fail(problems.toString), _.id)
-        val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(61)), here)
+        val site = Carried.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(61)), here)
         use(
           World(
             goals = GoalService(database.transactor, PostgresGoalRepository()),

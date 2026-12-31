@@ -20,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference
 final class CollectionsFixture(library: Root):
   val requests: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
   val commands: AtomicReference[Vector[Vector[Argument]]] = AtomicReference(Vector.empty)
-  def reference: String = LibraryOracleServer.bundled + s"""
+  def reference: String = TestDefaults.bundled + s"""
     |histmersion.plugins.calibre.library-path = "${library.shown}"
     |histmersion.plugins.calibre.write-back = true
     |""".stripMargin
@@ -54,13 +54,13 @@ final class CollectionsFixture(library: Root):
       val _ = commands.updateAndGet(_ :+ arguments)
       Right(Ran(ExitCode.Success, Content.utf8(CollectionsFixture.books)))
     }
-    val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
+    val guarded = Guarded(Duration.ofSeconds(5L), TestDefaults.clock, ProviderCalled.Journal.none)
     PluginHost(
       guarded,
       PluginLog(_, PluginBoot.Logged),
       http,
       processes,
-      IdSource.counting(TestComposition.clock.instant())
+      IdSource.counting(TestDefaults.clock.instant())
     ).generation(
       guarded.discover(getClass.getClassLoader),
       PluginsConfig.of(layers.resolved, Map.empty),

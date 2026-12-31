@@ -35,8 +35,8 @@ final class PostgresFocusSuite extends FocusServiceContract:
               )
             )
           }
-          .getOrElse(fail("the goal rows"))
-        val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(47)), TestComposition.origin)
+          .fold(_ => fail("the goal rows"), identity)
+        val site = Carried.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(47)), TestDefaults.origin)
         use(
           FocusService(
             database.transactor,
@@ -44,7 +44,7 @@ final class PostgresFocusSuite extends FocusServiceContract:
             PostgresFocusRepository(),
             GoalService(database.transactor, PostgresGoalRepository()),
             QueueService(database.transactor, PostgresQueueRepository(), site),
-            TestComposition.clock
+            TestDefaults.clock
           )
         )
       }

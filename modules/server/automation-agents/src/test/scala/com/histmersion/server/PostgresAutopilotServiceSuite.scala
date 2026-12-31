@@ -38,7 +38,7 @@ final class PostgresAutopilotServiceSuite extends AutopilotServiceContract:
           WHERE id""".update.written
         Right(())
       }
-      val autopilot = AutopilotService(database.transactor, PostgresAutopilotRepository(), TestComposition.clock)
+      val autopilot = AutopilotService(database.transactor, PostgresAutopilotRepository(), TestDefaults.clock)
       val record = autopilot.current.fold(problems => fail(problems.toString), identity)
       assertEquals(record.mode, AutopilotService.Mode.Finish)
       assertEquals(record.drainage, AutoDecisions.Drainage.Draining)

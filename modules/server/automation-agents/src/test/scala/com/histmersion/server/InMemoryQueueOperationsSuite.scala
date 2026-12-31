@@ -13,6 +13,6 @@ final class InMemoryQueueOperationsSuite extends QueueServiceContract:
     use(
       QueueService.InMemory(
         SharedMemory().cell(Vector.empty),
-        Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(71)), TestComposition.origin)
+        Carried.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(71)), TestDefaults.origin)
       )
     )

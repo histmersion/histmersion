@@ -17,7 +17,7 @@ final class BundleManifestSuite extends FunSuite:
       Bundle.Version.current,
       Schema.Version("116"),
       Id.of[Bundle](UUID(0L, 1L)),
-      Bundle.Instance(TestComposition.origin, None),
+      Bundle.Instance(TestDefaults.origin, None),
       since = None,
       asOf = None,
       Vector.empty,

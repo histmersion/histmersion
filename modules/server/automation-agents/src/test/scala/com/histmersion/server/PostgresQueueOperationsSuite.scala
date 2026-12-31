@@ -24,7 +24,7 @@ final class PostgresQueueOperationsSuite extends QueueServiceContract:
           QueueService(
             database.transactor,
             PostgresQueueRepository(),
-            Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(71)), here)
+            Carried.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(71)), here)
           )
         )
       }

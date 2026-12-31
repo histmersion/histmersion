@@ -24,7 +24,7 @@ final class AcquireReplayFixture:
   val unauthorised: AtomicInteger = AtomicInteger(0)
   val requests: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
   val reference: String =
-    LibraryOracleServer.bundled +
+    TestDefaults.bundled +
       """
        |histmersion.acquire {
          |  contact-email = "oracle@example.org"
@@ -106,8 +106,8 @@ final class AcquireReplayFixture:
       getClass.getClassLoader,
       host,
       Map.empty,
-      TestComposition.clock,
-      IdSource.counting(TestComposition.clock.instant())
+      TestDefaults.clock,
+      IdSource.counting(TestDefaults.clock.instant())
     )
       .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)
     val shelf = Staged
@@ -123,7 +123,7 @@ final class AcquireReplayFixture:
     )
     val generation = loaded.modify(_.fetchers).using(_ ++ Vector(shelf, forbidden))
     ChainFetching(
-      Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
+      Guarded(Duration.ofSeconds(5L), TestDefaults.clock, ProviderCalled.Journal.none),
       PluginBoot.Logged,
       HostDownload(http, chain.largest),
       budgets,

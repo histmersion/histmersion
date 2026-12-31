@@ -45,12 +45,12 @@ object PostgresMediaStoreSuite extends Assertions:
         val origin = OriginService(database.transactor, PostgresOriginRepository())
           .here()
           .fold(problems => fail(problems.toString), _.id)
-        val site = AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(19)), origin)
+        val site = AssetService.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(19)), origin)
         val targets = TargetFacts.Known[Unit](locations)
         val sources = PostgresSourceFacts(PostgresSourceRepository())
         val pictures = PictureService(database.transactor, AssetRepo(), sources, targets, site)
         val displays = DisplayService(database.transactor, AssetRepo(), DisplayedRepo(), sources, targets, site)
-        val imports = ImportStore(database.transactor, TestComposition.clock)
+        val imports = ImportStore(database.transactor, TestDefaults.clock)
         val places = PlaceService(
           database.transactor,
           PostgresPlaceRepository(GazetteerService.ToleranceKm(10.0)),
@@ -68,8 +68,8 @@ object PostgresMediaStoreSuite extends Assertions:
             JobService(
               database.transactor,
               PostgresJobRepository(),
-              TestComposition.clock,
-              Ids(TestComposition.clock, Random(177))
+              TestDefaults.clock,
+              Ids(TestDefaults.clock, Random(177))
             )
           )
         )

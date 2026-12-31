@@ -34,7 +34,7 @@ final class PostgresSteeringSuite extends SteeringContract:
         val runs = AtomicLong(0)
         def started(): Id[RunJobs.Row] =
           val run =
-            Id.v7[RunJobs.Row](TestComposition.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
+            Id.v7[RunJobs.Row](TestDefaults.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
           val _ = database.transactor
             .write {
               Right(sql"""INSERT INTO jobs (id, kind, status, creator)
@@ -48,7 +48,7 @@ final class PostgresSteeringSuite extends SteeringContract:
               database.transactor,
               PostgresManagerRepository(),
               KnownGoals.stored(database.transactor),
-              TestComposition.clock
+              TestDefaults.clock
             ),
             database.transactor,
             () => started()

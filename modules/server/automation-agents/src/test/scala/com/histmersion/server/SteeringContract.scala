@@ -41,7 +41,7 @@ abstract class SteeringContract extends FunSuite:
       recorded,
       _ => Right(ManagerKindDefinition.Decided.Open),
       world.transaction,
-      TestComposition.clock
+      TestDefaults.clock
     )
 
   private def create(desk: Steering, kind: ManagerKindDefinition.Kind, goal: Option[Goal.Slug]): Manager =
@@ -300,7 +300,7 @@ object SteeringContract:
   final case class World(managers: ManagerService, transaction: SharedTransactor, run: () => Id[RunJobs.Row])
 
   final class Recorded extends Steering.Runs:
-    private val seen = AtomicReference(Vector.empty[(Id[RunJobs.Row], Engine.Action)])
+    private val seen: AtomicReference[Vector[(Id[RunJobs.Row], Engine.Action)]] = AtomicReference(Vector.empty)
     def calls: Vector[(Id[RunJobs.Row], Engine.Action)] = seen.get()
     def controlled(run: Id[RunJobs.Row], action: Engine.Action)(using Creator): Either[Problems, Unit] =
       val _ = seen.updateAndGet(_ :+ (run -> action))

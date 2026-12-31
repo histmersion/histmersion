@@ -16,7 +16,7 @@ import munit.FunSuite
 import java.time.{Clock, Duration, ZoneOffset}
 
 final class AutopilotIngestsSuite extends FunSuite:
-  private def clock: Clock = Clock.fixed(TestComposition.clock.instant(), ZoneOffset.UTC)
+  private def clock: Clock = Clock.fixed(TestDefaults.clock.instant(), ZoneOffset.UTC)
 
   private def schedule(cap: Autopilot.Count): Recheck.Schedule = Recheck.Schedule(
     enabled = Autopilot.Enabled(literal = true),

@@ -390,7 +390,7 @@ object RunServiceContract:
   def documents: RunService.Documents = RunDocuments(
     Live.fixed(
       RunDocumentConfig
-        .settings(ConfigFactory.parseString(LibraryOracleServer.bundled).resolve())
+        .settings(ConfigFactory.parseString(TestDefaults.bundled).resolve())
         .fold(error => throw AssertionError(error.toString), identity)
     )
   )
