@@ -1,8 +1,9 @@
 # MCP tools
 
-!!! note "Reference generation pending"
-    M11 S8 will regenerate tool and role tables from next's registries. Inherited tables below may
-    still describe master. Your server's `tools/list` is authoritative; no fixed tool count applies.
+!!! note "Generated tables"
+    The tool, exclusion and role tables under [Registry tools](#registry-tools) are generated from the
+    server's registries (`just reference-docs`; `ReferencePagesSuite` fails when they are stale). The prose
+    around them is written by hand. Your server's `tools/list` is authoritative; no fixed tool count applies.
 
 On `next`, `start_run` and `run_status` retain their names and use the shared durable-run HTTP controller.
 Both take their typed request inside `body`. `start_run` requires `research.write` and takes `pipeline`, `target`,

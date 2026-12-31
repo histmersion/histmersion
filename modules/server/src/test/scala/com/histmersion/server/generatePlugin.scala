@@ -13,7 +13,7 @@ import hearth.kindlings.sconfigderivation.ConfigReader
 import org.ekrich.config.ConfigValueFactory
 import scribe.Logger
 
-@main def generatePlugin(checkout: String): Unit = Startup.onMain {
+@main def generatePlugin(arguments: String*): Unit = Startup.onMain {
   val offered = summon[
     AgentTool.Names[
       (
@@ -31,6 +31,9 @@ import scribe.Logger
     ]
   ].names
   val written = for
+    checkout <- arguments match
+      case Seq(only) => Right(only)
+      case _         => Left(s"expected one argument, the checkout's path, got ${arguments.size.toString}")
     reference <- Serving.Bundled.text(classOf[Composition].getClassLoader, Key("reference.conf"))
     layers <- Layers.of(reference, Layers.UserFile.none, Map.empty).left.map(_.toString)
     settings <- GenerationConfig.settings(layers.resolved).left.map(_.toString)

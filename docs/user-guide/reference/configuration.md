@@ -1,8 +1,8 @@
 # Configuration
 
-!!! note "Reference generation pending"
-    M11 S8 will generate the current settings inventory. Inherited tables below may still describe
-    master. Next requires an explicit `histmersion.db.url`; it has no default. Read the running
+!!! note "Generated tables"
+    The settings table between the configuration reference markers is generated from the server's
+    settings (`just reference-docs`; `ReferencePagesSuite` fails when it is stale). Next requires an explicit `histmersion.db.url`; it has no default. Read the running
     server's `config get` for effective values and the settings file for explicit choices.
 
 `histmersion.agents.trace.keep-messages-days` (30, `HISTMERSION_AGENTS_KEEP_MESSAGES_DAYS`) deletes older trace

@@ -15,14 +15,7 @@ case "$recipe" in
   fmt) exec scalafmt --non-interactive ;;
   fmt-check) exec bash scripts/enforcement/format-check.sh ;;
   docs-venv|docs-build|docs-serve) exec bash scripts/dev/docs.sh "${recipe#docs-}" ;;
-  cli-docs|api-docs)
-    producer="$root/scripts/docs/references.sh"
-    if [ ! -f "$producer" ]; then
-      echo "M11 S8 must provide scripts/docs/references.sh (cli|api [--check]) before $recipe can run" >&2
-      exit 1
-    fi
-    exec bash "$producer" "${recipe%-docs}" "$@"
-    ;;
+  reference-docs) exec bash tools/gen-reference-docs.sh "$@" ;;
   mcp-json) exec python3 scripts/dev/mcp_json.py "$@" ;;
   plugin) exec sbt --client "server/Test/runMain com.histmersion.server.generatePlugin $root" ;;
   *) echo "unknown recipe: $recipe" >&2; exit 2 ;;

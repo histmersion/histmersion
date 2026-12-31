@@ -315,22 +315,21 @@ class RecipeTest(unittest.TestCase):
         destination = self.root / "scratch space"
         destination.mkdir()
         (self.root / ".env").write_text("HISTMERSION_PUBLIC_URL=https://example.invalid/base/\n")
-        env = dict(os.environ)
+        env = dict(os.environ, HISTMERSION_MCP_TOKEN="recipe-test-key")
         env.pop("HISTMERSION_PUBLIC_URL", None)
         result = self.just("mcp-json", str(destination), env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads((destination / ".mcp.json").read_text())["mcpServers"]["histmersion"]["url"],
                          "https://example.invalid/base/mcp")
 
-    def test_reference_recipes_fail_for_missing_s8_then_forward_check(self):
-        for recipe in ("cli-docs", "api-docs"):
-            result = self.just(recipe, "--check")
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("M11 S8", result.stderr)
-        producer = self.root / "scripts/docs/references.sh"
+    def test_reference_recipe_forwards_its_arguments_to_the_reference_generator(self):
+        producer = self.root / "tools/gen-reference-docs.sh"
         producer.parent.mkdir(parents=True)
-        producer.write_text('#!/bin/bash\n[ "$1" = cli ] && [ "$2" = --check ]\n')
-        self.assertEqual(self.just("cli-docs", "--check").returncode, 0)
+        producer.write_text('#!/bin/bash\n[ "$#" = 1 ] && [ "$1" = --check ]\n')
+        self.assertEqual(self.just("reference-docs", "--check").returncode, 0)
+        self.assertNotEqual(self.just("reference-docs", "--check", "extra").returncode, 0)
+        producer.unlink()
+        self.assertNotEqual(self.just("reference-docs").returncode, 0)
 
     def test_sbt_wrapper_uses_checkout_cache_and_preserves_task_arguments(self):
         fake = self.root / "bin/sbt"
