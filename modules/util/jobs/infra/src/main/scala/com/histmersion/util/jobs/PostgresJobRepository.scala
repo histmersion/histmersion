@@ -110,7 +110,11 @@ final class PostgresJobRepository extends Job.Repository:
     val before = query.before.fold(sql"")(cursor => sql""" AND created_at <= ${cursor.created}
                   AND (created_at < ${cursor.created}
                        OR (created_at = ${cursor.created} AND id COLLATE "C" < ${cursor.id}::text))""")
-    sql"""$columns WHERE kind <> ${JobTable.runs}$kind$stage$before
+    val since = query.since.fold(sql"")(start => sql" AND created_at >= $start")
+    val until = query.until.fold(sql"")(end => sql" AND created_at < $end")
+    val subject = query.subject.fold(sql"")(text => sql""" AND (detail::text ILIKE ${containing(text)} ESCAPE '#'
+                  OR id LIKE (${escaped(text)} || '%') ESCAPE '#')""")
+    sql"""$columns WHERE kind <> ${JobTable.runs}$kind$stage$before$since$until$subject
           ORDER BY created_at DESC, id COLLATE "C" DESC LIMIT ${query.limit.andOne}"""
       .query[JobRow]
       .rows
@@ -122,6 +126,11 @@ final class PostgresJobRepository extends Job.Repository:
           yield jobs ++ job
         }
       )
+
+  private def escaped(text: Job.Subject): Frag =
+    sql"replace(replace(replace(lower($text::text), '#', '##'), '%', '#%'), '_', '#_')"
+
+  private def containing(text: Job.Subject): Frag = sql"('%' || ${escaped(text)} || '%')"
 
   private def written(problems: Option[NonEmptyVector[Job.Entry]]): String =
     problems match

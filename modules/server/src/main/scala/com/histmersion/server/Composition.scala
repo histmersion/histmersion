@@ -1217,7 +1217,7 @@ final class Composition(
       )
     )
   private def recoveredKinds: Vector[Job.Kinds.Entry] = jobKinds.controlled
-  lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds, jobLimits)
+  lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds, jobLimits, clock)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
   lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
   lazy val creditHandlers: CreditHandlers = DI.wire[CreditHandlers]

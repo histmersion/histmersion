@@ -32,7 +32,8 @@ final class JobsHandlersSuite extends FunSuite:
     val controller = new JobsControllers(
       jobs,
       new Job.Kinds(Vector(owner), Vector.empty),
-      Job.Limits(standard = Job.Limit(50), most = Job.Limit(500))
+      Job.Limits(standard = Job.Limit(50), most = Job.Limit(500)),
+      clock
     )
     val reader = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set(Grant.InstanceRead.name))
@@ -57,12 +58,14 @@ final class JobsHandlersSuite extends FunSuite:
     val controller = new JobsControllers(
       jobs,
       new Job.Kinds(Vector.empty, Vector.empty),
-      Job.Limits(standard = Job.Limit(50), most = Job.Limit(500))
+      Job.Limits(standard = Job.Limit(50), most = Job.Limit(500)),
+      clock
     )
     val narrow = new JobsControllers(
       jobs,
       new Job.Kinds(Vector.empty, Vector.empty),
-      Job.Limits(standard = Job.Limit(1), most = Job.Limit(1))
+      Job.Limits(standard = Job.Limit(1), most = Job.Limit(1)),
+      clock
     )
     val reader = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] = Set(Grant.SettingsRead.name))
@@ -77,8 +80,19 @@ final class JobsHandlersSuite extends FunSuite:
         kind: Option[JobInfo.Kind] = None,
         status: Option[JobInfo.Status] = None,
         limit: Option[JobPage.Limit] = None,
-        before: Option[JobPage.Cursor] = None
-    ): JobPage.Asked = JobPage.Asked(kind = kind, status = status, limit = limit, before = before)
+        before: Option[JobPage.Cursor] = None,
+        since: Option[JobPage.Bound] = None,
+        subject: Option[JobPage.Subject] = None
+    ): JobPage.Asked =
+      JobPage.Asked(
+        kind = kind,
+        status = status,
+        limit = limit,
+        before = before,
+        since = since,
+        until = None,
+        subject = subject
+      )
     def ids(answer: Either[Problems, JobPage]): Either[Problems, Set[String]] = answer.map(_.jobs.map(_.id.shown).toSet)
     assertEquals(
       ids(handlers.answer(JobsOperations.Page, asked(), Principal.Local)),
@@ -120,6 +134,28 @@ final class JobsHandlersSuite extends FunSuite:
     assertEquals(
       outcome(handlers.answer(JobsOperations.Page, asked(before = Some(JobPage.Cursor("page-2"))), Principal.Local)),
       Some(Outcome.Usage)
+    )
+    assertEquals(
+      outcome(handlers.answer(JobsOperations.Page, asked(since = Some(JobPage.Bound("last week"))), Principal.Local)),
+      Some(Outcome.Usage)
+    )
+    assertEquals(
+      ids(handlers.answer(JobsOperations.Page, asked(since = Some(JobPage.Bound("1970-01-01"))), Principal.Local)),
+      Right(Set(ingest.id.shown, ocr.id.shown))
+    )
+    assertEquals(
+      ids(handlers.answer(JobsOperations.Page, asked(since = Some(JobPage.Bound("1970-01-02"))), Principal.Local)),
+      Right(Set.empty[String])
+    )
+    assertEquals(
+      ids(
+        handlers.answer(
+          JobsOperations.Page,
+          asked(subject = Some(JobPage.Subject.lift.carried(Job.Written.lifted(ocr.id.shown)))),
+          Principal.Local
+        )
+      ),
+      Right(Set(ocr.id.shown))
     )
     Vector(nobody, anonymous).foreach { refused =>
       assert(

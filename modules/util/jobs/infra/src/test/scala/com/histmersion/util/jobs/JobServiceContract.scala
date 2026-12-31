@@ -314,7 +314,7 @@ abstract class JobServiceContract extends FunSuite:
     }
 
   private def everything(limit: Job.Limit, before: Option[Job.Cursor] = None): Job.Query =
-    Job.Query(kind = None, stage = None, limit = limit, before = before)
+    Job.Query(kind = None, stage = None, limit = limit, before = before, since = None, until = None, subject = None)
 
   test("the job list is newest first, ties broken by UUID text descending, paged by its cursor, on both stores"):
     val values = Vector(
@@ -379,6 +379,48 @@ abstract class JobServiceContract extends FunSuite:
       assertEquals(listed(Some(ocr), Some(Stage.Running)), Right(Set(running.id)))
       assertEquals(listed(Some(Job.Kind.agentRuns), None), Right(Set.empty[Id[Job]]))
       assertEquals(listed(Some(Job.Kind("nothing")), None), Right(Set.empty[Id[Job]]))
+    }
+
+  test("the job list narrows by when a job was created and by its subject, on both stores"):
+    val tick = AtomicInteger(0)
+    val instants = Vector(
+      Instant.parse("2026-12-01T09:00:00Z"),
+      Instant.parse("2026-12-02T23:59:59Z"),
+      Instant.parse("2026-12-03T00:00:00Z")
+    )
+    val stepping = new Clock:
+      def getZone: ZoneId = ZoneOffset.UTC
+      override def withZone(zone: ZoneId): Clock = this
+      def instant(): Instant = instants(tick.getAndIncrement().min(instants.size - 1))
+    withService(stepping, Ids(clock, Random(23))) { jobs =>
+      def made(detail: Option[String]): Job =
+        jobs
+          .create(Job.Kind("ingest"), scheduler, detail.map(Job.Detail.lifted))
+          .getOrElse(fail("a job could not be created"))
+      val first = made(Some("""{"citekey":"smith_2020","sha256":"abc"}"""))
+      val second = made(Some("""{"about":"fetch 50% of geonames_x"}"""))
+      val third = made(None)
+      def at(text: String): Option[Job.Time] = Some(Job.Time.at(Instant.parse(text)))
+      def listed(query: Job.Query): Either[Problems, Vector[Id[Job]]] = jobs.page(query).map(_.jobs.map(_.id))
+      def between(since: Option[Job.Time], until: Option[Job.Time]): Either[Problems, Vector[Id[Job]]] =
+        listed(everything(Job.Limit(50)).modify(_.since).setTo(since).modify(_.until).setTo(until))
+      def about(text: String): Either[Problems, Vector[Id[Job]]] =
+        listed(
+          everything(Job.Limit(50)).modify(_.subject).setTo(Some(Job.Subject.lift.carried(Job.Written.lifted(text))))
+        )
+      assertEquals(listed(everything(Job.Limit(50))), Right(Vector(third.id, second.id, first.id)))
+      assertEquals(between(since = at("2026-12-02T23:59:59Z"), until = None), Right(Vector(third.id, second.id)))
+      assertEquals(between(since = None, until = at("2026-12-03T00:00:00Z")), Right(Vector(second.id, first.id)))
+      assertEquals(
+        between(since = at("2026-12-02T00:00:00Z"), until = at("2026-12-03T00:00:00Z")),
+        Right(Vector(second.id))
+      )
+      assertEquals(about("SMITH_2020"), Right(Vector(first.id)))
+      assertEquals(about("50%"), Right(Vector(second.id)))
+      assertEquals(about("5_%"), Right(Vector.empty[Id[Job]]))
+      assertEquals(about(third.id.toString), Right(Vector(third.id)))
+      assertEquals(about(third.id.toString.take(30)), Right(Vector(third.id)))
+      assertEquals(about(third.id.toString.drop(4).take(9)), Right(Vector.empty[Id[Job]]))
     }
 
   test("the kind counts tally every job by its kind, agent runs included, in kind order, on both stores"):

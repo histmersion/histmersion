@@ -14,14 +14,17 @@ import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.time.Clock
+
 import scala.caps.SharedCapability
 import scala.util.Try
 
-final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^, limits: Job.Limits) extends SharedCapability:
+final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^, limits: Job.Limits, clock: Clock)
+    extends SharedCapability:
   def page(asked: JobPage.Asked)(using granted: Granted.SettingsRead): Either[Problems, JobPage] =
     val _ = granted
     for
-      found <- JobsControllers.query(asked, limits).flatMap(jobs.page)
+      found <- JobsControllers.query(asked, limits, Job.Time.of(clock)).flatMap(jobs.page)
       counted <- jobs.kinds
     yield JobsControllers.page(found, counted)
 
@@ -39,7 +42,13 @@ final class JobsControllers(jobs: JobService, kinds: Job.Kinds[?]^, limits: Job.
       .map(JobsControllers.info)
 
 object JobsControllers:
-  def query(asked: JobPage.Asked, limits: Job.Limits): Either[Problems, Job.Query] =
+  def query(asked: JobPage.Asked, limits: Job.Limits, now: Job.Time): Either[Problems, Job.Query] =
+    def bound(wire: Option[JobPage.Bound], side: Job.Bound.Side): Either[Problems, Option[Job.Time]] =
+      wire
+        .flatMap(value => Job.Bound.lift.carried(value).present)
+        .fold[Either[Problems, Option[Job.Time]]](Right(None))(text =>
+          text.at(side, now).map(Some(_)).toRight(NonEmptyVector.one(Job.Problem.UnreadableBound(text.written)))
+        )
     for
       stage <- asked.status
         .flatMap(wire => Job.StatusText.lift.carried(wire).present)
@@ -51,11 +60,16 @@ object JobsControllers:
         .fold[Either[Problems, Option[Job.Cursor]]](Right(None))(text =>
           text.read.map(Some(_)).toRight(NonEmptyVector.one(Job.Problem.UnreadableCursor(text.written)))
         )
+      since <- bound(asked.since, Job.Bound.Side.Start)
+      until <- bound(asked.until, Job.Bound.Side.End)
     yield Job.Query(
       kind = asked.kind.map(wire => Job.Kind.lift.carried(wire)),
       stage = stage,
       limit = limits.clamped(asked.limit.map(wire => Job.Limit.lift.carried(wire))),
-      before = before
+      before = before,
+      since = since,
+      until = until,
+      subject = asked.subject.flatMap(wire => Job.Subject.lift.carried(wire).present)
     )
 
   def page(found: Job.Page, counted: Vector[Job.KindCount]): JobPage =

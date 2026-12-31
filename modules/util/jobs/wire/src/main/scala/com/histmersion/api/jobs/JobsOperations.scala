@@ -44,7 +44,10 @@ object JobsOperations extends Catalogue[JobsOperations], Rendered[JobsOperations
           "The background jobs, newest first (by when they were created, then by id): imports, OCR, backups, " +
             "merges and the rest; agent runs are not listed here. Filters: `kind` (one job kind, e.g. " +
             "ingest or events-import), `status` (queued, running, paused, done, failed or cancelled), `limit` " +
-            "(default 50, at most 500), `before` (the cursor the previous page gave, for the next older page). " +
+            "(default 50, at most 500), `before` (the cursor the previous page gave, for the next older page), " +
+            "`since` and `until` (when it was created: a date, an ISO instant, or 7d / 12h / 30m ago; until " +
+            "a date includes that whole day), `subject` (text in its detail, such as a citekey, or the start " +
+            "of its id). " +
             "Use `job` for one job's progress and problems."
         )
       )
@@ -93,25 +96,50 @@ object JobsOperations extends Catalogue[JobsOperations], Rendered[JobsOperations
 
   private def asked: Input[JobPage.Asked] =
     Input
-      .quadruple(
-        Input.query(query[Option[JobInfo.Kind]]("kind").description("one job kind, e.g. ingest or events-import")),
-        Input.query(
-          query[Option[JobInfo.Status]]("status").description("queued, running, paused, done, failed or cancelled")
+      .pair(
+        Input.quadruple(
+          Input.query(query[Option[JobInfo.Kind]]("kind").description("one job kind, e.g. ingest or events-import")),
+          Input.query(
+            query[Option[JobInfo.Status]]("status").description("queued, running, paused, done, failed or cancelled")
+          ),
+          Input.query(query[Option[JobPage.Limit]]("limit").description("jobs per page (default 50, at most 500)")),
+          Input.query(
+            query[Option[JobPage.Cursor]]("before").description("the next older page: the cursor the last page gave")
+          )
         ),
-        Input.query(query[Option[JobPage.Limit]]("limit").description("jobs per page (default 50, at most 500)")),
-        Input.query(
-          query[Option[JobPage.Cursor]]("before").description("the next older page: the cursor the last page gave")
+        Input.triple(
+          Input.query(
+            query[Option[JobPage.Bound]]("since")
+              .description("created at or after: 2026-10-01, an ISO instant, or 7d / 12h / 30m ago")
+          ),
+          Input.query(
+            query[Option[JobPage.Bound]]("until")
+              .description("created before the end of: 2026-10-01, or an ISO instant")
+          ),
+          Input.query(
+            query[Option[JobPage.Subject]]("subject")
+              .description("text in what it is about (citekey, source, detail), or the start of its id")
+          )
         )
       )
-      .map(tuple => JobPage.Asked(kind = tuple._1, status = tuple._2, limit = tuple._3, before = tuple._4))(asked =>
-        (asked.kind, asked.status, asked.limit, asked.before)
-      )
+      .map { case ((kind, status, limit, before), (since, until, subject)) =>
+        JobPage.Asked(
+          kind = kind,
+          status = status,
+          limit = limit,
+          before = before,
+          since = since,
+          until = until,
+          subject = subject
+        )
+      }(asked => ((asked.kind, asked.status, asked.limit, asked.before), (asked.since, asked.until, asked.subject)))
 
   def operation[I, O](declared: JobsOperations[I, O]): Operation[I, O] = declared match
     case Page =>
       Operation(
         id = Operation.Id("jobs"),
-        summary = Operation.Summary("the background jobs, newest first, by kind and status, a page at a time"),
+        summary =
+          Operation.Summary("the background jobs, newest first, by kind, status, time and subject, a page at a time"),
         surfaces = Surfaces.All,
         exchange = Exchange.get(asked.at("api", "jobs"), Output.body(Operation.json[JobPage]))
       )
