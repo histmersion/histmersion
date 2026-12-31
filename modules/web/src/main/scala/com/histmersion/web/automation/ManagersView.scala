@@ -1,6 +1,7 @@
 package com.histmersion
 package web.automation
 
+import api.automation.autopilot.{AutopilotInfo, AutopilotOperations}
 import api.automation.goals.Goal
 import api.automation.managers.{ManagerInfo, ManagerOperations}
 import api.kernel.operation.Permission
@@ -23,8 +24,12 @@ final class ManagersView(router: Router[Route], open: WindowKey -> Unit, transpo
     held.allowed[Permission.ResearchRead].fold(Sidebar.refused) { allowed =>
       given Allowed[Permission.ResearchRead] = allowed
       val request = Request.of(ManagerOperations, ManagerOperations.ListManagers, transport)
+      val autopilot = Request.of(AutopilotOperations, AutopilotOperations.ShowAutopilot, transport)
       div(
         Classes.of(Class.ActivityPane),
+        child <-- autopilot.state.map(_.shown).distinct.map(_.fold(emptyNode)(status)),
+        ticks --> (_ => autopilot.run(())),
+        onMountCallback(_ => autopilot.run(())),
         p(
           Classes.bound(request.state.map(Sidebar.statusClasses)),
           role := "status",
@@ -40,6 +45,48 @@ final class ManagersView(router: Router[Route], open: WindowKey -> Unit, transpo
         onMountCallback(_ => request.run(()))
       )
     }
+
+  private def status(info: AutopilotInfo): HtmlElement =
+    div(
+      Classes.of(Class.GoalSection),
+      p(Classes.of(Class.Muted), ManagersView.statusLine(info)),
+      if info.ingests.backlog == AutopilotInfo.Count(0) then emptyNode
+      else p(Classes.of(Class.Muted), ManagersView.backlogLine(info.ingests)),
+      if info.decisions.isEmpty then emptyNode
+      else p(Classes.of(Class.Muted), ManagersView.approvalsLine(info.decisions)),
+      ul(
+        Classes.of(Class.ActivityList),
+        info.goals.map(goal =>
+          li(
+            Classes.of(Class.ActivityRow),
+            span(Classes.of(Class.JobState), ManagersView.written(goal.stage)),
+            div(
+              p(
+                summon[DomValue[Goal.Slug]]
+                  .read(ManagersView.written(goal.slug))
+                  .toOption
+                  .fold[HtmlElement](span(ManagersView.goalTitle(goal)))(slug =>
+                    a(
+                      Route.followed(Route.GoalPage(slug), router.go),
+                      title := ManagersView.written(goal.slug),
+                      ManagersView.goalTitle(goal)
+                    )
+                  )
+              ),
+              p(Classes.of(Class.Muted), ManagersView.goalLine(goal)),
+              if goal.managers.isEmpty then emptyNode
+              else
+                p(
+                  Classes.of(Class.Muted),
+                  goal.managers
+                    .map(found => s"${ManagersView.written(found.id)} ${ManagersView.written(found.state)}")
+                    .mkString(" · ")
+                )
+            )
+          )
+        )
+      )
+    )
 
   private def row(
       id: ManagerInfo.Id,
@@ -76,6 +123,45 @@ final class ManagersView(router: Router[Route], open: WindowKey -> Unit, transpo
     )
 
 object ManagersView:
+  private def counted(count: AutopilotInfo.Count, one: String): String =
+    val shown = written(count)
+    if count == AutopilotInfo.Count(1) then s"1 $one" else s"$shown ${one}s"
+
+  def stages(goals: Vector[AutopilotInfo.GoalProgress]): String =
+    val seen = goals.map(goal => written(goal.stage))
+    val known = Goal.Status.known.map(written(_))
+    (known ++ seen.filterNot(known.contains).distinct)
+      .map(stage => stage -> seen.count(_ == stage))
+      .filter((_, count) => count > 0)
+      .map((stage, count) => s"$count $stage")
+      .mkString(" · ")
+
+  def statusLine(info: AutopilotInfo): String =
+    Vector(
+      info.changedAt.map(at => s"since ${written(at)}" + info.changedBy.fold("")(by => s" by ${written(by)}")),
+      Option.when(info.goals.nonEmpty)(stages(info.goals)),
+      Some(
+        s"ingests today ${written(info.ingests.today)}" +
+          (if info.ingests.cap == AutopilotInfo.Count(0) then "" else s" of ${written(info.ingests.cap)}")
+      )
+    ).flatten.mkString(" · ")
+
+  def backlogLine(ingests: AutopilotInfo.Ingests): String =
+    s"${counted(ingests.backlog, "legal open-access work")} waiting to be ingested"
+
+  def approvalsLine(decisions: Vector[AutopilotInfo.Decisions]): String =
+    "Approvals: " + decisions.map(found => s"${written(found.kind)}: ${written(found.mode)}").mkString(" · ")
+
+  def goalTitle(goal: AutopilotInfo.GoalProgress): String =
+    Some(written(goal.title).trim).filter(_.nonEmpty).getOrElse(ModelsView.humanize(written(goal.slug)))
+
+  def goalLine(goal: AutopilotInfo.GoalProgress): String =
+    s"${counted(goal.sources, "source")} · ${counted(goal.articles, "article")}" +
+      (if goal.openApprovals == AutopilotInfo.Count(0) then ""
+       else s" · ${counted(goal.openApprovals, "open approval")}") +
+      s" · ${written(goal.doneLastWeek)} done in 7 days, ${written(goal.open)} open" +
+      goal.etaDays.fold("")(days => s" (~${written(days)} d)")
+
   enum Action(val label: String) derives CanEqual:
     case Pause extends Action("Pause")
     case Resume extends Action("Resume")

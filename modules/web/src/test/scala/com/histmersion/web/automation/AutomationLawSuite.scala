@@ -140,16 +140,101 @@ final class AutomationLawSuite extends FunSuite:
     )
       .foreach(tab => assertEquals(Automation.scope(tab), None))
 
-  test("the pipeline choices keep the chosen one, list each once, sorted, after 'every pipeline'"):
-    val offered = Vector(RunInfo.Pipeline("b"), RunInfo.Pipeline("a"), RunInfo.Pipeline("b"))
+  test("a filter's choices keep the chosen one, list each once with its count, sorted, after 'every'"):
+    val offered = Vector("b" -> RunInfo.Count(2), "a" -> RunInfo.Count(1))
     assertEquals(
-      RunsView.pipelineChoices(offered, Some(RunInfo.Pipeline("c"))),
-      Vector(None, Some(RunInfo.Pipeline("a")), Some(RunInfo.Pipeline("b")), Some(RunInfo.Pipeline("c")))
+      RunsView.choices(offered, Some("c")),
+      Vector(
+        (None, None),
+        (Some("a"), Some(RunInfo.Count(1))),
+        (Some("b"), Some(RunInfo.Count(2))),
+        (Some("c"), None)
+      )
     )
     assertEquals(
-      RunsView.pipelines(AutomationSamples.listedOf(Vector.empty, RunInfo.Count(0))),
-      Vector(RunInfo.Pipeline("enrich-source"))
+      RunsView
+        .offered(AutomationSamples.listedOf(Vector.empty, RunInfo.Count(0)), RunInfo.Dimension.Pipeline)
+        .map(_._1),
+      Vector("enrich-source")
     )
+    assertEquals(RunsView.facetLabel(RunInfo.Dimension.Origin, "scheduler"), "by a goal's schedule")
+    assertEquals(RunsView.facetLabel(RunInfo.Dimension.Model, "anthropic:claude"), "anthropic:claude")
+    assert(RunsView.stateMeaning(Some(RunInfo.Status("waiting"))).startsWith("Waits for a person"))
+
+  test("the managers' autopilot status: since when, the goals by stage, today's ingests, approvals, each goal's pace"):
+    val info = AutomationSamples.autopilot
+    val goal = AutopilotInfo.GoalProgress(
+      slug = AutopilotInfo.Text("bronze-age"),
+      title = AutopilotInfo.Text(""),
+      stage = AutopilotInfo.Text("seeding"),
+      parent = None,
+      managers = Vector.empty,
+      sources = AutopilotInfo.Count(1),
+      articles = AutopilotInfo.Count(3),
+      openApprovals = AutopilotInfo.Count(0),
+      lastActivity = None,
+      doneLastWeek = AutopilotInfo.Count(2),
+      open = AutopilotInfo.Count(4),
+      etaDays = Some(AutopilotInfo.Count(5))
+    )
+    assertEquals(ManagersView.goalLine(goal), "1 source · 3 articles · 2 done in 7 days, 4 open (~5 d)")
+    assertEquals(ManagersView.goalTitle(goal), "Bronze age")
+    assertEquals(
+      ManagersView.stages(Vector(goal, goal.modify(_.stage).setTo(AutopilotInfo.Text("planned")))),
+      "1 planned · 1 seeding"
+    )
+    assert(ManagersView.statusLine(info).contains("ingests today"), ManagersView.statusLine(info))
+    assertEquals(
+      ManagersView.backlogLine(
+        AutopilotInfo.Ingests(AutopilotInfo.Count(0), AutopilotInfo.Count(0), AutopilotInfo.Count(1))
+      ),
+      "1 legal open-access work waiting to be ingested"
+    )
+
+  test("a watcher's sweeps: its cron and ingest in a line, and only its settled sweeps and ingests"):
+    val watcher = AutomationSamples.managerDetail.manager
+      .modify(_.kind)
+      .setTo(ManagerInfo.Kind("watch"))
+      .modify(_.cron)
+      .setTo(Some(ManagerInfo.Cron("@weekly")))
+      .modify(_.state)
+      .setTo(ManagerInfo.State("paused"))
+      .modify(_.effective)
+      .setTo(Vector(ManagerInfo.Spec("autoIngest=true"), ManagerInfo.Spec("autoIngestPerDay=3")))
+    assertEquals(
+      ManagerPage.sweepsLine(watcher),
+      "Cron `@weekly` (UTC) — fires once it is resumed. Legal open-access picks are ingested, at most 3 a day " +
+        "(legal open access only)."
+    )
+    assertEquals(
+      ManagerPage.sweepsLine(watcher.modify(_.cron).setTo(None)),
+      "No cron: its sweeps run only when re-opened by hand."
+    )
+    def event(kind: String): ManagerInfo.Event =
+      readFromString[ManagerInfo.Event](
+        s"""{"id":1,"item":null,"run":null,"at":"2026-12-20T12:00:00Z","kind":"$kind","text":"t"}"""
+      )
+    assertEquals(
+      ManagerPage.sweepEvents(Vector(event("swept"), event("created"), event("ingested"))).map(_.kind),
+      Vector(ManagerInfo.Text("swept"), ManagerInfo.Text("ingested"))
+    )
+
+  test("each run filter is kept in the hash and read back, and changing one keeps the others"):
+    val chosen = RunSelection.none
+      .withStatus(Some(RunInfo.Status("failed")))
+      .withOrigin(Some(RunInfo.Origin("manager")))
+      .withManager(Some(RunInfo.Manager("seed:rome")))
+      .withProvider(Some(RunInfo.Provider("anthropic")))
+      .withModel(Some(RunInfo.Model("anthropic:claude")))
+    val hashed = summon[Hashed[RunSelection]]
+    assertEquals(hashed.state(hashed.entries(chosen)), chosen)
+    assertEquals(RunsView.Picker.Origin.choose(chosen, "person").origin, Some(RunInfo.Origin("person")))
+    assertEquals(RunsView.Picker.Model.choose(chosen, "").model, None)
+    assertEquals(RunsView.Picker.Model.choose(chosen, "").manager, chosen.manager)
+    val asked = RunsView.query(RunsView.Scope.Every, chosen, ActivitySuite.config, before = None)
+    assertEquals(asked.manager, Some(Vector(RunInfo.Manager("seed:rome"))))
+    assertEquals(asked.provider, Some(Vector(RunInfo.Provider("anthropic"))))
+    assertEquals(RunsView.query(RunsView.Scope.Running, chosen, ActivitySuite.config, before = None).manager, None)
 
   test("a goal's progress is its managers' done items of all, bounded to 0..100"):
     holds(Prop.forAll(Gen.choose(0, 50), Gen.choose(0, 50), Gen.choose(0, 50)) { (done, more, other) =>
