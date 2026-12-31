@@ -62,6 +62,12 @@ object Interval:
       case In  => 0.5
       case Out => 2.0
 
+  def played(span: Interval, step: Astronomical.Length, at: Option[Interval], limits: Limits): Option[Interval] =
+    val begun = at.fold(span.start)(_.start.plus(step))
+    Option.when(begun.before(span.end))(
+      within(one = begun, other = begun.plus(step).earlier(span.end), limits = limits)
+    )
+
   def within(one: Astronomical, other: Astronomical, limits: Limits): Interval =
     val low = one.earlier(other)
     val high = one.later(other)

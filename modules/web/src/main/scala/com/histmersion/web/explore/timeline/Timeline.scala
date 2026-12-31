@@ -9,7 +9,7 @@ import api.settings.{Change, Field, SettingsOperations, Write, Written}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
-import web.explore.{Delay, Filter, PeriodPresets, PeriodRamp}
+import web.explore.{Delay, Filter, PeriodPresets, PeriodRamp, Playback, Regions}
 import web.explore.Delay.settled
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
@@ -27,7 +27,8 @@ final class Timeline(
     refine: (Filter => Filter) => Unit,
     transport: Fetcher,
     config: UiConfig,
-    held: Entitlements
+    held: Entitlements,
+    playhead: Var[Option[Playback]]
 )(using Allowed[Permission.LibraryRead])
     extends ContextMenu.Actions[Unit, Timeline.Act]:
   private val limits: Interval.Limits = Interval.Limits.configured(config.time)
@@ -41,6 +42,8 @@ final class Timeline(
   private val dragging: Var[Option[(Fraction, Fraction)]] = Var(None)
   private val handled: Var[Option[Timeline.Drag]] = Var(None)
   private val playing: Var[Boolean] = Var(false)
+  private val paused: Var[Boolean] = Var(false)
+  private val window: Var[Option[Interval]] = Var(None)
   private val speed: Var[Timeline.Speed] = Var(Timeline.Speed.Normal)
   private val folded: Var[Boolean] = Var(false)
   private val drawn: Var[Curve] = Var(Curve(Vector.empty))
@@ -96,7 +99,21 @@ final class Timeline(
     previewed.set(None)
     handled.set(None)
     dragging.set(None)
-    if chosen == Timeline.Lock.Locked then playing.set(false)
+    if chosen == Timeline.Lock.Locked then stop()
+
+  private def stop(): Unit =
+    playing.set(false)
+    paused.set(false)
+    window.set(None)
+    playhead.set(None)
+
+  private def pressed(): Unit =
+    if playing.now() then
+      playing.set(false)
+      paused.set(true)
+    else
+      paused.set(false)
+      playing.set(true)
 
   private def free: Boolean = lock.now() == Timeline.Lock.Free
 
@@ -273,8 +290,18 @@ final class Timeline(
           Classes.when(playing.signal, Class.IsCurrent),
           aria.pressed <-- playing.signal.map(_.toString),
           disabled <-- lock.signal.map(_ == Timeline.Lock.Locked),
-          child.text <-- playing.signal.map(on => if on then "■ Stop" else "▸ Play"),
-          onClick --> (_ => playing.update(!_))
+          title <-- playing.signal.map(on => if on then "Pause the playback" else "Play the span year by year"),
+          child.text <-- playing.signal.combineWith(paused.signal).map(Timeline.playWords),
+          onClick --> (_ => pressed())
+        ),
+        button(
+          typ := "button",
+          Classes.of(Class.Btn),
+          Classes.when(window.signal.map(_.isEmpty), Class.IsHidden),
+          title := "Stop and show the whole span again",
+          aria.label := "stop and reset",
+          "⏹ Stop",
+          onClick --> (_ => stop())
         ),
         select(
           Classes.of(Class.Field),
@@ -284,6 +311,11 @@ final class Timeline(
             option(value := each.wire, each.words, selected <-- speed.signal.map(_ == each))
           ),
           onChange.mapToValue --> (wire => Timeline.Speed.read(wire).foreach(speed.set))
+        ),
+        span(
+          Classes.of(Class.Muted),
+          aria.label := "playback year",
+          child.text <-- window.signal.map(_.fold("")(shown => shown.from.reckoned))
         )
       ),
       span(Classes.of(Class.TlSpan), aria.live := "polite", child.text <-- shownInterval.map(Timeline.label)),
@@ -317,11 +349,15 @@ final class Timeline(
         if on then Delay.ticking(Delay.seconds(config.mapTiles.playbackBucketSeconds).faster(pace.factor))
         else EventStream.empty
       )
-      .withCurrentValueOf(interval, detail.state) --> { (_, shown, loaded) =>
+      .withCurrentValueOf(interval, detail.state, speed.signal) --> { (_, shown, loaded, pace) =>
       val step = loaded.shown.fold(shown.length.scaled(0.1).atLeast(Astronomical.Length.one))(histogram =>
         Astronomical.Length.lift.rewrapped(histogram.bucket)
       )
-      shown.stepped(step, limits).fold(playing.set(false))(commit)
+      Interval.played(shown, step, window.now(), limits) match
+        case Some(next) =>
+          window.set(Some(next))
+          playhead.set(Some(Timeline.playback(next, config, pace)))
+        case None => stop()
     }
 
   private def strip(curve: Signal[Curve], gradient: String): SvgElement =
@@ -495,6 +531,20 @@ object Timeline:
       case Loaded.Failed(error)  => s"The start was not saved: ${Sidebar.problem(error)}"
       case Loaded.Unreachable(_) => "The start was not saved: the server does not answer."
       case Loaded.Garbled        => "The start was not saved: the server's answer could not be read."
+
+  def playWords(playing: Boolean, paused: Boolean): String =
+    if playing then "⏸ Pause" else if paused then "▶ Resume" else "▶ Play"
+
+  def playback(window: Interval, config: UiConfig, pace: Speed): Playback =
+    val years = Regions.Signed.of(window.to) - Regions.Signed.of(window.from) + 1
+    Playback(
+      window = Regions(from = window.from, to = window.to),
+      fadeYears = Playback.fadeYears(
+        windowYears = years,
+        fadeMillis = Delay.seconds(config.events.localFadeSeconds).millis,
+        tickMillis = Delay.seconds(config.mapTiles.playbackBucketSeconds).faster(pace.factor).millis
+      )
+    )
 
   enum Speed(val factor: Double, val wire: String, val words: String) derives CanEqual:
     case VerySlow extends Speed(0.25, "0.25×", "Very slow")

@@ -102,7 +102,7 @@ final class Explore(
       ).element,
       held.allowed[Permission.LibraryRead].fold(emptyNode) { allowed =>
         given Allowed[Permission.LibraryRead] = allowed
-        Timeline(filter.map(_.asking).distinct, refine, transport, settings, held).element
+        Timeline(filter.map(_.asking).distinct, refine, transport, settings, held, map.playhead).element
       },
       chrome.scrim,
       chrome.edges

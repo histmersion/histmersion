@@ -43,6 +43,8 @@ final class ExplorePage(
 
   val activating: EventBus[MapPoints] = EventBus()
 
+  val playhead: Var[Option[Playback]] = Var(None)
+
   def picturing(picture: Picture): Unit = pictured.set(Some(Pictured.of(picture)))
 
   def element(entitlements: Signal[Entitlements]): HtmlElement =
@@ -88,7 +90,8 @@ final class ExplorePage(
                 pictured,
                 picked,
                 zooming.events,
-                activating.events
+                activating.events,
+                playhead.signal
               )(using catalogue)
               .element
           case Left(line) => p(Classes.of(Class.Status), line)
@@ -176,7 +179,8 @@ object ExplorePage:
       pictured: Var[Option[Pictured]],
       picked: Var[Option[Pick]],
       zoomed: EventStream[Pick],
-      activated: EventStream[MapPoints]
+      activated: EventStream[MapPoints],
+      playback: Signal[Option[Playback]]
   )(using Allowed[Permission.CatalogueRead]):
     private val surface: Var[Option[MapSurface]] = Var(None)
     private val hovered: Var[Option[HoverCard]] = Var(None)
@@ -192,7 +196,20 @@ object ExplorePage:
     private val period = hash.current.map(_.filter.span(ui.time)).distinctBy(span => (span.from, span.to))
     private val boundaries = hash.current.map(_.layers.overlaid(PointLayers.Overlay.Boundaries)).distinct
     private val points =
-      PointPanel(hash, transport, surface, ui, entitlements, hovered, open, pictured, picked, zoomed, activated)
+      PointPanel(
+        hash,
+        transport,
+        surface,
+        ui,
+        entitlements,
+        hovered,
+        open,
+        pictured,
+        picked,
+        zoomed,
+        activated,
+        playback
+      )
     private val menu = MapMenu(hash, transport, surface, ui, hovered)
     private val style = BaseStyle(ui, basemap)
     private val local = style.local
