@@ -41,11 +41,8 @@ docs-build:
 docs-serve:
     bash scripts/dev/recipes.sh docs-serve
 
-cli-docs *args:
-    bash scripts/dev/recipes.sh cli-docs "$@"
-
-api-docs *args:
-    bash scripts/dev/recipes.sh api-docs "$@"
+reference-docs *args:
+    bash scripts/dev/recipes.sh reference-docs "$@"
 
 plugin:
     bash scripts/dev/recipes.sh plugin

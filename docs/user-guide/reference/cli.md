@@ -1,8 +1,9 @@
 # Command line (CLI)
 
-!!! note "Reference generation pending"
-    M11 S8 will regenerate this inventory from next's operation registry. Inherited examples and
-    generated blocks below may still describe master. Use your running next server's `--help`.
+!!! note "Generated tables"
+    The command tables between the CLI reference markers are generated from the server's operation
+    registry (`just reference-docs`; `ReferencePagesSuite` fails when they are stale). The prose and
+    examples around them are written by hand. Your running server's `--help` is authoritative.
 
 On `next`, durable runs use the shared REST catalogue:
 
@@ -1039,8 +1040,8 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 
 <!-- END CLI REFERENCE -->
 
-Regenerate that table from the CLI's own `--help` with `just cli-docs`
-([`tools/gen-cli-docs.sh`](https://github.com/histmersion/histmersion/blob/master/tools/gen-cli-docs.sh)); `--check` fails if it is stale.
+Regenerate that table from the server's operation registry with `just reference-docs`
+(`tools/gen-reference-docs.sh`); `--check` fails if it is stale.
 
 Every command prints the **same Markdown** the matching MCP tool returns. Deep time is a **signed
 integer year**: 3300 BCE → `-3300`.

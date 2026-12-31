@@ -40,14 +40,18 @@ flagged for review; this report is an input to S6's release notices, not evidenc
 
 `just fmt` runs scalafmt; `just fmt-check` runs the repository's E-FORMAT gate. `just docs-venv`, `docs-build` and
 `docs-serve` use the pinned `docs/requirements.txt` in `docs/.venv`. Builds use `--strict --clean`; serve reads
-`HISTMERSION_DOCS_PORT`. `just cli-docs [--check]` and `just api-docs [--check]` delegate to S8's
-`scripts/docs/references.sh cli|api [--check]`. Until that producer lands they fail with an explicit dependency
-diagnostic. S8 owns the registry projection and stale-page proof; these recipes do not scrape the live service.
+`HISTMERSION_DOCS_PORT`. `just reference-docs [--check]` runs `tools/gen-reference-docs.sh`, which rewrites the
+generated CLI, REST, MCP and configuration tables from the server's registries through sbt (`--check` refuses a
+stale page without writing); it does not scrape a live service. `ReferencePagesSuite` holds the pages to a fresh
+generation.
 
 `just mcp-json [directory]` writes `.mcp.json` and `plugin/.mcp.json` from an explicit `HISTMERSION_PUBLIC_URL`
 (the environment overrides `.env`). Base paths are retained and trailing slashes are removed before adding
-`/mcp`. Credentials, query strings, fragments, malformed URLs and symlinked outputs are refused. Pass a scratch
-directory to inspect the result; M12 owns the actual research-workspace update.
+`/mcp`. A URL with credentials, a query string or a fragment, a malformed URL and symlinked outputs are refused.
+Each file sends the assistant key as `Authorization: Bearer <key>`: `$HISTMERSION_MCP_TOKEN` when set, else the first
+line of `mcp.key`, which the server draws on its first start beside `owner.key` (`$HISTMERSION_CONFIG`'s folder, else
+`$XDG_CONFIG_HOME/histmersion` or `~/.config/histmersion`; ADR 0102). Without a key the recipe fails and writes
+nothing. The files are written with mode 0600 and are git-ignored. Pass a scratch directory to inspect the result.
 
 `just test-scripts` runs the S10 tooling and retained licence-generator tests. It uses disposable fixtures,
 including fake sbt/bundle/docs producers, and requires `just` on PATH. It does not claim coverage of every

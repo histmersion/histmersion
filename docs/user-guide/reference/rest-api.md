@@ -1,8 +1,9 @@
 # REST API
 
-!!! note "Reference generation pending"
-    M11 S8 will regenerate this inventory from next's operation registry. Inherited sections below
-    may still describe master. Use the running server's OpenAPI description for its actual routes.
+!!! note "Generated index"
+    The endpoint index between the API index markers is generated from the server's operation registry
+    (`just reference-docs`; `ReferencePagesSuite` fails when it is stale). The sections around it are
+    written by hand. The running server's OpenAPI description is authoritative for its routes.
 
 On `next`, `GET /api/config` includes `doiResolver`, the existing `histmersion.ui.doi-resolver` setting. The page
 appends a DOI to this prefix when linking a research goal's planned work or an acquisition-list reference.

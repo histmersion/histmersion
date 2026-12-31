@@ -15,8 +15,9 @@ sdk env
 
 The documentation uses Python 3.12 and the pinned Zensical in `docs/requirements.txt`.
 Node and Playwright support browser checks. The pixi environment in `runtime/postgres` supplies
-PostgreSQL/PostGIS for isolated database tests. Root `just` recipes from master have not landed
-on this branch; use the commands below.
+PostgreSQL/PostGIS for isolated database tests. `just` at the checkout root lists the recipes
+(`test-db`, `test-quick`, `test-it`, `fmt-check`, `docs-build`, `reference-docs`, `plugin`, `mcp-json`, …);
+each calls one committed script, described in {{ repo_file("scripts/dev/README.md") }}.
 
 ## Build and run
 
@@ -56,9 +57,11 @@ design. Enforcement changes have their own PR; application code follows after th
 
 ## Generated files and packaging
 
-CLI, REST, MCP, configuration and role/tool references are being moved to registry generation
-in M11 S8. Do not edit generated marker contents. The docs check validates the site; it does not
-claim that pending generated references are current. S8 owns the generator's stale-output check.
+The CLI, REST, MCP, configuration and role/tool reference tables are generated from the server's
+registries: `just reference-docs` rewrites them, `--check` refuses a stale page, and
+`ReferencePagesSuite` fails when they differ from a fresh generation. Do not edit generated marker
+contents. `plugin/` is generated from `skills/` and `agents/` by `just plugin`; `AgentTreesSuite`
+fails while it is stale.
 
 Native images are built by the owner's pre-push queue and a nightly job, one at a time, not by
 lanes or CI ([Native image](native-image.md)). Next outputs are

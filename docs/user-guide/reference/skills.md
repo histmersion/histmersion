@@ -33,6 +33,6 @@ The other fourteen are research workflows built on them:
 | `sync-calibre` · `enrich-calibre` | getting every fetched original into Calibre · auditing and fixing Calibre metadata |
 | `bookkeeping` | where bookkeeping goes: the acquire / tasks / log queues |
 
-`./tools/check_skills.sh` verifies that every `histmersion …` command and every MCP tool name the skills
-mention actually exists (CLI `--help` prints a Usage block; the name is in the live `tools/list`).
-`./tools/gen-cli-docs.sh --check` does the same for the CLI reference table above.
+`SkillSurfaceSuite` (server tests) verifies that every `histmersion …` command, every tool placeholder and
+every MCP call example the skills, agents and writing guide mention names a command or tool the server
+offers. `bash tools/gen-reference-docs.sh --check` does the same for the generated reference tables.
