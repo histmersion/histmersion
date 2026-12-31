@@ -65,15 +65,24 @@ object PartExtras {
     case _               => part.kind.id
   }
 
-  def sourceLayout(root: File): String =
+  def sourceLayout(root: File): String = layout(root, "main")
+
+  def testLayout(root: File): String = layout(root, "test")
+
+  private def layout(root: File, configuration: String): String =
     Architecture.parts
       .map { part =>
         val origin = root / part.sharedSources.getOrElse(part.directory)
         val platform = if part.platform == Target.JS then "scalajs" else "scalajvm"
-        val roots = Seq(origin / "src" / "main" / "scala", origin / "src" / "main" / platform).map(_.getAbsolutePath)
+        val roots =
+          Seq(origin / "src" / configuration / "scala", origin / "src" / configuration / platform)
+            .map(_.getAbsolutePath)
         (Seq(part.id, layer(part)) ++ roots).mkString("\t")
       }
       .mkString("", "\n", "\n")
+
+  private def serverTests(part: Part): Seq[Setting[?]] =
+    TestDatabase.settings ++ Architecture.testSupport(part).flatMap(TestDatabase.sharedWith)
 
   def settings(part: Part): Seq[Setting[?]] = part.id match {
     case "plugin-api"     => Seq(moduleName := "histmersion-plugin-api")
@@ -85,6 +94,10 @@ object PartExtras {
         Test / resourceGenerators += Def.task {
           val out = (Test / resourceManaged).value / "histmersion" / "source-layout.tsv"
           IO.write(out, sourceLayout((ThisBuild / baseDirectory).value))
+          val tests = (Test / resourceManaged).value / "histmersion" / "test-layout.tsv"
+          IO.write(tests, testLayout((ThisBuild / baseDirectory).value))
+          val flags = (Test / resourceManaged).value / "histmersion" / "parts.tsv"
+          IO.write(flags, partsTable)
           val edges = (Test / resourceManaged).value / "histmersion" / "project-edges.tsv"
           IO.write(
             edges,
@@ -94,6 +107,7 @@ object PartExtras {
                   p.dependsOn.map(id => Seq(p.id, p.kind.id, "compile", id).mkString("\t")) ++
                   Architecture.runtimeEdges(p).map(id => Seq(p.id, p.kind.id, "runtime", id).mkString("\t")) ++
                   Architecture.providedEdges(p).map(id => Seq(p.id, p.kind.id, "provided", id).mkString("\t")) ++
+                  Architecture.testSupport(p).map(id => Seq(p.id, p.kind.id, "test-support", id).mkString("\t")) ++
                   (if p.id == "architecture" then Seq.empty
                    else Architecture.testEdges(p).map(id => Seq(p.id, p.kind.id, "test", id).mkString("\t")))
               }
@@ -114,27 +128,27 @@ object PartExtras {
           val products = (Test / resourceManaged).value / "histmersion" / "tasty-products.tsv"
           val root = Seq("histmersion", "root", (ThisBuild / baseDirectory).value.getAbsolutePath).mkString("\t")
           IO.write(products, (root +: architectureProducts.value.flatten).mkString("", "\n", "\n"))
-          Seq(out, edges, libraries, products)
+          Seq(out, tests, flags, edges, libraries, products)
         }.taskValue
       )
-    case "util-database-infra" => TestDatabase.settings ++ MigrationIndex.settings
-    case "automation-infra"    => AgentDefinitionIndex.settings
-    case "util-jobs-infra"     => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "util-identity-infra" => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "personal-infra"      => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "catalogue-infra"     => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "library-infra"       => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "catalogue-infra"     => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "research-infra"      => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "media-infra"         => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "util-data-infra"     => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
-    case "server"              =>
+    case "util-database-infra"   => TestDatabase.settings ++ MigrationIndex.settings
+    case "automation-infra"      => AgentDefinitionIndex.settings
+    case "util-jobs-infra"       => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case "util-identity-infra"   => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case "personal-infra"        => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case "catalogue-infra"       => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case "library-infra"         => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case "catalogue-infra"       => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case "research-infra"        => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case "media-infra"           => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case "util-data-infra"       => TestDatabase.settings ++ TestDatabase.sharedWith("util-database-infra")
+    case Architecture.serverRoot =>
       NativeImage.settings("histmersion-server", "com.histmersion.server.histmersionServer") ++
         PluginRepository.server ++ RelinkKit.settings("com.histmersion.server.histmersionServer") ++
-        Libraries.apispecSchemes ++ WebAssets.server ++ TestDatabase.settings ++
-        TestDatabase.sharedWith("util-database-infra") ++ TestDatabase.sharedWith("library-infra")
-    case "wire-kernel" | "wire-kernel-js" => Stylesheet.generator(Stylesheet.wirePackage)
-    case WebAssets.webProject             => WebAssets.page
+        Libraries.apispecSchemes ++ WebAssets.server ++ serverTests(part)
+    case _ if part.area == Architecture.serverArea => serverTests(part)
+    case "wire-kernel" | "wire-kernel-js"          => Stylesheet.generator(Stylesheet.wirePackage)
+    case WebAssets.webProject                      => WebAssets.page
     case "cli" => NativeImage.settings("histmersion", "com.histmersion.cli.histmersionCli") ++ PluginRepository.cli
     case Verification.libraryProjectId       => Verification.librarySettings
     case _ if part.kind == PartKind.Verified => Verification.verifiedSettings(lowerVerifiedParts(part))
