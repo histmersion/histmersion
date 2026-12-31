@@ -525,6 +525,9 @@ Other projects still compile alongside a server unit, as they do alongside `serv
 
 ### 6.7 CI, scripts and documents
 
+- As built, `scripts/enforcement/suites.sh` compiles every project in one sbt and runs the shard's suites in a second,
+  fresh one: `next`'s shards already left 0.2 GB of the 8 GB heap free while their suites ran, the compiler's and
+  Zinc's state still held, and E1's nine projects ran it out.
 - `scripts/enforcement/suites.sh` shards by package (`com.histmersion.server.*` in the `server` shard). The package stays,
   so the shards do not change. Root `testOnly` finds each suite in its new project.
 - `.jvmopts`: `-Xmx8g` → `-Xmx4g` in E2. CI honours it through `sbt --server -batch`, so every pull request then proves
