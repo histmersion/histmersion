@@ -27,7 +27,8 @@ final class OverviewView(
     router: Router[Route],
     transport: Fetcher,
     decisions: DecisionsView,
-    managers: ManagersView
+    managers: ManagersView,
+    whoActsNext: SchedulerView
 ):
   def element(held: Entitlements): HtmlElement =
     held.allowed[Permission.ResearchRead].fold(Sidebar.refused) { allowed =>
@@ -101,7 +102,8 @@ final class OverviewView(
           Classes.of(Class.ResearchManagers),
           aria.label := "Agent managers",
           h2(Classes.of(Class.ResearchManagersHead), "Agent managers, in detail"),
-          managers.element(held)
+          managers.element(held),
+          whoActsNext.element(held)
         ),
         onMountCallback { _ =>
           scheduler.run(Some(SchedulerInfo.Count(0)))

@@ -280,6 +280,32 @@ object AutomationSamples:
       forPerson = SchedulerInfo.Count(1)
     )
 
+  def focus: SchedulerInfo.Focus =
+    SchedulerInfo.Focus(
+      max = Some(SchedulerInfo.Count(2)),
+      from = SchedulerInfo.Text("person"),
+      active = Vector(
+        SchedulerInfo.Focused(
+          goal = Goal.Slug("bronze-age"),
+          stage = SchedulerInfo.Code("seeding"),
+          why = SchedulerInfo.Text("pinned by a person"),
+          pinned = SchedulerInfo.Flag(literal = true),
+          priority = SchedulerInfo.Level(0)
+        )
+      ),
+      queued = Vector(
+        SchedulerInfo.Focused(
+          goal = Goal.Slug("iron-age"),
+          stage = SchedulerInfo.Code("planned"),
+          why = SchedulerInfo.Text("next by priority"),
+          pinned = SchedulerInfo.Flag(literal = false),
+          priority = SchedulerInfo.Level(1)
+        )
+      ),
+      queuedTotal = SchedulerInfo.Count(1),
+      inForce = SchedulerInfo.Flag(literal = true)
+    )
+
   def goal: Goal =
     Goal(
       slug = Goal.Slug("bronze-age"),
@@ -331,5 +357,6 @@ object AutomationSamples:
     WireSample.of(WireSample.File("automation/approvals-digest"), digest),
     WireSample.of(WireSample.File("automation/managers"), managers),
     WireSample.of(WireSample.File("automation/scheduler"), scheduler),
+    WireSample.of(WireSample.File("automation/focus"), focus),
     WireSample.of(WireSample.File("automation/goals"), goals)
   )

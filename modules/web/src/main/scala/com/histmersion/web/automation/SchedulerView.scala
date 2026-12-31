@@ -17,6 +17,8 @@ import web.shell.Route
 
 import com.raquo.laminar.api.L.*
 
+import scala.math.Ordering.Implicits.infixOrderingOps
+
 final class SchedulerView(router: Router[Route], transport: Fetcher, settings: UiConfig, ticks: EventStream[Unit]):
   def element(held: Entitlements): HtmlElement =
     held.allowed[Permission.ResearchRead].fold(Sidebar.refused) { allowed =>
@@ -43,7 +45,10 @@ final class SchedulerView(router: Router[Route], transport: Fetcher, settings: U
           Classes.bound(focus.state.map(Sidebar.statusClasses)),
           child.text <-- focus.state.map(Sidebar.line[SchedulerInfo.Focus](SchedulerView.focusLine))
         ),
-        child <-- focus.state.map(_.shown).distinct.map(_.fold(emptyNode)(focused)),
+        held.allowed[Permission.ResearchWrite] match
+          case Some(writing) => steering(focus, writing)
+          case None          => child <-- focus.state.map(_.shown).distinct.map(_.fold(emptyNode)(focused(_, None)))
+        ,
         h3("Stalled goals"),
         p(
           Classes.bound(stalls.state.map(Sidebar.statusClasses)),
@@ -111,7 +116,64 @@ final class SchedulerView(router: Router[Route], transport: Fetcher, settings: U
         )
       )
 
-  private def focused(focus: SchedulerInfo.Focus): HtmlElement =
+  private def steering(
+      focus: Request[Unit, SchedulerInfo.Focus],
+      allowed: Allowed[Permission.ResearchWrite]
+  ): HtmlElement =
+    given Allowed[Permission.ResearchWrite] = allowed
+    val set = Request.of(SchedulerOperations, SchedulerOperations.SetFocus, transport)
+    val shown = Var(Option.empty[SchedulerInfo.Focus])
+    val cap = Var("")
+    div(
+      focus.state.map(_.shown).changes --> (found => if found.isDefined then shown.set(found)),
+      set.state.map(_.shown).changes --> (found => if found.isDefined then shown.set(found)),
+      shown.signal.map(_.flatMap(_.max).fold("")(SchedulerView.written(_))).distinct --> cap.writer,
+      div(
+        Classes.of(Class.Toolbar),
+        span(Classes.of(Class.Muted), child.text <-- shown.signal.map(_.fold("")(SchedulerView.focusHead))),
+        span(
+          Classes.of(Class.BtnGroup),
+          input(
+            typ := "number",
+            Classes.of(Class.Field, Class.ManagerPrio),
+            aria.label := "the cap of active goals",
+            minAttr := "0",
+            controlled(value <-- cap.signal, onInput.mapToValue --> cap.writer)
+          ),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnSm),
+            "Set cap",
+            title := "At most this many goals active for model work (0 = no cap)",
+            onClick --> (_ => SchedulerView.capped(cap.now()).foreach(set.run))
+          ),
+          child <-- shown.signal
+            .map(_.exists(SchedulerView.capSetByPerson))
+            .distinct
+            .map(byPerson =>
+              if byPerson then
+                button(
+                  typ := "button",
+                  Classes.of(Class.Btn, Class.BtnSm),
+                  "Default",
+                  title := "Back to agents.autopilot.max-active-goals",
+                  onClick --> (_ => set.run(SchedulerView.uncapped))
+                )
+              else emptyNode
+            )
+        )
+      ),
+      child <-- set.state
+        .map(RunControls.refused)
+        .distinct
+        .map(_.fold(emptyNode)(reason => p(Classes.of(Class.Status, Class.StatusFailed), reason))),
+      child <-- shown.signal.distinct.map(_.fold(emptyNode)(focused(_, Some(set))))
+    )
+
+  private def focused(
+      focus: SchedulerInfo.Focus,
+      steer: Option[Request[SchedulerInfo.FocusSet, SchedulerInfo.Focus]]
+  ): HtmlElement =
     ul(
       Classes.of(Class.ActivityList),
       (focus.active ++ focus.queued).map(goal =>
@@ -120,7 +182,20 @@ final class SchedulerView(router: Router[Route], transport: Fetcher, settings: U
           span(Classes.of(Class.JobState), SchedulerView.written(goal.stage)),
           div(
             a(Route.followed(Route.GoalPage(goal.goal), router.go), SchedulerView.written(goal.goal)),
-            p(Classes.of(Class.Muted), SchedulerView.focusedLine(goal))
+            p(Classes.of(Class.Muted), SchedulerView.focusedLine(goal)),
+            steer.map { set =>
+              val (label, tip) = SchedulerView.pinWording(goal)
+              div(
+                Classes.of(Class.Toolbar),
+                button(
+                  typ := "button",
+                  Classes.of(Class.Btn, Class.BtnSm),
+                  label,
+                  title := tip,
+                  onClick --> (_ => set.run(SchedulerView.pinning(goal)))
+                )
+              )
+            }
           )
         )
       )
@@ -167,6 +242,37 @@ object SchedulerView:
     if focus.active.isEmpty && focus.queued.isEmpty then "No goal is in focus."
     else if focus.inForce == SchedulerInfo.Flag(literal = true) then ""
     else "The pins and priorities rank the goals."
+
+  def pinned(goal: SchedulerInfo.Focused): Boolean = goal.pinned == SchedulerInfo.Flag(literal = true)
+
+  def pinWording(goal: SchedulerInfo.Focused): (String, String) =
+    if pinned(goal) then ("Unpin", "Let the focus choose again")
+    else ("Pin", "Keep this goal active (it takes a slot now)")
+
+  def pinning(goal: SchedulerInfo.Focused): SchedulerInfo.FocusSet =
+    SchedulerInfo.FocusSet(
+      action = if pinned(goal) then SchedulerInfo.Action("unpin") else SchedulerInfo.Action("pin"),
+      goal = Some(goal.goal),
+      value = None
+    )
+
+  def capped(text: String): Option[SchedulerInfo.FocusSet] =
+    summon[DomValue[SchedulerInfo.Level]]
+      .read(text.trim)
+      .toOption
+      .filter(_ >= SchedulerInfo.Level(0))
+      .map(level => SchedulerInfo.FocusSet(action = SchedulerInfo.Action("max"), goal = None, value = Some(level)))
+
+  def uncapped: SchedulerInfo.FocusSet =
+    SchedulerInfo.FocusSet(action = SchedulerInfo.Action("max"), goal = None, value = None)
+
+  def capSetByPerson(focus: SchedulerInfo.Focus): Boolean = focus.from == SchedulerInfo.Text("person")
+
+  def focusHead(focus: SchedulerInfo.Focus): String =
+    val cap = focus.max.filter(_ => focus.inForce == SchedulerInfo.Flag(literal = true)) match
+      case Some(most) => s"Focus: at most ${written(most)} active goals"
+      case None       => "Focus: not in force"
+    cap + (if capSetByPerson(focus) then " (cap set by a person)" else "")
 
   def focusedLine(goal: SchedulerInfo.Focused): String =
     Vector(
