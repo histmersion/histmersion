@@ -87,7 +87,7 @@ abstract class AutomationReferrerContract extends FunSuite:
       val logged = queued(world).filter(_.list == QueueItem.List.Log)
       assertEquals(logged.map(_.id), Vector(QueueItem.Id(4)))
       assertEquals(logged.map(_.text), Vector(QueueItem.Text("deleted zqalpha1990_walls (A source): 1 goal links")))
-      assertEquals(logged.map(_.topic), Vector(Some(QueueItem.Topic.day(TestComposition.clock))))
+      assertEquals(logged.map(_.topic), Vector(Some(QueueItem.Topic.day(TestDefaults.clock))))
       assertEquals(logged.map(_.status), Vector(QueueItem.Status.Open))
       assertEquals(logged.map(_.mark.creator), Vector(Creator.Manual(Creator.Part.Known(Creator.Surface.Internal))))
     }
@@ -128,7 +128,7 @@ object AutomationReferrerContract:
   def renamed: Subject = Subject("zq_city_walls")
 
   def site(seed: Int): Carried.Site =
-    Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(seed)), TestComposition.origin)
+    Carried.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(seed)), TestDefaults.origin)
 
   def goal(goalSite: Carried.Site, slug: Goal.Slug, linked: Vector[(Goal.Link.Kind, Subject)])(using
       Creator

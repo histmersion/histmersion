@@ -27,7 +27,7 @@ final class ConverterThumbnailsSuite extends FunSuite:
           Conversion.Dpi(150),
           Conversion.Pixels(2000)
         ),
-        Ids(TestComposition.clock, Random(19))
+        Ids(TestDefaults.clock, Random(19))
       ),
       Conversion.Pixels(330),
       Client.Seconds(60L)

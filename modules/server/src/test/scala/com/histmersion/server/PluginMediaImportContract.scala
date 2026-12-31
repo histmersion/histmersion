@@ -79,8 +79,8 @@ abstract class PluginMediaImportContract extends FunSuite:
       supplied: MediaItem = item,
       earlier: Vector[Either[Plugin.Failure, MediaItem]] = Vector.empty
   ) extends MediaCollection:
-    private val searched = AtomicReference(Vector.empty[MediaPlace.Id])
-    private val completed = AtomicReference(Vector.empty[MediaItem.Key])
+    private val searched: AtomicReference[Vector[MediaPlace.Id]] = AtomicReference(Vector.empty)
+    private val completed: AtomicReference[Vector[MediaItem.Key]] = AtomicReference(Vector.empty)
     def searches: Vector[MediaPlace.Id] = searched.get()
     def completions: Vector[MediaItem.Key] = completed.get()
     def title: MediaCollection.Title = MediaCollection.Title("Fixture")
@@ -122,7 +122,7 @@ abstract class PluginMediaImportContract extends FunSuite:
       MediaCompleted(items.map(item => item.key -> item.modify(_.rights).setTo(Right(rights))).toMap)
 
   private def rig(feed: Feed): (PluginCollection^, Vector[Asset.Key] => Unit) =
-    val guard = Guarded(Duration.ofSeconds(5), TestComposition.clock, ProviderCalled.Journal.none)
+    val guard = Guarded(Duration.ofSeconds(5), TestDefaults.clock, ProviderCalled.Journal.none)
     val called = guard.media(Staged.Contribution(id, Registry.Id("fixture"), feed))
     val http = new Http:
       def get(url: Http.Url, headers: Vector[Http.Header]): Either[Plugin.Failure, Http.Answer] = Left(

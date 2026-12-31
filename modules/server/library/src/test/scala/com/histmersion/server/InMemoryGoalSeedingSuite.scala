@@ -21,7 +21,7 @@ final class InMemoryGoalSeedingSuite extends GoalSeedingContract:
   protected def withWorld[A](use: GoalSeedingContract.World => A): A =
     val memory = SharedMemory()
     val clock = LeaseServiceContract.moving
-    val site = Carried.Site(clock, Ids(clock, Random(71)), TestComposition.origin)
+    val site = Carried.Site(clock, Ids(clock, Random(71)), TestDefaults.origin)
     val goalState = memory.cell(GoalService.State.empty)
     val identity = IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty))
     val goals = GoalService.InMemory(goalState, identity, site)

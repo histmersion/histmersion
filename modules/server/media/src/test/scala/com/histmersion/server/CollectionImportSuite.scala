@@ -64,8 +64,8 @@ final class CollectionImportSuite extends FunSuite:
   private def loaded[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
   final private class Feed(answer: Found, completed: Map[Asset.Key, MediaRecord]) extends Collection:
-    private val downloaded = AtomicReference(Vector.empty[Asset.Key])
-    private val completedKeys = AtomicReference(Vector.empty[Asset.Key])
+    private val downloaded: AtomicReference[Vector[Asset.Key]] = AtomicReference(Vector.empty)
+    private val completedKeys: AtomicReference[Vector[Asset.Key]] = AtomicReference(Vector.empty)
     def downloads: Vector[Asset.Key] = downloaded.get()
     def completions: Vector[Asset.Key] = completedKeys.get()
     def search(targets: Vector[ImportTarget]): Either[Problems, Found] = Right(answer)

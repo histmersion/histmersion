@@ -45,8 +45,8 @@ abstract class GoalServiceContract extends FunSuite:
       val first = stored(world, capture)
       assertEquals(first.goal, Goal(capture, Goal.Title("Capture goal"), Goal.Status.Planned))
       assertEquals(first.mark.creator, rest)
-      assertEquals(first.createdAt, Bundle.Time.now(TestComposition.clock))
-      assertEquals(first.mark.updated, Bundle.Time.now(TestComposition.clock))
+      assertEquals(first.createdAt, Bundle.Time.now(TestDefaults.clock))
+      assertEquals(first.mark.updated, Bundle.Time.now(TestDefaults.clock))
       val replaced = putting(
         title = Goal.Title("Renamed title"),
         status = Goal.Status.Seeding,
@@ -280,7 +280,7 @@ abstract class GoalServiceContract extends FunSuite:
             .adding(QueueItem.List.Tasks, QueueItem.Text("fixture"))
             .modify(_.goal)
             .setTo(Some(capture)),
-          TestComposition.clock
+          TestDefaults.clock
         )
         .fold(problems => fail(problems.toString), identity)
       val found = written(world.goals.worklist(Vector(item)))

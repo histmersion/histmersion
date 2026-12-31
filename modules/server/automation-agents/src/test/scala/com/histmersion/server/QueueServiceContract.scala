@@ -79,9 +79,9 @@ abstract class QueueServiceContract extends FunSuite:
       assertEquals(task.mark.creator, Creator.Manual(Creator.Part.Known(Creator.Surface.Rest)))
       assertEquals(task.actor, Some(QueueItem.Actor.Person))
       assertEquals(task.topic, None)
-      assertEquals(task.createdAt, Bundle.Time.now(TestComposition.clock))
+      assertEquals(task.createdAt, Bundle.Time.now(TestDefaults.clock))
       val line = written(queues.addition(adding(QueueItem.List.Log, QueueItem.Text("did it")))(using automated))
-      assertEquals(line.topic, Some(QueueItem.Topic.day(TestComposition.clock)))
+      assertEquals(line.topic, Some(QueueItem.Topic.day(TestDefaults.clock)))
       assertEquals(line.actor, Some(QueueItem.Actor.Agents))
       assertEquals(line.mark.creator, automated)
       val blank = queues.addition(adding(QueueItem.List.Tasks, QueueItem.Text("  ")))(using rest)
@@ -101,7 +101,7 @@ abstract class QueueServiceContract extends FunSuite:
         )(using rest)
       )
       val done = written(queues.patched(added.id, patching(status = Some(QueueItem.Status.Done)))(using rest))
-      assertEquals(done.doneAt, Some(Bundle.Time.now(TestComposition.clock)))
+      assertEquals(done.doneAt, Some(Bundle.Time.now(TestDefaults.clock)))
       val cleared = written(
         queues.patched(
           added.id,

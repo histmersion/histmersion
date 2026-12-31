@@ -29,10 +29,10 @@ import scala.caps.SharedCapability
 
 final class MediaTraceFixture(world: MediaStoreContract.Fixture, thumbnails: NewFigure.Thumbnails^)
     extends SharedCapability:
-  private val requests = AtomicReference(Vector.empty[String])
+  private val requests: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
   private val layers = Layers
     .of(
-      LibraryOracleServer.bundled + "\nhistmersion.plugins.zq-own.enabled = true\n",
+      TestDefaults.bundled + "\nhistmersion.plugins.zq-own.enabled = true\n",
       Layers.UserFile.none,
       Map.empty
     )
@@ -63,14 +63,14 @@ final class MediaTraceFixture(world: MediaStoreContract.Fixture, thumbnails: New
         )
       )
     }
-  private val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
+  private val guarded = Guarded(Duration.ofSeconds(5L), TestDefaults.clock, ProviderCalled.Journal.none)
   private val configuration = PluginsConfig.approving(layers.resolved, Map.empty)
   private val generation = PluginHost(
     guarded,
     PluginLog(_, PluginBoot.Logged),
     wire,
     Processes.scripted((_, _) => fail("the trace fixture does not run processes")),
-    Ids(TestComposition.clock, Random(227))
+    Ids(TestDefaults.clock, Random(227))
   ).generation(
     Guarded.Discovered(
       getClass.getClassLoader,
@@ -91,7 +91,7 @@ final class MediaTraceFixture(world: MediaStoreContract.Fixture, thumbnails: New
     getClass.getClassLoader,
     guarded,
     wire,
-    TestComposition.clock,
+    TestDefaults.clock,
     world.store,
     _ => Right(Licence.AllowList("cc0,public-domain,cc-by,cc-by-sa")),
     PluginRenditions.Limit(1024L),

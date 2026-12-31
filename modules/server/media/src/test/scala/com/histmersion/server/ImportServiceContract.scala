@@ -140,7 +140,7 @@ abstract class ImportServiceContract extends FunSuite:
       loaded(service.checked(provider, target.target, ImportCheck.Count.of(Vector.empty), target.qid, creator))
       val refresh = query(ImportTarget.Selection.Events).modify(_.refresh).setTo(ImportTarget.Refresh.Refresh)
       assertEquals(loaded(service.targets(Vector(target), refresh)), Vector(target))
-      val cutoff = refresh.modify(_.since).setTo(Some(Asset.Time.of(TestComposition.clock)))
+      val cutoff = refresh.modify(_.since).setTo(Some(Asset.Time.of(TestDefaults.clock)))
       assertEquals(loaded(service.targets(Vector(target), cutoff)), Vector.empty)
       assertEquals(
         loaded(service.targets(Vector(target), cutoff.modify(_.target).setTo(Some(target.target)))),
@@ -197,7 +197,7 @@ abstract class ImportServiceContract extends FunSuite:
       assertEquals(found.size, 1)
       assertEquals(found.map(_.found), Vector(second))
       assertEquals(found.map(_.qid), Vector(Some(qid)))
-      assertEquals(found.map(_.checked), Vector(Asset.Time.of(TestComposition.clock)))
+      assertEquals(found.map(_.checked), Vector(Asset.Time.of(TestDefaults.clock)))
       assertEquals(loaded(service.checks(Asset.Provider("commons-depicts"))).map(_.found), Vector(first))
       assertEquals(service.checks(Asset.Provider("not-checked")), Right(Vector.empty))
     }

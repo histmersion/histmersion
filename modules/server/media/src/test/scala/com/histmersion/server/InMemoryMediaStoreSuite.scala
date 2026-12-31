@@ -31,11 +31,11 @@ object InMemoryMediaStoreSuite:
       def updated(state: MediaState, media: MediaState): MediaState = media
       def current(state: MediaState, source: Asset.Source): Either[Problems, Asset.Source] = Right(source)
       def touched(state: MediaState, source: Asset.Source, at: Asset.Time): Either[Problems, MediaState] = Right(state)
-    val site = AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(19)), TestComposition.origin)
+    val site = AssetService.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(19)), TestDefaults.origin)
     val targets = TargetFacts.Known[MediaState](locations)
     val pictures = PictureService.InMemory(state, memory, targets, site)
     val displays = DisplayService.InMemory(state, memory, targets)
-    val imports = ImportService.InMemory(state, memory, TestComposition.clock)
+    val imports = ImportService.InMemory(state, memory, TestDefaults.clock)
     val catalogue = transactions.cell(CatalogueState.empty)
     val places = PlaceService.InMemory(
       catalogue,
@@ -54,8 +54,8 @@ object InMemoryMediaStoreSuite:
         places,
         JobService.InMemory(
           transactions.cell(Map.empty[Id[Job], Job]),
-          TestComposition.clock,
-          Ids(TestComposition.clock, Random(177))
+          TestDefaults.clock,
+          Ids(TestDefaults.clock, Random(177))
         )
       )
     )

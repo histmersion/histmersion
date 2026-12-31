@@ -18,9 +18,9 @@ final class InMemorySteeringSuite extends SteeringContract:
         ManagerService.InMemory(
           memory.cell(ManagerState.empty),
           KnownGoals.of(memory, Vector(Goal.Slug("rome"))),
-          TestComposition.clock
+          TestDefaults.clock
         ),
         memory,
-        () => Id.v7[RunJobs.Row](TestComposition.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
+        () => Id.v7[RunJobs.Row](TestDefaults.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
       )
     )

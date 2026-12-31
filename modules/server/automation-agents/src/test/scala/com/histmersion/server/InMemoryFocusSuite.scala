@@ -17,7 +17,7 @@ final class InMemoryFocusSuite extends FocusServiceContract:
     val memory = SharedMemory()
     val goalState = memory.cell(GoalService.State.empty)
     val identity = IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty))
-    val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(43)), TestComposition.origin)
+    val site = Carried.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(43)), TestDefaults.origin)
     val records = GoalRecordService.InMemory(goalState, identity, site)
     goals.foreach { goal =>
       val _ = records
@@ -41,6 +41,6 @@ final class InMemoryFocusSuite extends FocusServiceContract:
         memory.cell(FocusService.State.empty),
         GoalService.InMemory(goalState, identity, site),
         QueueService.InMemory(memory.cell(Vector.empty), site),
-        TestComposition.clock
+        TestDefaults.clock
       )
     )

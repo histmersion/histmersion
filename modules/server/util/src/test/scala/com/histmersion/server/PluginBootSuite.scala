@@ -49,20 +49,20 @@ final class PluginBootSuite extends FunSuite:
             empty,
             settings,
             Map.empty,
-            TestComposition.clock,
-            IdSource.counting(TestComposition.clock.instant())
+            TestDefaults.clock,
+            IdSource.counting(TestDefaults.clock.instant())
           )
       )
 
   test("the server's first plugin generation is built from its settings; none on the class path is no failure"):
-    given Http = TestComposition.offline
+    given Http = TestDefaults.offline
     val set = boot.generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)
     assertEquals(set.plugins, Vector.empty)
     assertEquals(set.notes, Vector.empty)
 
   test("the plugin set is a hot node: a change under the plugins' settings rebuilds it, another key does not"):
-    given Http = TestComposition.offline
-    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
+    given Http = TestDefaults.offline
+    val graph = Graph[Layers, Http^{}](layers, TestDefaults.clock)
     val plugins = boot.node(graph).fold(problems => fail(problems.toString), identity)
     assertEquals(plugins.current.plugins, Vector.empty)
     assertEquals(

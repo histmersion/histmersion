@@ -34,13 +34,13 @@ abstract class SourceReferralContract extends FunSuite:
       world.sources.put(citekey, written, manual).fold(problems => fail(problems.toString), _ => ())
     }
     val known = Vector(alpha, beta, eps, delta).map(citekey => citekey -> citekey).toMap
-    val ids = Ids(TestComposition.clock, Random(61))
+    val ids = Ids(TestDefaults.clock, Random(61))
     Vector(walls, other, lost).foreach { sample =>
       val made = Article.Made(
         uid = ids.next[Record](),
-        origin = TestComposition.origin,
+        origin = TestDefaults.origin,
         creator = manual,
-        at = Article.Time.of(TestComposition.clock)
+        at = Article.Time.of(TestDefaults.clock)
       )
       Article.Put
         .of(sample.asked, Article.Rationale.Chars(500))

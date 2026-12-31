@@ -138,7 +138,7 @@ object HousekeepingSuite:
     )
 
   final class Recorded extends Housekeeping.Work:
-    private val seen = AtomicReference(Vector.empty[Housekeeping.Chore])
+    private val seen: AtomicReference[Vector[Housekeeping.Chore]] = AtomicReference(Vector.empty)
     def chores: Vector[Housekeeping.Chore] = seen.get()
     def done(chore: Housekeeping.Chore): Unit =
       val _ = seen.updateAndGet(_ :+ chore)
@@ -147,7 +147,7 @@ object HousekeepingSuite:
     def done(chore: Housekeeping.Chore): Unit = throw IllegalStateException("scripted")
 
   final class ScriptedLint extends LintService:
-    val principals = AtomicReference(Vector.empty[Principal])
+    val principals: AtomicReference[Vector[Principal]] = AtomicReference(Vector.empty)
     def rules: Vector[Rule.Name] = Vector.empty
     def unserved: Vector[Rule.Name] = Vector.empty
     def report(requested: Vector[Rule.Name], limit: LintReport.Limit)(using
@@ -171,11 +171,11 @@ object HousekeepingSuite:
     private val memory = SharedMemory()
     private val clock = AutopilotServiceContract.Ticking()
     val lint = ScriptedLint()
-    private val unrecordedChores = AtomicReference(Vector.empty[Housekeeping.Chore])
+    private val unrecordedChores: AtomicReference[Vector[Housekeeping.Chore]] = AtomicReference(Vector.empty)
     val queues: QueueService =
       QueueService.InMemory(
         memory.cell(Vector.empty),
-        Carried.Site(clock, Ids(clock, Random(5)), TestComposition.origin)
+        Carried.Site(clock, Ids(clock, Random(5)), TestDefaults.origin)
       )
     private val authorizer = Authorizer(new Authorizer.Policy:
       def permits(principal: Principal): Set[Grant.Name] =

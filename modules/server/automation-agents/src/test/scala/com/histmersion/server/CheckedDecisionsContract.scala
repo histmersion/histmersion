@@ -322,7 +322,7 @@ object CheckedDecisionsContract:
 
   final case class World(approvals: ApprovalService, transaction: SharedTransactor, storage: RunStorage)
 
-  def clock: Clock = TestComposition.clock
+  def clock: Clock = TestDefaults.clock
 
   def ownerKind: Approval.Kind = Approval.Kind("article-filter")
 

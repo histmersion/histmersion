@@ -36,9 +36,9 @@ import scala.io.Source
 
 final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends SharedCapability:
   private val inputs = BuiltinMediaFixture.inputs
-  private val requests = AtomicReference(Vector.empty[String])
+  private val requests: AtomicReference[Vector[String]] = AtomicReference(Vector.empty)
   private val layers = Layers
-    .of(LibraryOracleServer.bundled + BuiltinMediaFixture.settings, Layers.UserFile.none, Map.empty)
+    .of(TestDefaults.bundled + BuiltinMediaFixture.settings, Layers.UserFile.none, Map.empty)
     .fold(problems => fail(problems.toString), identity)
   private val agent = HttpConfig.settings(layers.resolved).fold(problems => fail(problems.toString), _.agent.shown)
   private val configuration =
@@ -80,7 +80,7 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
       )
       Right(response)
     }
-  private val guarded = Guarded(Duration.ofSeconds(30L), TestComposition.clock, ProviderCalled.Journal.none)
+  private val guarded = Guarded(Duration.ofSeconds(30L), TestDefaults.clock, ProviderCalled.Journal.none)
   private val loader = getClass.getClassLoader
   private val discovered = guarded.discover(loader)
   private val generation = PluginHost(
@@ -88,7 +88,7 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
     PluginLog(_, PluginBoot.Logged),
     wire,
     Processes.scripted((_, _) => fail("media imports must not run a process")),
-    Ids(TestComposition.clock, Random(223))
+    Ids(TestDefaults.clock, Random(223))
   ).generation(
     Guarded.Discovered(loader, discovered.found.filter(_.info.id.plain.startsWith("media-")), discovered.problems),
     configuration,
@@ -112,7 +112,7 @@ final class BuiltinMediaFixture(world: MediaStoreContract.Fixture) extends Share
     loader,
     guarded,
     wire,
-    TestComposition.clock,
+    TestDefaults.clock,
     world.store,
     provider => Right(BuiltinMediaFixture.policy(provider)),
     PluginRenditions.Limit(1048576L),

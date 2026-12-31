@@ -7,7 +7,7 @@ import util.database.SharedMemory
 
 final class InMemoryScheduleServiceSuite extends ScheduleServiceContract:
   protected def withSchedules[A](legacy: Vector[Schedules.Legacy])(use: ScheduleServiceContract.World => A): A =
-    val clock = TestComposition.clock
+    val clock = TestDefaults.clock
     val memory = SharedMemory()
     val managers = ManagerService.InMemory(
       memory.cell(ManagerState.empty),

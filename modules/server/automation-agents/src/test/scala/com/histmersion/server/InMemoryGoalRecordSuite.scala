@@ -16,7 +16,7 @@ final class InMemoryGoalRecordSuite extends GoalServiceContract:
     val memory = SharedMemory()
     val state = memory.cell(GoalService.State.empty)
     val identity = IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty))
-    val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(61)), TestComposition.origin)
+    val site = Carried.Site(TestDefaults.clock, Ids(TestDefaults.clock, Random(61)), TestDefaults.origin)
     use(
       World(
         goals = GoalService.InMemory(state, identity, site),

@@ -36,7 +36,7 @@ final class AutopilotControllersSuite extends FunSuite:
 
   private def world: World =
     val memory = SharedMemory()
-    val clock = TestComposition.clock
+    val clock = TestDefaults.clock
     val managers = ManagerService.InMemory(memory.cell(ManagerState.empty), KnownGoals.none(memory), clock)
     val autopilot = AutopilotService.InMemory(memory.cell(AutopilotService.Record.off), clock)
     val approvals = ApprovalService.InMemory(memory, memory.cell(Vector.empty), clock)
@@ -149,7 +149,7 @@ final class AutopilotControllersSuite extends FunSuite:
 
   test("the status reads the open and today's approvals, never the whole approval history"):
     val memory = SharedMemory()
-    val clock = TestComposition.clock
+    val clock = TestDefaults.clock
     val settings = AutopilotControllers.Settings(
       CheckedDecisionsContract.rules(AutoDecisions.Mode.Automatic, perDay = 5),
       AutopilotPolicy.Hour(7)
