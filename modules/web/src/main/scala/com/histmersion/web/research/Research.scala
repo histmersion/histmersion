@@ -28,6 +28,7 @@ import web.shell.{LibrarySection, ResearchSection, Route}
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.{button as buttonTag, *}
+import hearth.kindlings.optics.syntax.*
 import org.scalajs.dom.{window, MouseEvent}
 
 import java.time.{Clock, Instant, ZoneOffset}
@@ -719,41 +720,109 @@ final class Research(
 
   private def createGoal(allowed: Allowed[Permission.ResearchWrite], refresh: () => Unit): HtmlElement =
     given Allowed[Permission.ResearchWrite] = allowed
-    val request = Request.of(GoalOperations, GoalOperations.PutGoal, transport)
-    val slug = Var(Goal.Slug(""))
-    val title = Var(Goal.Title(""))
-    val notes = Var(Goal.Notes(""))
-    val parent = Var(Goal.Slug(""))
+    val request = Request.of(ManagerOperations, ManagerOperations.CreateArea, transport)
+    val form = Var(Research.AreaForm.empty)
+    def entry(name: String, hint: String, shown: Research.AreaForm -> String)(
+        change: (Research.AreaForm, String) -> Research.AreaForm
+    ): HtmlElement =
+      input(
+        typ := "text",
+        Classes.of(Class.Field),
+        aria.label := name,
+        placeholder := hint,
+        controlled(value <-- form.signal.map(shown), onInput.mapToValue --> (typed => form.update(change(_, typed))))
+      )
+    def box(caption: String, tip: String, shown: Research.AreaForm -> Boolean)(
+        change: (Research.AreaForm, Boolean) -> Research.AreaForm
+    ): HtmlElement =
+      label(
+        Classes.of(Class.GoalOn),
+        title := tip,
+        input(
+          typ := "checkbox",
+          controlled(checked <-- form.signal.map(shown), onClick.mapToChecked --> (on => form.update(change(_, on))))
+        ),
+        s" $caption"
+      )
     detailsTag(
+      Classes.of(Class.GoalNew),
       summaryTag("New research area"),
-      Classes.of(Class.ResearchForm),
-      Research.field(slug, "New goal slug"),
-      Research.field(title, "New goal title"),
-      Research.field(notes, "New goal notes"),
-      Research.field(parent, "Parent goal slug"),
-      Research.button(
-        "Create goal",
-        () =>
-          request.run(
-            (
-              slug.now(),
-              Goal.Put(
-                title = title.now(),
-                status = None,
-                notes = Research.present(notes.now()),
-                tags = None,
-                regions = None,
-                periodStart = None,
-                periodEnd = None,
-                parentSlug = Research.present(parent.now()),
-                createdBy = None,
-                via = Some(Creation.Via.Web)
-              )
-            )
+      div(
+        Classes.of(Class.GoalNewForm),
+        div(
+          Classes.of(Class.FormRow),
+          entry(name = "title", hint = "title", _.title)((shown, typed) => shown.titled(typed)),
+          entry(name = "slug", hint = "slug (from the title)", _.shownSlug)((shown, typed) => shown.slugged(typed))
+        ),
+        div(
+          Classes.of(Class.FormRow),
+          entry(name = "notes", hint = "what it should establish (optional)", _.notes)((shown, typed) =>
+            shown.noted(typed)
+          ),
+          entry(name = "tags", hint = "tags, comma-separated (optional)", _.tags)((shown, typed) => shown.tagged(typed))
+        ),
+        div(
+          Classes.of(Class.FormRow, Class.GoalNewOptions),
+          box(caption = "plan (sub-goals, queries, works)", tip = "", _.plan)((shown, on) => shown.planning(on)),
+          box(caption = "seed (propose and compile its articles)", tip = "", _.seed)((shown, on) => shown.seeding(on)),
+          box(
+            caption = "watch",
+            tip = "a weekly acquisition sweep (a model picks what to acquire) and a currency check",
+            _.watch
+          )((shown, on) => shown.watching(on)),
+          buttonTag(
+            typ := "button",
+            Classes.of(Class.Btn, Class.BtnPrimary),
+            "create",
+            disabled <-- request.state.map(Sidebar.busy),
+            onClick --> (_ => Research.AreaForm.area(form.now()).foreach(request.run))
           )
-      ),
-      Research.status(request, (_: Goal) => "Goal saved."),
-      Research.after(request, goal => { refresh(); open(WindowKey.GoalPage(goal.slug)) })
+        ),
+        child <-- form.signal
+          .map(_.watch)
+          .distinct
+          .map(watching =>
+            if !watching then emptyNode
+            else
+              div(
+                Classes.of(Class.FormRow, Class.GoalNewWatch),
+                box(
+                  caption = "ingest legal open-access finds (off by default)",
+                  tip = "ingest the legal open-access works its sweep picks (legal open access only); off: they go " +
+                    "to the acquisition list",
+                  _.ingest
+                )((shown, on) => shown.ingesting(on)),
+                input(
+                  typ := "number",
+                  Classes.of(Class.Field, Class.GoalNewCap),
+                  aria.label := "ingests a day at most",
+                  placeholder := "a day at most (5)",
+                  disabled <-- form.signal.map(!_.ingest),
+                  controlled(
+                    value <-- form.signal.map(_.perDay),
+                    onInput.mapToValue --> (typed => form.update(_.capped(typed)))
+                  )
+                )
+              )
+          ),
+        child <-- request.state.map {
+          case Loaded.Ready(made) => p(Classes.of(Class.FormOk), role := "status", Research.AreaForm.made(made))
+          case failed @ (Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_)) =>
+            p(
+              Classes.of(Class.Status, Class.StatusFailed),
+              role := "alert",
+              Sidebar.line[ManagerInfo.AreaCreated](_ => "")(failed)
+            )
+          case Loaded.Idle | Loaded.Loading(_) => emptyNode
+        },
+        Research.after(
+          request,
+          (made: ManagerInfo.AreaCreated) =>
+            form.set(Research.AreaForm.empty)
+            refresh()
+            open(WindowKey.GoalPage(made.goal.slug))
+        )
+      )
     )
 
   private def editGoal(goal: Goal, allowed: Allowed[Permission.ResearchWrite], refresh: () => Unit): HtmlElement =
@@ -853,6 +922,92 @@ final class Research(
 
 object Research:
   given Paged.Keyed[Goal, Goal.Slug] = _.slug
+
+  final case class AreaForm(
+      title: String,
+      slug: Option[String],
+      notes: String,
+      tags: String,
+      plan: Boolean,
+      seed: Boolean,
+      watch: Boolean,
+      ingest: Boolean,
+      perDay: String
+  ) derives CanEqual:
+    def shownSlug: String = slug.getOrElse(AreaForm.slugOf(title))
+    def titled(typed: String): AreaForm = this.modify(_.title).setTo(typed)
+    def slugged(typed: String): AreaForm = this.modify(_.slug).setTo(Option.when(typed.nonEmpty)(typed))
+    def noted(typed: String): AreaForm = this.modify(_.notes).setTo(typed)
+    def tagged(typed: String): AreaForm = this.modify(_.tags).setTo(typed)
+    def planning(on: Boolean): AreaForm = this.modify(_.plan).setTo(on)
+    def seeding(on: Boolean): AreaForm = this.modify(_.seed).setTo(on)
+    def watching(on: Boolean): AreaForm = this.modify(_.watch).setTo(on)
+    def ingesting(on: Boolean): AreaForm = this.modify(_.ingest).setTo(on)
+    def capped(typed: String): AreaForm = this.modify(_.perDay).setTo(typed)
+
+  object AreaForm:
+    def empty: AreaForm =
+      AreaForm(
+        title = "",
+        slug = None,
+        notes = "",
+        tags = "",
+        plan = true,
+        seed = true,
+        watch = false,
+        ingest = false,
+        perDay = ""
+      )
+
+    def slugOf(title: String): String =
+      title.trim.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").stripPrefix("-").stripSuffix("-")
+
+    private def flag(on: Boolean): ManagerInfo.Flag =
+      if on then ManagerInfo.Flag(literal = true) else ManagerInfo.Flag(literal = false)
+
+    private def read[A](text: String)(using dom: DomValue[A]): Option[A] =
+      Option.when(text.trim.nonEmpty)(text.trim).flatMap(found => dom.read(found).toOption)
+
+    def watched(form: AreaForm): Option[Vector[ManagerInfo.Spec]] =
+      Option.when(form.watch)(
+        (Vector(s"autoIngest=${form.ingest}") ++
+          Option.when(form.ingest && form.perDay.trim.nonEmpty)(s"autoIngestPerDay=${form.perDay.trim}").toVector)
+          .flatMap(read[ManagerInfo.Spec])
+      )
+
+    def area(form: AreaForm): Option[ManagerInfo.Area] =
+      for
+        title <- read[Goal.Title](form.title)
+        slug <- read[Goal.Slug](form.shownSlug)
+      yield ManagerInfo.Area(
+        slug = slug,
+        goal = Goal.Put(
+          title = title,
+          status = Some(Goal.Status("planned")),
+          notes = read[Goal.Notes](form.notes),
+          tags = Some(form.tags.split(",").toVector.flatMap(read[Goal.Tag]).distinct),
+          regions = None,
+          periodStart = None,
+          periodEnd = None,
+          parentSlug = None,
+          createdBy = None,
+          via = Some(Creation.Via.Web)
+        ),
+        plan = Some(flag(form.plan)),
+        seed = Some(flag(form.seed)),
+        watch = watched(form),
+        createdBy = None,
+        via = Some(Creation.Via.Web)
+      )
+
+    def made(created: ManagerInfo.AreaCreated): String =
+      def manager(found: ManagerInfo, resume: String): String =
+        if written(found.state) == "active" then s"${written(found.id)} created active (the autopilot is on)"
+        else s"${written(found.id)} created paused — resume it $resume"
+      s"research area ${written(created.goal.slug)} created" +
+        created.run.fold("")(_ => "; the planner is running (its plan waits for you)") +
+        created.seed.fold("")(found => s"; seeding manager ${manager(found, "to propose its articles")}") +
+        created.watch.fold("")(found => s"; watcher ${manager(found, "for its weekly sweeps")}")
 
   def jobDid(job: QueueItem.Job, item: QueueItem): String =
     if item.closedBy.contains(job) then "ticked off · " else "wrote · "

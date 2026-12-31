@@ -241,6 +241,59 @@ final class ResearchViewSuite extends FunSuite:
       assert(!container.textContent.contains("Create goal"))
     }
 
+  test("a writer creates a research area: the slug follows the title, and plan, seed, watch and its ingest go along"):
+    val goal = readFromString[Goal]("""{"slug":"the-bronze-age","title":"The Bronze Age","status":"planned",
+      "notes":null,"tags":[],"regions":[],"periodStart":null,"periodEnd":null,"parentSlug":null,
+      "updatedAt":"2026-12-20T00:00:00Z","createdAt":"2026-12-20T00:00:00Z",
+      "creator":{"kind":"manual","surface":"web","plugin":null,"workflow":null,"agent":null,"job":null}}""")
+    val created = ManagerInfo.AreaCreated(goal, run = Some(AutomationSamples.runId), seed = None, watch = None)
+    val asked = ArrayBuffer.empty[Call]
+    val answer: Call -> Fetcher.Answer = call =>
+      asked += call
+      val body = if call.path == "/api/config" then writeToString(settings)
+      else if call.path == "/api/goals/areas" then writeToString(created)
+      else writeToString(Goal.List(Goal.Count(0), Vector.empty, Goal.Count(0), None))
+      Fetcher.Answer.Answered(200, body)
+    mounted("", (_, links) => links.goals(writer), answer) { (container, hash) =>
+      enter(container, label = "title", text = "The Bronze Age")
+      container.querySelector("input[aria-label='slug']") match
+        case field: HTMLInputElement => assertEquals(field.value, "the-bronze-age")
+        case _                       => fail("no slug field")
+      enter(container, label = "tags", text = "bronze, metal, bronze")
+      val boxes = container.querySelectorAll(".goal-on input")
+      boxes(2) match
+        case watch: HTMLElement => watch.click()
+        case _                  => fail("no watch box")
+      container.querySelectorAll(".goal-on input")(3) match
+        case ingest: HTMLElement => ingest.click()
+        case _                   => fail("no ingest box")
+      enter(container, label = "ingests a day at most", text = "3")
+      click(container, "create")
+      val sent =
+        asked.filter(_.path == "/api/goals/areas").flatMap(_.body).map(readFromString[ManagerInfo.Area](_)).toVector
+      assertEquals(sent.map(_.slug), Vector(Goal.Slug("the-bronze-age")))
+      assertEquals(sent.flatMap(_.goal.tags).flatten, Vector(Goal.Tag("bronze"), Goal.Tag("metal")))
+      assertEquals(sent.flatMap(_.plan), Vector(ManagerInfo.Flag(literal = true)))
+      assertEquals(
+        sent.flatMap(_.watch).flatten,
+        Vector(ManagerInfo.Spec("autoIngest=true"), ManagerInfo.Spec("autoIngestPerDay=3"))
+      )
+      assert(container.textContent.contains("research area the-bronze-age created; the planner is running"))
+      assert(hash.now().open.contains(WindowKey.GoalPage(Goal.Slug("the-bronze-age"))), hash.now().open)
+    }
+
+  test("the new area form keeps a slug a person typed, and needs a title"):
+    val form = Research.AreaForm.empty.titled("Iron Age!")
+    assertEquals(form.shownSlug, "iron-age")
+    assertEquals(form.slugged("iron").shownSlug, "iron")
+    assertEquals(form.slugged("iron").slugged("").shownSlug, "iron-age")
+    assertEquals(Research.AreaForm.area(Research.AreaForm.empty), None)
+    assertEquals(Research.AreaForm.watched(form), None)
+    assertEquals(
+      Research.AreaForm.watched(form.watching(on = true)),
+      Some(Vector(ManagerInfo.Spec("autoIngest=false")))
+    )
+
   test("acquisition reads use their own operation and keep stored checks and goal links"):
     val acquired = Worklist(
       Worklist.Id(7),

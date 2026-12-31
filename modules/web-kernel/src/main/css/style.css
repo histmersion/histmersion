@@ -6664,6 +6664,38 @@ a.chip:hover {
   gap: var(--space-1);
 }
 
+.goal-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--fs-xs);
+}
+.goal-new {
+  margin: var(--space-3) 0;
+}
+.goal-new > summary {
+  cursor: pointer;
+  font-weight: var(--fw-strong);
+}
+.goal-new-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-inline);
+  margin-top: var(--space-3);
+}
+.goal-new-options {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.goal-new-watch {
+  flex-wrap: wrap;
+  align-items: center;
+  padding-left: var(--space-3);
+}
+.goal-new-cap {
+  width: 12ch;
+}
+
 .manager-settings summary {
   cursor: pointer;
   font-weight: var(--fw-strong);
