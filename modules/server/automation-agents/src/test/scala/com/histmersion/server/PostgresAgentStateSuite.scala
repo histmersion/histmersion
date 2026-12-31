@@ -13,6 +13,6 @@ final class PostgresAgentStateSuite extends AgentStateServiceContract:
     TestDatabase.scratch("agent_state") { settings =>
       TestDatabase.opened(settings, Instance.Holder("agent-state")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
-        use(AgentStateService(database.transactor, PostgresAgentStateRepository(), TestComposition.clock))
+        use(AgentStateService(database.transactor, PostgresAgentStateRepository(), TestDefaults.clock))
       }
     }

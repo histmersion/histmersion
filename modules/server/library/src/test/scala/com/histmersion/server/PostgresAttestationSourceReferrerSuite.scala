@@ -147,12 +147,12 @@ final class PostgresAttestationSourceReferrerSuite extends FunSuite:
           transactor = database.transactor,
           repository = PostgresSourceRepository(),
           site = SourceService.Site(
-            clock = TestComposition.clock,
-            passages = TestComposition.passages,
+            clock = TestDefaults.clock,
+            passages = TestLibraryDefaults.passages,
             fullText = Body.Length(60000),
             chunk = Body.Length(4000),
             mentions = ArticleMentions.none,
-            ids = Ids(TestComposition.clock, Random(71)),
+            ids = Ids(TestDefaults.clock, Random(71)),
             origin = here
           ),
           referrers = Source.Referrer.Registry(Vector(referrer))

@@ -20,7 +20,7 @@ abstract class AgentStateServiceContract extends FunSuite:
   private def written[A](found: Either[Problems, A]): A = found.fold(problems => fail(problems.toString), identity)
 
   private def document(asked: WireAgentState.Value): Scratch.Value =
-    written(AgentStateControllers.document(asked, TestComposition.scratchLimits))
+    written(AgentStateControllers.document(asked, TestAgentDefaults.scratchLimits))
 
   private def missing(key: Scratch.Key): Problems = NonEmptyVector.one(AgentStateService.Refused.Missing(key))
 
@@ -85,7 +85,7 @@ abstract class AgentStateServiceContract extends FunSuite:
 
   test("a number with more digits than the limit is refused before it is written out, and nothing is stored"):
     withStates { states =>
-      val controllers = AgentStateControllers(states, Live.fixed(TestComposition.scratchLimits))
+      val controllers = AgentStateControllers(states, Live.fixed(TestAgentDefaults.scratchLimits))
       Vector(
         WireAgentState.Value("1e1000"),
         WireAgentState.Value("1e-1000"),
@@ -153,7 +153,7 @@ abstract class AgentStateServiceContract extends FunSuite:
     withStates { states =>
       assertEquals(states.found(Scratch.Key("zz")), Left(missing(Scratch.Key("zz"))))
       val first = written(states.put(Scratch.Key("zz"), document(WireAgentState.Value("""{"n":1}"""))))
-      assertEquals(first.updated, Bundle.Time.now(TestComposition.clock))
+      assertEquals(first.updated, Bundle.Time.now(TestDefaults.clock))
       val _ = written(states.put(Scratch.Key("Zz"), document(WireAgentState.Value("2"))))
       val _ = written(states.put(Scratch.Key("é"), document(WireAgentState.Value("3"))))
       val replaced = written(states.put(Scratch.Key("zz"), document(WireAgentState.Value("""{"n":2}"""))))
@@ -172,7 +172,7 @@ abstract class AgentStateServiceContract extends FunSuite:
       WireAgentState.Value("")
     ).foreach { asked =>
       assertEquals(
-        AgentStateControllers.document(asked, TestComposition.scratchLimits),
+        AgentStateControllers.document(asked, TestAgentDefaults.scratchLimits),
         Left(NonEmptyVector.one(AgentStateControllers.Problem.NotJson(asked)))
       )
     }

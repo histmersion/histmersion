@@ -14,7 +14,7 @@ final class InMemorySourceReferralSuite extends SourceReferralContract:
 
   protected def withWorld[A](refusing: Refusal)(use: World => A): A =
     val research = SharedState(ResearchState.empty)
-    val referrers = Vector(ResearchReferrer.InMemory(research, TestComposition.clock)) ++ (refusing match
+    val referrers = Vector(ResearchReferrer.InMemory(research, TestDefaults.clock)) ++ (refusing match
       case Refusal.None          => Vector.empty
       case Refusal.AfterResearch => Vector(Refusing()))
     use(
@@ -22,13 +22,13 @@ final class InMemorySourceReferralSuite extends SourceReferralContract:
         sources = SourceService.InMemory(
           state = SharedState(LibraryState.empty),
           initial = SourceService.Site(
-            clock = TestComposition.clock,
-            passages = TestComposition.passages,
+            clock = TestDefaults.clock,
+            passages = TestLibraryDefaults.passages,
             fullText = Body.Length(60000),
             chunk = Body.Length(4000),
             mentions = ArticleMentions.none,
-            ids = Ids(TestComposition.clock, Random(67)),
-            origin = TestComposition.origin
+            ids = Ids(TestDefaults.clock, Random(67)),
+            origin = TestDefaults.origin
           ),
           referrers = Source.Referrer.Holding(referrers)
         ),

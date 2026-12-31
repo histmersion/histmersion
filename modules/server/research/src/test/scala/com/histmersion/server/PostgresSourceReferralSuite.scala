@@ -19,7 +19,7 @@ final class PostgresSourceReferralSuite extends SourceReferralContract:
         val here = OriginService(database.transactor, PostgresOriginRepository())
           .here()
           .fold(problems => fail(problems.toString), _.id)
-        val referrers = Vector(ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)) ++
+        val referrers = Vector(ResearchReferrer(PostgresArticleRepository(), TestDefaults.clock)) ++
           (refusing match
             case Refusal.None          => Vector.empty
             case Refusal.AfterResearch => Vector(Refusing()))
@@ -29,12 +29,12 @@ final class PostgresSourceReferralSuite extends SourceReferralContract:
               transactor = database.transactor,
               repository = PostgresSourceRepository(),
               site = SourceService.Site(
-                clock = TestComposition.clock,
-                passages = TestComposition.passages,
+                clock = TestDefaults.clock,
+                passages = TestLibraryDefaults.passages,
                 fullText = Body.Length(60000),
                 chunk = Body.Length(4000),
                 mentions = ArticleMentions.none,
-                ids = Ids(TestComposition.clock, Random(67)),
+                ids = Ids(TestDefaults.clock, Random(67)),
                 origin = here
               ),
               referrers = Source.Referrer.Registry(referrers)
