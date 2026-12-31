@@ -282,6 +282,16 @@ class PlanAndApplyTest(unittest.TestCase):
                 handoff.approvals([given])
         self.assertEqual(handoff.approvals(["scadu=" + "a" * 64]), {"scadu": "a" * 64})
 
+    def test_rebuilding_plugins_needs_a_jdk_and_writes_nothing_without_one(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config = root / "histmersion.conf"
+            config.write_text("")
+            for java_home in (None, root / "no-jdk"):
+                with self.subTest(java_home=java_home), self.assertRaisesRegex(handoff.Refused, "--java-home"):
+                    handoff.rebuild_plugins(root, [], root / "out", java_home, config, Path("/Users/someone"))
+            self.assertFalse((root / "out").exists())
+
     def test_the_tailnet_names_and_page_origins_carry_over_and_a_trusted_tailnet_is_flagged(self):
         text = """histmersion {
   server.public-url = "https://macbook-chili-piper.taila0b104.ts.net:8443"

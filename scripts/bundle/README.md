@@ -363,8 +363,9 @@ python3 -B scripts/bundle/handoff.py plan --config <copy of histmersion.conf> --
   --kit <candidate>/kit --data "$HOME/Library/Application Support/Histmersion" \
   --plugin ~/Workspaces/GitHub/histmersion-plugin-oabooks-next --plugin ~/Workspaces/GitHub/histmersion-plugin-scadu-next \
   --validate-with <candidate> --out target/handoff/plan
-python3 -B scripts/bundle/handoff.py plugins --bundle <candidate> --config <a settings file enabling them> \
-  --installed "$HOME/Library/Application Support/Histmersion" --plugin <repository>… --out target/handoff/plugins
+python3 -B scripts/bundle/handoff.py plugins --bundle <candidate> --config target/handoff/plan/histmersion.conf \
+  --installed "$HOME/Library/Application Support/Histmersion" --plugin <repository>… --java-home "$JAVA_HOME" \
+  --out target/handoff/plugins [--approve <id>=<sha256>]…
 python3 -B scripts/bundle/handoff.py apply --plan target/handoff/plan --config-target <settings file> \
   --plist-target <service plist>
 ```
@@ -384,6 +385,11 @@ tracked files, points its `m2Local` at the candidate's `maven/` copied into the 
 `publish` in a scratch `HOME`, and works in a scratch data directory: with `--installed` it copies the installed jars
 there (read only), `plugin rm`s each one a rebuilt plugin replaces (master's `index.json` is not next's `index.tsv`, so
 `plugin add` would leave them), `plugin add`s the new jars and runs `plugin rebuild --check`, the relink's pre-flight.
+It needs the pinned JDK (`--java-home`, else `JAVA_HOME`) and refuses without one. It reports each rebuilt plugin's
+grants and the digest awaiting approval; after reading them, run it again into a fresh `--out` with
+`--approve <id>=<sha256>`, which writes `plugin-host.approved-grants."<id>"` into the planned settings (only a
+`--config` inside a plan directory, only for the digest the candidate names), so `apply` installs the approvals with
+the rest. Run `plugins` before `apply`.
 `apply` refuses a settings or service file changed since the plan, or a loaded service, and keeps a
 `.before-next-<UTC>` copy of each file it writes. Run its suite with
 `python3 -B -m unittest discover -s scripts/bundle/tests -p test_handoff.py -v`.
