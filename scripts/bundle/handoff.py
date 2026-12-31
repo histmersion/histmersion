@@ -598,6 +598,9 @@ def rebuild_plugins(bundle, repositories, out, java_home, config, home, installe
     if approve and not (config.parent / "plan.json").is_file():
         raise Refused(f"{config} is not a planned settings file (no plan.json beside it): approvals go into a plan, "
                       "never into the settings in use")
+    if java_home is None or not (Path(java_home) / "bin" / "java").is_file():
+        raise Refused(f"--java-home (or JAVA_HOME) must name the pinned JDK the plugins are tested and published on, "
+                      f"not {java_home}")
     out = fresh_output(out, home)
     out.mkdir(parents=True)
     scratch_home = out / "home"
