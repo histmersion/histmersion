@@ -96,7 +96,12 @@ final class OverviewView(
               "Full history"
             )
           ),
-          Feed(router, transport, allowed).recent(None, ActivityPage.Limit(6))
+          Feed(
+            router,
+            transport,
+            allowed,
+            Some((id, status, changed) => RunControls(transport, held).element(id, status, changed))
+          ).recent(None, ActivityPage.Limit(6))
         ),
         sectionTag(
           Classes.of(Class.ResearchManagers),

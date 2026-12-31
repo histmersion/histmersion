@@ -5543,6 +5543,43 @@ a.chip:hover {
   border-bottom: var(--activity-line-w) solid var(--line);
   overflow-wrap: anywhere;
 }
+.activity-when {
+  flex: none;
+  width: 118px;
+  padding-top: 2px;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-strong);
+  color: var(--ink-muted);
+}
+.activity-row.is-problem .activity-when {
+  color: var(--attn);
+}
+.activity-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activity-what {
+  font-weight: var(--fw-strong);
+}
+.activity-refs {
+  margin-top: var(--space-1);
+}
+.activity-error {
+  margin-top: var(--space-1);
+  color: var(--status-failed);
+  font-size: var(--fs-sm);
+}
+.activity-actions {
+  flex: none;
+}
+.is-narrow .activity-row {
+  flex-wrap: wrap;
+}
+.is-narrow .activity-when {
+  width: auto;
+  flex: 1 1 100%;
+}
 .activity-row > time {
   color: var(--ink-muted);
   font-size: var(--fs-sm);

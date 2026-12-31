@@ -9,7 +9,7 @@ import api.settings.instance.{Health, Info, InstanceOperations, Session, UiConfi
 import kernel.boundary.dom.DomValue
 import web.activity.{Activity, JobList}
 import web.activity.Activity.Tab as ActivityTab
-import web.automation.Automation
+import web.automation.{Automation, RunControls}
 import web.explore.{Delay, Explore, ExplorePage, SearchDraft}
 import web.graph.GraphPanel
 import web.items.ItemPage
@@ -84,7 +84,8 @@ final class Shell(
     transport,
     clock,
     worklog = Some((held, ticks) => research.lists(ListState.Kind.Log, held, ticks)),
-    agentWork = Some((tab, held) => automation.page(Route.Activity(tab), held))
+    agentWork = Some((tab, held) => automation.page(Route.Activity(tab), held)),
+    runControls = Some((id, status, held, changed) => RunControls(transport, held).element(id, status, changed))
   )
 
   private val entitlements: Signal[Entitlements] =
