@@ -81,11 +81,12 @@ final class GazetteerControllers(
       )(using creator)
     }
 
-  def fetch(source: WireGazetteer.Source)(using
+  def fetch(source: WireGazetteer.Source, dryRun: Option[WireGazetteer.DryRun])(using
       granted: Granted.CatalogueWrite,
       creator: Creator
   ): Either[Problems, JobInfo] =
     val _ = granted
+    val dry = dryRun.exists(value => value.shown == "true")
     contributions.sources.flatMap { registered =>
       val selected = if registered.exists(_.key.shown == source.shown) then Right(source.shown)
       else kindOf(source).map(kind => Gazetteer.Kind.Wire.rawOf(Gazetteer.Kind.wireOf(kind)))
@@ -96,9 +97,9 @@ final class GazetteerControllers(
             gazetteer = InitPlan.Gazetteer.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false)),
             periodPresets = InitPlan.Presets.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false)),
             fetch = Vector(InitPlan.Fetch.lift.carried(Gazetteer.Kind.Wire.lifted(name))),
-            check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(raw = false))
+            check = InitPlan.Check.lift.carried(GazetteerService.LoadApply.Applies.lifted(dry))
           ),
-          about = Some(s"fetch $name")
+          about = Some(if dry then s"dry run of fetch $name" else s"fetch $name")
         )(using creator)
       }
     }

@@ -337,6 +337,34 @@ final class GazetteerControllersSuite extends FunSuite:
     )
     assert(job.progress.exists(note => note.shown.contains("2 new place(s)")), job.progress.toString)
 
+  test("a dry-run fetch reports what it would load and keeps nothing; a fetch imports"):
+    given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
+    def places(rig: Rig^): String =
+      rig.handlers.answer(GazetteerOperations.Rebuild, (), Principal.Local).toOption.get.places.shown
+    val dry = geonamesRig
+    val asked = dry.handlers.answer(
+      GazetteerOperations.Fetch,
+      (WireGazetteer.Source("geonames"), Some(WireGazetteer.DryRun(literal = true))),
+      Principal.Local
+    )
+    assert(asked.isRight, asked.toString)
+    val info = asked.toOption.get
+    assertEquals(info.kind.shown, "places-fetch")
+    assertEquals(info.detail.flatMap(_.about).map(_.shown), Some("dry run of fetch geonames"))
+    val _ = dry.runner.drain()
+    val job = jobOf(dry, info.id.shown)
+    assertEquals(job.stage.toString, "Done")
+    assert(job.progress.exists(_.shown.startsWith("dry run of geonames: ")), job.progress.toString)
+    assertEquals(places(dry), "0")
+    val real = geonamesRig
+    val fetched =
+      real.handlers.answer(GazetteerOperations.Fetch, (WireGazetteer.Source("geonames"), None), Principal.Local)
+    assert(fetched.isRight, fetched.toString)
+    assertEquals(fetched.toOption.get.detail.flatMap(_.about).map(_.shown), Some("fetch geonames"))
+    val _ = real.runner.drain()
+    assertEquals(jobOf(real, fetched.toOption.get.id.shown).stage.toString, "Done")
+    assertEquals(places(real), "2")
+
   test("a load of a missing pinned extract fails the job with ExtractMissing"):
     given Granted.CatalogueWrite = Granted.CatalogueWrite(Principal.Local)
     val rig = tgnRig

@@ -364,7 +364,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
     )
     val job = composition.authorizer
       .lend(Grant.CatalogueWrite, Principal.Local) {
-        controllers.fetch(WireGazetteer.Source("awmc"))
+        controllers.fetch(WireGazetteer.Source("awmc"), None)
       }
       .flatten
       .toOption
