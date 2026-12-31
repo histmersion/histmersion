@@ -8,14 +8,19 @@ import api.jobs.JobInfo
 import api.kernel.ApiKey
 import api.kernel.operation.Permission
 import api.kernel.time.Year
-import web.activity.ActivitySuite
+import web.activity.{ActivitySuite, JobList}
 import web.kernel.entitlement.Entitlements
 import web.kernel.request.{Call, Fetcher}
+import web.kernel.route.{HashState, Router}
+import web.shell.Route
+import web.windows.UiState
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import com.raquo.laminar.api.L.*
 import munit.FunSuite
-import org.scalajs.dom.{document, Element, HTMLElement}
+import org.scalajs.dom.{document, window, Element, HTMLElement}
+
+import scala.scalajs.js.undefined
 
 final class ItemPageSuite extends FunSuite:
   private def mounted(element: HtmlElement)(run: Element => Unit): Unit =
@@ -71,6 +76,27 @@ final class ItemPageSuite extends FunSuite:
     val stopped = calls.now().size
     ticks.emit(())
     assertEquals(calls.now().size, stopped)
+
+  test("a job page shows the job's kind in words and its row of the jobs list, with what it wrote to the lists"):
+    val transport = Fetcher.scripted(call =>
+      Fetcher.Answer.Answered(
+        200,
+        if call.segments == Vector("api", "config") then writeToString(ActivitySuite.config)
+        else writeToString(job(JobInfo.Status.Done))
+      )
+    )
+    val reader = Entitlements.of(Vector(Permission.Name("settings.read")))
+    window.history.replaceState(undefined, "", "/job/one")
+    val list = JobList(HashState[UiState], Router[Route], transport, ActivitySuite.clock, EventStream.empty)
+    val page = ItemPage(reader, transport, _ => EventStream.empty)
+      .job(JobInfo.Id("job one"), p("In the lists"), Some(found => list.card(found)))
+    mounted(page) { container =>
+      assertEquals(container.querySelector("h1").textContent, "Init")
+      assertEquals(container.querySelector(".job-state").textContent, "Done")
+      assert(container.textContent.contains("started 30 minutes ago · updated 29 minutes ago"), container.textContent)
+      assertEquals(container.querySelector("a[href^='/source/']").getAttribute("href"), "/source/source%26one")
+      assert(container.textContent.contains("In the lists"))
+    }
 
   test("a poll keeps the job's controls and their status lines, and polling stops once the job has ended"):
     val status = Var(JobInfo.Status.Running)
