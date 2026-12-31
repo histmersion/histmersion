@@ -122,6 +122,8 @@ final class JobList(
       button(typ := "button", Classes.of(Class.Btn), "Refresh", onClick --> (_ => refresh()))
     )
 
+  def card(job: JobInfo): HtmlElement = ul(Classes.of(Class.JobList), row(Val(job)))
+
   private def row(updates: Signal[JobInfo]): HtmlElement =
     li(
       Classes.of(Class.ActivityRow),

@@ -7,7 +7,7 @@ import api.kernel.problem.Error
 import api.kernel.style.Class
 import api.settings.instance.{Health, Info, InstanceOperations, Session, UiConfig}
 import kernel.boundary.dom.DomValue
-import web.activity.Activity
+import web.activity.{Activity, JobList}
 import web.activity.Activity.Tab as ActivityTab
 import web.automation.Automation
 import web.explore.{Delay, Explore, ExplorePage, SearchDraft}
@@ -268,7 +268,11 @@ final class Shell(
     case Route.JobPage(id)   =>
       div(
         child <-- entitlements.map(held =>
-          ItemPage(held, transport).job(id, research.jobItems(QueueItem.Job.lift.rewrapped(id), held))
+          ItemPage(held, transport).job(
+            id,
+            research.jobItems(QueueItem.Job.lift.rewrapped(id), held),
+            Some(job => JobList(hash, router, transport, clock, EventStream.empty).card(job))
+          )
         )
       )
     case Route.RunPage(_) | Route.ManagerPage(_) =>

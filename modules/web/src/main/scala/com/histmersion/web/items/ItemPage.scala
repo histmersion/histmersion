@@ -10,7 +10,7 @@ import api.kernel.style.Class
 import api.kernel.time.Year
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.DomValue
-import web.activity.Activity
+import web.activity.{Activity, JobList}
 import web.activity.Activity.Tab as ActivityTab
 import web.explore.{Delay, Explore}
 import web.explore.results.Sidebar
@@ -55,7 +55,7 @@ final class ItemPage(held: Entitlements, transport: Fetcher, ticks: UiConfig => 
     )
   }
 
-  def job(id: JobInfo.Id, listed: Node = emptyNode): HtmlElement =
+  def job(id: JobInfo.Id, listed: Node = emptyNode, card: Option[JobInfo -> HtmlElement] = None): HtmlElement =
     held.allowed[Permission.SettingsRead].fold(Sidebar.refused) { allowed =>
       given Allowed[Permission.SettingsRead] = allowed
       val request = Request.of(JobsOperations, JobsOperations.Show, transport)
@@ -70,26 +70,7 @@ final class ItemPage(held: Entitlements, transport: Fetcher, ticks: UiConfig => 
         child <-- request.state
           .map(_.shown)
           .map(_.fold[HtmlElement](div()) { job =>
-            div(
-              h1(ItemPage.written(job.kind)),
-              dl(
-                Classes.of(Class.Facts),
-                dt("Job"),
-                dd(ItemPage.written(job.id)),
-                dt("State"),
-                dd(ItemPage.written(job.status)),
-                dt("Created"),
-                dd(ItemPage.written(job.createdAt)),
-                dt("Updated"),
-                dd(ItemPage.written(job.updatedAt))
-              ),
-              JobInfo.Subject.of(job).map(subject => p(ItemPage.written(subject))),
-              job.citekey.map(key => a(href := s"/source/${ItemPage.segment(key)}", ItemPage.written(key))),
-              job.progress.map(progress => p(ItemPage.written(progress))),
-              job.problems.map(problems =>
-                ul(Classes.of(Class.StatusFailed), problems.toVector.map(problem => li(ItemPage.written(problem.text))))
-              )
-            )
+            card.fold(facts(job))(shown => div(h1(JobList.kindLabel(job.kind)), shown(job)))
           }),
         controls(request.state.map(_.shown.map(_.status)).distinct, id, () => request.run(id)),
         listed,
@@ -105,6 +86,28 @@ final class ItemPage(held: Entitlements, transport: Fetcher, ticks: UiConfig => 
         onMountCallback { _ => request.run(id); config.run(()) }
       )
     }
+
+  private def facts(job: JobInfo): HtmlElement =
+    div(
+      h1(JobList.kindLabel(job.kind)),
+      dl(
+        Classes.of(Class.Facts),
+        dt("Job"),
+        dd(ItemPage.written(job.id)),
+        dt("State"),
+        dd(ItemPage.written(job.status)),
+        dt("Created"),
+        dd(ItemPage.written(job.createdAt)),
+        dt("Updated"),
+        dd(ItemPage.written(job.updatedAt))
+      ),
+      JobInfo.Subject.of(job).map(subject => p(ItemPage.written(subject))),
+      job.citekey.map(key => a(href := s"/source/${ItemPage.segment(key)}", ItemPage.written(key))),
+      job.progress.map(progress => p(ItemPage.written(progress))),
+      job.problems.map(problems =>
+        ul(Classes.of(Class.StatusFailed), problems.toVector.map(problem => li(ItemPage.written(problem.text))))
+      )
+    )
 
   private def controls(status: Signal[Option[JobInfo.Status]], id: JobInfo.Id, changed: () => Unit): HtmlElement =
     held.allowed[Permission.SettingsWrite].fold(div()) { allowed =>
