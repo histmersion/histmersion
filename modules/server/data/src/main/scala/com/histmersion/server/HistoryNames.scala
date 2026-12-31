@@ -102,4 +102,4 @@ final class HistoryNames(
       Try(UUID.fromString(unwrap(lift.carried(reference)))).toOption.map(Id.of[Record])
     def clipped(value: QueueItem.Text, size: History.Characters): PlanRelabels.Label =
       val points = History.Characters.first(size, unwrap(lift.carried(value)).codePoints().toArray.toVector)
-      PlanRelabels.Label.lift.carried(carry(new String(points.toArray, 0, points.size)))
+      PlanRelabels.Label.lift.carried(carry(points.map(Character.toString).mkString))
