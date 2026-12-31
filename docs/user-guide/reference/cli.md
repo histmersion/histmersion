@@ -484,7 +484,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion ingest &#91;--body &lt;json&gt;&#93;</code> | <code>library.write</code> | ingest a work by DOI, arXiv id or citekey: its metadata, a legal copy queued for OCR, edges, assessment |
 | <code>histmersion ingest file &lt;file&gt; &#91;--citekey &lt;value&gt;&#93; &#91;--filename &lt;value&gt;&#93; &#91;--quality&#93; &#91;--force&#93; &#91;--acquireItem &lt;value&gt;&#93; &#91;--title &lt;value&gt;&#93; &#91;--author &lt;value&gt;&#93; &#91;--year &lt;value&gt;&#93; &#91;--doi &lt;value&gt;&#93; &#91;--provenance &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;file&gt;&#93;</code> | <code>library.write</code> | store a local PDF or EPUB as a source's original and queue its OCR; title, author, year, doi and provenance describe the source it becomes |
 | <code>histmersion init &#91;--fetch &lt;value&gt;&#93;</code> | <code>catalogue.write</code> | import the bundled gazetteer and period presets, optionally also fetching the network sources |
-| <code>histmersion jobs &#91;--kind &lt;value&gt;&#93; &#91;--status &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93;</code> | <code>settings.read</code> | the background jobs, newest first, by kind and status, a page at a time |
+| <code>histmersion jobs &#91;--kind &lt;value&gt;&#93; &#91;--status &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--before &lt;value&gt;&#93; &#91;--since &lt;value&gt;&#93; &#91;--until &lt;value&gt;&#93; &#91;--subject &lt;value&gt;&#93;</code> | <code>settings.read</code> | the background jobs, newest first, by kind, status, time and subject, a page at a time |
 | <code>histmersion jobs cancel &lt;id&gt;</code> | <code>settings.write</code> | cancel a stoppable background job |
 | <code>histmersion jobs pause &lt;id&gt;</code> | <code>settings.write</code> | request a cooperative pause of a stoppable background job |
 | <code>histmersion jobs resume &lt;id&gt;</code> | <code>settings.write</code> | resume a background job paused by this server |
@@ -546,7 +546,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion places add &#91;--body &lt;json&gt;&#93;</code> | <code>catalogue.write</code> | add a point place of this collection's own (never touched by a re-seed); --source says where the point comes from |
 | <code>histmersion places build-hierarchy</code> | <code>catalogue.write</code> | compute parent-child edges from spatial containment, as a job (kind places-hierarchy) |
 | <code>histmersion places children &lt;id&gt; &#91;--asOf &lt;value&gt;&#93;</code> | <code>catalogue.read</code> | the places directly under one place in the hierarchy |
-| <code>histmersion places fetch --source &lt;value&gt;</code> | <code>catalogue.write</code> | download an external gazetteer source's extract and load it (job kind places-fetch) |
+| <code>histmersion places fetch --source &lt;value&gt; &#91;--dryRun &lt;value&gt;&#93;</code> | <code>catalogue.write</code> | download an external gazetteer source's extract and load it (job kind places-fetch); with dryRun, report what it would load and keep nothing |
 | <code>histmersion places footprints &lt;id&gt; &#91;--asOf &lt;value&gt;&#93;</code> | <code>catalogue.read</code> | the dated footprints (Pleiades locations) of one place |
 | <code>histmersion places geo &#91;--kind &lt;value&gt;&#93; &#91;--asOf &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--from &lt;value&gt;&#93; &#91;--to &lt;value&gt;&#93; &#91;--pick &lt;value&gt;&#93;</code> | <code>catalogue.read</code> | the gazetteer as GeoJSON features, optionally clipped to a time window |
 | <code>histmersion places import &#91;--kind &lt;value&gt;&#93; &#91;--batch &lt;value&gt;&#93; &#91;--dataset &lt;value&gt;&#93; &#91;--body &lt;text&gt;&#93;</code> | <code>catalogue.write</code> | upsert a Linked Places / GeoJSON document into the gazetteer |
@@ -882,7 +882,10 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>jobs</code> | <code>--before</code> | Optional | the next older page: the cursor the last page gave |
 | <code>jobs</code> | <code>--kind</code> | Optional | one job kind, e.g. ingest or events-import |
 | <code>jobs</code> | <code>--limit</code> | Optional | jobs per page (default 50, at most 500) |
+| <code>jobs</code> | <code>--since</code> | Optional | created at or after: 2026-10-01, an ISO instant, or 7d / 12h / 30m ago |
 | <code>jobs</code> | <code>--status</code> | Optional | queued, running, paused, done, failed or cancelled |
+| <code>jobs</code> | <code>--subject</code> | Optional | text in what it is about (citekey, source, detail), or the start of its id |
+| <code>jobs</code> | <code>--until</code> | Optional | created before the end of: 2026-10-01, or an ISO instant |
 | <code>library gaps</code> | <code>--limit</code> | Optional |  |
 | <code>library search</code> | <code>--limit</code> | Optional |  |
 | <code>library search</code> | <code>--q</code> | Optional |  |
@@ -940,6 +943,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>periods search</code> | <code>--to</code> | Optional | signed year the period must start by |
 | <code>periods seed</code> | <code>--replace</code> | Optional | also delete the seed periods the bundled seed no longer has |
 | <code>places children</code> | <code>--asOf</code> | Optional | signed year the hierarchy is read at (BCE negative) |
+| <code>places fetch</code> | <code>--dryRun</code> | Optional | fetch and count without importing: the job reports and keeps nothing |
 | <code>places fetch</code> | <code>--source</code> | Required | which external source to fetch and load |
 | <code>places footprints</code> | <code>--asOf</code> | Optional | only footprints covering this signed year (BCE negative) |
 | <code>places geo</code> | <code>--asOf</code> | Optional | signed year the shapes are shown at (BCE negative) |

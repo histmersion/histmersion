@@ -852,7 +852,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>init</code> | <code>POST</code> | <code>/api/init</code> | <code>catalogue.write</code> | import the bundled gazetteer and period presets, optionally also fetching the network sources |
 | <code>bundle&#95;instance</code> | <code>GET</code> | <code>/api/instance</code> | <code>settings.read</code> | read the instance identity and label |
 | <code>bundle&#95;instance&#95;label</code> | <code>PUT</code> | <code>/api/instance</code> | <code>settings.write</code> | set or clear the instance label with a comparison |
-| <code>jobs</code> | <code>GET</code> | <code>/api/jobs</code> | <code>settings.read</code> | the background jobs, newest first, by kind and status, a page at a time |
+| <code>jobs</code> | <code>GET</code> | <code>/api/jobs</code> | <code>settings.read</code> | the background jobs, newest first, by kind, status, time and subject, a page at a time |
 | <code>job</code> | <code>GET</code> | <code>/api/jobs/{id}</code> | <code>settings.read</code> | one background job: its kind, status, progress and problems |
 | <code>job&#95;cancel</code> | <code>POST</code> | <code>/api/jobs/{id}/cancel</code> | <code>settings.write</code> | cancel a stoppable background job |
 | <code>job&#95;pause</code> | <code>POST</code> | <code>/api/jobs/{id}/pause</code> | <code>settings.write</code> | request a cooperative pause of a stoppable background job |
@@ -902,7 +902,7 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>places</code> | <code>GET</code> | <code>/api/places</code> | <code>catalogue.read</code> | search the gazetteer by label or name, optionally read at a year (asOf) |
 | <code>add&#95;place</code> | <code>POST</code> | <code>/api/places</code> | <code>catalogue.write</code> | add a point place of this collection's own (never touched by a re-seed); --source says where the point comes from |
 | <code>places&#95;build&#95;hierarchy</code> | <code>POST</code> | <code>/api/places/build-hierarchy</code> | <code>catalogue.write</code> | compute parent-child edges from spatial containment, as a job (kind places-hierarchy) |
-| <code>places&#95;fetch</code> | <code>POST</code> | <code>/api/places/fetch</code> | <code>catalogue.write</code> | download an external gazetteer source's extract and load it (job kind places-fetch) |
+| <code>places&#95;fetch</code> | <code>POST</code> | <code>/api/places/fetch</code> | <code>catalogue.write</code> | download an external gazetteer source's extract and load it (job kind places-fetch); with dryRun, report what it would load and keep nothing |
 | <code>places&#95;geo</code> | <code>GET</code> | <code>/api/places/geo</code> | <code>catalogue.read</code> | the gazetteer as GeoJSON features, optionally clipped to a time window |
 | <code>places&#95;import</code> | <code>POST</code> | <code>/api/places/import</code> | <code>catalogue.write</code> | upsert a Linked Places / GeoJSON document into the gazetteer |
 | <code>places&#95;load</code> | <code>POST</code> | <code>/api/places/load</code> | <code>catalogue.write</code> | load one external gazetteer source (geonames, wikidata, tgn, lpf) as a job; a dry run unless apply is set |

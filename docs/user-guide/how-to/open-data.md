@@ -27,10 +27,10 @@ Imported by itself on the first start (or with `histmersion init`):
 
 ```bash
 histmersion init --fetch                       # the network sources below, in order: cliopatria, awmc, land, periodo
-histmersion places fetch cliopatria --dry-run  # one of them, as a dry run first
-histmersion places fetch awmc
-histmersion places fetch chronontology
-histmersion places fetch land                  # the coastline, used to clip states to the land
+histmersion places fetch --source cliopatria --dryRun true  # one of them, as a dry run first
+histmersion places fetch --source awmc
+histmersion places fetch --source chronontology
+histmersion places fetch --source land         # the coastline, used to clip states to the land
 ```
 
 | `places fetch …` | what | licence |

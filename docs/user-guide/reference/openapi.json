@@ -13025,6 +13025,10 @@
       },
       "ModelAllowanceStatus": {
         "properties": {
+          "freesAt": {
+            "format": "date-time",
+            "type": "string"
+          },
           "limits": {
             "items": {
               "type": "string"
@@ -13043,6 +13047,15 @@
           },
           "target": {
             "type": "string"
+          },
+          "usable": {
+            "$ref": "#/components/schemas/Usability"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/ModelLimitUse"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -13050,7 +13063,8 @@
           "source",
           "limits",
           "reservePct",
-          "readable"
+          "readable",
+          "usage"
         ],
         "title": "ModelAllowanceStatus",
         "type": "object"
@@ -13120,6 +13134,38 @@
           "reason"
         ],
         "title": "ModelCooldown",
+        "type": "object"
+      },
+      "ModelLimitUse": {
+        "properties": {
+          "freesAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "limit": {
+            "type": "string"
+          },
+          "remaining": {
+            "type": "number"
+          },
+          "reserve": {
+            "type": "number"
+          },
+          "usable": {
+            "$ref": "#/components/schemas/Usability"
+          },
+          "used": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "limit",
+          "used",
+          "remaining",
+          "reserve",
+          "usable"
+        ],
+        "title": "ModelLimitUse",
         "type": "object"
       },
       "ModelRoleChain": {
@@ -21562,6 +21608,14 @@
         ],
         "title": "Upstream",
         "type": "object"
+      },
+      "Usability": {
+        "enum": [
+          "Usable",
+          "Unusable"
+        ],
+        "title": "Usability",
+        "type": "string"
       },
       "Usable": {
         "enum": [
@@ -33251,6 +33305,33 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "created at or after: 2026-10-01, an ISO instant, or 7d / 12h / 30m ago",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "created before the end of: 2026-10-01, or an ISO instant",
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "text in what it is about (citekey, source, detail), or the start of its id",
+            "in": "query",
+            "name": "subject",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -35867,6 +35948,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "fetch and count without importing: the job reports and keeps nothing",
+            "in": "query",
+            "name": "dryRun",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -35888,7 +35978,7 @@
                 }
               }
             },
-            "description": "Invalid value for: query parameter source"
+            "description": "Invalid value for: query parameter source, Invalid value for: query parameter dryRun"
           },
           "default": {
             "content": {
