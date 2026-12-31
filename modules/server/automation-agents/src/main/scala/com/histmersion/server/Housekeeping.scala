@@ -24,7 +24,7 @@ import scala.caps.SharedCapability
 
 final class Housekeeping(every: Live[Housekeeping.Every]) extends Housework.Busy:
   private val waiting = LinkedBlockingQueue[Housekeeping.Chore]()
-  private val pending = AtomicReference(Vector.empty[Housekeeping.Chore])
+  private val pending: AtomicReference[Vector[Housekeeping.Chore]] = AtomicReference(Vector.empty)
 
   def quiet: Housework.Quiet =
     if pending.get().isEmpty then Housework.Quiet.Idle else Housework.Quiet.Busy(Housekeeping.Words.stillRunning)
