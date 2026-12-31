@@ -156,7 +156,7 @@ means the argument moves under `body` (§3, B1). Status: **=** same name and mea
 | `histogram {region, periodStart, periodEnd, …}` | `histogram {place, from, to, …}` (no `region`) | `histmersion histogram …` | → B2 |
 | `places {query \| name \| id}` | `places {q, asOf, limit}`; one place `place {id}`; `place_children`, `place_tree` | `histmersion places search --q …`, `places show <id>`, `places children <id>` | → |
 | `place_names {placeId, name, lang, remove}` | `place_name_add {id, body:{name, lang}}`, `place_name_remove`, list `place_names {place}` | `histmersion places name add <id> --body '{"name":…,"lang":…}'` | → B1 |
-| `place_override {placeId, kind, periodStart, periodEnd, pointLat, pointLon, reason, reset, mergeInto, remove}` | `place_override {id, body:{kind, periodStart, periodEnd, pointLat, pointLon, reason, reset}}`; merge and remove are not MCP tools | `histmersion places set <id> --body …`, `places merge <id> --body '{"into":…}'`, `places rm <id> --body '{"reason":…}'` | → B1; **gap (small)**: MCP merge/remove of a place, G-N5 |
+| `place_override {placeId, kind, periodStart, periodEnd, pointLat, pointLon, reason, reset, mergeInto, remove}` | `place_override {id, body:{kind, periodStart, periodEnd, pointLat, pointLon, reason, reset}}`; merge and remove `place_merge`, `place_remove` | `histmersion places set <id> --body …`, `places merge <id> --body '{"into":…}'`, `places rm <id> --body '{"reason":…}'` | → B1 (G-N5 closed) |
 | `events {query, …}` | `events {q, text, title, …}`; one event `event {id}` | `histmersion events --q …`, `events show <id>` | → |
 | `list_articles {query, kind, tag, title}` | `list_articles {q, kind, tag, title, text, goal, …}` | `histmersion article list --kind … --q …` | → B2 |
 | `get_article {slug, parts}` | `get_article {slug, parts, brief}` | `histmersion article get <slug>` | = |
@@ -167,11 +167,11 @@ means the argument moves under `body` (§3, B1). Status: **=** same name and mea
 | `put_source {citekey, source}` | `put_source {citekey, body}` | `histmersion put <ck> --body …` (master: `put <file.md>` ≈ next `histmersion import <file>`) | → B1 |
 | `patch_source {citekey, patch:{…}, strict}` | `patch_source {citekey, body:{…}, strict}` | `histmersion patch <ck> --body '<SourcePatch JSON>'` | → B1, B4 |
 | `rename_source {citekey, newCitekey}` | `rename_source {citekey, body:{newCitekey}}` | `histmersion rename <old> --body '{"newCitekey":"<new>"}'` | → B1 |
-| `rename_label {kind: article\|event\|goal\|place, from, to}` | none | `histmersion article rename <slug> --body '{"to":…}'`, `events rename <id> --body '{"to":…}'`, `goals rename <slug> --to …`, `places rename <id> --body '{"to":…}'` | **gap** (MCP), milestone-status item 2 |
+| `rename_label {kind: article\|event\|goal\|place, from, to}` | `rename_article`, `event_rename`, `goal_rename`, `place_rename` (each `{<id>, body:{to}}`) | `histmersion article rename <slug> --body '{"to":…}'`, `events rename <id> --body '{"to":…}'`, `goals rename <slug> --to …`, `places rename <id> --body '{"to":…}'` | → (item 2 closed) |
 | `export_source {citekey}` | `export_source` | `histmersion export <dir> --only <ck>` | = |
 | `query {sql}` | `query {body:{sql}}` | `histmersion query --body '{"sql":"…"}'` | → B1, B3 |
 | `lint {rules, fix, article, source}` | `lint {rules, fix, article, source}` | `histmersion lint [--rule]`, `lint fix [--rule]`, `article lint <slug>`, `article lint fix <slug>`, `lint source <ck>` | = (MCP); CLI → B5 |
-| `lint {text, field}` | none | none (`lint --file`) | **gap**, milestone-status item 7 |
+| `lint {text, field}` | `lint_text {body:{text, field, fix}}` | `histmersion lint text --body '{"text":…,"field":"body"}'`, `lint repair --file <f>` | → (item 7 closed) |
 | `followups {id, since, limit, apply}` | `followups {body:{id, since, limit, apply}}` | `histmersion followups --body '{"id":…,"since":…}'` | → B1 |
 | `refs {id, apply}` | `refs {body:{id, apply}}` | `histmersion refs --body '{"id":…,"apply":true}'` | → B1 |
 | `assess {id, apply, forceStatus}` | `assess {body:{id, apply, forceStatus}}` | `histmersion assess --body '{"id":…,"apply":true}'` | → B1 |
@@ -181,11 +181,11 @@ means the argument moves under `body` (§3, B1). Status: **=** same name and mea
 | `discover {doi}` | `work_meta {id}` | `histmersion discover meta --id <doi>` | → |
 | `discover {wikipediaUrl}` | `wikirefs {url}` | `histmersion discover wikirefs --url …` | → |
 | `ingest_doi {id, citekey, arxiv}` | `ingest_doi {body:{id, citekey, arxiv, legalOnly, refetch}}` (agent's: legal chain) | `histmersion ingest --body '{"id":…}'` (`acquire_ingest`, a person's) | → B1, B6 |
-| `ingest {citekey, path \| base64, filename, quality, force, title, authors, year, doi, provenance, acquireItem}` | none (REST `POST /api/ingest`, `ingest_upload`, REST only) | none | **gap**, item 2 (MCP) + **G-N1** (CLI) |
+| `ingest {citekey, path \| base64, filename, quality, force, title, authors, year, doi, provenance, acquireItem}` | `ingest {body:{citekey, path \| base64, filename, quality, …}}` | `histmersion ingest file <path> --citekey … [--quality] [--title --author --year --doi --provenance --acquireItem]`; `reocr <ck> [--quality]` | → (item 2, G-N1 closed) |
 | `archive {query, rows}` / `{id}` / `{id, import, citekey, format}` | `archive_search {q, rows}`, `archive_info {id}`, `archive_import {body:{id, citekey, format}}` | `histmersion archive search --q …`, `archive info --id …`, `archive import --body …` | → |
 | `assets {citekey}` | `assets {citekey}` | `histmersion assets <ck>` | = |
 | `job_status {id}` | `job {id}` | `histmersion jobs show <id>` | → |
-| `job_status {}` (the list) | none | none | **gap**, milestone-status item 11 |
+| `job_status {}` (the list) | `jobs {kind, status, limit, before}` | `histmersion jobs [--kind] [--status]` | → (item 11 closed) |
 | `queue {action:"list", list, all}` | `queue_list {list, all, goal, job}`; the acquisition list also `acquire_list {all}` | `histmersion queue list <list> [--all true]`, `acquire list` | → B7 |
 | `queue {action:"add", list, text, topic, createdBy}` | `queue_add {list, body:{text, topic, createdBy, …}}`; acquisition: `acquire_add {body:{text, topic, …}}` | `histmersion queue add tasks\|log --text … --topic …`, `histmersion acquire add --body …` | → B7 |
 | `queue {action:"done", id}` | `queue_patch {id, body:{status:"done"}}` | `histmersion queue done <id> --status done` | → B7 |
@@ -197,10 +197,10 @@ means the argument moves under `body` (§3, B1). Status: **=** same name and mea
 | `merge_plan {bundle, all, editions, resolve}` | `merge_plan {body}` | `histmersion merge plan <bundle> …` | → B1 |
 | `merges {action, id, limit, uid}` | `merges` (same) | `histmersion merge list\|show\|ledger` | = |
 | `backup` | `backup` | `histmersion backup` | = |
-| `start_run {pipeline, target, fix, rounds, title, topics, query, tags, kind, …}` | `start_run {body:{pipeline, target, params (a JSON document as text), dryRun, model, budgetUsd, …}}` | `histmersion agent run --body …` | **M9** (`m9-s9-snap` `RunOperations.scala`); the pipelines `review-article`, `compile-article` arrive with S10 |
-| `run_status {id, …}` | `run_status {body:{…}}` (`POST /api/agents/run-status`) | `histmersion agent show <id>`, `agent runs`, `agent status` | **M9** (`m9-s9-snap`) |
-| `list_approvals` / `decide_approval` | `list_approvals`, `decide_approval {id, decision: approve\|reject}`, `decide_approvals`, `approval_digest` | `histmersion agent approvals`, `histmersion agent decide <id> approve` | **M9** (`m9-s9-snap` `ApprovalOperations.scala`) |
-| `manager {action, id, …}` (`show` with id `enrich`, `create`) | none | none | **M9 S11**, milestone-status items 15 |
+| `start_run {pipeline, target, fix, rounds, title, topics, query, tags, kind, …}` | `start_run {body:{pipeline, target, params (a JSON document as text), dryRun, model, budgetUsd, …}}` | `histmersion agent run <pipeline> --target … [--params …]` | → (M9 S9/S10 landed) |
+| `run_status {id, …}` | `run_status {body:{…}}` (`POST /api/agents/run-status`) | `histmersion agent show <id>`, `agent runs`, `agent status` | → (M9 landed) |
+| `list_approvals` / `decide_approval` | `list_approvals`, `decide_approval {id, decision: approve\|reject}`, `decide_approvals`, `approval_digest` | `histmersion agent approvals`, `histmersion agent decide <id> approve` | → (M9 landed) |
+| `manager {action, id, …}` (`show` with id `enrich`, `create`) | `manager {id}`, `managers`, `manager_create {body}`, `manager_items`, `manager_events` | `histmersion agent manager status\|items\|events\|resume <id>`, `agent manager new --kind … [--goal]` | → (M9 S11 landed) |
 
 ### 2.2 CLI commands
 
@@ -221,7 +221,7 @@ the registry; the list is the generated block of `docs/user-guide/reference/cli.
 | `contradictions [ck] [--since]` | `contradictions [--citekey ck] [--since]` | → |
 | `geo-when [--place] [--from] [--to]` | `geo when [--place] [--from] [--to]` | → |
 | `histogram [--tag] [--from] [--to]` | same | = |
-| `query "<sql>"` | `query --body '{"sql":"<sql>"}'` | → B3 |
+| `query "<sql>"` | same, or `query --file <f>`, or `query --body '{"sql":"<sql>"}'` | = (G-N4 closed) |
 | `schema` | same | = |
 | `patch <ck> --status … --topics … --add-edge k:ck --add-finding '<json>' --notes-file f …` | `patch <ck> --body '<SourcePatch JSON>'` | → B4 |
 | `rename <old> <new>` | `rename <old> --body '{"newCitekey":"<new>"}'` | → |
@@ -229,10 +229,10 @@ the registry; the list is the generated block of `docs/user-guide/reference/cli.
 | `export <dir> [--no-meta]` | same | = |
 | `seed [<dir>] [--force]` | same | = |
 | `ingest <doi\|arxiv:id> [--citekey] [--arxiv]` | `ingest --body '{"id":"<doi>","citekey":…,"arxiv":…,"legalOnly":true}'` | → B6 |
-| `ingest <file> --citekey … [--title --author --year --doi --quality --acquire-item --no-wait]` | none | **gap G-N1** |
-| `reocr <ck> [--quality]` (named in `histmersion-ingest` line 46 as `reocr <citekey>`) | none | **gap G-N1** |
+| `ingest <file> --citekey … [--title --author --year --doi --quality --acquire-item --no-wait]` | `ingest file <path> --citekey … [--title --author --year --doi --provenance --quality --acquireItem --no-wait]` | → (G-N1 closed) |
+| `reocr <ck> [--quality]` (named in `histmersion-ingest` line 46 as `reocr <citekey>`) | same | = (G-N1 closed) |
 | `jobs <id>` | `jobs show <id>` | → |
-| `jobs` (the list) | none | **gap**, item 11 |
+| `jobs` (the list) | `jobs [--kind] [--status] [--limit] [--before]` | = (item 11 closed) |
 | `assets <ck>` | same | = |
 | `assess <ck\|doi> [--apply] [--force-status]` | `assess --body '{"id":…,"apply":true,"forceStatus":true}'` | → |
 | `assess update-retractions` | same; its state `assess retractions` | = |
@@ -245,14 +245,14 @@ the registry; the list is the generated block of `docs/user-guide/reference/cli.
 | `archive info <id>` | `archive info --id <id>` | → |
 | `archive import <id> [--citekey] [--format]` | `archive import --body '{"id":…,"citekey":…,"format":…}'` | → |
 | `calibre search ["<q>"] [--unlinked] [--limit]` | `library search calibre [--q] [--unlinked true] [--limit]` | → B8 |
-| `calibre import <id> [--citekey] [--format] [--no-convert] [--acquire-item]` | `library import calibre --body '{"id":…,"citekey":…,"format":…,"convert":false}'` | → B8; `--acquire-item` and `--no-wait` **gap (small) G-N2** |
+| `calibre import <id> [--citekey] [--format] [--no-convert] [--acquire-item]` | `library import calibre --body '{"id":…,"citekey":…,"format":…,"convert":false}'` (or `--id --citekey --format --acquire-item`) | → B8 (G-N2 closed) |
 | `calibre link <ck> <id>` | `library link calibre --body '{"citekey":…,"id":…}'` | → B8 |
-| `calibre push <ck> [--file] [--replace]` | `library push calibre --body '{"citekey":…,"replace":true}'` | → B8; `--file` (push a file kept on the host) **gap (small) G-N2** |
+| `calibre push <ck> [--file] [--replace]` | `library push calibre --body '{"citekey":…,"replace":true}'` (or `--citekey --replace --file <path>`) | → B8 (G-N2 closed) |
 | `calibre update <ck>` / `--all [--apply]` | `library update calibre --body '{"citekey":…}'`, `library update-all calibre --body '{"apply":true}'` | → B8 |
 | `calibre set <id> --field k:v …` | `library set calibre --body '{"id":…,"fields":[…]}'` | → B8 |
 | `calibre audit` | `library audit calibre` | → B8 |
 | `calibre sync [--apply] [--limit]` | `library sync calibre --body '{"apply":true,"limit":N}'` | → B8 |
-| `calibre gaps [--limit] [--quiet]` | `library gaps calibre [--limit]`, `calibre gaps [--limit]` | → B8; `--quiet` **gap (small) G-N2** |
+| `calibre gaps [--limit] [--quiet]` | `library gaps calibre [--limit]`, `calibre gaps [--limit] [--quiet]` | → B8 (G-N2 closed) |
 | `queue tasks\|acquire\|log [--all]` | `queue list tasks\|log [--all true]`, `acquire list [--all true]` | → B7 |
 | `queue tasks\|log add "<text>" [--topic] [--by-…]` | `queue add tasks\|log --text "<text>" [--topic]` | → B7 |
 | `queue acquire add "<text>" [--topic]` | `acquire add --body '{"text":…,"topic":…}'` | → B7 |
@@ -260,7 +260,7 @@ the registry; the list is the generated block of `docs/user-guide/reference/cli.
 | `queue edit <id> "<text>"` | `queue done <id> --text "<text>"` | → B7 |
 | `queue rm <id>` | same | = |
 | `queue export <dir>` | `export <dir>` writes `meta/`; `--meta-dir <dir>` elsewhere | → |
-| `queue import <dir>` | none (REST `POST /api/queue/{list}/import` only) | **gap (small) G-N3** |
+| `queue import <dir>` | same (`GOALS.md` is export only) | = (G-N3 closed) |
 | `article list [--kind] "<q>"` | `article list [--kind] --q "<q>"` | → B2 |
 | `article get <slug>` | same | = |
 | `article put [--kind] <file.md>` | `article put <file.md> [--kind] [--strict]` | = |
@@ -271,7 +271,7 @@ the registry; the list is the generated block of `docs/user-guide/reference/cli.
 | `article lint <slug> [--fix]` | `article lint <slug>`; `article lint fix <slug>` | → B5 |
 | `article rename <old> <new>` | `article rename <old> --body '{"to":"<new>"}'` | → |
 | `lint [--rule]… [--fix]` | `lint [--rule]…`; `lint fix [--rule]…` | → B5 |
-| `lint --file <f>`, `lint --article`, `lint --source` | `article lint <slug>`, `lint source <ck>`; `--file`: none | **gap**, item 7 |
+| `lint --file <f>`, `lint --article`, `lint --source` | `article lint <slug>`, `lint source <ck>`; `lint repair --file <f>` (repairs), `lint text --body …` (checks) | → (item 7 closed) |
 | `places search "<q>"` | `places search --q "<q>"` | → |
 | `places name add <id> "<name>" --lang <l>` | `places name add <id> --body '{"name":…,"lang":…}'` | → |
 | `places set <id> --kind … --from … --to … --reason …` | `places set <id> --body '{"kind":…,"periodStart":…,"periodEnd":…,"reason":…}'` | → |
@@ -286,14 +286,14 @@ the registry; the list is the generated block of `docs/user-guide/reference/cli.
 | `agent-state set <key> "<json>"` | `agent-state set <key> --value '<json>'` | → |
 | `agent-state get <key>`, `agent-state list` | same | = |
 | `agent models` | same | = |
-| `agent run <pipeline> <target> [--fix] [--follow] …` | `agent run --body …` | **M9** (`m9-s9-snap`); pipelines S9/S10 |
-| `agent show <id>` | same | **M9** (`m9-s9-snap`) |
-| `agent approvals` / `agent approve <id>` | `agent approvals` / `agent decide <id> approve` | **M9** (`m9-s9-snap`) |
-| `agent manager <id> items\|resume\|events`, `agent manager new watch --goal` | none yet | **M9 S11** |
+| `agent run <pipeline> <target> [--fix] [--follow] …` | `agent run <pipeline> --target … [--fix] [--params …]` | → (M9 landed) |
+| `agent show <id>` | same | = (M9 landed) |
+| `agent approvals` / `agent approve <id>` | `agent approvals` / `agent decide <id> approve` | → (M9 landed) |
+| `agent manager <id> items\|resume\|events`, `agent manager new watch --goal` | `agent manager items\|resume\|events\|status <id>`, `agent manager new --kind watch --goal <g>` | → (M9 S11 landed) |
 | `merge plan <f> [--write-template]`, `merge apply <f> --resolutions --plan`, `merge list` | same | = |
 | `bundle export <file>` | `bundle export [--output <file>]` | → |
 | `config reload` | same | = |
-| `plugin add\|list\|status\|rebuild\|rollback\|rm\|new\|repo\|api-jar` | not in next's CLI | M11 S3/S4 (milestone-status item 19); `histmersion-dev` only |
+| `plugin add\|list\|status\|rebuild\|rollback\|rm\|new\|repo\|api-jar` | client commands of next's CLI (`cli.md`, "Plugin commands"; `plugin repo`/`api-jar` not checked) | → (M11 landed); `histmersion-dev` only |
 
 ### 2.3 REST paths
 
@@ -302,7 +302,7 @@ the registry; the list is the generated block of `docs/user-guide/reference/cli.
 | `PATCH /api/events/{id}` with `datings` | same path and body (`patch_event` on MCP, `events patch <id> --body`) | = |
 | `PUT /api/events/{id}` (create) | same (not on MCP: `put_event` is excluded, "master had no MCP tool"); `events put <id> --body` | = |
 | `GET /api/config` (the public URL) | same; also `histmersion ui config` | = |
-| `/mcp` (`histmersion-dev` line 318) | same path; loopback trusted as `owner` (`reference.conf` `auth.trusted-networks`, `trusted-as`) | = |
+| `/mcp` (`histmersion-dev` line 318) | same path; since ADR 0102 every caller authenticates, loopback too: `.mcp.json` sends the assistant key `mcp.key` (`Authorization: Bearer`, written by `just mcp-json`), which holds every permission but `settings.admin`; without a key only `version`, `health`, `session` answer | → (key required) |
 
 ### 2.4 The gaps
 
@@ -487,11 +487,13 @@ The workspace is this repository's checkout (`~/Workspaces/GitHub/histmersion`; 
 retired). Read, not changed:
 
 - **`.mcp.json`** (untracked, written by `just mcp-json`, `scripts/dev/recipes.sh`): one server `histmersion` at
-  `http://localhost:8000/mcp`. Next serves `/mcp` at the same path; loopback is trusted as `owner`
-  (`modules/util/settings/config/src/main/resources/reference.conf:1233,1250`), so the session sees every tool
-  (154, 160 with M9's). A request must name the server by one of its host names (`auth.hosts`): check that
-  `localhost` is among them in the installed config before the cut-over, or regenerate `.mcp.json` with the
-  configured public URL (`just mcp-json` on next). The skills' `{{tool:x}}` render as `mcp__histmersion__x`: the
+  `http://localhost:8000/mcp`. Next serves `/mcp` at the same path, but no network is the owner any more (ADR 0102):
+  every caller, loopback included, sends a key. Master's `.mcp.json` carries none, so on next its session would see
+  only `version`, `health` and `session` (`KeyRequired` for the rest). At the cut-over `.mcp.json` is regenerated
+  with `just mcp-json` on next, which writes the assistant key `mcp.key` (drawn beside the settings file on the
+  server's first start; every permission but `settings.admin`) as `Authorization: Bearer <key>` into `.mcp.json`
+  and `plugin/.mcp.json`, mode `0600`. A request must also name the server by one of its host names (`auth.hosts`):
+  check that `localhost` is among them, or give `just mcp-json` the configured public URL. The skills' `{{tool:x}}` render as `mcp__histmersion__x`: the
   server's key in `.mcp.json` must stay `histmersion`.
 - **A second MCP server at user scope**, `hist-db` (`~/.claude.json`), points at the same URL. Every session then
   lists each tool twice (this session shows both `mcp__hist-db__*` and `mcp__histmersion__*`); with next's 160
@@ -561,6 +563,49 @@ guide speak to the agent toolbox, whose arguments are master's, so only their to
 description or a canonical text naming `job_status`, `job_control` or `rename_label`; four answers of next's own
 still told the reader to poll `job_status` and now name `job`. The accepted renames are listed once, in
 `surface-renames.md`.
+
+### 6.2 The cut-over pass (2026-12-31, branch `skills-cutover`)
+
+Checked against next's generated reference pages (`docs/user-guide/reference/mcp-tools.md`, `cli.md`) at
+`0773b7fd1f`:
+
+- Every `{{tool:x}}` placeholder in `skills/`, `agents/` and `docs/writing-guide.md` names a tool of the MCP
+  reference, and every next-side MCP name in §2.1 exists there. §2's rows that still said **gap** or **M9** for
+  work T10 closed are rewritten to next's names: `place_merge`/`place_remove`, the four renames, `lint_text` and
+  `lint repair --file`, `ingest` and `ingest file`/`reocr`, `jobs`, `start_run`/`agent run <pipeline>`, the
+  approvals, `manager`/`manager_create`/`manager_items`/`manager_events` and `agent manager …`, `library import
+  --acquire-item`, `library push --file`, `calibre gaps --quiet`, `queue import`, positional `query "<sql>"`, the
+  plugin client commands. §2.3's `/mcp` row followed ADR 0102 (no network is the owner).
+- Owner decisions 4 and 5 were already in the texts (T10): `histmersion-ingest` names `merge_apply`,
+  `import-calibre` the `collection_*` tools, and no text mentions the `article-gate` or `calibre gaps --quiet`
+  hooks. `sync-calibre`'s "Done means" keeps `calibre gaps --quiet` as a command, which next has.
+- MCP authentication (owner decision after ADR 0102): `histmersion-query`, the one skill that says how an agent
+  reaches the server, now says MCP needs the assistant key `mcp.key` (every permission but `settings.admin`),
+  sent by `.mcp.json` as `Authorization: Bearer`, and that `just mcp-json` writes it; without it only `version`,
+  `health`, `session` answer (`KeyRequired`). Next has no installer step that writes `.mcp.json`: the server
+  draws `mcp.key` on its first start and `just mcp-json` copies it, so the skill names that recipe.
+- Master's `just restart` and `just install` are not recipes of next's justfile: `histmersion-query`'s "server
+  down" line names the service restart (launchd / systemd), `histmersion-ingest` the corpus setting
+  (`histmersion.corpus.dir`) in place of "set by `just install`".
+- `plugin/` regenerated with `server/Test/runMain com.histmersion.server.generatePlugin`.
+
+Left:
+
+- `skills/histmersion-dev/SKILL.md` still names master's `just install`, `just restart`, `just logs`, `just
+  health` and `./tools/check_skills.sh` (none exist on next; the check is `SkillSurfaceSuite`). It is the developer's
+  skill (§4.1 step 7), not a research one.
+- `plugin/README.md` is hand-written, not generated, and kept by the writer: it still lists master's tools, says
+  `just install` writes `.mcp.json` and names `./tools/check_skills.sh`. It needs a hand edit outside this lane's
+  rule (canonical files only).
+- `docs/user-guide/reference/mcp-tools.md` line 165 still says "**83 tools**" and "`just install` runs" `just
+  mcp-json`, and "`queue` `add` refuses an item without it": master's prose around the generated table.
+- `justfile`'s `plugin` recipe runs `sbt --client`; a lane under the `--server -batch` rule runs the `runMain`
+  itself.
+- The runbook's `hist-db` removal (owner decision 3) is not this lane's.
+- When the texts take effect (runbook §5.8): the research workspace is the main checkout, on master, and its
+  plugin marketplace serves that checkout's `plugin/`. These rewritten skills reach research sessions only at the
+  promotion of next to master (or when that checkout switches to next), together with the regenerated `.mcp.json`;
+  until then sessions keep master's skills against master's server, which is consistent.
 
 ## Open questions for the owner
 

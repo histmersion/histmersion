@@ -162,3 +162,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0121](0121-initialize-postgis-in-database-sessions.md) | Initialize PostGIS in database sessions |
 | [0122](0122-share-site-tile-projections-and-period-selection.md) | Share site tile projections and period selection |
 | [0123](0123-release-bundles-built-on-the-owners-mac.md) | Release bundles are built on the owner's Mac; CI builds the JVM bundles |
+| [0124](0124-secret-vaults-launch-their-cli-through-the-host.md) | Secret vaults launch their CLI through the host and are asked once per generation |

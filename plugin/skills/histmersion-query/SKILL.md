@@ -17,7 +17,14 @@ Two surfaces over the same handlers, same Markdown output:
 | **MCP tools** `mcp__histmersion__*` | you are an agent with the plugin/MCP server configured — the default |
 | **CLI** `histmersion …` | in a shell, a script, or when MCP is unavailable |
 
-Server down? `just restart` in the Histmersion repo (macOS: `launchctl kickstart -k gui/$(id -u)/com.histmersion.server`), then `histmersion health` / MCP `health`.
+MCP needs a key, on the server's own computer too. `.mcp.json` sends the assistant key, `mcp.key` beside the
+user's settings file (`~/.config/histmersion/mcp.key`), as `Authorization: Bearer <key>`; `just mcp-json` in the
+Histmersion repo writes it there. That key may do everything the owner may except change the administrative
+settings. Without it only `version`, `health` and `session` answer, and every other tool is refused with
+`KeyRequired`: regenerate `.mcp.json` and restart the session. The CLI reads the owner's key itself.
+
+Server down? Restart its service (macOS: `launchctl kickstart -k gui/$(id -u)/com.histmersion.server`; Linux:
+`systemctl --user restart histmersion`), then `histmersion health` / MCP `health`.
 
 Deep time is a **signed integer year**: 3300 BCE → `-3300`, 1200 BCE → `-1200`, 1500 CE → `1500`.
 No dates, no eras, no strings.
