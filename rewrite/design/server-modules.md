@@ -579,6 +579,15 @@ it, so the lane starts by refreshing Appendix A by the rules of §1.2 and §2.1 
 | C10 | code | data: 8 main sources; its composition and answers; 31 tests; `HistoryNames` and 10 test files' fixes | as for C2; the root's 4 main and 50 test files remain |
 | E2 | enforcement-only | `server` drops `console`; `ServerPartsSuite` (e); the `"server"` deferral deleted, or its reason narrowed to the root's own finding (§6.4); `.jvmopts` to `-Xmx4g` | removals, a narrowed reason and a new check only, which tighten |
 
+As built (2026-12-31): C1 landed as listed, with one more break found on `next` (`ServerLog` read
+`ServerAnswers.unclassified`; the unclassified answer is now `ServerLog`'s). C2 is landing in two steps: C2a moves
+util's main sources (30 files, Appendix A's 27 plus `Bundled`, `DeclaredPluginSettings` and `PluginInventory`) with
+their separation fixes (ADR 0125), leaving the web assets, the test resources and util's tests in the root; C2b moves
+the tests once `UtilComposition` and the test constants exist, after a small enforcement change moves
+`WebAssets.server` to `server-util`. The root's test compile cannot be run under the 4 GB cap (measured on C1: the heap
+held 3.7 GB live after full collections before the error), so until C2b the root's tests are checked by the pre-push
+queue and CI.
+
 Every C-PR moves its part with `tools/refactor/SplitServer.py <part>`, a committed tool that reads Appendix A, refuses
 an unlisted or missing source and runs `git mv`. After C1, no main file names a part to its right (§2.2), so moving one
 part's main sources while the higher parts' still sit in the root breaks nothing: the root sees every part.
