@@ -76,7 +76,7 @@ final class RegisteredCatalogues(
             .flatMap(_.toVector)
         }
         .toMap
-    val names = fetched.getOrElse(Map.empty)
+    val names: Map[String, Vector[CatalogueEvent.Names]] = fetched.fold(Map.empty)(identity)
     records.map(record =>
       record.wikidata
         .flatMap(id => names.get(id.shown))
