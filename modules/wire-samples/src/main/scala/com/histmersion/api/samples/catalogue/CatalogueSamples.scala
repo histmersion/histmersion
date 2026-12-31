@@ -35,6 +35,14 @@ object CatalogueSamples:
       datingMethod = None
     )
 
+  def eventsPage: Event.Page =
+    Event.Page(
+      total = Event.Page.Total(1),
+      events = Vector(eventSummary),
+      offset = Event.Page.Offset(0),
+      next = None
+    )
+
   def event: Event.Entry =
     Event.Entry(
       event = eventSummary,
@@ -78,5 +86,6 @@ object CatalogueSamples:
   def exported: Vector[WireSample] = Vector(
     WireSample.of(WireSample.File("catalogue/events-geo"), eventsGeo),
     WireSample.of(WireSample.File("catalogue/event"), event),
+    WireSample.of(WireSample.File("catalogue/events-page"), eventsPage),
     WireSample.of(WireSample.File("catalogue/place-hit"), placeHit)
   )
