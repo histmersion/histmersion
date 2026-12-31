@@ -42,8 +42,10 @@ agents.roles.reviewer = "anthropic:claude-sonnet-4-5 > local:qwen2.5-coder:32b"
 ```
 
 Each call uses the first model in the chain that still has allowance left. `histmersion agent models`
-shows each chain and which model the next call would use; `agent models set <role> <provider:model>…`
-saves a chain over the settings file, `agent models reset <role>` drops it.
+shows each chain and which model the next call would use, and for each allowance every limit's use:
+how much of its window is used and left, the reserve it keeps, and, for a spent one, when it frees;
+`agent models set <role> <provider:model>…` saves a chain over the settings file, `agent models reset <role>`
+drops it.
 
 ## 2. Providers
 

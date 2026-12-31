@@ -50,6 +50,26 @@ object Limit:
 
   final case class Headroom(tokens: Option[BigDecimal], usd: Option[BigDecimal]) derives CanEqual
 
+  def admitted(
+      limit: Limit,
+      reserve: Allowance.Reserve,
+      standing: Option[Admissions.Standing],
+      frees: Option[Spend.At]
+  ): State =
+    val cap = Amount.value(limit.amount)
+    val used = standing.fold(BigDecimal(0))(found =>
+      Measure.amount(limit.measure, Admissions.Units.count(found.settled) + Admissions.Units.count(found.reserved))
+    )
+    val usable = standing.forall(found => Admissions.Units.count(found.available) > 0)
+    State(
+      limit = limit,
+      used = used,
+      remaining = (cap - used).max(0),
+      reserve = cap * Allowance.Reserve.percent(reserve) / 100,
+      usable = if usable then Usable.Usable else Usable.Unusable,
+      freesAt = if usable then None else frees
+    )
+
   def verdict(states: Vector[State]): Verdict =
     val blocked = states.filter(_.usable == Usable.Unusable)
     if blocked.isEmpty then Verdict(Usable.Usable, None)

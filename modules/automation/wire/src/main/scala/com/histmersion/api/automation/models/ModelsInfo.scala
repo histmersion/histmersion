@@ -102,23 +102,62 @@ object ModelsInfo:
         s"- `${entry.model.shown}`: ${standing(entry.standing)}$frees$why$provider"
       }
 
+  type Amount = Amount.T
+  object Amount extends Newtype[BigDecimal, Pure]:
+    private[models] def written(amount: Amount): String = unwrap(amount).bigDecimal.stripTrailingZeros.toPlainString
+
+  enum Usability derives CanEqual:
+    case Usable, Unusable
+
+  @encodedName("ModelLimitUse")
+  final case class LimitUse(
+      limit: Limit,
+      used: Amount,
+      remaining: Amount,
+      reserve: Amount,
+      usable: Usability,
+      freesAt: Option[At]
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object LimitUse:
+    private[models] def line(use: LimitUse): String =
+      val reserve = if Amount.written(use.reserve) == "0" then "" else s", reserve ${Amount.written(use.reserve)}"
+      val state = use.usable match
+        case Usability.Usable   => ""
+        case Usability.Unusable =>
+          use.freesAt.fold(" — spent, does not free by itself")(at => s" — spent until ${at.shown}")
+      s"  - ${use.limit.shown}: ${Amount.written(use.used)} used, ${Amount.written(use.remaining)} left$reserve$state"
+
   @encodedName("ModelAllowanceStatus")
   final case class AllowanceStatus(
       target: Target,
       source: Source,
       limits: Vector[Limit],
       reservePct: Reserve,
-      readable: Readable
+      readable: Readable,
+      usage: Vector[LimitUse],
+      usable: Option[Usability],
+      freesAt: Option[At]
   ) derives KindlingsJsonValueCodec,
         KindlingsSchema
 
   object AllowanceStatus:
-    def markdown(status: AllowanceStatus): Markdown = Markdown.lines(Vector(line(status)))
+    def markdown(status: AllowanceStatus): Markdown = Markdown.lines(lines(status))
 
     private[models] def line(status: AllowanceStatus): String =
       val limits =
         if status.readable == Readable.Readable then status.limits.map(_.shown).mkString(", ") else "unreadable"
-      s"- `${status.target.shown}` (${word(status.source)}): $limits, reserve ${status.reservePct.shown}%"
+      val state = status.usable match
+        case None                     => ""
+        case Some(Usability.Usable)   => " — has headroom"
+        case Some(Usability.Unusable) =>
+          status.freesAt.fold(" — below its reserve, does not free by itself")(at =>
+            s" — below its reserve until ${at.shown}"
+          )
+      s"- `${status.target.shown}` (${word(status.source)}): $limits, reserve ${status.reservePct.shown}%$state"
+
+    private[models] def lines(status: AllowanceStatus): Vector[String] = line(status) +: status.usage.map(LimitUse.line)
 
   @encodedName("ModelAllowanceRemoved")
   final case class Removed(target: Target, reset: Reset) derives KindlingsJsonValueCodec, KindlingsSchema
@@ -144,7 +183,7 @@ object ModelsInfo:
       ) ++
         info.roles.flatMap(chain => RoleChain.lines(chain) :+ "") ++
         (if info.allowances.isEmpty then Vector("_No allowances._")
-         else Vector("### Allowances") ++ info.allowances.map(AllowanceStatus.line))
+         else Vector("### Allowances") ++ info.allowances.flatMap(AllowanceStatus.lines))
     )
 
   private def word(source: Source): String = source match

@@ -130,6 +130,47 @@ final class AllowanceSuite extends FunSuite:
     assertEquals(Limit.verdict(fine), Limit.Verdict(Limit.Usable.Usable, None))
     assertEquals(Limit.headroom(fine), Limit.Headroom(tokens = Some(BigDecimal(40_000)), usd = Some(BigDecimal(5))))
 
+  test("admitted: a limit's use as the ledger has it — settled and reserved used, usable while units are available"):
+    val tokens = limit("1000 tokens/1h")
+    val cap = Admissions.Cap(
+      Admissions.Cap.Key("allowance local:* tokens/1h"),
+      Measure.Tokens,
+      Admissions.Units.cap(Measure.Tokens, BigDecimal(800)),
+      Some(Window.Rolling(Window.Seconds.of(hour)))
+    )
+    def standing(settled: Long, reserved: Long): Admissions.Standing =
+      Admissions.Standing(
+        cap,
+        settled = Admissions.Units.counted(BigInt(settled)),
+        reserved = Admissions.Units.counted(BigInt(reserved)),
+        available = Admissions.Units.counted((BigInt(800) - settled - reserved).max(BigInt(0)))
+      )
+    val under = Limit.admitted(tokens, reserve(20), Some(standing(settled = 500, reserved = 100)), Some(at(hour)))
+    assertEquals(under.used, BigDecimal(600))
+    assertEquals(under.remaining, BigDecimal(400))
+    assertEquals(under.reserve, BigDecimal(200))
+    assertEquals(under.usable, Limit.Usable.Usable)
+    assertEquals(under.freesAt, None)
+    val spent = Limit.admitted(tokens, reserve(20), Some(standing(settled = 900, reserved = 200)), Some(at(hour)))
+    assertEquals(spent.used, BigDecimal(1100))
+    assertEquals(spent.remaining, BigDecimal(0))
+    assertEquals(spent.usable, Limit.Usable.Unusable)
+    assertEquals(spent.freesAt, Some(at(hour)))
+    val untouched = Limit.admitted(limit("2 usd/day"), Allowance.Reserve.none, None, None)
+    assertEquals(
+      (untouched.used, untouched.remaining, untouched.reserve, untouched.usable),
+      (BigDecimal(0), BigDecimal(2), BigDecimal(0), Limit.Usable.Usable)
+    )
+    val usd =
+      Admissions.Cap(Admissions.Cap.Key("usd"), Measure.Usd, Admissions.Units.cap(Measure.Usd, BigDecimal(2)), None)
+    val half = Admissions.Standing(
+      usd,
+      settled = Admissions.Units.of(Measure.Usd, BigDecimal("0.5")),
+      reserved = Admissions.Units.none,
+      available = Admissions.Units.of(Measure.Usd, BigDecimal("1.5"))
+    )
+    assertEquals(Limit.admitted(limit("2 usd/day"), Allowance.Reserve.none, Some(half), None).used, BigDecimal("0.5"))
+
   test("a reserve as large as the limit never frees by itself"):
     val state = limit("10 usd/1h").state(reserve(99), Vector(spend(1, 0, "0.2")), at(2))
     assertEquals(state.usable, Limit.Usable.Unusable)
