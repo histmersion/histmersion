@@ -328,7 +328,7 @@ object Preview:
     div(
       div(
         Classes.of(Class.PreviewTitle),
-        card.icon.fold(emptyNode)(glyph => glyphView(glyph)),
+        card.icon.fold(emptyNode)(shown => glyph(shown)),
         card.title,
         card.tier.fold(emptyNode)(tier => span(Classes.of((Class.CiteTipTier +: Card.Tier.looks(tier))*), tier.label))
       ),
@@ -368,12 +368,12 @@ object Preview:
       card.text.fold(emptyNode)(text => p(Classes.of(Class.PreviewText), text))
     )
 
-  private def glyphView(glyph: MarkerGlyph): SvgElement =
+  def glyph(shown: MarkerGlyph, extra: Class*): SvgElement =
     svg.svg(
-      Classes.drawn(Class.CiteTipIcon),
+      Classes.drawn((Class.CiteTipIcon +: extra)*),
       svg.viewBox := "0 0 24 24",
       aria.hidden := true,
-      glyph.paths.map(path => svg.path(svg.d := path))
+      shown.paths.map(path => svg.path(svg.d := path))
     )
 
   final case class Anchored(item: Item, x: Px, y: Px) derives CanEqual
