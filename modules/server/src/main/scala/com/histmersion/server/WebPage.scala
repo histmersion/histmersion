@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.kernel.{ApiKey, BuildId, SessionToken}
+import util.runtime.Live
 
 import sttp.model.{Header, HeaderNames, StatusCode}
 import sttp.shared.Identity
@@ -35,9 +36,12 @@ final class WebPage(
     loader: ClassLoader,
     build: BuildId,
     authentication: ServerAuthentication,
-    tiles: WebPage.TileOrigins
+    tiles: WebPage.TileOrigins,
+    theme: Live[PageTheme]
 ):
-  private val filled: String = index.replace(WebPage.buildToken, BuildId.written(build))
+  private val built: String = index.replace(WebPage.buildToken, BuildId.written(build))
+
+  private def filled: String = built.replace(PageTheme.mark, theme.current.word)
 
   def endpoints: List[ServerEndpoint[Any, Identity]] =
     List(

@@ -91,7 +91,7 @@ final class ServerPagesSuite extends FunSuite:
     assert(page.body.contains(s"<meta name=\"${SessionToken.meta}\" content=\""), page.body)
     assert(
       served(page.body).startsWith(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
+        "<!doctype html><html lang=\"en\" data-theme=\"system\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
           "content=\"width=device-width,initial-scale=1\"><title>The walls of Zqtell · Histmersion</title>\n" +
           "<link rel=\"stylesheet\" href=\"/web/style.css?v=0123456789abcdef0123456789abcdef\"></head>" +
           "<body class=\"article-page\" data-page=\"source\">\n<div class=\"nav\"><a href=\"/\">← Histmersion</a></div>\n" +
@@ -144,11 +144,16 @@ final class ServerPagesSuite extends FunSuite:
     val token = SessionToken.read("t0k3n").getOrElse(fail("no token"))
     val shell = (session: Option[SessionToken]) =>
       ServerPages
-        .framed("A & <b>", html"<p>x</p>", SourcePage.Shell.Page, ServerPages.Frame(TestComposition.build, session))
+        .framed(
+          "A & <b>",
+          html"<p>x</p>",
+          SourcePage.Shell.Page,
+          ServerPages.Frame(TestComposition.build, session, PageTheme.System)
+        )
         .markup
     assertEquals(
       shell(None),
-      "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
+      "<!doctype html><html lang=\"en\" data-theme=\"system\"><head><meta charset=\"utf-8\">\n<meta name=\"viewport\" " +
         "content=\"width=device-width,initial-scale=1\"><title>A &amp; &lt;b&gt; · Histmersion</title>\n" +
         "<link rel=\"stylesheet\" href=\"/web/style.css?v=0123456789abcdef0123456789abcdef\"></head>" +
         "<body class=\"article-page\" data-page=\"source\">\n<div class=\"nav\"><a href=\"/\">← Histmersion</a></div>\n" +
@@ -165,10 +170,26 @@ final class ServerPagesSuite extends FunSuite:
     assertEquals(served(shell(Some(token))), shell(None))
     assertEquals(
       ServerPages
-        .framed("x", html"<p>x</p>", SourcePage.Shell.Fragment, ServerPages.Frame(TestComposition.build, Some(token)))
+        .framed(
+          "x",
+          html"<p>x</p>",
+          SourcePage.Shell.Fragment,
+          ServerPages.Frame(TestComposition.build, Some(token), PageTheme.System)
+        )
         .markup,
       "<p>x</p>"
     )
+
+  test("a reading page carries the chosen theme, so it follows the toggle as the app does"):
+    val dark = ServerPages
+      .framed(
+        "x",
+        html"<p>x</p>",
+        SourcePage.Shell.Page,
+        ServerPages.Frame(TestComposition.build, None, PageTheme.Dark)
+      )
+      .markup
+    assert(dark.startsWith("<!doctype html><html lang=\"en\" data-theme=\"dark\">"), dark)
 
 object ServerPagesSuite:
   def served(page: String): String = page.replaceAll(s"""<meta name="${SessionToken.meta}" content="[^"]*">""", "")

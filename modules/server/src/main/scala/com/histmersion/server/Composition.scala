@@ -736,7 +736,8 @@ final class Composition(
     val enrichment: Option[EnrichmentWiring.Inputs] = None,
     val acquisitionPlan: Option[AcquisitionWiring.Inputs] = None,
     val researchWorkflows: Option[ResearchWorkflowsWiring.Inputs] = None,
-    val promptDirectories: Live[Canonical.Directory] = Live.fixed(Canonical.Directory(""))
+    val promptDirectories: Live[Canonical.Directory] = Live.fixed(Canonical.Directory("")),
+    val pageTheme: Live[PageTheme] = Live.fixed(PageTheme.System)
 ) extends SharedCapability:
   private lazy val promptSource: Canonical.Source = CanonicalFiles.reader(
     promptDirectories,
@@ -2062,7 +2063,8 @@ final class Composition(
     authentication = authentication,
     authorizer = authorizer,
     answers = answers,
-    build = webBuild
+    build = webBuild,
+    theme = pageTheme
   )
   lazy val articlePages: ArticlePages = ArticlePages(
     articles = articles,
@@ -2072,7 +2074,8 @@ final class Composition(
     prose = MarkdownHtml.tables,
     resolver = doiResolver
   )
-  lazy val articleRoutes: ArticleRoutes = ArticleRoutes(articlePages, authentication, authorizer, answers, webBuild)
+  lazy val articleRoutes: ArticleRoutes =
+    ArticleRoutes(articlePages, authentication, authorizer, answers, webBuild, pageTheme)
   lazy val basemapRunner: BasemapJobs = new BasemapJobs(basemap, jobs)
   lazy val basemapControllers: BasemapControllers =
     new BasemapControllers(basemap, jobs, basemapRunner, basemapSite)
@@ -2839,6 +2842,13 @@ object Composition:
             source
           )
         case failure: RequestResult.Failure => failure)
+
+  def pageTheme(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[PageTheme]] =
+    graph
+      .node[PageTheme](Plan.Name("ui.theme"), Vector.empty, Vector(Plan.Key("histmersion.ui.theme")))(building =>
+        Ui.of(building.config.resolved).map(ui => PageTheme.of(ui.theme)).left.map(NonEmptyVector.one(_))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
 
   def listLimit(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Paging.Size]] =
     personal(graph, Plan.Name("personal.list-limit"), Setting.Key("histmersion.personal.list-limit"))(_.listLimit)

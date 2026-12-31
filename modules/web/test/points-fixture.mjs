@@ -149,7 +149,7 @@ export const servePoints = async (linked, { permissions = [], answers: extra = {
       }
       if (url.pathname === "/" || /^\/(explore|library|research|settings|place|event|run|manager)(\/|$)/.test(url.pathname)) {
         response.writeHead(200, { "content-type": "text/html" });
-        response.end((await readFile(join(resources, "index.html"), "utf8")).replaceAll("{{session}}", "").replaceAll("{{build}}", "s4-fixture"));
+        response.end((await readFile(join(resources, "index.html"), "utf8")).replaceAll("{{session}}", "").replaceAll("{{build}}", "s4-fixture").replaceAll("{{theme}}", "system"));
         return;
       }
       const target = url.pathname === "/web/main.js" ? join(linked, "main.js") :

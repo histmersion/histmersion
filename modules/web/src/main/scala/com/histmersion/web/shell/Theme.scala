@@ -4,7 +4,7 @@ package web.shell
 import api.settings.{Change, Field, Page, Write}
 import kernel.Newtype
 import kernel.boundary.dom.DomValue
-import kernel.boundary.dom.DomValue.writeAttribute
+import kernel.boundary.dom.DomValue.{readAttribute, writeAttribute}
 import web.widgets.Icon
 
 import io.github.iltotore.iron.constraint.any.Pure
@@ -57,7 +57,11 @@ object Theme:
       changes = Vector(Change(key, theme.stored)),
       version = None,
       literalConsent = Write.LiteralConsent(literal = false),
-      reload = Write.Reload(literal = false)
+      reload = Write.Reload(literal = true)
     )
 
   def shown(theme: Theme): Unit = document.documentElement.writeAttribute(attribute, theme.chosen)
+
+  def served(): Theme = document.documentElement.readAttribute[Chosen](attribute).flatMap(_.toOption) match
+    case Some(chosen) => values.find(_.chosen == chosen).getOrElse(System)
+    case None         => System

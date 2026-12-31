@@ -2073,6 +2073,15 @@ object Serving:
                               acquisitionPlan = Some(acquisitionPlan),
                               researchWorkflows = Some(researchWorkflows),
                               promptDirectories = promptDirectories,
+                              pageTheme = Composition
+                                .pageTheme(graph)
+                                .fold(
+                                  problems =>
+                                    Logger.root.error(s"the page theme is not live: ${problems.toString}")
+                                    Live.fixed(PageTheme.System)
+                                  ,
+                                  identity
+                                ),
                               modelRuntimes = pluginHost.runtimes.map(bounds =>
                                 PluginModelClients.Runtimes(
                                   launcher = processes,
@@ -2364,7 +2373,8 @@ object Serving:
                                             WebPage.TileOrigins.of(
                                               composition.page.tiles.shown,
                                               composition.page.tilesMuted.shown
-                                            )
+                                            ),
+                                            composition.pageTheme
                                           ).endpoints
                                       val listeners = Serving.listened(hosts, port)((host, chosen) =>
                                         summon[Scope].lendingWith(composition)(

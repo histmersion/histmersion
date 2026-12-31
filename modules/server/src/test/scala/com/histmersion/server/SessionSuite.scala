@@ -4,7 +4,7 @@ package server
 import api.kernel.SessionToken
 import domain.kernel.principal.Principal
 import kernel.Secret
-import util.runtime.Scope
+import util.runtime.{Live, Scope}
 import util.settings.Access
 
 import munit.FunSuite
@@ -94,7 +94,8 @@ final class SessionSuite extends FunSuite:
       getClass.getClassLoader,
       TestComposition.build,
       composition.authentication,
-      WebPageSuite.tiles
+      WebPageSuite.tiles,
+      Live.fixed(PageTheme.System)
     )
     val write =
       """{"changes":[{"key":"histmersion.server.port","value":"8001"}],"literalConsent":false,"reload":false}"""
@@ -171,7 +172,8 @@ final class SessionSuite extends FunSuite:
       getClass.getClassLoader,
       TestComposition.build,
       composition.authentication,
-      WebPageSuite.tiles
+      WebPageSuite.tiles,
+      Live.fixed(PageTheme.System)
     )
     val write =
       """{"changes":[{"key":"histmersion.server.port","value":"8001"}],"literalConsent":false,"reload":false}"""
