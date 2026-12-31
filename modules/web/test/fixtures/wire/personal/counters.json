@@ -1,0 +1,39 @@
+{
+  "boards": [
+    {
+      "key": "goals",
+      "count": null,
+      "latest": "2026-12-20T12:00:00Z",
+      "seen": "2026-12-20T07:00:00Z",
+      "fresh": true
+    },
+    {
+      "key": "tasks",
+      "count": 12,
+      "latest": "2026-12-20T12:00:00Z",
+      "seen": "2026-12-20T07:00:00Z",
+      "fresh": true
+    },
+    {
+      "key": "approvals",
+      "count": 3,
+      "latest": "2026-12-20T07:00:00Z",
+      "seen": "2026-12-20T12:00:00Z",
+      "fresh": false
+    },
+    {
+      "key": "acquire",
+      "count": 460,
+      "latest": "2026-12-20T07:00:00Z",
+      "seen": "2026-12-20T12:00:00Z",
+      "fresh": false
+    },
+    {
+      "key": "log",
+      "count": null,
+      "latest": "2026-12-20T12:00:00Z",
+      "seen": null,
+      "fresh": true
+    }
+  ]
+}
