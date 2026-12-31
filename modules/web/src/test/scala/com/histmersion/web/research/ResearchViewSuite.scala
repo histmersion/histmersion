@@ -1,6 +1,7 @@
 package com.histmersion
 package web.research
 
+import api.automation.agents.RunInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.worklists.{QueueImported, QueueItem}
@@ -9,6 +10,7 @@ import api.kernel.style.Class
 import api.library.Citekey
 import api.library.acquisition.Worklist
 import api.library.search.Search
+import api.samples.automation.AutomationSamples
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import web.activity.Activity
@@ -335,6 +337,38 @@ final class ResearchViewSuite extends FunSuite:
         assertEquals(hash.now().lists.target, Some(QueueItem.Id(5)))
         assertEquals(window.location.pathname, "/research/backlog")
         assert(hash.now().open.contains(WindowKey.Source(Citekey("smith2001"))))
+    }
+
+  test("a writer plans a goal: the planner run starts for it and its window opens; a reader has no button"):
+    val view = readFromString[Goal.View]("""{
+      "goal":{"slug":"bronze","title":"Bronze Age","status":"planned","notes":null,
+        "tags":[],"regions":[],"periodStart":null,"periodEnd":null,"parentSlug":null,
+        "updatedAt":"2026-12-20T00:00:00Z","createdAt":"2026-12-20T00:00:00Z",
+        "creator":{"kind":"manual","surface":"web","plugin":null,"workflow":null,"agent":null,"job":null}},
+      "children":[],"plan":null,"budgetUsd":null,"links":[]
+    }""")
+    val started = Var(Vector.empty[Call])
+    val answer: Call -> Fetcher.Answer = call =>
+      if call.path == "/api/goals/bronze/view" then Fetcher.Answer.Answered(200, writeToString(view))
+      else if call.body.isDefined && call.path == "/api/agents/runs" then
+        started.update(_ :+ call)
+        Fetcher.Answer.Answered(200, writeToString(AutomationSamples.run))
+      else if call.path.startsWith("/api/queue") then Fetcher.Answer.Answered(200, writeToString(listing(Vector.empty)))
+      else Fetcher.Answer.Answered(200, writeToString(ManagerInfo.List(Vector.empty)))
+    mounted("", (_, links) => links.goal(Goal.Slug("bronze"), writer), answer) { (container, hash) =>
+      val buttons = container.querySelectorAll("button")
+      Vector.tabulate(buttons.length)(buttons(_)).find(_.textContent == "Plan this goal") match
+        case Some(button: HTMLElement) => button.click()
+        case _                         => fail("no Plan this goal")
+      assertEquals(started.now().size, 1)
+      val asked = started.now().head.body.map(readFromString[RunInfo.Start](_))
+      assertEquals(asked.map(_.pipeline), Some(RunInfo.Pipeline("plan-goal")))
+      assertEquals(asked.flatMap(_.goal), Some(RunInfo.Goal("bronze")))
+      assert(hash.now().open.contains(WindowKey.Run(AutomationSamples.runId)), hash.now().open)
+      assert(container.textContent.contains("The planner is running"), container.textContent)
+    }
+    mounted("", (_, links) => links.goal(Goal.Slug("bronze"), reader), answer) { (container, _) =>
+      assert(!container.textContent.contains("Plan this goal"))
     }
 
   test("a malformed goal response is visible instead of rendering an empty page"):
