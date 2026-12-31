@@ -90,7 +90,9 @@ tracing-on-`sbt run`, output sizes and optional Sloth fallback are not next's ac
 Both application entry points guard eager configuration loading on the main platform thread.
 Do not use `ConfigFactory.load()`: its system-property overlay can collide with dotted Netty keys.
 Logging uses scribe with the `scribe-slf4j` bridge. Flyway reads the generated
-`db/migration/index.txt`; adding a `V###__*.sql` migration updates that index.
+`db/migration/index.txt`; adding a `V###__*.sql` migration updates that index. The new file must
+also be a resource in the server's `reachability-metadata.json`, or the native image cannot read
+it: `MigrationMetadataSuite` (architecture tests, run by CI and the pre-push check) fails until it is.
 
 Both binaries run `--self-check` after linking. They load bundled reference configuration and
 resolve JDK time-zone offsets in winter and summer, including Kathmandu's non-hour offset.
