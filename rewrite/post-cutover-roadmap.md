@@ -97,9 +97,10 @@ Theme total: about 115–140 lane-days, including #95 and the Orca follow-ups.
 | 113 | Admin assistant in the app | explains settings, reads logs and health, retries jobs, with confirmation | 12–18 | chat; T7 #65 log follow-ups | M | which admin actions it may take |
 | 114 | Development context in this repo; research sessions use the app only | the research workspace holds no development context; it reaches everything through the app's MCP and assistants | 3–5 | MCP T5 (skills rewritten once), #112 | L | where the research workspace's skills live after the split |
 | 82 | Local models: a measured trial on the extractor role, then local embeddings | the extractor runs on a local `llama-server` if its quote-check pass rate holds | 5–8 | M9 providers (`ai-local`); MCP T0's eval set gives the harness | M: hardware-bound results | llama.cpp's server vs Laya (licence); which model |
+| 865 | Semantic search over sources, passages and articles (`research/semantic-search.md`) | hybrid lexical + vector search (pgvector in the bundled PostgreSQL, a keyless local embedder plugin, reciprocal rank fusion after the filters); `mode` on `search`/`passages`, `similar` on `related`, for the agents and the web | 25–32 (S0–S8) + 9–12 agent side (A0–A4) | S0/S1 on lane D (no JVM); S2–S7 after MCP T2; shares llama-server with #82 L1, whose M2 it absorbs | M: retrieval quality on this corpus (S0 gates it); backfill takes one to two nights | D1–D11, A1–A6 (`research/semantic-search.md` §14) |
 | 75 | Mistral Vibe as an AI provider | a fourth CLI runtime beside Claude Code, Codex and opencode, off by default | 3–4 | M9 S5 CLI runtime plugins | L | whether it passes the no-paid-third-party rule (check its auth first) |
 
-Theme total: about 135–175 lane-days.
+Theme total: about 135–175 lane-days, and about 170–220 with #865 (opened 2026-12-31, after this plan's issue count).
 
 ## 4. T4 — Acquisition, ingest, converter, collections (11 + plugin ids)
 
