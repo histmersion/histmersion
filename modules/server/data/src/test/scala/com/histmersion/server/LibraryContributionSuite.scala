@@ -10,6 +10,7 @@ import domain.kernel.problem.Problems
 import domain.library.{Citekey, LibraryState, WritingControllers}
 import domain.library.acquisition.{Assessment, AssessmentService, PostgresAssessmentRepository}
 import domain.library.citations.Edge
+import domain.media.assets.Bytes
 import domain.library.citations.exchange.{CitationExchange, PostgresCitationExchange}
 import domain.library.data.LibraryProtocol
 import domain.library.exchange.LibraryExchange
@@ -33,12 +34,10 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
-import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Duration, Instant, ZoneId, ZoneOffset}
 import java.util.UUID
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
-import java.util.zip.GZIPInputStream
 
 final class LibraryContributionSuite extends FunSuite:
   private enum Twin(val label: String):
@@ -160,7 +159,7 @@ final class LibraryContributionSuite extends FunSuite:
           .headOption
           .map(Id.of[E])
           .getOrElse(fail("the replay's identity inputs were exhausted"))
-      val first = DataOracle.json(String(DataReplay.expected(requests(1)).body.toArray, UTF_8))
+      val first = DataOracle.json(ByteFixture.text(DataReplay.expected(requests(1)).body))
       val origin = Id.of[Origin](UUID.fromString(DataOracle.text(DataOracle.field(first, "source"), "origin")))
       val site = Samples.site.modify(_.clock).setTo(clock).modify(_.ids).setTo(ids).modify(_.origin).setTo(origin)
       withFixture(twin, site) { (sources, _, carried, _) =>
@@ -171,7 +170,7 @@ final class LibraryContributionSuite extends FunSuite:
           val key = Text.key(request.path.stripPrefix("/api/sources/").takeWhile(_ != '/'))
           val _ = moment.updateAndGet(_.plusSeconds(1L))
           if request.method == "PUT" then
-            val expected = DataOracle.json(String(DataReplay.expected(request).body.toArray, UTF_8))
+            val expected = DataOracle.json(ByteFixture.text(DataReplay.expected(request).body))
             val sourceUid = UUID.fromString(DataOracle.text(DataOracle.field(expected, "source"), "uid"))
             val provisional = if seen(sourceUid) then
               UUID.nameUUIDFromBytes(s"library-replay-unused-$index".getBytes(UTF_8))
@@ -182,13 +181,13 @@ final class LibraryContributionSuite extends FunSuite:
               .filterNot(seen)
             supplied.set(offered)
             val put = WritingControllers
-              .domain(readFromString[WirePut](String(request.input.toArray, UTF_8)))
+              .domain(readFromString[WirePut](ByteFixture.text(request.input)))
               .fold(problems => fail(problems.toString), identity)
             val _ = sources.put(key, put, author).fold(problems => fail(problems.toString), identity)
             assertEquals(supplied.get(), Vector.empty)
             seen ++= offered
           else if request.path.endsWith("/rename") then
-            val asked = readFromString[WireRename](String(request.input.toArray, UTF_8))
+            val asked = readFromString[WireRename](ByteFixture.text(request.input))
             val to = Citekey.lift.parsed(asked.newCitekey).fold(problem => fail(problem.toString), identity)
             val _ = sources.rename(citekey = key, to = to, author).fold(problems => fail(problems.toString), identity)
           else if request.path.endsWith("/delete") then
@@ -207,14 +206,14 @@ final class LibraryContributionSuite extends FunSuite:
               .toMap
           val expectedRows = carried.entries
             .map(entry =>
-              entry.name -> expected(entry.name.toString).map(bytes => DataOracle.json(String(bytes.toArray, UTF_8)))
+              entry.name -> expected(entry.name.toString).map(bytes => DataOracle.json(ByteFixture.text(bytes)))
             )
             .toMap
           val full = if index == 20 then archive(DataReplay.expected(requests(19)).body) else expected
           val expectedSources =
-            full(Kind.Source.entry.toString).map(bytes => DataOracle.json(String(bytes.toArray, UTF_8)))
+            full(Kind.Source.entry.toString).map(bytes => DataOracle.json(ByteFixture.text(bytes)))
           val expectedFindings =
-            full(Kind.Finding.entry.toString).map(bytes => DataOracle.json(String(bytes.toArray, UTF_8)))
+            full(Kind.Finding.entry.toString).map(bytes => DataOracle.json(ByteFixture.text(bytes)))
           val expectedNames = expectedSources
             .map(row => DataOracle.text(row, "uid") -> s"source:${DataOracle.text(row, "citekey")}")
             .toMap ++
@@ -235,7 +234,7 @@ final class LibraryContributionSuite extends FunSuite:
               val bytes = carried
                 .blob(blob)(collect)
                 .fold(problems => fail(problems.toString), identity)
-                .getOrElse(fail("missing library blob"))
+                .fold(fail("missing library blob"))(identity)
               assertEquals(codec.sha256(bytes), blob.sha256)
               assertEquals(
                 archiveBlobs(DataReplay.expected(requests(index)).body)(codec.blobPath(blob.sha256).toString),
@@ -309,7 +308,7 @@ final class LibraryContributionSuite extends FunSuite:
                 Right(found.result())
               }
               .fold(problems => fail(problems.toString), identity)
-              .getOrElse(fail("the contributed blob is missing"))
+              .fold(fail("the contributed blob is missing"))(identity)
             assertEquals(codec.sha256(bytes), blob.sha256)
           }
         }
@@ -349,7 +348,7 @@ final class LibraryContributionSuite extends FunSuite:
     test(s"${twin.label}: a source whose original file is gone keeps its digest and carries no original blob"):
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       withFixture(twin) { (sources, _, carried, originals) =>
-        val upload = Upload(Upload.Name("lost.pdf"), Upload.Bytes.copied(IArray[Byte](4, 5, 6)))
+        val upload = Upload(Upload.Name("lost.pdf"), Upload.Bytes.lift.carried(Bytes.from(Vector[Byte](4, 5, 6))))
         val sha = originals.digest(upload).fold(problems => fail(problems.toString), identity)
         val key = Citekey("exchange2020_lost")
         val stored = sources
@@ -374,7 +373,7 @@ final class LibraryContributionSuite extends FunSuite:
     test(s"${twin.label}: registered exports stream originals, verify and recheck same-clock mutations"):
       given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
       withFixture(twin) { (sources, _, carried, originals) =>
-        val upload = Upload(Upload.Name("fixture.pdf"), Upload.Bytes.copied(IArray[Byte](1, 2, 3)))
+        val upload = Upload(Upload.Name("fixture.pdf"), Upload.Bytes.lift.carried(Bytes.from(Vector[Byte](1, 2, 3))))
         val sha = originals.digest(upload).fold(problems => fail(problems.toString), identity)
         val _ = originals.store(upload, sha).fold(problems => fail(problems.toString), identity)
         val key = Citekey("exchange2020_original")
@@ -452,32 +451,15 @@ final class LibraryContributionSuite extends FunSuite:
     readFromString[String](json)
 
   private def archiveBlobs(bytes: Vector[Byte]): Map[String, Vector[Byte]] =
-    val input = GZIPInputStream(ByteArrayInputStream(bytes.toArray))
-    try
-      val found = Map.newBuilder[String, Vector[Byte]]
-      var ended = false
-      while !ended do
-        val header = input.readNBytes(512)
-        assertEquals(header.length, 512)
-        if header.forall(_ == 0.toByte) then ended = true
-        else
-          val name = String(header.take(100).takeWhile(_ != 0.toByte), UTF_8)
-          val size = Integer.parseInt(String(header.slice(124, 136).takeWhile(_ != 0.toByte), UTF_8).trim, 8)
-          assert(size >= 0 && size <= 1048576)
-          val content = input.readNBytes(size)
-          assertEquals(content.length, size)
-          val _ = found.addOne(name -> content.toVector)
-          val padding = (512 - size % 512) % 512
-          assertEquals(input.readNBytes(padding).length, padding)
-      found.result()
-    finally input.close()
+    BundleListing.entries(bytes).map(entry => entry.path -> entry.data).toMap
 
   private def archive(bytes: Vector[Byte]): Map[String, Vector[Vector[Byte]]] =
     archiveBlobs(bytes)
       .filter((name, _) => name.endsWith(".ndjson"))
-      .map((name, content) =>
-        name -> String(content.toArray, UTF_8).linesIterator.map(_.getBytes(UTF_8).toVector).toVector
-      )
+      .map(entry => entry._1 -> lines(entry._2))
+
+  private def lines(content: Vector[Byte]): Vector[Vector[Byte]] =
+    ByteFixture.text(content).linesIterator.map(ByteFixture.of).toVector
 
   private object Text extends Newtype[String, Pure]:
     def key(value: String): Citekey =

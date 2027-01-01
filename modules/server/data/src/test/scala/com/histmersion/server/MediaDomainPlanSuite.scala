@@ -81,12 +81,10 @@ import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 
-import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.Duration
 import java.util.UUID
 import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
-import java.util.zip.GZIPInputStream
 
 import scala.caps.SharedCapability
 
@@ -97,34 +95,16 @@ final class MediaDomainPlanSuite extends FunSuite:
   private val registry = Registry
     .from(Vector(LibraryProtocol.contribution, MediaProtocol.contribution, IdentityProtocol.contribution))
     .fold(problem => fail(problem.toString), identity)
-  private val requests = DataReplay.requests("MediaOracleSuite")
+  private val requests: Vector[DataReplay.Request] = DataReplay.requests("MediaOracleSuite")
   private val decisions = MergeOracleFixture().settings
   private val creator = Creator.Unattributed(Creator.Surface.Rest)
   private def accepted[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
   private def response(index: Int): Json =
-    DataOracle.json(String(DataReplay.expected(requests(index)).body.toArray, UTF_8))
-  private def input(index: Int): String = String(requests(index).input.toArray, UTF_8)
+    DataOracle.json(ByteFixture.text(DataReplay.expected(requests(index)).body))
+  private def input(index: Int): String = ByteFixture.text(requests(index).input)
 
   private def archive(index: Int): Map[String, Vector[Byte]] =
-    val input = GZIPInputStream(ByteArrayInputStream(DataReplay.expected(requests(index)).body.toArray))
-    try
-      val found = Map.newBuilder[String, Vector[Byte]]
-      var ended = false
-      while !ended do
-        val header = input.readNBytes(512)
-        assertEquals(header.length, 512)
-        if header.forall(_ == 0.toByte) then ended = true
-        else
-          val name = String(header.take(100).takeWhile(_ != 0.toByte), UTF_8)
-          val size = Integer.parseInt(String(header.slice(124, 136).takeWhile(_ != 0.toByte), UTF_8).trim, 8)
-          assert(size >= 0 && size <= 1048576)
-          val bytes = input.readNBytes(size)
-          assertEquals(bytes.length, size)
-          val _ = found.addOne(name -> bytes.toVector)
-          val padding = (512 - size % 512) % 512
-          assertEquals(input.readNBytes(padding).length, padding)
-      found.result()
-    finally input.close()
+    BundleListing.entries(DataReplay.expected(requests(index)).body).map(entry => entry.path -> entry.data).toMap
 
   private trait World extends SharedCapability:
     val sources: SourceService
@@ -246,7 +226,7 @@ final class MediaDomainPlanSuite extends FunSuite:
       registry,
       Vector(world.library, world.media, IdentityContribution(world.identities, codec)),
       OriginService.InMemory(
-        Some(Origin(instance.id, instance.label, Record.Time.lift.carried(Source.Time.of(TestComposition.clock))))
+        Some(Origin(instance.id, instance.label, Record.Time.lift.carried(Source.Time.of(TestDefaults.clock))))
       ),
       Schema.Version("116"),
       codec,
@@ -266,7 +246,7 @@ final class MediaDomainPlanSuite extends FunSuite:
       ),
       Schema.Version("116"),
       codec,
-      TestComposition.clock
+      TestDefaults.clock
     )
   private def exported(archives: StoredBundles): Vector[Byte] =
     val found = Vector.newBuilder[Byte]
@@ -298,7 +278,7 @@ final class MediaDomainPlanSuite extends FunSuite:
       val shared = archive(34)
       val later = archive(45)
       def figures(files: Map[String, Vector[Byte]]): Vector[AssetLine] =
-        String(files(Kind.Asset.entry.toString).toArray, UTF_8).linesIterator.map(readFromString[AssetLine](_)).toVector
+        ByteFixture.text(files(Kind.Asset.entry.toString)).linesIterator.map(readFromString[AssetLine](_)).toVector
       val initial = figures(shared)
       val finalFigures = figures(later)
       val from = initial.head.origin
@@ -373,7 +353,9 @@ final class MediaDomainPlanSuite extends FunSuite:
           def link(index: Int, world: World, origin: Id[Origin]): Unit =
             val value = DataOracle.json(input(index))
             val files = if index < 34 then shared else later
-            val rows = String(files(Kind.AssetLink.entry.toString).toArray, UTF_8).linesIterator
+            val rows = ByteFixture
+              .text(files(Kind.AssetLink.entry.toString))
+              .linesIterator
               .map(readFromString[AssetLinkLine](_))
               .toVector
             val identity = if index == 43 then UUID.nameUUIDFromBytes("media-home-link".getBytes(UTF_8))
@@ -460,16 +442,16 @@ final class MediaDomainPlanSuite extends FunSuite:
           val controller = MergeControllers(
             kept,
             plans,
-            Session.Service.InMemory(memory.cell(Map.empty), TestComposition.clock, permit),
+            Session.Service.InMemory(memory.cell(Map.empty), TestDefaults.clock, permit),
             YamlResolution(),
             Live.fixed(decisions),
-            ServerAnswers()
+            ResearchAnswers()
           )
           def publicPlan(answers: Vector[PlanQuestions.Answer]): WireMerge.Plan = accepted(
             controller.plan(
               WireMerge.Plan.Request(
                 WireBundle.Digest.lift.carried(uploaded.sha256),
-                Some(MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))),
+                Some(MergeEncoding(ResearchAnswers()).resolution(Resolution(answers, None, None))),
                 None,
                 None,
                 None,
@@ -492,10 +474,14 @@ final class MediaDomainPlanSuite extends FunSuite:
           val names = (initial ++ finalFigures)
             .map(row => row.uid.shown -> s"asset:zqfig2001_tell/${row.name.shown}")
             .toMap ++ Map(from.shown -> "instance:xsrc", into.shown -> "instance:xhome")
-          Vector(
+          val rounds = Vector(
             ("# the plan, round 1", first, Vector.empty[PlanQuestions.Answer]),
             ("# the plan, round 2", second, answers)
-          ).foreach { (heading, result, answers) =>
+          )
+          rounds.indices.foreach { round =>
+            val heading = rounds(round)._1
+            val result = rounds(round)._2
+            val answers = rounds(round)._3
             val lines = DataOracle.resource("media/exchange.txt").linesIterator.toVector
             val golden = lines.drop(lines.indexOf(heading) + 1).takeWhile(!_.startsWith("# ")).mkString("\n")
             val published = publicPlan(answers)

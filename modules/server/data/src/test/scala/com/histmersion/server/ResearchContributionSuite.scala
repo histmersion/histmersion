@@ -66,12 +66,10 @@ import hearth.kindlings.optics.syntax.*
 import munit.FunSuite
 import org.ekrich.config.ConfigFactory
 
-import java.io.ByteArrayInputStream
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Instant, ZoneId, ZoneOffset}
 import java.util.{Random, UUID}
 import java.util.concurrent.atomic.AtomicReference
-import java.util.zip.GZIPInputStream
 
 final class ResearchContributionSuite extends FunSuite:
   private enum Twin(val label: String):
@@ -119,14 +117,14 @@ final class ResearchContributionSuite extends FunSuite:
     filter = None,
     reasons = Map.empty,
     creator = creator,
-    origin = TestComposition.origin,
+    origin = TestDefaults.origin,
     created = Some(at),
     updated = at
   )
 
   private def withWorld[A](
       twin: Twin,
-      site: Carried.Site = Carried.Site(clock, ids, TestComposition.origin),
+      site: Carried.Site = Carried.Site(clock, ids, TestDefaults.origin),
       name: String = "m8_research_contribution"
   )(
       use: World^ => A
@@ -259,26 +257,13 @@ final class ResearchContributionSuite extends FunSuite:
     output.result()
 
   private def archive(bytes: Vector[Byte]): Map[String, Vector[Json]] =
-    val input = GZIPInputStream(ByteArrayInputStream(bytes.toArray))
-    try
-      val found = Map.newBuilder[String, Vector[Json]]
-      var ended = false
-      while !ended do
-        val header = input.readNBytes(512)
-        assertEquals(header.length, 512)
-        if header.forall(_ == 0.toByte) then ended = true
-        else
-          val name = String(header.take(100).takeWhile(_ != 0.toByte), UTF_8)
-          val size = Integer.parseInt(String(header.slice(124, 136).takeWhile(_ != 0.toByte), UTF_8).trim, 8)
-          assert(size >= 0 && size <= 1048576)
-          val content = input.readNBytes(size)
-          assertEquals(content.length, size)
-          if name.endsWith(".ndjson") then
-            found += name -> String(content, UTF_8).linesIterator.map(DataOracle.json).toVector
-          val padding = (512 - size % 512) % 512
-          assertEquals(input.readNBytes(padding).length, padding)
-      found.result()
-    finally input.close()
+    BundleListing
+      .entries(bytes)
+      .collect {
+        case entry if entry.path.endsWith(".ndjson") =>
+          entry.path -> entry.text.linesIterator.map(DataOracle.json).toVector
+      }
+      .toMap
 
   private def projection(json: Json, names: Map[String, String]): String =
     OracleAnswer(names).of(200, writeToString(json)).replaceAll("[0-9a-f]{64}", "DIGEST")
@@ -329,7 +314,7 @@ final class ResearchContributionSuite extends FunSuite:
         .snapshot(None)
         .map(state =>
           MergeRule.Set.Base(
-            Bundle.Instance(TestComposition.origin, Some(Origin.Label("home"))),
+            Bundle.Instance(TestDefaults.origin, Some(Origin.Label("home"))),
             state.redirects.map(row => row.retired -> row.current).toMap,
             Map.empty,
             state.tombstones.map(_.record).toSet,
@@ -605,7 +590,7 @@ final class ResearchContributionSuite extends FunSuite:
       val replayIds = new IdSource:
         def next[E](): Id[E] = offered.getAndSet(None).fold(fallback.next[E]())(Id.of[E])
       val firstSource =
-        DataOracle.field(DataOracle.json(String(DataReplay.expected(requests(0)).body.toArray, UTF_8)), "source")
+        DataOracle.field(DataOracle.json(ByteFixture.text(DataReplay.expected(requests(0)).body)), "source")
       val origin = Id.of[Origin](UUID.fromString(DataOracle.text(firstSource, "origin")))
       val site = Carried.Site(replayClock, replayIds, origin)
       withWorld(twin, site) { world =>
@@ -613,11 +598,11 @@ final class ResearchContributionSuite extends FunSuite:
         def execute(index: Int, target: World^, writingSite: Carried.Site): Unit =
           val writing = target.writer(writingSite)
           val request = requests(index)
-          val body = String(request.input.toArray, UTF_8)
-          val expected = DataOracle.json(String(DataReplay.expected(request).body.toArray, UTF_8))
+          val body = ByteFixture.text(request.input)
+          val expected = DataOracle.json(ByteFixture.text(DataReplay.expected(request).body))
           if request.path.startsWith("/api/sources/") then
             val row = DataOracle.field(expected, "source")
-            moment.set(TestComposition.clock.instant())
+            moment.set(TestDefaults.clock.instant())
             offered.set(Some(UUID.fromString(DataOracle.text(row, "uid"))))
             val key = readFromString[WireCitekey](
               writeToString(Json.fromString(request.path.stripPrefix("/api/sources/")))
@@ -755,7 +740,7 @@ final class ResearchContributionSuite extends FunSuite:
           compare(19, Bundle.Scope(None), Some("# lib, whole"))
           compare(20, Bundle.Scope(Some(cutoff)), Some("# lib, since the shared history"))
           val homeRecord =
-            DataOracle.field(DataOracle.json(String(DataReplay.expected(requests(24)).body.toArray, UTF_8)), "into")
+            DataOracle.field(DataOracle.json(ByteFixture.text(DataReplay.expected(requests(24)).body)), "into")
           val homeOrigin = Id.of[Origin](UUID.fromString(DataOracle.text(homeRecord, "id")))
           val homeSite = site.modify(_.origin).setTo(homeOrigin)
           Vector(12, 13, 16, 18).foreach(index => execute(index, home, homeSite))
@@ -776,7 +761,7 @@ final class ResearchContributionSuite extends FunSuite:
               .setTo(Bundle.Instance(homeOrigin, None))
           val before = accepted(world.exchange.snapshot) -> accepted(home.exchange.snapshot)
           val first = accepted(MergePlanner.decide(input, Vector.empty, None))
-          val originalPlan = DataOracle.json(String(DataReplay.expected(requests(24)).body.toArray, UTF_8))
+          val originalPlan = DataOracle.json(ByteFixture.text(DataReplay.expected(requests(24)).body))
           assertEquals(
             first.issues.issues.map(_.issue.id.shown),
             DataOracle.array(originalPlan, "issues").map(DataOracle.text(_, "id"))
@@ -795,12 +780,16 @@ final class ResearchContributionSuite extends FunSuite:
               .map(article => article.uid.shown -> s"article:${article.slug.shown}")
               .toMap ++
             Map(origin.shown -> "instance:lib", homeOrigin.shown -> "instance:home")
-          Vector(
+          val rounds = Vector(
             ("# home merges lib: the first plan", first, Vector.empty[PlanQuestions.Answer]),
             ("# home merges lib: the plan, every issue answered", second, answers)
-          ).foreach { (heading, planned, resolved) =>
+          )
+          rounds.indices.foreach { round =>
+            val heading = rounds(round)._1
+            val planned = rounds(round)._2
+            val resolved = rounds(round)._3
             val golden = ResearchOracle.blocks("exchange").find(_.heading == heading).getOrElse(fail(heading)).body
-            val projected = MergeEncoding(ServerAnswers()).plan(planned, Resolution(resolved, None, None))
+            val projected = MergeEncoding(ResearchAnswers()).plan(planned, Resolution(resolved, None, None))
             val actual = DomainPlanOracle(names).wire(projected, MergeOracleView.plan(planned, resolved))
             assertEquals(
               actual,

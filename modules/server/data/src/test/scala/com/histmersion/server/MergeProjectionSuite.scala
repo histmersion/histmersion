@@ -12,7 +12,7 @@ import munit.FunSuite
 import java.time.Instant
 
 final class MergeProjectionSuite extends FunSuite:
-  private def encoding: MergeEncoding = MergeEncoding(ServerAnswers())
+  private def encoding: MergeEncoding = MergeEncoding(ResearchAnswers())
 
   private def optionalFields(actual: Json, expected: Json, path: String): Json =
     (actual.asObject, expected.asObject) match

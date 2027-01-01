@@ -35,7 +35,7 @@ final class BackupRetentionSuite extends FunSuite:
             val files = summon[Files]
             val clock = Clock.fixed(Instant.parse("2026-12-13T10:11:12Z"), ZoneOffset.UTC)
             val before = Layers
-              .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+              .of(TestDefaults.bundled, Layers.UserFile.none, Map.empty)
               .fold(problem => fail(problem.toString), identity)
             val directory = writeToString(files.path(Key.Root).shown)
             val configured = before
@@ -46,14 +46,15 @@ final class BackupRetentionSuite extends FunSuite:
             request-wait-seconds = 30
           }""")
               .fold(problem => fail(problem.toString), identity)
-            given Http = TestComposition.offline
+            given Http = TestDefaults.offline
             val graph = Graph[Layers, Http^{}](configured, clock)
             val nodes = BackupWiring
               .nodes(graph)
               .fold(problems => fail(problems.toString), identity)
             val answers = Scope.supervisedWith(files) {
               val wiring = BackupWiring.live(nodes, settings, PostgresFixture.searchPath, clock)
-              val controllers = BackupControllers(wiring.service, wiring.jobs, wiring.settings, clock, ServerAnswers())
+              val controllers =
+                BackupControllers(wiring.service, wiring.jobs, wiring.settings, clock, ResearchAnswers())
               given Granted.DataBackup = Granted.DataBackup(Principal.Local)
               given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
               val _ = Scope.fork(wiring.jobs.run())
