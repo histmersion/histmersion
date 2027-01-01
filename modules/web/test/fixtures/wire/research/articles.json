@@ -1,0 +1,39 @@
+{
+  "articles": [
+    {
+      "slug": "late-bronze-age-collapse",
+      "title": "The Late Bronze Age collapse",
+      "kind": "topic",
+      "summary": "How the **palace economies** of the eastern Mediterranean ended, from [[ugarit|Ugarit]] to Pylos, and what the destruction layers, the Sea Peoples' inscriptions and the drought proxies each say about it.",
+      "tags": [
+        "collapse",
+        "bronze-age"
+      ],
+      "regions": [
+        "Aegean"
+      ],
+      "periodStart": -30,
+      "periodEnd": 30,
+      "updatedAt": "2026-12-01T00:00:00Z",
+      "review": {
+        "state": "passed",
+        "label": "passed",
+        "detail": "no open findings",
+        "openMajors": 0,
+        "openMinors": 0,
+        "findings": 2,
+        "runs": 1,
+        "round": 1
+      }
+    }
+  ],
+  "kinds": [
+    {
+      "kind": "topic",
+      "count": 21
+    }
+  ],
+  "next": 1,
+  "offset": 0,
+  "total": 21
+}

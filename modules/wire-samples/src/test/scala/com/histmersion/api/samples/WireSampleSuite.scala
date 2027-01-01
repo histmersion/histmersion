@@ -23,6 +23,8 @@ import api.samples.jobs.JobsSamples
 import api.samples.library.LibrarySamples
 import api.samples.media.MediaSamples
 import api.samples.personal.PersonalSamples
+import api.samples.research.ResearchSamples
+import api.research.articles.Listing
 import api.samples.settings.SettingsSamples
 import api.settings.{Page, Written}
 import api.settings.instance.{Info, Session, UiConfig}
@@ -74,6 +76,7 @@ final class WireSampleSuite extends FunSuite:
     roundTrips[ModelsInfo.AllowanceStatus](AutomationSamples.allowance)
     roundTrips[Seen.Counters](PersonalSamples.counters)
     roundTrips[JobPage](JobsSamples.page)
+    roundTrips[Listing](ResearchSamples.listing)
 
   test("a variant changes only the field it names"):
     val done = AutomationSamples.runIn(RunInfo.Status("done"))

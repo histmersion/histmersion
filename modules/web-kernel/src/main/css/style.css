@@ -4570,6 +4570,34 @@ a.chip:hover {
   object-fit: cover;
   border-radius: var(--radius-sm);
 }
+.article-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 3px;
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+}
+.article-kind {
+  color: var(--accent);
+}
+.article-meta .review-state {
+  padding: 0 6px;
+  font-size: var(--fs-xs);
+}
+.article-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.btn.more {
+  color: var(--accent);
+}
+.btn.more:disabled {
+  color: var(--ink-muted);
+}
 .tree {
   margin: 0;
   padding-left: var(--bar-px);

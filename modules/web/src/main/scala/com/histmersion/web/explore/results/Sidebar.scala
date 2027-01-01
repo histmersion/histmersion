@@ -12,7 +12,7 @@ import api.library.search.{Histogram, Search, SearchOperations}
 import api.media.assets.Asset
 import api.media.pictures.{Picture, PictureOperations}
 import api.personal.Target
-import api.research.articles.{ArticleOperations, Listing, Slug}
+import api.research.articles.{ArticleOperations, Listing, Review, Slug}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
@@ -68,6 +68,8 @@ final class Sidebar(
   private val opened: Var[Set[Vector[Histogram.Node.Key]]] = Var(Set.empty)
 
   private def limit: Option[Search.Count] = Some(Search.Count.lift.rewrapped(config.pageSize))
+
+  private def pageRows: Int = Sidebar.counted(config.pageSize).getOrElse(1)
 
   def element: HtmlElement =
     asideTag(
@@ -504,7 +506,9 @@ final class Sidebar(
       page = found => (found.hits, found.next),
       first = shown => (shown.asked(limit = size, offset = None), None),
       next = (shown, offset) => (shown.asked(limit = size, offset = Some(offset)), None),
-      count = found => s"${Sidebar.written(found.total)} sources",
+      total = found => Sidebar.counted(found.total),
+      noun = Tally.Noun.Source,
+      pageRows = pageRows,
       row = sourceRow
     )
 
@@ -675,30 +679,40 @@ final class Sidebar(
           text = None,
           goal = None
         ),
-      count = listed => s"${Sidebar.written(listed.total)} articles",
+      total = listed => Sidebar.counted(listed.total),
+      noun = Tally.Noun.Article,
+      pageRows = pageRows,
       row = articleRow
     )
 
   private def articleRow(row: Listing.Row): HtmlElement =
-    val marked = Sidebar.marked(Preview.Item.Article(row.slug), Sidebar.written(row.title))
+    val item = Preview.Item.Article(row.slug)
+    val marked = Sidebar.marked(item, Sidebar.written(row.title))
+    val tags = row.tags.map(tag => Sidebar.written(tag)).filter(_.nonEmpty)
+    val summary = row.summary.map(text => Sidebar.summaryLine(Sidebar.written(text))).filter(_.nonEmpty)
     articleTag(
       Classes.of(Class.Hit, Class.HasActions),
       personal.menu.on(s"Actions: ${Sidebar.written(row.title)}", marked),
       div(Classes.of(Class.RowActions), personal.bookmarkIcon(marked, held)),
       role := "listitem",
       tabIndex := 0,
-      Sidebar.activating --> (_ => open(WindowKey.Article(row.slug))),
+      shown(item),
+      titled(item, Sidebar.written(row.title)),
       div(
-        Classes.of(Class.HitHead),
-        span(Classes.of(Class.Muted), Sidebar.written(row.kind)),
-        span(Classes.of(Class.Muted), Year.span(start = row.periodStart, end = row.periodEnd))
+        Classes.of(Class.ArticleMeta),
+        span(Classes.of(Class.ArticleKind), Sidebar.written(row.kind)),
+        span(
+          Classes.of(Class.JobState, Class.ReviewState, Sidebar.reviewLook(row.review.state)),
+          title := Sidebar.written(row.review.detail),
+          Sidebar.capitalised(Sidebar.written(row.review.label))
+        ),
+        Year.span(start = row.periodStart, end = row.periodEnd) match
+          case ""     => emptyNode
+          case period => span(period)
       ),
-      div(Classes.of(Class.HitTitle), Sidebar.written(row.title)),
-      row.summary.fold(emptyNode)(summary => p(Classes.of(Class.HitSnippet), Sidebar.written(summary))),
-      div(
-        Classes.of(Class.BtnGroup),
-        button(typ := "button", Classes.of(Class.Btn), "Open", onClick --> (_ => open(WindowKey.Article(row.slug))))
-      )
+      summary.fold(emptyNode)(text => p(Classes.of(Class.HitSnippet), text)),
+      if tags.isEmpty then emptyNode
+      else div(Classes.of(Class.ArticleTags), tags.map(tag => span(Classes.of(Class.Chip), tag)))
     )
 
   private def events(allowed: Allowed[Permission.CatalogueRead]): HtmlElement =
@@ -711,7 +725,9 @@ final class Sidebar(
       first = shown => Sidebar.eventsAsked(shown, limit = size, offset = None),
       next = (shown, offset) =>
         Sidebar.eventsAsked(shown, limit = size, offset = Some(EventsOperations.Offset.lift.rewrapped(offset))),
-      count = page => s"${Sidebar.written(page.total)} events",
+      total = page => Sidebar.counted(page.total),
+      noun = Tally.Noun.Event,
+      pageRows = pageRows,
       row = eventRow
     )
 
@@ -757,7 +773,9 @@ final class Sidebar(
       page = hits => (hits, None),
       first = shown => (Sidebar.placesQuery(shown, config.placeSearchLetters), None, size),
       next = (shown, _) => (Sidebar.placesQuery(shown, config.placeSearchLetters), None, None),
-      count = hits => s"${hits.size.toString} places",
+      total = hits => Some(hits.size),
+      noun = Tally.Noun.Place,
+      pageRows = pageRows,
       row = placeRow
     )
 
@@ -786,7 +804,9 @@ final class Sidebar(
         page = page => (page.items, page.next),
         first = shown => (Sidebar.picturesAsked(shown), (size, None)),
         next = (shown, offset) => (Sidebar.picturesAsked(shown), (size, Some(offset))),
-        count = page => s"${Sidebar.written(page.total)} pictures",
+        total = page => Sidebar.counted(page.total),
+        noun = Tally.Noun.Picture,
+        pageRows = pageRows,
         row = pictureRow
       )
 
@@ -920,15 +940,34 @@ object Sidebar:
       page: O -> (Vector[A], Option[N]),
       first: Filter -> I,
       next: (Filter, N) -> I,
-      count: O -> String,
+      total: O -> Option[Int],
+      noun: Tally.Noun,
+      pageRows: Int,
       row: A => HtmlElement
   )(using keyed: Paged.Keyed[A, K]): HtmlElement =
     val pages = Pages(request, page)
+    val all: Var[Option[Int]] = Var(None)
+    val tally: Signal[Option[Tally]] =
+      all.signal
+        .combineWith(pages.rows)
+        .map((known, held) =>
+          known.map(whole => Tally(shown = held.rows.size, total = whole.max(held.rows.size), noun = noun))
+        )
     div(
       Classes.of(Class.Results),
       pages.binders,
+      pages.state --> {
+        case Loaded.Ready(answer)                                      => all.set(total(answer))
+        case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => all.set(None)
+        case Loaded.Idle | Loaded.Loading(_)                           => ()
+      },
       filter.map(first).distinct --> (asked => pages.ask(asked)),
-      p(Classes.bound(pages.state.map(statusClasses)), child.text <-- pages.state.map(line(count))),
+      p(
+        Classes.bound(pages.state.map(statusClasses)),
+        child.text <-- pages.state
+          .combineWith(tally, filter)
+          .map((loaded, counted, shown) => tallied(loaded, counted, Tally.span(from = shown.from, to = shown.to)))
+      ),
       div(
         Classes.of(Class.ResultsList),
         role := "list",
@@ -937,13 +976,46 @@ object Sidebar:
       ),
       button(
         typ := "button",
-        Classes.of(Class.Btn, Class.BtnBlock),
+        Classes.of(Class.Btn, Class.BtnBlock, Class.More),
         Classes.when(pages.rows.map(_.next.isEmpty), Class.IsHidden),
         disabled <-- pages.state.map(busy),
-        "More",
+        child.text <-- pages.state
+          .combineWith(tally)
+          .map((loaded, counted) =>
+            if busy(loaded) then "loading…" else counted.flatMap(_.more(pageRows)).getOrElse("show more")
+          ),
         onClick(_.sample(filter)) --> (shown => pages.more(following => next(shown, following)))
       )
     )
+
+  def counted[T](value: T)(using DomValue[T]): Option[Int] = written(value).toIntOption
+
+  def summaryShown: Int = 120
+
+  def summaryLine(markdown: String): String =
+    Pick.clipped(
+      markdown
+        .replaceAll("\\[\\[(?:[^\\]|]*\\|)?([^\\]]+)\\]\\]", "$1")
+        .replaceAll("\\*\\*([^*]+)\\*\\*", "$1")
+        .replaceAll("\\*([^*]+)\\*", "$1")
+        .replaceAll("#+ ", ""),
+      summaryShown
+    )
+
+  def capitalised(text: String): String = text.take(1).toUpperCase(Locale.ROOT) + text.drop(1)
+
+  def reviewLook(state: Review.State): Class = state match
+    case Review.State.Unreviewed => Class.StateUnreviewed
+    case Review.State.Queued     => Class.StateQueued
+    case Review.State.InReview   => Class.StateInReview
+    case Review.State.Passed     => Class.StatePassed
+    case Review.State.MajorsOpen => Class.StateMajorsOpen
+    case Review.State.Stopped    => Class.StateStopped
+
+  def tallied[O](loaded: Loaded[O], counted: Option[Tally], span: String): String =
+    (loaded, counted) match
+      case (Loaded.Ready(_) | Loaded.Loading(_), Some(known)) => known.line(Vector(span))
+      case _                                                  => line[O](_ => "")(loaded)
 
   def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
 

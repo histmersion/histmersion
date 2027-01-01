@@ -14,12 +14,13 @@ const answers = {
   "/api/events/dated-event": event,
   "/api/places": [knossos],
   "/api/media": sample("media/pictures-page"),
+  "/api/articles": sample("research/articles"),
 };
 
-const withExplore = async (address, run) => {
+const withExplore = async (address, run, permissions = []) => {
   const linked = process.env.HISTMERSION_WEB_LINKED;
   assert.ok(linked, "HISTMERSION_WEB_LINKED names the linked web directory");
-  const server = await servePoints(linked, { answers });
+  const server = await servePoints(linked, { answers, permissions });
   const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -61,6 +62,22 @@ test("an event row and a place row show their detail in place of the results, an
     await popup.waitFor();
     assert.match(await popup.textContent(), /Museum · CC BY · fixture/);
   });
+});
+
+test("the results count as master's, and an article row wears its review badge, tags and clipped summary", { timeout: 60000 }, async () => {
+  await withExplore("/explore#q=collapse", async (page) => {
+    const results = page.locator(".explore-sidebar");
+    await results.locator(".results .status", { hasText: "3 sources" }).waitFor();
+    await results.getByRole("tab", { name: /^Articles/ }).click();
+    await results.locator(".results .status", { hasText: "showing 1–1 of 21 articles" }).waitFor();
+    await results.getByRole("button", { name: "show 20 more (20 left)" }).waitFor();
+    const row = results.locator(".hit", { hasText: "The Late Bronze Age collapse" });
+    assert.equal(await row.locator(".article-meta .review-state").textContent(), "Passed");
+    assert.deepEqual(await row.locator(".article-tags .chip").allTextContents(), ["collapse", "bronze-age"]);
+    const summary = await row.locator(".hit-snippet").textContent();
+    assert.ok(summary.endsWith("…") && !summary.includes("**") && summary.includes("from Ugarit"), summary);
+    assert.equal(await row.getByRole("button", { name: "Open" }).count(), 0, "no Open button of its own");
+  }, ["research.read"]);
 });
 
 test("playback walks the chosen span without changing it, pauses and resumes, and Stop shows the whole span again", { timeout: 60000 }, async () => {
