@@ -70,7 +70,7 @@ object NameTestDefaults:
       text.take(position.start) + name + text.drop(position.end)
     }
 
-  @main def nameTestDefaults(paths: String*): Unit =
+  @main def renameToTestDefaults(paths: String*): Unit =
     paths.map(Path.of(_)).foreach { path =>
       val source = Files.readString(path, UTF_8)
       val updated = rewritten(source)
