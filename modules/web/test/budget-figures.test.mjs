@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { budgets, builtBudget, firstRenderParts, INPUT, isBuilt, overBudget, shell, suites } from './budgets/figures.mjs';
 import { repository } from './oracle/frozen.mjs';
 
-const master = JSON.parse(readFileSync(join(repository, 'modules/server/src/test/resources/oracle/web/budgets-master.json'), 'utf8'));
+const master = JSON.parse(readFileSync(join(repository, 'modules/server/util/src/test/resources/oracle/web/budgets-master.json'), 'utf8'));
 
 test('the budget suites are master\'s ten budget tests, by name and in order', () => {
   assert.deepEqual(suites.map(suite => suite.name), master.fullSpeed.passed);

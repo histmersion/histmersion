@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 export const repository = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
-export const fixtureAnswers = join(repository, 'modules/server/src/test/resources/oracle/web/fixture');
+export const fixtureAnswers = join(repository, 'modules/server/util/src/test/resources/oracle/web/fixture');
 export const scenariosFile = join(repository, 'scripts/dev/m10/scenarios.json');
 export const fixtureItemsFile = join(repository, 'scripts/dev/m10/items.fixture.json');
 export const seedScript = join(repository, 'scripts/dev/m10/seed-fixture.mjs');
