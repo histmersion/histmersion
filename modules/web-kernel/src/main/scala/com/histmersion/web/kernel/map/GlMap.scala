@@ -15,6 +15,7 @@ class GlMap(val options: GlOptions) extends JsObject:
   def getCenter(): GlLngLat = native
   def getZoom(): Double = native
   def easeTo(camera: JsAny): GlMap = native
+  def fitBounds(bounds: JsAny, options: JsAny): GlMap = native
   def resize(): GlMap = native
   def remove(): Unit = native
   def setStyle(style: JsAny, options: StyleOptions): GlMap = native

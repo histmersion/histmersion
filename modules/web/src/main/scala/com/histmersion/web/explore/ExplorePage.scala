@@ -11,7 +11,7 @@ import kernel.boundary.dom.DomValue
 import kernel.boundary.dom.DomValue.writeProperty
 import web.explore.Delay.settled
 import web.kernel.entitlement.{Allowed, Entitlements}
-import web.kernel.map.{Camera, Latitude, Longitude, MapColour, MapSurface, Position, SystemMotion, Zoom}
+import web.kernel.map.{Camera, Latitude, Longitude, MapColour, MapSurface, Position, SystemMotion, Viewport, Zoom}
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
@@ -219,6 +219,9 @@ object ExplorePage:
     private val chosenPlaces: Signal[Vector[Place.Id]] =
       hash.current.map(state => Shown.gazetteers(state.filter)).distinct
     private val outlines: Var[Map[Place.Id, PlaceShape]] = Var(Map.empty)
+    private val known: Var[Set[Place.Id]] = Var(Set.empty)
+    private val unfitted: Var[Set[Place.Id]] = Var(Set.empty)
+    private val motionNow: Var[SystemMotion] = Var(SystemMotion.Full)
     private val pickedShapes: Signal[Vector[PlaceShape]] =
       outlines.signal.combineWith(chosenPlaces).map((drawn, ids) => Shown.drawn(ids, drawn))
     private val chosenShape: Var[Option[PlaceShape]] = Var(None)
@@ -400,14 +403,33 @@ object ExplorePage:
         )
       )
 
+    private def fitChosen(): Unit =
+      val ids = Shown.gazetteers(hash.now().filter)
+      val drawn = Shown.drawn(ids, outlines.now())
+      if ids.forall(id => outlines.now().contains(id)) then
+        unfitted.set(Set.empty)
+        for
+          mounted <- surface.now()
+          wanted <- PlaceShape.around(drawn)
+          if !PlaceShape.shows(view = mounted.viewport.bounds, wanted = wanted)
+        do mounted.fit(wanted, Shown.fitPadding, Shown.fitDeepest, hash.now().map.motion.moves(motionNow.now()))
+
     private def outlined: HtmlElement =
       div(
         Classes.of(Class.IsHidden),
+        system --> motionNow.writer,
+        chosenPlaces --> { ids =>
+          val added = ids.toSet -- known.now()
+          known.set(ids.toSet)
+          if added.nonEmpty then unfitted.update(_ ++ added)
+        },
         children <-- chosenPlaces.split(identity) { (id, _, _) =>
           val read = Request.of(PlacesOperations, PlacesOperations.Show, transport)
           div(
             read.state --> {
-              case Loaded.Ready(detail) => outlines.update(_.updated(id, PlaceShape(detail)))
+              case Loaded.Ready(detail) =>
+                outlines.update(_.updated(id, PlaceShape(detail)))
+                if unfitted.now().contains(id) then fitChosen()
               case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
             },
             period --> (span => read.run((id, Some(span.middle), None))),
@@ -793,3 +815,7 @@ object ExplorePage:
     }
 
     def drawn(ids: Vector[Place.Id], shapes: Map[Place.Id, PlaceShape]): Vector[PlaceShape] = ids.flatMap(shapes.get)
+
+    def fitPadding: Viewport.Pixels = Viewport.Pixels.of(20)
+
+    def fitDeepest: Zoom = Zoom.level(9)
