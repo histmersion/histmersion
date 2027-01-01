@@ -10,9 +10,9 @@ import util.settings.Access
 import munit.FunSuite
 
 final class SchedulerOperationsSuite extends FunSuite:
-  private def composition: Composition^ =
+  private def composition: AgentsComposition =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner).composition
+    TestAgentsComposition(TestAgentDefaults.bundled, Vector(loopback), TestAgentDefaults.owner)
 
   private def ok[A](found: Either[Problems, A]): A = found.fold(problems => fail(problems.toString), identity)
 

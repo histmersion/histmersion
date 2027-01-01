@@ -10,7 +10,7 @@ import munit.FunSuite
 
 final class AgentGenerateSuite extends FunSuite:
   private def composition =
-    TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    TestAgentsComposition(TestAgentDefaults.bundled, Vector.empty, TestAgentDefaults.owner)
 
   test("generate writes the three runtimes' trees from the bundled definitions into the directory asked"):
     val outcome = Files.temporary(Location.Scratch) {
