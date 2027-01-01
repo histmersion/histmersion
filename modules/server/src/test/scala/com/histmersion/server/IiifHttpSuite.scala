@@ -33,7 +33,7 @@ final class IiifHttpSuite extends FunSuite:
         val response = server.get(s"$base/$path")
         assertEquals(response.status, 200, path)
         assertEquals(response.header("Access-Control-Allow-Origin"), None)
-        assertEquals(response.header("Content-Security-Policy"), Some(Composition.contentPolicy))
+        assertEquals(response.header("Content-Security-Policy"), Some(UtilComposition.contentPolicy))
         assertEquals(response.header("Cache-Control"), Some("public, max-age=31536000, immutable"))
         assertEquals(
           response.header("Content-Type"),

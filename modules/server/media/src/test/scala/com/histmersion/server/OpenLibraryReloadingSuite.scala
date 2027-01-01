@@ -19,12 +19,12 @@ import sttp.tapir.{Codec, CodecFormat, DecodeResult}
 
 final class OpenLibraryReloadingSuite extends FunSuite:
   test("the server's bundled reference declares cover budgets and the illustration environment overrides"):
-    val defaults = Layers.of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty).toOption.get
+    val defaults = Layers.of(TestDefaults.bundled, Layers.UserFile.none, Map.empty).toOption.get
     assertEquals(CoverConfig.settings(defaults.resolved).map(_.thumbnailTimeoutSeconds), Right(Client.Seconds(60L)))
     assertEquals(OpenLibraryConfig.settings(defaults.resolved).map(_.maxRedirects), Right(MediaRequests.Redirects(32)))
     val layers = Layers
       .of(
-        LibraryOracleServer.bundled,
+        TestDefaults.bundled,
         Layers.UserFile.none,
         Map(
           "HISTMERSION_MEDIA_THUMBNAIL_TIMEOUT_SECONDS" -> "12",
@@ -59,12 +59,12 @@ final class OpenLibraryReloadingSuite extends FunSuite:
       case other                     => fail(other.toString)
 
   test("Open Library reload publishes endpoints and budgets together and retains the prior policy after refusal"):
-    val reference = LibraryOracleServer.bundled
+    val reference = TestDefaults.bundled
     val layers = Layers.of(reference, Layers.UserFile.none, Map.empty).toOption.get
     val written = SharedState(Option.empty[Page.File.Text])
-    given Http = TestComposition.offline
-    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
-    val live = Composition.openLibrarySettings(graph).toOption.get
+    given Http = TestDefaults.offline
+    val graph = Graph[Layers, Http^{}](layers, TestDefaults.clock)
+    val live = MediaComposition.openLibrarySettings(graph).toOption.get
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, SettingsFile.InMemory(written))
     val reloading = Reloading(graph, settings, Reload.Drain(0L))
     written.set(Some(text("""histmersion.media {

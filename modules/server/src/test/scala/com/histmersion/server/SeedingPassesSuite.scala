@@ -34,7 +34,7 @@ final class SeedingPassesSuite extends FunSuite:
       .fold(problem => fail(problem.toString), identity)
     val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
     assertEquals(
-      ok(Composition.seedSettings(graph)).current,
+      ok(LibraryComposition.seedSettings(graph)).current,
       Seeding.Settings(
         goalsPerTick = Seeding.Count(2),
         everyHours = Seeding.Hours(24),
@@ -48,7 +48,7 @@ final class SeedingPassesSuite extends FunSuite:
       .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
       .flatMap(_.withUserText("histmersion.agents.scheduler.seed-goals-per-tick = -2"))
       .fold(problem => fail(problem.toString), identity)
-    assert(Composition.seedSettings(Graph[Layers, Http^{}](layers, TestComposition.clock)).isLeft)
+    assert(LibraryComposition.seedSettings(Graph[Layers, Http^{}](layers, TestComposition.clock)).isLeft)
 
   test("seeding is due only with the autopilot on and not draining"):
     val passes = SeedingPasses()

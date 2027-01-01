@@ -284,7 +284,7 @@ final class RunRestoreSuite extends FunSuite:
             PostgresSpendHistory(),
             database.transactor,
             clock,
-            value(Composition.runTokenGrace(graph))
+            value(RunsComposition.runTokenGrace(graph))
           )
           val admissions = value(spending.admissions)
           val before = value(spending.spending)

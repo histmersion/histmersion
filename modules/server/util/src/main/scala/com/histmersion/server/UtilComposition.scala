@@ -4,18 +4,17 @@ package server
 import api.kernel.BuildId
 import api.settings.instance.{About, Info, UiConfig}
 import config.settings.Ui
-import config.settings.Layers
 import domain.kernel.contribution.PluginContribution
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.paging.Paging
 import operations.grant.Authorizer
-import operations.registry.{Answers, Mcp, Registry}
+import operations.registry.{Answers, Registry}
 import plugin.api.{Registry as PluginRegistry, UpstreamBudget}
 import util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
 import util.basemap.handlers.BasemapHandlers
 import util.data.credits.{CreditControllers, Credits}
 import util.data.credits.handlers.CreditHandlers
-import util.data.storage.{StorageBudgets, StorageCache, StorageReport, StorageReports}
+import util.data.storage.{StorageCache, StorageReport, StorageReports}
 import util.database.PhysicalStats
 import util.database.Schema
 import util.http.Http
@@ -25,7 +24,6 @@ import util.log.{LogControllers, LogHandlers}
 import util.ocr.ConverterSupervisor
 import util.plugins.{FetchChain, KnownContributions, PluginSet, RelinkRecord}
 import util.plugins.guard.{Guarded, HostDownload, PluginLog}
-import util.runtime.{Graph, Live}
 import util.settings.{
   Restarter,
   Roles,
@@ -39,10 +37,27 @@ import util.storage.Root
 
 import hearth.kindlings.di.DI
 import io.scalaland.chimney.dsl.*
+import sttp.model.Header
+import sttp.shared.Identity
+import sttp.tapir.model.ServerRequest
+import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
+import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
+import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
 import java.time.Clock
 
 import scala.caps.SharedCapability
+
+import config.data.StorageBudgetsConfig
+import config.settings.{Layers, McpConfig}
+import config.storage.StorageConfig
+import domain.kernel.problem.Problems
+import operations.registry.Mcp
+import util.data.storage.StorageBudgets
+import util.nonempty.NonEmptyVector
+import util.runtime.{Graph, Hot, Live, Plan}
+import util.settings.Setting
+import util.storage.inspection.Measurement
 
 final class UtilComposition(
     val settings: SettingsSource,
@@ -120,3 +135,87 @@ final class UtilComposition(
   lazy val basemapHandlers: BasemapHandlers = new BasemapHandlers(basemapControllers, authorizer)
   lazy val logControllers: LogControllers = LogControllers(log.service, clock, log.pages)
   lazy val logHandlers: LogHandlers = LogHandlers(logControllers, authorizer)
+
+  private[server] def options: NettySyncServerOptions =
+    NettySyncServerOptions.customiseInterceptors
+      .decodeFailureHandler(registry.decodeFailures)
+      .prependInterceptor(UtilComposition.stamped(webBuild))
+      .prependInterceptor(UtilComposition.contained)
+      .prependInterceptor(log.requests)
+      .options
+
+object UtilComposition:
+  def contentPolicy: String = "default-src 'none'; frame-ancestors 'none'; sandbox"
+
+  def contained: RequestInterceptor[Identity] =
+    RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
+      def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match
+        case RequestResult.Response(response, source) =>
+          val policed =
+            if response.header(WebPage.policyHeader).isDefined then Seq.empty
+            else Seq(Header(WebPage.policyHeader, contentPolicy))
+          RequestResult.Response[B](
+            response.addHeaders(Header("X-Content-Type-Options", "nosniff") +: policed),
+            source
+          )
+        case failure: RequestResult.Failure => failure)
+
+  def stamped(build: BuildId): RequestInterceptor[Identity] =
+    RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
+      def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match
+        case RequestResult.Response(response, source) =>
+          RequestResult.Response[B](
+            response.addHeaders(Seq(Header(BuildId.header, BuildId.written(build)))),
+            source
+          )
+        case failure: RequestResult.Failure => failure)
+
+  def mcpLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Mcp.Limits]] =
+    graph
+      .node[Mcp.Limits](Plan.Name("mcp.limits"), Vector.empty, Vector(Plan.Key("histmersion.mcp")))(building =>
+        McpConfig
+          .settings(building.config.resolved)
+          .map(read =>
+            Mcp.Limits(
+              result = Mcp.ResultMaxChars.lift.rewrapped(read.resultMaxChars),
+              arguments = Mcp.ArgumentsMaxChars.lift.rewrapped(read.argumentsMaxChars)
+            )
+          )
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.mcp"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def storageLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Measurement.Limits]] =
+    graph
+      .node[Measurement.Limits](
+        Plan.Name("storage.limits"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.storage.max-entries"), Plan.Key("histmersion.storage.max-millis"))
+      )(building =>
+        StorageConfig
+          .settings(building.config.resolved)
+          .map(_.limits)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.storage"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def storageBudgets(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[StorageBudgets]] =
+    graph
+      .node[StorageBudgets](
+        Plan.Name("storage.budgets"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.storage.ttl-seconds"),
+          Plan.Key("histmersion.storage.wait-millis"),
+          Plan.Key("histmersion.storage.top-tables"),
+          Plan.Key("histmersion.storage.low-free-gb")
+        )
+      )(building =>
+        StorageBudgetsConfig
+          .read(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.storage"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))

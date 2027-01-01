@@ -27,7 +27,7 @@ import api.data.maintenance.MaintenanceOperations
 import api.data.mirror.MirrorOperations
 import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
-import api.kernel.{BuildId, Markdown}
+import api.kernel.Markdown
 import api.kernel.operation.{Catalogue, Command, Operation, Projection}
 import api.library.Citekey as WireCitekey
 import api.library.{LibraryOperations, SourceFiles}
@@ -58,53 +58,22 @@ import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, InstanceOperations}
 import config.automation.{
-  AgentStateConfig,
-  ApprovalConfig,
   AutoApprovalsConfig,
   AutopilotConfig,
-  CodexRetentionConfig,
   FocusConfig,
-  GenerationConfig,
   GoalPlanningConfig,
   ManagersConfig,
   ModelSettingsConfig,
   PlanConfig,
-  PromptConfig,
-  RunDocumentConfig,
-  RunReadConfig,
-  RunSupervisorConfig,
-  RunTokenConfig,
   RunWatchdogConfig,
   SchedulerConfig,
   SpendingConfig,
-  StepConfig,
-  ToolResultCapConfig
+  StepConfig
 }
-import config.data.StorageBudgetsConfig
 import config.library.OcrConfig
-import config.library.{
-  AcquirePolicyConfig,
-  AcquisitionConfig,
-  AcquisitionWorkflowConfig,
-  AutoEnrichConfig,
-  CandidateLimitsConfig,
-  CandidateSweepConfig,
-  CurrencyConfig,
-  EnrichmentConfig,
-  OpenWorkConfig,
-  RecheckConfig,
-  SeedingConfig
-}
-import config.media.{
-  CardConfig,
-  CoverConfig,
-  IiifConfig,
-  IllustrationConfig,
-  ImportConfig,
-  LicenceConfig,
-  OpenLibraryConfig
-}
-import config.plugins.{FetchChainConfig, PluginsConfig}
+import config.library.{AcquisitionWorkflowConfig, EnrichmentConfig}
+import config.media.{CardConfig, ImportConfig, LicenceConfig, OpenLibraryConfig}
+import config.plugins.PluginsConfig
 import config.research.{
   CompileArticleConfig,
   InferFilterConfig,
@@ -113,8 +82,7 @@ import config.research.{
   ResearchManagersConfig,
   ReviewArticleConfig
 }
-import config.settings.{Layers, McpConfig}
-import config.storage.StorageConfig
+import config.settings.Layers
 import domain.automation.activity.{ActivityControllers, ActivityHandlers, Timeline}
 import domain.automation.agents.{
   AgentDefinition,
@@ -131,7 +99,6 @@ import domain.automation.agents.{
   ProbeTools,
   RunAdmission,
   RunControllers,
-  RunDocuments,
   RunHandlers,
   RunOptionsParser,
   RunPrograms,
@@ -202,7 +169,6 @@ import domain.automation.managers.hints.{HintApproval, HintBook, HintPlanner, Hi
 import domain.automation.models.{
   Admissions,
   Budgets,
-  CodexRetention,
   JsonAnswer,
   ModelClients,
   ModelControllers,
@@ -259,7 +225,6 @@ import domain.catalogue.places.refinement.Service
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
-import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problem, Problems}
 import domain.library.SourceProposalEffect
@@ -278,7 +243,6 @@ import domain.library.acquisition.{
   AttemptService,
   BrowserAcquiring,
   CandidateService,
-  ChainFetching,
   CoreQuota,
   Discovery,
   DiscoveryControllers,
@@ -385,16 +349,7 @@ import domain.media.imports.{
 }
 import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
 import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
-import domain.personal.{
-  BookmarkService,
-  MarksControllers,
-  MarksHandlers,
-  Note,
-  NoteService,
-  ReadingService,
-  Seen,
-  SeenService
-}
+import domain.personal.{BookmarkService, Note, NoteService, ReadingService, Seen, SeenService}
 import domain.research.agents.ResearchAgentTools
 import domain.research.articles.{
   Article,
@@ -495,19 +450,14 @@ import util.runtime.{Graph, Hot, Live, Plan, Scope, Serial}
 import util.settings.Setting
 import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections, PageReadings}
 import util.storage.Files
-import util.storage.inspection.Measurement
 
 import hearth.kindlings.di.DI
 import hearth.kindlings.optics.syntax.*
 import org.ekrich.config.ConfigFactory
 import scribe.Logger
-import sttp.model.Header
 import sttp.shared.Identity
 import sttp.tapir.AnyEndpoint
-import sttp.tapir.model.ServerRequest
 import sttp.tapir.server.ServerEndpoint
-import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
-import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import sttp.tapir.server.netty.NettyConfig
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
@@ -663,7 +613,8 @@ final class Composition(
     val researchWorkflows: Option[ResearchWorkflowsWiring.Inputs] = None,
     val promptDirectories: Live[Canonical.Directory] = Live.fixed(Canonical.Directory(""))
 ) extends SharedCapability:
-  export util.*
+  export util.{options as _, *}
+  private[server] def options: NettySyncServerOptions = util.options
   private lazy val promptSource: Canonical.Source = CanonicalFiles.reader(
     promptDirectories,
     AgentDefinition.bundled.flatMap(_.tools).distinct,
@@ -2323,14 +2274,6 @@ final class Composition(
   lazy val collectionsControllers: CollectionsControllers = CollectionsControllers(collections, sources, answers)
   lazy val collectionsHandlers: CollectionsRoutes = CollectionsRoutes(collectionsControllers, authorizer)
 
-  private[server] def options: NettySyncServerOptions =
-    NettySyncServerOptions.customiseInterceptors
-      .decodeFailureHandler(registry.decodeFailures)
-      .prependInterceptor(Composition.stamped(webBuild))
-      .prependInterceptor(Composition.contained)
-      .prependInterceptor(log.requests)
-      .options
-
   private[server] def transport(base: NettyConfig): NettyConfig =
     val limit: BodyCap.Limit = BodyCap.Limit.lift.carried(uploadLimit)
     val refusal = BodyCap.Limit.refusal(limit, registry)
@@ -2541,290 +2484,7 @@ object Composition:
 
     def outcome: Outcome = Outcome.Unavailable
 
-  def cardSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[CardConfig]] =
-    graph
-      .node[CardConfig](
-        Plan.Name("media.cards"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.media.same-site-km"), Plan.Key("histmersion.media.card-pictures"))
-      )(building =>
-        CardConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media.card-pictures"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def mediaImportSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[ImportConfig]] =
-    graph
-      .node[ImportConfig](
-        Plan.Name("media.imports"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.media.request-interval-ms"),
-          Plan.Key("histmersion.media.timeout-seconds"),
-          Plan.Key("histmersion.media.max-retries"),
-          Plan.Key("histmersion.media.max-retry-after-seconds"),
-          Plan.Key("histmersion.media.max-redirects"),
-          Plan.Key("histmersion.media.default-limit"),
-          Plan.Key("histmersion.media.max-limit"),
-          Plan.Key("histmersion.media.import-batch"),
-          Plan.Key("histmersion.media.samples"),
-          Plan.Key("histmersion.media.max-bytes")
-        )
-      )(building =>
-        ImportConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def mediaLicenceSettings(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[LicenceConfig]] =
-    graph
-      .node[LicenceConfig](
-        Plan.Name("media.licences"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.media.commons"),
-          Plan.Key("histmersion.media.depicts"),
-          Plan.Key("histmersion.media.met"),
-          Plan.Key("histmersion.media.cleveland"),
-          Plan.Key("histmersion.media.aic"),
-          Plan.Key("histmersion.media.loc"),
-          Plan.Key("histmersion.media.pleiades"),
-          Plan.Key("histmersion.media.open-context"),
-          Plan.Key("histmersion.media.smithsonian"),
-          Plan.Key("histmersion.media.europeana"),
-          Plan.Key("histmersion.media.collections")
-        )
-      )(building =>
-        LicenceConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def openLibrarySettings(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[OpenLibraryConfig]] =
-    graph
-      .node[OpenLibraryConfig](
-        Plan.Name("media.open-library"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.media.covers"),
-          Plan.Key("histmersion.media.max-bytes"),
-          Plan.Key("histmersion.media.timeout-seconds"),
-          Plan.Key("histmersion.media.max-retries"),
-          Plan.Key("histmersion.media.max-retry-after-seconds"),
-          Plan.Key("histmersion.media.max-redirects")
-        )
-      )(building =>
-        OpenLibraryConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media.covers"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def illustrationSettings(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[FigurePick.Rules]] =
-    graph
-      .node[FigurePick.Rules](
-        Plan.Name("media.illustrations"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.media.illustrations"))
-      )(building =>
-        IllustrationConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media.illustrations"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def coverSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[CoverConfig]] =
-    graph
-      .node[CoverConfig](
-        Plan.Name("media.cover-upload"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.media.max-bytes"),
-          Plan.Key("histmersion.media.thumb-px"),
-          Plan.Key("histmersion.media.thumbnail-timeout-seconds")
-        )
-      )(building =>
-        CoverConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def imageSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Iiif.Settings]] =
-    graph
-      .node[Iiif.Settings](
-        Plan.Name("media.image"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.media.image"), Plan.Key("histmersion.server.public-url"))
-      )(building =>
-        IiifConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.media.image"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
   def dataRegistry: DataRegistry = Contributions.registered
-
-  def contentPolicy: String = "default-src 'none'; frame-ancestors 'none'; sandbox"
-
-  def contained: RequestInterceptor[Identity] =
-    RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
-      def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match
-        case RequestResult.Response(response, source) =>
-          val policed =
-            if response.header(WebPage.policyHeader).isDefined then Seq.empty
-            else Seq(Header(WebPage.policyHeader, contentPolicy))
-          RequestResult.Response[B](
-            response.addHeaders(Header("X-Content-Type-Options", "nosniff") +: policed),
-            source
-          )
-        case failure: RequestResult.Failure => failure)
-
-  def stamped(build: BuildId): RequestInterceptor[Identity] =
-    RequestInterceptor.transformResult(new RequestResultTransform[Identity]:
-      def apply[B](request: ServerRequest, result: RequestResult[B]): RequestResult[B] = result match
-        case RequestResult.Response(response, source) =>
-          RequestResult.Response[B](
-            response.addHeaders(Seq(Header(BuildId.header, BuildId.written(build)))),
-            source
-          )
-        case failure: RequestResult.Failure => failure)
-
-  def agentStateLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Scratch.Limits]] =
-    graph
-      .node[Scratch.Limits](Plan.Name("agents.state"), Vector.empty, Vector(Plan.Key("histmersion.agents.state")))(
-        building =>
-          AgentStateConfig
-            .settings(building.config.resolved)
-            .left
-            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.state"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def agentGeneration(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[AgentGeneration]] =
-    graph
-      .node[AgentGeneration](
-        Plan.Name("agents.generation"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.server.public-url"),
-          Plan.Key("histmersion.agents.providers"),
-          Plan.Key("histmersion.agents.runtimes")
-        )
-      )(building =>
-        GenerationConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.runtimes"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def runReading(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[RunRead.Settings]] =
-    graph
-      .node[RunRead.Settings](
-        Plan.Name("agents.run-reading"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.limits"), Plan.Key("histmersion.agents.run-facet-values"))
-      )(building =>
-        RunReadConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-facet-values"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def runSupervision(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[RunSupervisor.Settings]] =
-    graph
-      .node[RunSupervisor.Settings](
-        Plan.Name("agents.supervision"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.enabled"),
-          Plan.Key("histmersion.agents.max-concurrent-runs"),
-          Plan.Key("histmersion.agents.lease"),
-          Plan.Key("histmersion.agents.trace")
-        )
-      )(building =>
-        RunSupervisorConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def runWatchdog(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[RunWatchdog.Settings]] =
-    graph
-      .node[RunWatchdog.Settings](
-        Plan.Name("agents.watchdog"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.watchdog"), Plan.Key("histmersion.agents.providers"))
-      )(building =>
-        RunWatchdogConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.watchdog"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def runDocuments(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, RunService.Documents] =
-    graph
-      .node[RunService.DocumentLimits](
-        Plan.Name("agents.run-documents"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.run-documents"))
-      )(building =>
-        RunDocumentConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-documents"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => RunDocuments(Live.of(graph, hot)))
-
-  def runTokenGrace(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[RunToken.Grace]] =
-    graph
-      .node[RunToken.Grace](
-        Plan.Name("agents.run-tokens"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.run-tokens"))
-      )(building =>
-        RunTokenConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-tokens"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def codexRetention(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[CodexRetention]] =
-    graph
-      .node[CodexRetention](
-        Plan.Name("agents.codex-retention"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.providers.codex"), Plan.Key("histmersion.plugin-host.tools.sqlite3"))
-      )(building =>
-        CodexRetentionConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.providers.codex"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
 
   def spendingSettings(
       graph: Graph[Layers, Http^{}]
@@ -2905,197 +2565,6 @@ object Composition:
           .settings(building.config.resolved)
           .left
           .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.roles"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def toolResultCaps(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[ToolResultCap]] =
-    graph
-      .node[ToolResultCap](Plan.Name("agents.tools"), Vector.empty, Vector(Plan.Key("histmersion.agents.tools")))(
-        building =>
-          ToolResultCapConfig
-            .settings(building.config.resolved)
-            .left
-            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.tools"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def mcpLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Mcp.Limits]] =
-    graph
-      .node[Mcp.Limits](Plan.Name("mcp.limits"), Vector.empty, Vector(Plan.Key("histmersion.mcp")))(building =>
-        McpConfig
-          .settings(building.config.resolved)
-          .map(read =>
-            Mcp.Limits(
-              result = Mcp.ResultMaxChars.lift.rewrapped(read.resultMaxChars),
-              arguments = Mcp.ArgumentsMaxChars.lift.rewrapped(read.argumentsMaxChars)
-            )
-          )
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.mcp"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def storageLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Measurement.Limits]] =
-    graph
-      .node[Measurement.Limits](
-        Plan.Name("storage.limits"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.storage.max-entries"), Plan.Key("histmersion.storage.max-millis"))
-      )(building =>
-        StorageConfig
-          .settings(building.config.resolved)
-          .map(_.limits)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.storage"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def storageBudgets(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[StorageBudgets]] =
-    graph
-      .node[StorageBudgets](
-        Plan.Name("storage.budgets"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.storage.ttl-seconds"),
-          Plan.Key("histmersion.storage.wait-millis"),
-          Plan.Key("histmersion.storage.top-tables"),
-          Plan.Key("histmersion.storage.low-free-gb")
-        )
-      )(building =>
-        StorageBudgetsConfig
-          .read(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.storage"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def verdictSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Verdict.Settings]] =
-    graph
-      .node[Verdict.Settings](
-        Plan.Name("acquire.verdicts"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.acquire.recheck"))
-      )(building =>
-        AcquisitionConfig
-          .settings(building.config.resolved)
-          .map(_.verdicts)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.recheck"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def acquirePolicy(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Acquiring.Policy]] =
-    graph
-      .node[Acquiring.Policy](
-        Plan.Name("acquire.policy"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.acquire.allow-unauthorised"))
-      )(building =>
-        AcquirePolicyConfig
-          .settings(building.config.resolved)
-          .map(_.policy)
-          .left
-          .map(_ =>
-            NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.allow-unauthorised")))
-          )
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def fetchSettings(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[ChainFetching.Settings]] =
-    graph
-      .node[ChainFetching.Settings](
-        Plan.Name("acquire.chain"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.acquire.chain"), Plan.Key("histmersion.acquire.allow-unauthorised"))
-      )(building =>
-        FetchChainConfig
-          .settings(building.config.resolved)
-          .map(read => ChainFetching.Settings(read.order, read.unauthorised))
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.chain"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def candidateLimits(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[CandidateService.Limits]] =
-    graph
-      .node[CandidateService.Limits](
-        Plan.Name("acquire.candidate-limits"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.limits"))
-      )(building =>
-        CandidateLimitsConfig
-          .settings(building.config.resolved)
-          .map(_.limits)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.limits"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def recheckSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Recheck.Settings]] =
-    graph
-      .node[Recheck.Settings](
-        Plan.Name("acquire.recheck"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.acquire.recheck"))
-      )(building =>
-        RecheckConfig
-          .read(building.config.resolved)
-          .map(_.settings)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.recheck"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def approvalSettings(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[ApprovalService.Settings]] =
-    graph
-      .node[ApprovalService.Settings](
-        Plan.Name("agents.approvals"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.approvals"))
-      )(building =>
-        ApprovalConfig
-          .read(building.config.resolved)
-          .map(_.settings)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.approvals"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def autoEnrichSettings(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[AutoEnrich.Settings]] =
-    graph
-      .node[AutoEnrich.Settings](
-        Plan.Name("agents.auto-enrich"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.enabled"), Plan.Key("histmersion.agents.auto-enrich"))
-      )(building =>
-        AutoEnrichConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.auto-enrich"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def promptDirectories(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[Canonical.Directory]] =
-    graph
-      .node[Canonical.Directory](
-        Plan.Name("agents.prompts"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.prompts-dir"))
-      )(building =>
-        PromptConfig
-          .directory(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.prompts-dir"))))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 
@@ -3265,92 +2734,3 @@ object Composition:
       Live.of(graph, compile),
       Live.of(graph, propose)
     )
-
-  def currencySettings(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[CurrencyCheck.Settings]] =
-    graph
-      .node[CurrencyCheck.Settings](
-        Plan.Name("agents.currency"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.scheduler.currency-sources"),
-          Plan.Key("histmersion.agents.scheduler.followups-per-source")
-        )
-      )(building =>
-        CurrencyConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.scheduler"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def seedSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Seeding.Settings]] =
-    graph
-      .node[Seeding.Settings](
-        Plan.Name("agents.seeding"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.scheduler.seed-goals-per-tick"),
-          Plan.Key("histmersion.agents.scheduler.seed-every-hours"),
-          Plan.Key("histmersion.agents.scheduler.seed-ingest-per-goal")
-        )
-      )(building =>
-        SeedingConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.scheduler"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def decisionModes(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Set[Approval.Kind]]] =
-    graph
-      .node[Set[Approval.Kind]](
-        Plan.Name("research.decisions"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.approvals"))
-      )(building =>
-        OpenWorkConfig
-          .read(building.config.resolved)
-          .map(_.automatic)
-          .left
-          .map(_ =>
-            NonEmptyVector.one(
-              Setting.Problem.Malformed(Setting.Key("histmersion.agents.approvals"))
-            )
-          )
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def recheckSchedule(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Recheck.Schedule]] =
-    graph
-      .node[Recheck.Schedule](
-        Plan.Name("acquire.schedule"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.acquire.recheck"), Plan.Key("histmersion.agents"))
-      )(building =>
-        RecheckConfig
-          .schedule(building.config.resolved)
-          .left
-          .map(_ =>
-            NonEmptyVector.one(
-              Setting.Problem.Malformed(Setting.Key("histmersion.acquire.recheck"))
-            )
-          )
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def sweepSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Sweeping.Settings]] =
-    graph
-      .node[Sweeping.Settings](
-        Plan.Name("acquire.candidates"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.acquire.candidates"))
-      )(building =>
-        CandidateSweepConfig
-          .read(building.config.resolved)
-          .map(_.settings)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.acquire.candidates"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))

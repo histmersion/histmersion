@@ -14,12 +14,12 @@ import java.time.Duration
 
 final class RunSupervisionReloadSuite extends FunSuite:
   test("lease timings reload atomically and an invalid renewal leaves the prior policy installed"):
-    given Http = TestComposition.offline
+    given Http = TestDefaults.offline
     val before = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(problems => fail(problems.toString), identity)
-    val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
-    val policy = Composition.runSupervision(graph).fold(problems => fail(problems.toString), identity)
+    val graph = Graph[Layers, Http^{}](before, TestDefaults.clock)
+    val policy = RunsComposition.runSupervision(graph).fold(problems => fail(problems.toString), identity)
     val after = before
       .withUserText("""histmersion.agents.lease {
       ttl-seconds = 20
@@ -55,12 +55,12 @@ final class RunSupervisionReloadSuite extends FunSuite:
     graph.close()
 
   test("trace retention reloads and a malformed policy retains the installed generation"):
-    given Http = TestComposition.offline
+    given Http = TestDefaults.offline
     val before = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(problems => fail(problems.toString), identity)
-    val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
-    val policy = Composition.runSupervision(graph).fold(problems => fail(problems.toString), identity)
+    val graph = Graph[Layers, Http^{}](before, TestDefaults.clock)
+    val policy = RunsComposition.runSupervision(graph).fold(problems => fail(problems.toString), identity)
     val after = before
       .withUserText("histmersion.agents.trace { keep-messages-days = 2, prune-every-minutes = 3 }")
       .fold(problems => fail(problems.toString), identity)
@@ -82,12 +82,12 @@ final class RunSupervisionReloadSuite extends FunSuite:
     graph.close()
 
   test("run document bounds reload atomically without replacing the storage adapter"):
-    given Http = TestComposition.offline
+    given Http = TestDefaults.offline
     val before = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(problems => fail(problems.toString), identity)
-    val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
-    val documents = Composition.runDocuments(graph).fold(problems => fail(problems.toString), identity)
+    val graph = Graph[Layers, Http^{}](before, TestDefaults.clock)
+    val documents = RunsComposition.runDocuments(graph).fold(problems => fail(problems.toString), identity)
     val number = RunJobs.Document("12345.678")
     assert(documents.canonical(number).isRight)
     val after = before
@@ -111,12 +111,12 @@ final class RunSupervisionReloadSuite extends FunSuite:
     graph.close()
 
   test("run listing limits reload atomically and invalid bounds retain the installed generation"):
-    given Http = TestComposition.offline
+    given Http = TestDefaults.offline
     val before = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(problems => fail(problems.toString), identity)
-    val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
-    val policy = Composition.runReading(graph).fold(problems => fail(problems.toString), identity)
+    val graph = Graph[Layers, Http^{}](before, TestDefaults.clock)
+    val policy = RunsComposition.runReading(graph).fold(problems => fail(problems.toString), identity)
     val after = before
       .withUserText("""histmersion {
       limits { search = 2, max-page = 3 }

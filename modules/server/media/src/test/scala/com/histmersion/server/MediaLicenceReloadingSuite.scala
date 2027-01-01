@@ -37,9 +37,9 @@ final class MediaLicenceReloadingSuite extends FunSuite:
   test("a collection's licence allowlist reloads in place, and a malformed one keeps the prior policy"):
     val layers = Layers.of(reference, Layers.UserFile.none, Map.empty).toOption.get
     val written = SharedState(Option.empty[Page.File.Text])
-    given Http = TestComposition.offline
-    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
-    val live = Composition.mediaLicenceSettings(graph).toOption.get
+    given Http = TestDefaults.offline
+    val graph = Graph[Layers, Http^{}](layers, TestDefaults.clock)
+    val live = MediaComposition.mediaLicenceSettings(graph).toOption.get
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, SettingsFile.InMemory(written))
     val reloading = Reloading(graph, settings, Reload.Drain(0L))
     val portal = ImportProvider.of(ImportProvider.Name("zq-portal"))

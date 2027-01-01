@@ -174,7 +174,7 @@ final class BasemapStorageSuite extends FunSuite:
         .fold(problem => fail(problem.toString), identity)
       given Http = TestComposition.offline
       val graph = Graph[Layers, Http^{}](initial, TestComposition.clock)
-      val limits = Composition.storageLimits(graph).fold(problems => fail(problems.toString), identity)
+      val limits = UtilComposition.storageLimits(graph).fold(problems => fail(problems.toString), identity)
       val reports = FileStorageReports(
         Composition.dataRegistry,
         Vector(StorageReports.Target(Location.Basemap, files.path(Key.Root))),
