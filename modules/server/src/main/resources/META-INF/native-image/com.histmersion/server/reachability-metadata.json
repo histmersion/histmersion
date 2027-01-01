@@ -4070,6 +4070,9 @@
       "glob": "web/build-id.txt"
     },
     {
+      "glob": "web/favicon.svg"
+    },
+    {
       "glob": "web/index.html"
     },
     {
