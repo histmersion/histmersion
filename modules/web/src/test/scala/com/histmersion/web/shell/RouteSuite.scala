@@ -2,6 +2,7 @@ package com.histmersion
 package web.shell
 
 import api.catalogue.events.Event
+import api.settings.instance.UiConfig
 import web.activity.Activity
 import web.kernel.route.{Addressed, Router}
 
@@ -22,6 +23,25 @@ final class RouteSuite extends FunSuite:
     assertEquals(addressed.route(Addressed.segments("/")), Some(Route.Explore))
     assertEquals(addressed.route(Addressed.segments("/settings/nowhere")), None)
     assertEquals(Addressed.pathname(addressed.path(Route.Settings(SettingsSection.About))), "/settings/about")
+
+  test("the research overview is /research, as on master, and the old address still opens it"):
+    assertEquals(Addressed.pathname(addressed.path(Route.Research(ResearchSection.Overview))), "/research")
+    assertEquals(
+      addressed.route(Addressed.segments("/research/overview")),
+      Some(Route.Research(ResearchSection.Overview))
+    )
+
+  test("with the agents off, Decisions and Models leave the side list; a due setup opens the setup once"):
+    val off = Some(UiConfig.AgentsEnabled(literal = false))
+    val on = Some(UiConfig.AgentsEnabled(literal = true))
+    assert(!Shell.offered(Route.Research(ResearchSection.Decisions), off))
+    assert(!Shell.offered(Route.Research(ResearchSection.Models), off))
+    assert(Shell.offered(Route.Research(ResearchSection.Goals), off))
+    assert(Shell.offered(Route.Research(ResearchSection.Decisions), on))
+    assert(Shell.offered(Route.Research(ResearchSection.Decisions), None))
+    assert(Shell.toSetup(UiConfig.SetupDue(literal = true), Route.Explore))
+    assert(!Shell.toSetup(UiConfig.SetupDue(literal = true), Route.Setup))
+    assert(!Shell.toSetup(UiConfig.SetupDue(literal = false), Route.Explore))
 
   test("every tab's entry is one of its sections, and every section's page sits under its tab"):
     Route.Tab.values.foreach { tab =>

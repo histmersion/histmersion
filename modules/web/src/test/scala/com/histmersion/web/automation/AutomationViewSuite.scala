@@ -428,7 +428,7 @@ final class AutomationViewSuite extends FunSuite:
     )
     mounted(automation(transport, ticks.events).pills(reader)) { container =>
       assert(container.textContent.contains("1 running"), container.textContent)
-      assert(container.textContent.contains("3 decisions wait"), container.textContent)
+      assert(container.textContent.contains("3 need your decision"), container.textContent)
       val before = transport.calls.now().size
       ticks.emit(())
       assertEquals(transport.calls.now().size, before + 3)

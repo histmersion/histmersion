@@ -444,9 +444,15 @@ final class AutomationLawSuite extends FunSuite:
     )
     assertEquals(TopPills.agentsLine(None, None), "Agents")
     assert(TopPills.busy(Some(RunInfo.Count(2))) && !TopPills.busy(Some(RunInfo.Count(0))) && !TopPills.busy(None))
-    assertEquals(TopPills.decisionsLine(Some(Approval.Count(4))), "4 decisions wait")
-    assertEquals(TopPills.decisionsLine(Some(Approval.Count(0))), "No decisions wait")
-    assert(TopPills.waiting(Some(Approval.Count(1))) && !TopPills.waiting(Some(Approval.Count(0))))
+    assertEquals(TopPills.decisionsLine(Some(Approval.Count(4))), Some("4 need your decision"))
+    assertEquals(TopPills.decisionsLine(Some(Approval.Count(1))), Some("1 needs your decision"))
+    assertEquals(TopPills.decisionsLine(Some(Approval.Count(0))), None)
+    assertEquals(TopPills.decisionsLine(None), None)
+    assertEquals(TopPills.decisionsShort(Some(Approval.Count(4))), "4 need you")
+    assert(TopPills.paused(Some(AutopilotInfo.Mode("pause")), Some(RunInfo.Count(2))))
+    assert(TopPills.paused(Some(AutopilotInfo.Mode("finish")), Some(RunInfo.Count(0))))
+    assert(!TopPills.paused(Some(AutopilotInfo.Mode("finish")), Some(RunInfo.Count(1))))
+    assert(!TopPills.paused(Some(AutopilotInfo.Mode("working")), Some(RunInfo.Count(0))))
 
   test("the decisions page reads its counts, its waits and its bulk question as master's"):
     assertEquals(DecisionsView.grouped(3692), "3,692")

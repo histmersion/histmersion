@@ -58,7 +58,10 @@ final class Shell(
       .map((limits, measured) => PageWidth.of(measured, limits))
       .distinct
 
-  private val chrome: MobileChrome = MobileChrome(width)
+  private val notices: Notices =
+    Notices(transport, hash.current.map(_.open).combineWith(router.current).map(Notices.Watched.apply).distinct)
+
+  private val chrome: MobileChrome = MobileChrome(width, notices.anyFresh)
 
   private val sessionSeen: Var[Loaded[Session]] = Var(Loaded.Idle)
 
@@ -101,9 +104,6 @@ final class Shell(
   private val settings: Preferences =
     Preferences(transport, desk.open, router.go, topBar.theme, hash, exploreMap.baseCredits)
 
-  private val notices: Notices =
-    Notices(transport, hash.current.map(_.open).combineWith(router.current).map(Notices.Watched.apply).distinct)
-
   private val exploreVisited: Var[Boolean] = Var(false)
 
   private val exploreShown: Signal[Boolean] =
@@ -114,9 +114,18 @@ final class Shell(
       Classes.of(Class.Shell),
       Classes.bound(width.map(_.classes)),
       Classes.when(router.current.map(route => !Shell.navigated(route)).distinct, Class.IsNavless),
+      Classes.when(router.current.map(_ == Route.Explore).distinct, Class.IsExploring),
       Classes.when(router.current.map(_ == Route.Setup).distinct, Class.IsSetup),
       windowEvents(_.onResize) --> (_ => screen.set(PageWidth.Screen.measured())),
       session.state --> sessionSeen.writer,
+      config.state
+        .map(_.shown.map(_.setupDue))
+        .changes
+        .collect { case Some(due) => due }
+        .take(1)
+        .withCurrentValueOf(router.current) --> ((due, current) =>
+        if Shell.toSetup(due, current) then router.go(Route.Setup)
+      ),
       version.state --> Observer.empty,
       topBar.theme.signal --> Theme.shown,
       updated,
@@ -207,17 +216,29 @@ final class Shell(
   private def navigation: HtmlElement =
     navTag(
       Classes.of(Class.ShellNav),
-      children <-- router.current.map(current =>
-        if Shell.navigated(current) then
-          current.tab.toVector
-            .flatMap(_.sections)
-            .flatMap(route =>
-              Shell.groupBefore(route).toVector.map(group => div(Classes.of(Class.SideGroup), group)) :+ sectionButton(
-                route
-              )
-            ) ++ Option.when(current.tab.contains(Route.Tab.Settings))(setupAgain).toVector
-        else Vector.empty
-      )
+      children <-- router.current.combineWith(config.state.map(_.shown.map(_.agentsEnabled)).distinct).map {
+        (current, agents) =>
+          if Shell.navigated(current) then
+            current.tab.toVector
+              .flatMap(_.sections)
+              .filter(route => Shell.offered(route, agents))
+              .flatMap(route =>
+                Shell
+                  .groupBefore(route)
+                  .toVector
+                  .map(group => div(Classes.of(Class.SideGroup), group)) :+ sectionButton(
+                  route
+                )
+              ) ++ Option.when(current.tab.contains(Route.Tab.Settings))(setupAgain).toVector ++
+              Option.when(current.tab.contains(Route.Tab.Research))(researchNote).toVector
+          else Vector.empty
+      }
+    )
+
+  private def researchNote: HtmlElement =
+    p(
+      Classes.of(Class.SideNote, Class.Muted),
+      "The backlog holds the agents' next steps. “To acquire” holds books and papers only you can get."
     )
 
   private def setupAgain: HtmlElement =
@@ -328,6 +349,17 @@ final class Shell(
       div(child <-- entitlements.map(held => automation.window(key, held)))
 
 object Shell:
+  def toSetup(due: UiConfig.SetupDue, current: Route): Boolean =
+    due == UiConfig.SetupDue(literal = true) && current != Route.Setup
+
+  def offered(route: Route, agents: Option[UiConfig.AgentsEnabled]): Boolean = route match
+    case Route.Research(ResearchSection.Decisions | ResearchSection.Models) =>
+      !agents.contains(UiConfig.AgentsEnabled(literal = false))
+    case Route.Explore | Route.Library(_) | Route.Research(_) | Route.GoalPage(_) | Route.Activity(_) |
+        Route.PlacePage(_) | Route.EventPage(_) | Route.JobPage(_) | Route.RunPage(_) | Route.ManagerPage(_) |
+        Route.Settings(_) | Route.Setup =>
+      true
+
   def navigated(route: Route): Boolean =
     route != Route.Setup && route.tab.exists(tab => tab != Route.Tab.Library && tab.sections.nonEmpty)
 

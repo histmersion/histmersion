@@ -9,7 +9,7 @@ import web.windows.{Desk, Px}
 import com.raquo.laminar.api.L.*
 import org.scalajs.dom.{window, Element, EventTarget, HTMLElement, PointerEvent}
 
-final class MobileChrome(width: Signal[PageWidth]):
+final class MobileChrome(width: Signal[PageWidth], news: Signal[Boolean] = Val(false)):
   private val shown: Var[Option[Drawer]] = Var(None)
   private val timelineOpen: Var[Boolean] = Var(false)
 
@@ -65,8 +65,9 @@ final class MobileChrome(width: Signal[PageWidth]):
       ),
       button(
         typ := "button",
-        Classes.of(Class.Btn, Class.BtnIcon, Class.BtnToggle),
+        Classes.of(Class.Btn, Class.BtnIcon, Class.BtnToggle, Class.MbMaptools),
         Classes.when(drawer.map(_.contains(Drawer.MapTools)), Class.IsCurrent),
+        Classes.when(news, Class.HasNews),
         aria.label := Drawer.MapTools.title,
         title := Drawer.MapTools.title,
         aria.expanded <-- drawer.map(_.contains(Drawer.MapTools)),

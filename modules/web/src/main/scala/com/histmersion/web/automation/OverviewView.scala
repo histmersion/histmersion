@@ -103,10 +103,11 @@ final class OverviewView(
             Some((id, status, changed) => RunControls(transport, held).element(id, status, changed))
           ).recent(None, ActivityPage.Limit(6))
         ),
-        sectionTag(
+        detailsTag(
           Classes.of(Class.ResearchManagers),
           aria.label := "Agent managers",
-          h2(Classes.of(Class.ResearchManagersHead), "Agent managers, in detail"),
+          onMountCallback(ctx => ctx.thisNode.ref.setAttribute("open", "")),
+          summaryTag(Classes.of(Class.ResearchManagersHead), "Agent managers, in detail"),
           managers.element(held),
           whoActsNext.element(held)
         ),
@@ -188,6 +189,7 @@ final class OverviewView(
             typ := "button",
             role := "radio",
             Classes.of(Class.SegOption),
+            Classes.of(OverviewView.modeClass(choice).toSeq*),
             Classes.when(mode.map(_.contains(choice)), Class.IsOn),
             aria.checked <-- mode.map(_.contains(choice).toString),
             disabled <-- choose.state.map(DecisionsView.busy),
@@ -259,6 +261,11 @@ object OverviewView:
 
   def modes: Vector[AutopilotInfo.Mode] =
     Vector(AutopilotInfo.Mode("working"), AutopilotInfo.Mode("finish"), AutopilotInfo.Mode("pause"))
+
+  def modeClass(mode: AutopilotInfo.Mode): Option[Class] = written(mode) match
+    case "pause"  => Some(Class.SegPaused)
+    case "finish" => Some(Class.SegFinishing)
+    case _        => None
 
   def modeLabel(mode: AutopilotInfo.Mode): String = written(mode) match
     case "working" => "Working"

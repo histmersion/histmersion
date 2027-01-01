@@ -73,8 +73,7 @@ final class Research(
         h1(Classes.of(Class.PageTitle), "Goals"),
         div(
           Classes.of(Class.Toolbar),
-          Research.button("Refresh", () => load()),
-          Research.button("Open window", () => open(WindowKey.Goals))
+          Research.button("Refresh", () => load())
         ),
         held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => createGoal(write, () => load())),
         Research.legend,
@@ -513,7 +512,15 @@ final class Research(
       Classes.of(Class.GoalRow),
       onMountCallback(ctx => ctx.thisNode.ref.writeProperty(s"--${Token.GoalDepth.name}", row.depth)),
       Research.badge(row.goal.status),
-      goalLink(row.goal.slug, Research.written(row.goal.title))
+      a(
+        href := Addressed.pathname(summon[Addressed[Route]].path(Route.GoalPage(row.goal.slug))),
+        Research.written(row.goal.title),
+        onClick --> { event =>
+          if Research.plain(event) then
+            event.preventDefault()
+            open(WindowKey.GoalPage(row.goal.slug))
+        }
+      )
     )
 
   def goalLink(slug: Goal.Slug, label: String): HtmlElement = routeLink(Route.GoalPage(slug), label)

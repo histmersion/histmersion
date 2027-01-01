@@ -45,7 +45,7 @@ final class RunsView(
       div(
         Classes.of(Class.ActivityPane),
         scope match
-          case RunsView.Scope.Every                                                  => filters(pages.state)
+          case RunsView.Scope.Every => filters(pages.state, () => first(hash.now().runs))
           case RunsView.Scope.Running | RunsView.Scope.Agents | RunsView.Scope.Yours =>
             p(Classes.of(Class.Muted), RunsView.scopeNote(scope))
         ,
@@ -85,7 +85,7 @@ final class RunsView(
       )
     }
 
-  private def filters(state: Signal[Loaded[RunInfo.Listed]]): HtmlElement =
+  private def filters(state: Signal[Loaded[RunInfo.Listed]], refresh: () => Unit): HtmlElement =
     div(
       Classes.of(Class.Toolbar),
       div(
@@ -134,6 +134,7 @@ final class RunsView(
           (current, text) => current.withUntil(RunSelection.entry(text))
         )
       ),
+      button(typ := "button", Classes.of(Class.Btn), "Refresh", onClick --> (_ => refresh())),
       button(
         typ := "button",
         Classes.of(Class.Btn),

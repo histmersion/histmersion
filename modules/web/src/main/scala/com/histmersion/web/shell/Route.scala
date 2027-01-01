@@ -91,19 +91,20 @@ object Route:
     def home: Route = Route.Explore
 
     def path(route: Route): Vector[String] = route match
-      case GoalPage(slug)                   => Vector("research", "goals", encodeURIComponent(written(slug)))
-      case Explore                          => Vector("explore")
-      case Library(section)                 => Vector("library", section.slug)
-      case Research(section)                => Vector("research", section.slug)
-      case Activity(ActivityTab.Everything) => Vector("research", "activity")
-      case Activity(tab)                    => Vector("research", "activity", tab.slug)
-      case PlacePage(id)                    => Vector("place", encodeURIComponent(written(id)))
-      case EventPage(id)                    => Vector("event", encodeURIComponent(written(id)))
-      case JobPage(id)                      => Vector("job", encodeURIComponent(written(id)))
-      case RunPage(id)                      => Vector("run", encodeURIComponent(written(id)))
-      case ManagerPage(id)                  => Vector("manager", encodeURIComponent(written(id)))
-      case Settings(section)                => Vector("settings", section.slug)
-      case Setup                            => Vector("setup")
+      case GoalPage(slug)                     => Vector("research", "goals", encodeURIComponent(written(slug)))
+      case Explore                            => Vector("explore")
+      case Library(section)                   => Vector("library", section.slug)
+      case Research(ResearchSection.Overview) => Vector("research")
+      case Research(section)                  => Vector("research", section.slug)
+      case Activity(ActivityTab.Everything)   => Vector("research", "activity")
+      case Activity(tab)                      => Vector("research", "activity", tab.slug)
+      case PlacePage(id)                      => Vector("place", encodeURIComponent(written(id)))
+      case EventPage(id)                      => Vector("event", encodeURIComponent(written(id)))
+      case JobPage(id)                        => Vector("job", encodeURIComponent(written(id)))
+      case RunPage(id)                        => Vector("run", encodeURIComponent(written(id)))
+      case ManagerPage(id)                    => Vector("manager", encodeURIComponent(written(id)))
+      case Settings(section)                  => Vector("settings", section.slug)
+      case Setup                              => Vector("setup")
 
     def route(path: Vector[String]): Option[Route] = path match
       case Vector()                             => Some(Explore)
