@@ -24,7 +24,8 @@ object PresetGroup:
         )
     )
 
-  def years(period: HistoricalPeriod): String = Year.span(start = Some(period.period.start), end = Some(period.period.end))
+  def years(period: HistoricalPeriod): String =
+    Year.span(start = Some(period.period.start), end = Some(period.period.end))
 
   def where(period: HistoricalPeriod): String = period.region.fold("")(written(_))
 

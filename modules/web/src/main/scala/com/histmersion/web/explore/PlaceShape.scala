@@ -14,19 +14,19 @@ final case class PlaceShape(detail: Place.Detail):
     val kind = PlaceShape.written(detail.place.kind)
     if period.isEmpty then kind else s"$kind · $period"
 
-  def shape: JsValue =
+  def shape: JsValue = PlaceShape.collection(features)
+
+  def features: Vector[JsValue] =
     val geometry = detail.geometry.fold(JsValue.Absent)(text => JsValue.parsed(PlaceShape.written(text)))
-    val features =
-      if geometry == JsValue.Absent then Vector.empty
-      else
-        Vector(
-          JsValue.record(
-            "type" -> JsValue.Text("Feature"),
-            "properties" -> JsValue.Record(Map.empty),
-            "geometry" -> geometry
-          )
+    if geometry == JsValue.Absent then Vector.empty
+    else
+      Vector(
+        JsValue.record(
+          "type" -> JsValue.Text("Feature"),
+          "properties" -> JsValue.Record(Map.empty),
+          "geometry" -> geometry
         )
-    PlaceShape.collection(features)
+      )
 
   def footprints: Vector[String] =
     detail.footprints.map { footprint =>
@@ -42,12 +42,36 @@ final case class PlaceShape(detail: Place.Detail):
 object PlaceShape:
   val source: MapSurface.SourceId = MapSurface.SourceId("hm-place")
 
+  val picked: MapSurface.SourceId = MapSurface.SourceId("hm-place-pick")
+
   private def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)
 
   def collection(features: Vector[JsValue]): JsValue =
     JsValue.record("type" -> JsValue.Text("FeatureCollection"), "features" -> JsValue.Listed(features))
 
   def none: JsValue = collection(Vector.empty)
+
+  def chosen(shapes: Vector[PlaceShape]): JsValue = collection(shapes.flatMap(_.features))
+
+  def pickLayers(accent: MapColour): Vector[JsValue] =
+    Vector(
+      JsValue.record(
+        "id" -> JsValue.Text("hm-place-pick-fill"),
+        "type" -> JsValue.Text("fill"),
+        "source" -> JsValue.Text(picked.name),
+        "paint" -> JsValue.record("fill-color" -> accent.paint, "fill-opacity" -> JsValue.Number(0.06))
+      ),
+      JsValue.record(
+        "id" -> JsValue.Text("hm-place-pick-line"),
+        "type" -> JsValue.Text("line"),
+        "source" -> JsValue.Text(picked.name),
+        "paint" -> JsValue.record(
+          "line-color" -> accent.paint,
+          "line-width" -> JsValue.Number(2),
+          "line-opacity" -> JsValue.Number(0.9)
+        )
+      )
+    )
 
   def layers(accent: MapColour): Vector[JsValue] =
     Vector(

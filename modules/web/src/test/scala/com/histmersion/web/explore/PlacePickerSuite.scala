@@ -4,6 +4,7 @@ package web.explore
 import api.catalogue.places.{Place, PlacesOperations}
 import api.kernel.time.Year
 import api.library.search.Search
+import api.samples.catalogue.CatalogueSamples
 import web.activity.ActivitySuite
 import web.kernel.route.Hashed
 import web.windows.UiState
@@ -21,6 +22,25 @@ final class PlacePickerSuite extends FunSuite:
       PlacePicker.asked(" Kno ", Filter.none, config),
       Some((Some(PlacesOperations.Query("Kno")), None, Some(PlacesOperations.Limit(5))))
     )
+
+  test("the suggestions end in master's text row, which Enter takes when nothing is highlighted"):
+    val hit = CatalogueSamples.placeHit
+    val offers = PlacePicker.offers(Vector(hit), " anatol ")
+    assertEquals(offers, Vector(PlacePicker.Offer.Hit(hit), PlacePicker.Offer.Text(Search.Place("anatol"))))
+    assertEquals(PlacePicker.offers(Vector.empty, "   "), Vector.empty)
+    assertEquals(PlacePicker.entered(offers, highlighted = Some(0), text = "anatol"), Some(PlacePicker.Offer.Hit(hit)))
+    assertEquals(
+      PlacePicker.entered(offers, highlighted = None, text = "anatol"),
+      Some(PlacePicker.Offer.Text(Search.Place("anatol")))
+    )
+    assertEquals(PlacePicker.Offer.Text(Search.Place("anatol")).chip, Filter.Chip.Place(Search.Place("anatol")))
+    assertEquals(PlacePicker.Offer.Hit(hit).chip, Filter.Chip.Gazetteer(hit.id))
+    assert(!PlacePicker.contested(hit))
+
+  test("the map outlines the chosen gazetteer places in the order they were chosen"):
+    val chosen = Filter.none.adding(knossos).adding(Filter.Chip.Place(Search.Place("Crete")))
+    assertEquals(ExplorePage.Shown.gazetteers(chosen), Vector(Place.Id("pleiades:589796")))
+    assertEquals(ExplorePage.Shown.drawn(Vector(Place.Id("pleiades:589796")), Map.empty), Vector.empty)
 
   test("a chosen period reads the gazetteer at its middle; no period reads it timeless"):
     val dated = Filter.none.during(start = Some(Year(-1600L)), end = Some(Year(-1400L)))
