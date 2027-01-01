@@ -10,8 +10,10 @@ import api.library.findings.Finding
 import api.library.search.{Facet, Histogram, Search}
 import api.library.sources.Source
 import api.media.pictures.Picture
+import api.research.articles.Review
 import api.settings.instance.UiConfig
 import web.explore.{ChipField, Filter}
+import web.kernel.request.Loaded
 import web.layout.Sheet
 import web.windows.Px
 
@@ -143,3 +145,19 @@ final class SidebarSuite extends FunSuite:
     assertEquals(ChipField.moved(None, 3, ChipField.Step.Back), Some(2))
     assertEquals(ChipField.moved(Some(0), 3, ChipField.Step.Back), Some(2))
     assertEquals(ChipField.moved(Some(1), 0, ChipField.Step.Forward), None)
+
+  test("an article's summary loses its Markdown and is clipped as master's"):
+    assertEquals(Sidebar.summaryLine("## The **walls** of [[ugarit|Ugarit]]\nfell"), "The walls of Ugarit fell")
+    val long = "word " * 60
+    assert(Sidebar.summaryLine(long).length <= Sidebar.summaryShown + 1)
+    assert(Sidebar.summaryLine(long).endsWith("…"))
+
+  test("every review state has its badge's look"):
+    assertEquals(Sidebar.reviewLook(Review.State.Passed), Class.StatePassed)
+    assertEquals(Sidebar.reviewLook(Review.State.MajorsOpen), Class.StateMajorsOpen)
+    assertEquals(Sidebar.capitalised("in review"), "In review")
+
+  test("the count line keeps the known count while the next page loads, and says why it failed otherwise"):
+    val tally = Some(Tally(shown = 20, total = 40, noun = Tally.Noun.Source))
+    assertEquals(Sidebar.tallied[Int](Loaded.Ready(1), tally, ""), "showing 1–20 of 40 sources")
+    assertEquals(Sidebar.tallied[Int](Loaded.Idle, None, ""), "")
