@@ -22,7 +22,10 @@ def main(listing):
         part, relative = line.split()
         path = Path(f"modules/server/{part}/src/test/scala/com/histmersion/server") / relative
         text = path.read_text()
-        rewritten = re.sub(r"\bServerAnswers\(\)", f"{ANSWERS[part]}()", text)
+        parts = list(ANSWERS)
+        higher = {ANSWERS[above] for above in parts[parts.index(part) + 1:]} - {ANSWERS[part]}
+        names = "|".join(["ServerAnswers"] + sorted(higher))
+        rewritten = re.sub(rf"\b(?:{names})\(\)", f"{ANSWERS[part]}()", text)
         if rewritten != text:
             path.write_text(rewritten)
             print(path)
