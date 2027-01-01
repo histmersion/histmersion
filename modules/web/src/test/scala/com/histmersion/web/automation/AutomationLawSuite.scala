@@ -8,6 +8,7 @@ import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.models.{ModelsInfo, QuotaInfo}
 import api.automation.scheduler.SchedulerInfo
+import api.kernel.style.Class
 import api.samples.automation.AutomationSamples
 import web.activity.{Activity, ActivitySuite}
 import web.automation.AutomationFixtures.read
@@ -432,6 +433,47 @@ final class AutomationLawSuite extends FunSuite:
     assertEquals(ModelsView.floorsText(read[QuotaInfo.Floors]("")), "")
     assertEquals(ModelsView.roleName(read[ModelsInfo.Role]("cold-reader")), "Cold reader")
     assertEquals(ModelsView.humanize("claude-code:sonnet"), "Claude code: sonnet")
+
+  test("an allowance's use reads as master's: used, left, reserve and when it frees, over a share of the limit"):
+    val use = AutomationSamples.limitUse
+    assertEquals(ModelsView.usedPct(use), 75)
+    assertEquals(ModelsView.useLine(use), "1500k used · 500k left · reserve 200k · frees 2026-12-21T00:00:00Z")
+    val spent = use
+      .modify(_.remaining)
+      .setTo(read[ModelsInfo.Amount]("-10"))
+      .modify(_.reserve)
+      .setTo(read[ModelsInfo.Amount]("0"))
+      .modify(_.freesAt)
+      .setTo(None)
+    assertEquals(ModelsView.usedPct(spent), 100)
+    assertEquals(ModelsView.useLine(spent), "1500k used · -10 left")
+    val empty = spent.modify(_.used).setTo(read[ModelsInfo.Amount]("0"))
+    assertEquals(ModelsView.usedPct(empty), 100)
+    assertEquals(
+      ModelsView.measured(read[ModelsInfo.Amount]("1.5"), read[ModelsInfo.Limit]("5 usd/day")),
+      "1.5000 USD"
+    )
+    assertEquals(ModelsView.measured(read[ModelsInfo.Amount]("3000000"), use.limit), "3M")
+    holds(Prop.forAll(Gen.choose(0L, 10000000L), Gen.choose(-1000L, 10000000L)) { (used, left) =>
+      val pct = ModelsView.usedPct(
+        use
+          .modify(_.used)
+          .setTo(read[ModelsInfo.Amount](used.toString))
+          .modify(_.remaining)
+          .setTo(read[ModelsInfo.Amount](left.toString))
+      )
+      pct >= 0 && pct <= 100
+    })
+
+  test("an allowance below its reserve says until when, or that it does not free by itself"):
+    val below = AutomationSamples.allowance.modify(_.usable).setTo(Some(ModelsInfo.Usability.Unusable))
+    assertEquals(ModelsView.allowanceClass(below), Some(Class.IsPaused))
+    assertEquals(ModelsView.allowanceClass(AutomationSamples.allowance), Some(Class.IsUsable))
+    assertEquals(ModelsView.belowReserve(below), " · below its reserve (does not free by itself)")
+    assertEquals(
+      ModelsView.belowReserve(below.modify(_.freesAt).setTo(AutomationSamples.limitUse.freesAt)),
+      " · below its reserve until 2026-12-21T00:00:00Z"
+    )
 
   test("the top bar's pills say what the agents do and how many decisions wait"):
     assertEquals(
