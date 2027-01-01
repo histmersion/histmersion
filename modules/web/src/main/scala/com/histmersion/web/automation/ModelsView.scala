@@ -213,17 +213,23 @@ final class ModelsView(transport: Fetcher, clock: Clock):
   ): HtmlElement =
     li(
       Classes.of(Class.Allowance),
+      ModelsView.allowanceClass(allowance).fold(emptyMod)(state => Classes.of(state)),
       div(
         Classes.of(Class.AllowanceHead),
         code(ModelsView.written(allowance.target)),
         span(Classes.of(Class.Muted), ModelsView.allowanceLine(allowance)),
+        allowance.usable.fold(emptyNode) {
+          case ModelsInfo.Usability.Usable   => span(Classes.of(Class.Muted), " · has headroom")
+          case ModelsInfo.Usability.Unusable => span(Classes.of(Class.RunPaused), ModelsView.belowReserve(allowance))
+        },
         writer.fold(emptyNode)(write =>
           if allowance.source == ModelsInfo.Source.Saved then removeAllowance(allowance.target, write, changed)
           else emptyNode
         )
       ),
       allowance.readable match
-        case ModelsInfo.Readable.Readable =>
+        case ModelsInfo.Readable.Readable if allowance.usage.nonEmpty => allowance.usage.map(useRow)
+        case ModelsInfo.Readable.Readable                             =>
           allowance.limits.map(limit =>
             div(
               Classes.of(Class.AllowanceLimit),
@@ -235,6 +241,25 @@ final class ModelsView(transport: Fetcher, clock: Clock):
           Vector(div(Classes.of(Class.Muted), "These limits cannot be read; set them again."))
       ,
       writer.fold(emptyNode)(write => allowanceForm(Some(allowance), write, changed))
+    )
+
+  private def useRow(use: ModelsInfo.LimitUse): HtmlElement =
+    val used = ModelsView.usedPct(use)
+    div(
+      Classes.of(Class.AllowanceLimit),
+      span(Classes.of(Class.AllowanceName), title := ModelsView.written(use.limit), ModelsView.limitWindow(use.limit)),
+      div(
+        Classes.of(Class.AllowanceBar, Class.PlanBar),
+        Classes.when(Val(use.usable == ModelsInfo.Usability.Unusable), Class.IsOver),
+        role := "img",
+        aria.label := s"$used % used",
+        onMountCallback(ctx =>
+          summon[DomValue[QuotaInfo.Percent]]
+            .read(used.toString)
+            .foreach(share => ctx.thisNode.ref.writeProperty(s"--${Token.PlanUsed.name}", share))
+        )
+      ),
+      span(Classes.of(Class.Muted), ModelsView.useLine(use))
     )
 
   private def removeAllowance(
@@ -486,6 +511,47 @@ object ModelsView:
   def allowanceLine(allowance: ModelsInfo.AllowanceStatus): String =
     val reserve = written(allowance.reservePct)
     s" · ${source(allowance.source)}" + (if reserve == "0" then "" else s" · reserve $reserve%")
+
+  def allowanceClass(allowance: ModelsInfo.AllowanceStatus): Option[Class] = allowance.usable.map {
+    case ModelsInfo.Usability.Usable   => Class.IsUsable
+    case ModelsInfo.Usability.Unusable => Class.IsPaused
+  }
+
+  def belowReserve(allowance: ModelsInfo.AllowanceStatus): String =
+    " · below its reserve" + allowance.freesAt.fold(" (does not free by itself)")(at => s" until ${written(at)}")
+
+  def usedPct(use: ModelsInfo.LimitUse): Int =
+    val used = amount(use.used)
+    val total = used + amount(use.remaining).max(BigDecimal(0))
+    if total <= 0 then 100
+    else (used / total * 100).setScale(0, BigDecimal.RoundingMode.HALF_UP).toInt.max(0).min(100)
+
+  def useLine(use: ModelsInfo.LimitUse): String =
+    val reserve = amount(use.reserve)
+    s"${measured(use.used, use.limit)} used · ${measured(use.remaining, use.limit)} left" +
+      (if reserve > 0 then s" · reserve ${measured(use.reserve, use.limit)}" else "") +
+      use.freesAt.fold("")(at => s" · frees ${written(at)}")
+
+  def measured(figure: ModelsInfo.Amount, limit: ModelsInfo.Limit): String =
+    val value = amount(figure)
+    if written(limit).toLowerCase(Locale.ROOT).contains("usd") then s"${usd(value)} USD" else compact(value)
+
+  private def amount(figure: ModelsInfo.Amount): BigDecimal = BigDecimal(written(figure))
+
+  private def usd(value: BigDecimal): String =
+    value
+      .setScale(if value != 0 && value.abs < BigDecimal("0.0001") then 6 else 4, BigDecimal.RoundingMode.HALF_UP)
+      .toString
+
+  private def compact(value: BigDecimal): String =
+    val rounded = value.setScale(0, BigDecimal.RoundingMode.HALF_UP)
+    val thousand = BigDecimal(1000)
+    Vector(thousand.pow(3) -> "G", thousand.pow(2) -> "M", thousand -> "k")
+      .collectFirst {
+        case (unit, suffix) if rounded >= unit && (rounded / unit).isWhole =>
+          (rounded / unit).bigDecimal.toBigInteger.toString + suffix
+      }
+      .fold(rounded.bigDecimal.stripTrailingZeros.toPlainString)(identity)
 
   def limitWindow(limit: ModelsInfo.Limit): String =
     written(limit).split('/').toList match

@@ -349,6 +349,28 @@ object AutomationSamples:
   def roleChainOf(models: Vector[ModelsInfo.Model]): ModelsInfo.RoleChain =
     roleChain.modify(_.models).setTo(models.map(chainEntryFor))
 
+  def limitUse: ModelsInfo.LimitUse =
+    ModelsInfo.LimitUse(
+      limit = ModelsInfo.Limit("2000000 tokens/day"),
+      used = decoded[ModelsInfo.Amount]("1500000"),
+      remaining = decoded[ModelsInfo.Amount]("500000"),
+      reserve = decoded[ModelsInfo.Amount]("200000"),
+      usable = ModelsInfo.Usability.Usable,
+      freesAt = Some(decoded[ModelsInfo.At]("\"2026-12-21T00:00:00Z\""))
+    )
+
+  def allowance: ModelsInfo.AllowanceStatus =
+    ModelsInfo.AllowanceStatus(
+      target = ModelsInfo.Target("claude-code:*"),
+      source = ModelsInfo.Source.Saved,
+      limits = Vector(limitUse.limit),
+      reservePct = decoded[ModelsInfo.Reserve]("10"),
+      readable = ModelsInfo.Readable.Readable,
+      usage = Vector(limitUse),
+      usable = Some(ModelsInfo.Usability.Usable),
+      freesAt = None
+    )
+
   def exported: Vector[WireSample] = Vector(
     WireSample.of(WireSample.File("automation/runs"), listed),
     WireSample.of(WireSample.File("automation/run-detail"), detail),

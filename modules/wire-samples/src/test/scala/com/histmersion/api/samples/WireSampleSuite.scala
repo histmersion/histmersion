@@ -6,6 +6,7 @@ import api.automation.approvals.Approval
 import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
+import api.automation.models.ModelsInfo
 import api.automation.scheduler.SchedulerInfo
 import api.basemap.Basemap
 import api.catalogue.events.Event
@@ -70,6 +71,7 @@ final class WireSampleSuite extends FunSuite:
     roundTrips[Place.Hit](CatalogueSamples.placeHit)
     roundTrips[Picture.Facets](MediaSamples.facets)
     roundTrips[Picture.Page](MediaSamples.picturesPage)
+    roundTrips[ModelsInfo.AllowanceStatus](AutomationSamples.allowance)
     roundTrips[Seen.Counters](PersonalSamples.counters)
     roundTrips[JobPage](JobsSamples.page)
 
