@@ -85,7 +85,7 @@ abstract class QuotaPublicationContract extends FunSuite:
         storage.leases,
         clock,
         SharedState(Checkpoint.Seq.first),
-        errors = RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none)
+        errors = RunErrors(RunsAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none)
       )
     val tokens = RunTokens(clock, SplittableRandom(7L), SharedState(Vector.empty))
     val _ = tokens.scoped(
@@ -103,7 +103,7 @@ abstract class QuotaPublicationContract extends FunSuite:
       val tokens = issued(storage, clock, Lease.Ttl(300L))
       val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("network"))
       val composition =
-        TestComposition("histmersion.server.port = 8000", Vector(loopback), TestComposition.owner).composition
+        TestUtilComposition("histmersion.server.port = 8000", Vector(loopback), TestDefaults.owner)
       val controller = QuotaGuardControllers(tokens, pools, Live.fixed(settings), shared, composition.authorizer, clock)
       val endpoint = composition.registry.gatedRest(QuotaGuardOperations, QuotaGuardOperations.Claude, controller)
       val options = composition.options
