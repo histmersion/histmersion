@@ -185,7 +185,15 @@ object JobList:
   )
 
   def asked(selection: JobSelection, before: Option[JobPage.Cursor]): JobPage.Asked =
-    JobPage.Asked(kind = selection.kind, status = selection.status, limit = Some(JobPage.Limit(100)), before = before)
+    JobPage.Asked(
+      kind = selection.kind,
+      status = selection.status,
+      limit = Some(JobPage.Limit(100)),
+      before = before,
+      since = None,
+      until = None,
+      subject = None
+    )
 
   def live(status: JobInfo.Status): Boolean =
     status == JobInfo.Status.Queued || status == JobInfo.Status.Running
