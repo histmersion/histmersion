@@ -24,9 +24,9 @@ final class IllustrationReloadingSuite extends FunSuite:
       """histmersion.media.illustrations { min-side = 160, min-area = 40000, max-aspect = 4.0, max-refs = 2, early-pages = 6, page-scan-min = 5 }"""
     val layers = Layers.of(reference, Layers.UserFile.none, Map.empty).toOption.get
     val written = SharedState(Option.empty[Page.File.Text])
-    given Http = TestComposition.offline
-    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
-    val live = Composition.illustrationSettings(graph).toOption.get
+    given Http = TestDefaults.offline
+    val graph = Graph[Layers, Http^{}](layers, TestDefaults.clock)
+    val live = MediaComposition.illustrationSettings(graph).toOption.get
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, SettingsFile.InMemory(written))
     val reloading = Reloading(graph, settings, Reload.Drain(0L))
     written.set(

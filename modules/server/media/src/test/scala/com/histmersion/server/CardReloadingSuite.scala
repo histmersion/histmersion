@@ -25,9 +25,9 @@ final class CardReloadingSuite extends FunSuite:
     val reference = "histmersion.media { same-site-km = 3.0, card-pictures = 4 }"
     val layers = Layers.of(reference, Layers.UserFile.none, Map.empty).toOption.get
     val written = SharedState(Option.empty[Page.File.Text])
-    given Http = TestComposition.offline
-    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
-    val live = Composition.cardSettings(graph).toOption.get
+    given Http = TestDefaults.offline
+    val graph = Graph[Layers, Http^{}](layers, TestDefaults.clock)
+    val live = MediaComposition.cardSettings(graph).toOption.get
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, SettingsFile.InMemory(written))
     val reloading = Reloading(graph, settings, Reload.Drain(0L))
     written.set(Some(text("histmersion.media { same-site-km = 1.5, card-pictures = 8 }")))
