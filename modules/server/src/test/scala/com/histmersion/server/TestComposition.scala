@@ -569,99 +569,139 @@ final case class TestComposition(
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
     lazy val composition: Composition = Composition(
-      agents = AgentsComposition(
-        contributed = new AgentsComposition.Contributed:
-          def approvalEffects: Vector[ApprovalEffect.Transactional] = composition.approvalEffects
-          def managerKinds: Vector[ManagerKindDefinition] = composition.managerKinds
-          def objectives: Vector[ObjectiveProgress] = composition.objectives
-          def offered: Vector[ToolName] = composition.offered
-          def goalTitles: GoalsFile.Titles = composition.goalTitles
-          def goalLimits: GoalControllers.Limits = composition.goalLimits
-        ,
-        runs = RunsComposition(
-          util = TestUtilComposition.of(
-            layers = layers,
-            settings = settings,
-            jobs = jobs,
-            trusted = trusted,
-            trustedAs = trustedAs,
-            keyed = keyed,
-            mcpLimits = mcpLimits,
-            plugins = plugins,
-            relinkRecord = relinkRecord,
-            storageReports = TestUtilComposition.storageReports(Composition.dataRegistry, layers, dataRoots, discovery),
-            physicalStats = physicalStats,
-            outbound = outbound,
-            livePageSize = livePageSize,
-            runtimeGraph = runtimeGraph,
-            compositionClock = compositionClock,
-            basemap = basemap,
-            basemapSite = basemapSite,
-            corpus = corpus,
-            agentHomes = agentHomes,
-            supervisor = supervisor,
-            log = log,
-            answers = ServerAnswers()
+      catalogue = CatalogueComposition(
+        agents = AgentsComposition(
+          contributed = new AgentsComposition.Contributed:
+            def approvalEffects: Vector[ApprovalEffect.Transactional] = composition.approvalEffects
+            def managerKinds: Vector[ManagerKindDefinition] = composition.managerKinds
+            def objectives: Vector[ObjectiveProgress] = composition.objectives
+            def offered: Vector[ToolName] = composition.offered
+            def goalTitles: GoalsFile.Titles = composition.goalTitles
+            def goalLimits: GoalControllers.Limits = composition.goalLimits
+          ,
+          runs = RunsComposition(
+            util = TestUtilComposition.of(
+              layers = layers,
+              settings = settings,
+              jobs = jobs,
+              trusted = trusted,
+              trustedAs = trustedAs,
+              keyed = keyed,
+              mcpLimits = mcpLimits,
+              plugins = plugins,
+              relinkRecord = relinkRecord,
+              storageReports =
+                TestUtilComposition.storageReports(Composition.dataRegistry, layers, dataRoots, discovery),
+              physicalStats = physicalStats,
+              outbound = outbound,
+              livePageSize = livePageSize,
+              runtimeGraph = runtimeGraph,
+              compositionClock = compositionClock,
+              basemap = basemap,
+              basemapSite = basemapSite,
+              corpus = corpus,
+              agentHomes = agentHomes,
+              supervisor = supervisor,
+              log = log,
+              answers = ServerAnswers()
+            ),
+            agentStates = agentStates,
+            approvals = ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
+            approvalProposals = StoredProposals(),
+            approvalSettings = Live.fixed(
+              ApprovalConfig
+                .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+                .fold(problem => throw AssertionError(problem.toString), _.settings)
+            ),
+            agentStateLimits = Live.fixed(agentStateLimits),
+            agentGeneration = Live.fixed(agentGeneration),
+            agentsAtStart = agentsAtStart,
+            runTokens = runTokens,
+            toolResultCaps = Live.fixed(toolResultCaps),
+            decisionModes = Live.fixed(
+              config.library.OpenWorkConfig
+                .read(bundledLayers)
+                .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
+            )
           ),
-          agentStates = agentStates,
-          approvals = ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
-          approvalProposals = StoredProposals(),
-          approvalSettings = Live.fixed(
-            ApprovalConfig
-              .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
-              .fold(problem => throw AssertionError(problem.toString), _.settings)
+          clock = compositionClock,
+          openWork = domain.automation.subjects.OpenWorkService
+            .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
+          subjects = subjects,
+          activityLimits = Timeline.Limits(standard = Timeline.Limit(30), most = Timeline.Limit(500)),
+          queues = queues,
+          goals = goals,
+          goalRecords = goalRecords,
+          managerStore = Some(managers),
+          scheduleStore = Some(
+            ScheduleService.InMemory(transactions.cell(Vector.empty), transactions, managers, TestComposition.clock)
           ),
-          agentStateLimits = Live.fixed(agentStateLimits),
-          agentGeneration = Live.fixed(agentGeneration),
-          agentsAtStart = agentsAtStart,
-          runTokens = runTokens,
-          toolResultCaps = Live.fixed(toolResultCaps),
-          decisionModes = Live.fixed(
-            config.library.OpenWorkConfig
-              .read(bundledLayers)
-              .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
-          )
+          managersSettings = ManagersConfig
+            .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+            .toOption,
+          focusStore = Some(
+            FocusService.InMemory(transactions.cell(FocusService.State.empty), goals, queues, TestComposition.clock)
+          ),
+          schedulerStore = Some(
+            SchedulerService.InMemory.store(
+              transactions.cell(Option.empty[SchedulerService.Chosen]),
+              TestComposition.clock
+            )
+          ),
+          schedulerSettings = SchedulerConfig
+            .read(
+              ConfigFactory
+                .parseString("histmersion.agents.scheduler { type-weights = \"\", type-priorities = \"\" }")
+                .withFallback(layers.resolved)
+                .withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled))
+                .resolve()
+            )
+            .toOption,
+          focusSettings = FocusConfig
+            .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+            .toOption
         ),
         clock = compositionClock,
-        openWork = domain.automation.subjects.OpenWorkService
-          .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
-        subjects = subjects,
-        activityLimits = Timeline.Limits(standard = Timeline.Limit(30), most = Timeline.Limit(500)),
-        queues = queues,
-        goals = goals,
-        goalRecords = goalRecords,
-        managerStore = Some(managers),
-        scheduleStore = Some(
-          ScheduleService.InMemory(transactions.cell(Vector.empty), transactions, managers, TestComposition.clock)
-        ),
-        managersSettings = ManagersConfig
-          .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
-          .toOption,
-        focusStore = Some(
-          FocusService.InMemory(transactions.cell(FocusService.State.empty), goals, queues, TestComposition.clock)
-        ),
-        schedulerStore = Some(
-          SchedulerService.InMemory.store(
-            transactions.cell(Option.empty[SchedulerService.Chosen]),
-            TestComposition.clock
+        findingPlacements =
+          FindingPlacements.InMemory(catalogue, GeometryCodec(), Live.fixed(GazetteerService.ToleranceKm(10.0))),
+        periods = periods,
+        periodsSources = periodsSources,
+        periodsBounds = TestComposition.periodsBounds,
+        mapTiles = Live.fixed(
+          tileService.getOrElse(
+            MapTileService.InMemory(
+              catalogue,
+              MvtWriter(),
+              Live.fixed(TestComposition.tileSettings),
+              events,
+              GeometryCodec(),
+              SiteTypeDecoder(),
+              media = Some(MediaMapLayer.InMemory(library, Source.Media(), PictureMapProjection()))
+            )
           )
         ),
-        schedulerSettings = SchedulerConfig
-          .read(
-            ConfigFactory
-              .parseString("histmersion.agents.scheduler { type-weights = \"\", type-priorities = \"\" }")
-              .withFallback(layers.resolved)
-              .withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled))
-              .resolve()
-          )
-          .toOption,
-        focusSettings = FocusConfig
-          .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
-          .toOption
+        places = places,
+        siteTypes = siteTypes,
+        placesLimits = placesLimits,
+        placeScope = placeScope,
+        events = events,
+        eventsLimits = eventsLimits,
+        attestations = attestations,
+        eventLinks = eventLinks,
+        eventJobs = eventJobs,
+        gazetteer = gazetteer,
+        gazetteerFiles = gazetteerFiles,
+        gazetteerLimits = gazetteerLimits,
+        gazetteerSettings = gazetteerSettings,
+        liveEvents = liveEvents,
+        findingChecks = storedFindingChecks.getOrElse(
+          FindingCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.findingCheckSettings)
+        ),
+        placeChecks = storedPlaceChecks.getOrElse(
+          PlaceCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.placeCheckSettings)
+        )
       ),
       clock = compositionClock,
-      findingPlacements =
-        FindingPlacements.InMemory(catalogue, GeometryCodec(), Live.fixed(GazetteerService.ToleranceKm(10.0))),
       mediaTransactions = storedMediaTransactions.getOrElse(transactions),
       cardPictures = storedCards.getOrElse(
         CardService.InMemory(
@@ -797,26 +837,6 @@ final case class TestComposition(
         state = transactions.cell(Map.empty[Seen.Board, Personal.Time]),
         clock = TestComposition.clock
       ),
-      periods = periods,
-      periodsSources = periodsSources,
-      periodsBounds = TestComposition.periodsBounds,
-      mapTiles = Live.fixed(
-        tileService.getOrElse(
-          MapTileService.InMemory(
-            catalogue,
-            MvtWriter(),
-            Live.fixed(TestComposition.tileSettings),
-            events,
-            GeometryCodec(),
-            SiteTypeDecoder(),
-            media = Some(MediaMapLayer.InMemory(library, Source.Media(), PictureMapProjection()))
-          )
-        )
-      ),
-      places = places,
-      siteTypes = siteTypes,
-      placesLimits = placesLimits,
-      placeScope = placeScope,
       mediaImportTargets =
         ImportCatalogue(transactions, PictureCatalogueService.InMemory(catalogue, GeometryCodec()), findings),
       mediaImports = ImportService.InMemory(library, Source.Media(), TestComposition.clock),
@@ -833,17 +853,7 @@ final case class TestComposition(
       mediaLicences = Live.fixed(
         LicenceConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
       ),
-      events = events,
-      eventsLimits = eventsLimits,
-      attestations = attestations,
-      eventLinks = eventLinks,
-      eventJobs = eventJobs,
-      gazetteer = gazetteer,
-      gazetteerFiles = gazetteerFiles,
-      gazetteerLimits = gazetteerLimits,
-      gazetteerSettings = gazetteerSettings,
       backups = backups,
-      liveEvents = liveEvents,
       noteLength = Live.fixed(Note.Length(50000)),
       sources = sources,
       originals = originals,
@@ -932,12 +942,6 @@ final case class TestComposition(
         )
       ),
       licences = storedLicences.getOrElse(LicenceCheck.InMemory(library, Source.Media())),
-      findingChecks = storedFindingChecks.getOrElse(
-        FindingCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.findingCheckSettings)
-      ),
-      placeChecks = storedPlaceChecks.getOrElse(
-        PlaceCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.placeCheckSettings)
-      ),
       lintLimit = Live.fixed(
         LintConfig.read(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
       )

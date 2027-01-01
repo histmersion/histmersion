@@ -147,38 +147,11 @@ import domain.automation.workflows.{ApprovalEffect, Housework, ManagerKindDefini
 import domain.automation.worklists.{QueueControllers, QueueHandlers}
 import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.data.CatalogueFigures
-import domain.catalogue.events.{
-  CatalogueStanding,
-  Event,
-  EventJobs,
-  EventsControllers,
-  EventService,
-  EventsHandlers,
-  EventsJobRunner,
-  GeometryCodec
-}
-import domain.catalogue.evidence.{AttestationService, EventLinkService, EvidenceControllers, EvidenceHandlers}
-import domain.catalogue.gazetteer.{
-  CatalogueJobs,
-  FindingCheckService,
-  Gazetteer,
-  GazetteerControllers,
-  GazetteerJobKinds,
-  GazetteerService,
-  Geocode
-}
-import domain.catalogue.gazetteer.handlers.GazetteerHandlers
-import domain.catalogue.maptiles.{MapTilesControllers, MapTileService, MapTilesHandlers}
-import domain.catalogue.periods.{PeriodoDataset, PeriodsControllers, PeriodService, PeriodsHandlers, PeriodsSources}
-import domain.catalogue.places.{
-  FindingPlacements,
-  PlaceCheckService,
-  PlacesControllers,
-  PlaceScopeService,
-  PlaceService,
-  PlacesHandlers
-}
-import domain.catalogue.places.refinement.Service
+import domain.catalogue.events.{CatalogueStanding, Event, EventsControllers, EventsHandlers, GeometryCodec}
+import domain.catalogue.evidence.{EvidenceControllers, EvidenceHandlers}
+import domain.catalogue.gazetteer.{GazetteerJobKinds, Geocode}
+import domain.catalogue.maptiles.{MapTilesControllers, MapTilesHandlers}
+import domain.catalogue.places.PlacesHandlers
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
@@ -424,7 +397,7 @@ import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
 final class Composition(
-    val agents: AgentsComposition,
+    val catalogue: CatalogueComposition,
     private val clock: Clock,
     val articles: ArticleService,
     val ledgers: LedgerService,
@@ -432,29 +405,11 @@ final class Composition(
     val notes: NoteService,
     val reading: ReadingService,
     val seen: SeenService,
-    val periods: PeriodService,
-    val periodsSources: PeriodsSources,
-    val periodsBounds: PeriodoDataset.Bounds,
-    val places: PlaceService,
-    val siteTypes: Service,
-    val placesLimits: PlacesControllers.Limits,
-    val placeScope: PlaceScopeService,
     val mediaImportTargets: ImportCatalogue,
     val mediaImports: ImportService,
     val mediaStore: MediaStore,
     val mediaImportSettings: Live[ImportConfig],
     val mediaLicences: Live[LicenceConfig],
-    val events: EventService,
-    val mapTiles: Live[MapTileService],
-    val eventsLimits: EventsControllers.Limits,
-    val attestations: AttestationService,
-    val eventLinks: EventLinkService,
-    val eventJobs: EventJobs^,
-    val gazetteer: GazetteerService,
-    val findingPlacements: FindingPlacements,
-    val gazetteerFiles: Gazetteer.Files^,
-    val gazetteerLimits: GazetteerControllers.Limits,
-    val gazetteerSettings: CatalogueJobs.Settings,
     val backups: BackupWiring^,
     val bundles: BundleWiring^,
     val merges: MergeWiring^,
@@ -516,12 +471,9 @@ final class Composition(
     val acquirePolicy: Live[Acquiring.Policy],
     val sourceChecks: SourceChecks,
     val licences: LicenceCheck,
-    val findingChecks: FindingCheckService,
-    val placeChecks: PlaceCheckService,
     val lintLimit: Live[LintReport.Limit],
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
-    val liveEvents: Option[Live[EventComponents]] = None,
     val watchSettings: Option[WatchKind.Settings] = None,
     val backlogSettings: Option[IngestBacklog.Settings] = None,
     val seedSettings: Option[Live[Seeding.Settings]] = None,
@@ -533,8 +485,8 @@ final class Composition(
     val acquisitionPlan: Option[AcquisitionWiring.Inputs] = None,
     val researchWorkflows: Option[ResearchWorkflowsWiring.Inputs] = None
 ) extends SharedCapability:
-  export agents.{options as _, *}
-  private[server] def options: NettySyncServerOptions = agents.options
+  export catalogue.{options as _, *}
+  private[server] def options: NettySyncServerOptions = catalogue.options
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
     val policy = new Live[MediaRequests]:
@@ -884,15 +836,8 @@ final class Composition(
   lazy val personal: PersonalComposition =
     PersonalComposition(bookmarks, notes, reading, seen, noteLength, boardTallies, listLimit, authorizer)
   export personal.{marksControllers, marksHandlers}
-  lazy val periodsControllers: PeriodsControllers = PeriodsControllers(periods, periodsSources, periodsBounds)
-  lazy val periodsHandlers: PeriodsHandlers = PeriodsHandlers(periodsControllers, authorizer)
-  lazy val placesControllers: PlacesControllers = new PlacesControllers(places, placesLimits, refinement)
-  lazy val refinement: RefineSites =
-    new RefineSites(plugins, pluginGuard, pluginHttp, siteTypes, jobs, gazetteerSettings.batch)
   lazy val pictureViews: PictureViews = PictureViews(cardPictures, cardSettings, mediaTransactions)
   lazy val placesHandlers: PlacesHandlers = PlacesHandlers(placesControllers, authorizer, pictureViews.places)
-  lazy val eventsRunner: EventsJobRunner = new EventsJobRunner(jobs, eventJobs, answers)
-  lazy val eventWrites: EventsControllers.Writes = EventsControllers.Writes(eventJobs, eventsRunner)
   private lazy val eventControllers: Live[EventsControllers] =
     val running = liveEvents
     val scope = placeScope
@@ -960,14 +905,14 @@ final class Composition(
   lazy val jobKinds: Job.Kinds[?]^ =
     new Job.Kinds(
       Vector(
-        runs.util.basemapRunner,
+        catalogue.agents.runs.util.basemapRunner,
         vacuumJobs,
         mergeApplyJobs,
         mediaRunner.control,
         mediaRunner.coverControl,
-        runner.control,
+        catalogue.runner.control,
         rechecking.control
-      ) ++ eventsRunner.controls,
+      ) ++ catalogue.eventsRunner.controls,
       Vector(
         IngestJobKinds.Ingest,
         IngestJobKinds.Reocr,
@@ -1226,19 +1171,6 @@ final class Composition(
   lazy val seedControllers: SeedControllers =
     SeedControllers(corpus, sourceNotes, figureMeasure, assetLimit, noteImports, sources, answers)
   lazy val seedHandlers: SeedHandlers = SeedHandlers(seedControllers, authorizer)
-  lazy val runner: CatalogueJobs = new CatalogueJobs(
-    jobs = jobs,
-    gazetteer = gazetteer,
-    files = gazetteerFiles,
-    periods = periods,
-    periodSources = periodsSources,
-    bounds = periodsBounds,
-    clock = clock,
-    settings = gazetteerSettings,
-    contributions = registeredGazetteers
-  )
-  lazy val registeredGazetteers: RegisteredGazetteers =
-    RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: EventCataloguesHandlers = EventCataloguesHandlers(eventControllers, authorizer)
   lazy val managerKinds: Vector[ManagerKindDefinition] = libraryManagerKinds ++ researchManagerKinds
   lazy val libraryManagerKinds: Vector[ManagerKindDefinition] =
@@ -1613,10 +1545,6 @@ final class Composition(
       new Handlers[ModelOperations]:
         def answer[I, O](operation: ModelOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
           Left(NonEmptyVector.one(Spending.Problem.Unconfigured))
-  lazy val gazetteerControllers: GazetteerControllers =
-    new GazetteerControllers(gazetteer, gazetteerFiles, jobs, runner, gazetteerLimits, registeredGazetteers)
-  lazy val gazetteerHandlers: GazetteerHandlers =
-    new GazetteerHandlers(gazetteerControllers, authorizer)
   lazy val formatting: FormatControllers = FormatControllers(sources, sourceArticles, MarkdownParser.tables)
   lazy val sourceImages: LibraryControllers.Images = new LibraryControllers.Images:
     def absolute(citekey: WireCitekey, markdown: Markdown): Markdown =
