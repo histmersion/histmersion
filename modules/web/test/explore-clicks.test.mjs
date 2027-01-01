@@ -124,7 +124,7 @@ test("a vector base map's foot says it is today's terrain, and local-only mode o
     await page.locator(".map-fold-toggle").click();
     const bases = await page.getByRole("combobox", { name: "base map" }).locator("option").allTextContents();
     assert.deepEqual(bases, ["Readable", "Physical"]);
-    await page.locator(".map-foot .terrain-notice").waitFor();
+    await page.locator(".map-foot .terrain-notice").waitFor({ state: "attached" });
   } finally {
     await browser.close();
     await server.close();

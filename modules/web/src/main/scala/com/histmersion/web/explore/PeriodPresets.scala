@@ -35,7 +35,7 @@ final class PeriodPresets(
     periods.run((None, None, None, None))
 
   def element: HtmlElement =
-    val presetRows = periods.state.map(PeriodPresets.of).map(_.map(preset))
+    val groups = periods.state.map(PeriodPresets.of).map(PresetGroup.of)
     div(
       Classes.of(Class.TlPresetWrap),
       mine.fold(emptyMod)(_.binders),
@@ -57,11 +57,14 @@ final class PeriodPresets(
             shown.set(false)
           case _ => ()
       },
-      ul(
-        Classes.of(Class.Suggest, Class.TlPresets),
+      div(
+        Classes.of(Class.TlPresets),
         role := "menu",
+        aria.label := "Zoom to period",
         Classes.when(shown.signal.map(!_), Class.IsHidden),
-        children <-- mine.fold(presetRows)(own => own.items.combineWith(presetRows).map(_ ++ _))
+        mine.fold(emptyNode)(own => ul(Classes.of(Class.TlMyPeriods), children <-- own.items)),
+        children <-- groups.map(_.map(group)),
+        child <-- periods.state.map(PeriodPresets.waiting)
       )
     )
 
@@ -69,12 +72,29 @@ final class PeriodPresets(
     shown.set(false)
     choose(from, to)
 
+  private def group(shown: PresetGroup): HtmlElement =
+    detailsTag(
+      Classes.of(Class.TlPresetGroup),
+      summaryTag(
+        Classes.of(Class.TlPresetRegion),
+        shown.label,
+        span(Classes.of(Class.TlPresetCount), s" ${shown.presets.size}")
+      ),
+      shown.presets.map(preset)
+    )
+
   private def preset(period: HistoricalPeriod): HtmlElement =
-    li(
-      Classes.of(Class.SuggestItem),
+    button(
+      typ := "button",
       role := "menuitem",
-      span(Sidebar.written(period.label)),
-      span(Classes.of(Class.Muted), Year.span(start = Some(period.period.start), end = Some(period.period.end))),
+      Classes.of(Class.TlPresetItem),
+      title := PresetGroup.hint(period),
+      span(
+        Classes.of(Class.TlPresetLine),
+        span(Classes.of(Class.TlPresetLabel), Sidebar.written(period.label)),
+        span(Classes.of(Class.TlPresetYears), PresetGroup.years(period))
+      ),
+      span(Classes.of(Class.TlPresetMeta), PresetGroup.meta(period)),
       onClick --> (_ => picked(from = period.period.start, to = period.period.end))
     )
 
@@ -84,3 +104,9 @@ object PeriodPresets:
 
   def of(loaded: Loaded[Vector[HistoricalPeriod]]): Vector[HistoricalPeriod] =
     loaded.shown.fold(Vector.empty[HistoricalPeriod])(_.filter(_.preset.isDefined))
+
+  def waiting(loaded: Loaded[Vector[HistoricalPeriod]]): Node = loaded match
+    case Loaded.Loading(None) => p(Classes.of(Class.TlPresetLoading), "Loading the periods…")
+    case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) =>
+      p(Classes.of(Class.TlPresetLoading), Sidebar.line[Vector[HistoricalPeriod]](_ => "")(loaded))
+    case Loaded.Idle | Loaded.Loading(_) | Loaded.Ready(_) => emptyNode
