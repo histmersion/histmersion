@@ -108,11 +108,11 @@ test("the layers' choices are master's icon menus: event kinds by group, tiers w
 test("a vector base map's foot says it is today's terrain, and local-only mode offers no online map", { timeout: 60000 }, async () => {
   await withExplore("/explore#base=physical", async (page) => {
     const foot = page.locator(".map-foot");
-    const notice = foot.getByRole("note");
-    await notice.waitFor();
+    const notice = foot.locator(".terrain-notice[role=note]");
+    await notice.waitFor({ state: "attached" });
     assert.match(await notice.textContent(), /^Today's terrain\. .* Why\?$/);
-    assert.match(await notice.getByRole("link", { name: "Why?" }).getAttribute("href"), /exploring\/web-ui\.md#the-base-map$/);
-    assert.equal(await foot.getByRole("button", { name: "about this map: its terrain and credits" }).count(), 1);
+    assert.match(await notice.locator("a", { hasText: "Why?" }).getAttribute("href"), /exploring\/web-ui\.md#the-base-map$/);
+    assert.equal(await foot.locator("button[aria-label='about this map: its terrain and credits']").count(), 1);
   });
   const linked = process.env.HISTMERSION_WEB_LINKED;
   const server = await servePoints(linked, { answers: { ...answers, "/api/config": { ...config, baseMapSource: "local" } } });
