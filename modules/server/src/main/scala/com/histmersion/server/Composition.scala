@@ -68,8 +68,6 @@ import config.automation.{
 }
 import config.library.OcrConfig
 import config.library.{AcquisitionWorkflowConfig, EnrichmentConfig}
-import config.media.{CardConfig, ImportConfig, LicenceConfig, OpenLibraryConfig}
-import config.plugins.PluginsConfig
 import config.research.{
   CompileArticleConfig,
   InferFilterConfig,
@@ -229,56 +227,18 @@ import domain.library.workflows.{
   WorkflowStorage
 }
 import domain.library.workflows.acquire.BacklogLegal
-import domain.media.assets.{
-  Asset,
-  AssetService,
-  Bytes,
-  CardService,
-  DisplayService,
-  FigureControllers,
-  FigureHandlers,
-  FigureUploads,
-  Iiif,
-  IiifControllers,
-  ImageRenderer,
-  LicenceCheck,
-  MediaChecks,
-  NewFigure,
-  PictureControllers,
-  PictureHandlers,
-  PictureService,
-  ReadService
-}
-import domain.media.assets.IiifControllers.Handlers as IiifHandlers
+import domain.media.assets.{Asset, FigureControllers, FigureHandlers, MediaChecks}
 import domain.media.covers.{
-  CoverCandidates,
   CoverChoice,
-  CoverControllers,
-  CoverFiles,
   CoverHandlers,
   CoverReports,
   CoverRun,
   CoversControllers,
-  CoverService,
-  OpenLibrary,
   OpenLibraryService,
   SourcePictures
 }
-import domain.media.figures.{FigurePick, FigureService, IllustrationService, LicenceControllers, LicenceHandlers}
-import domain.media.imports.{
-  ImportHandlers,
-  ImportJobPresentation,
-  ImportReports,
-  ImportsControllers,
-  ImportService,
-  MediaHttp,
-  MediaJobRunner,
-  MediaRequests,
-  MediaStore,
-  PluginRenditions
-}
-import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
-import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
+import domain.media.figures.IllustrationService
+import domain.media.imports.{ImportHandlers, ImportJobPresentation, ImportReports, ImportsControllers, MediaJobRunner}
 import domain.personal.{BookmarkService, Note, NoteService, ReadingService, Seen, SeenService}
 import domain.research.agents.ResearchAgentTools
 import domain.research.articles.{
@@ -383,7 +343,6 @@ import util.storage.Files
 
 import hearth.kindlings.di.DI
 import hearth.kindlings.optics.syntax.*
-import org.ekrich.config.ConfigFactory
 import scribe.Logger
 import sttp.shared.Identity
 import sttp.tapir.AnyEndpoint
@@ -397,7 +356,7 @@ import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
 final class Composition(
-    val catalogue: CatalogueComposition,
+    val media: MediaComposition,
     private val clock: Clock,
     val articles: ArticleService,
     val ledgers: LedgerService,
@@ -406,10 +365,6 @@ final class Composition(
     val reading: ReadingService,
     val seen: SeenService,
     val mediaImportTargets: ImportCatalogue,
-    val mediaImports: ImportService,
-    val mediaStore: MediaStore,
-    val mediaImportSettings: Live[ImportConfig],
-    val mediaLicences: Live[LicenceConfig],
     val backups: BackupWiring^,
     val bundles: BundleWiring^,
     val merges: MergeWiring^,
@@ -421,27 +376,7 @@ final class Composition(
     val searchLimits: Search.Limits,
     val timeline: Histogram.Limits,
     val query: QueryService,
-    val mediaReads: ReadService,
     private val mediaTransactions: SharedTransactor & Savepoints,
-    val cardPictures: CardService,
-    val cardSettings: Live[CardConfig],
-    val assets: AssetService,
-    val sourceDisplays: DisplayService,
-    val figureLicences: FigureService,
-    val illustrations: IllustrationService,
-    val illustrationRules: Live[FigurePick.Rules],
-    val illustrationThumbnails: NewFigure.Thumbnails^,
-    val covers: CoverService,
-    val coverCandidates: CoverCandidates,
-    val coverFiles: CoverService.Files^,
-    val openLibrary: OpenLibraryService,
-    val openLibrarySettings: Live[OpenLibraryConfig],
-    val assetLinks: AssetLinkService,
-    val figureMeasure: NewFigure.Measure,
-    val assetLimit: Bytes.Limit,
-    val pictures: PictureService,
-    val pictureLimits: PictureControllers.Limits,
-    val imageSettings: Live[Iiif.Settings],
     val originals: Originals,
     val ingestQueue: Worker,
     val uploadLimit: Upload.Size,
@@ -470,7 +405,6 @@ final class Composition(
     val fetching: Fetching,
     val acquirePolicy: Live[Acquiring.Policy],
     val sourceChecks: SourceChecks,
-    val licences: LicenceCheck,
     val lintLimit: Live[LintReport.Limit],
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
@@ -486,17 +420,8 @@ final class Composition(
     val researchWorkflows: Option[ResearchWorkflowsWiring.Inputs] = None,
     val pageTheme: Live[PageTheme] = Live.fixed(PageTheme.System)
 ) extends SharedCapability:
-  export catalogue.{options as _, *}
-  private[server] def options: NettySyncServerOptions = catalogue.options
-  private lazy val remoteCovers: OpenLibrary.Fetch^ =
-    val settings = openLibrarySettings
-    val policy = new Live[MediaRequests]:
-      def current: MediaRequests = settings.current.requests
-    val http = new MediaHttp(pluginHttp, policy, clock, MediaHttp.waiting)
-    new OpenLibrary.Fetch:
-      def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
-        val config = settings.current
-        CoverFiles.Remote(config.remote, config.maxBytes, http).picture(key)
+  export media.{options as _, *}
+  private[server] def options: NettySyncServerOptions = media.options
 
   private def coverRun(): CoverRun^ = CoverRun(
     coverCandidates,
@@ -870,25 +795,6 @@ final class Composition(
   lazy val evidenceHandlers: EvidenceHandlers = EvidenceHandlers(evidenceControllers, authorizer)
   lazy val mediaRunner: MediaJobRunner^ =
     MediaJobRunner(jobs, ImportJobPresentation(), answers, maintenance.admission)
-  lazy val registeredMedia: RegisteredMedia^ =
-    val settings = mediaImportSettings
-    val licences = mediaLicences
-    val requests = new Live[MediaRequests]:
-      def current: MediaRequests = settings.current.requests
-    RegisteredMedia(
-      plugins,
-      PluginsConfig.of(ConfigFactory.empty, Map.empty),
-      getClass.getClassLoader,
-      pluginGuard,
-      pluginHttp,
-      clock,
-      mediaStore,
-      provider => Right(licences.current.licences(provider)),
-      PluginRenditions.Limit.lift.carried(settings.current.maxBytes),
-      requests,
-      MediaHttp.waiting,
-      illustrationThumbnails
-    )
   lazy val importsControllers: ImportsControllers^ =
     val settings = mediaImportSettings.current
     ImportsControllers(
@@ -1572,23 +1478,13 @@ final class Composition(
   lazy val searchHandlers: SearchHandlers = DI.wire[SearchHandlers]
   lazy val queryControllers: QueryControllers = DI.wire[QueryControllers]
   lazy val queryHandlers: QueryHandlers = DI.wire[QueryHandlers]
-  lazy val pictureControllers: PictureControllers = PictureControllers(mediaReads, pictures, pictureLimits)
-  lazy val pictureHandlers: PictureHandlers = PictureHandlers(pictureControllers, authorizer)
   lazy val figureControllers: FigureControllers = FigureControllers(mediaReads, assets, LibraryControllers.wire)
-  lazy val licenceControllers: LicenceControllers = LicenceControllers(figureLicences)
-  lazy val licenceHandlers: LicenceHandlers = LicenceHandlers(licenceControllers, authorizer)
-  lazy val coverControllers: CoverControllers^ = CoverControllers(covers, coverFiles, pictureControllers)
   lazy val coversControllers: CoversControllers^ =
     val workers = new CoversControllers.Workers:
       def retained: CoverRun^ = coverRun()
     CoversControllers(workers, mediaRunner, CoverReports(answers), JobsControllers.info)
   lazy val coverHandlers: CoverHandlers^ = CoverHandlers(coverControllers, coversControllers, authorizer)
-  lazy val figureUploads: FigureUploads = FigureUploads(assets, figureMeasure, assetLimit)
   lazy val figureHandlers: FigureHandlers = FigureHandlers(figureControllers, figureUploads, authorizer)
-  lazy val iiifControllers: IiifControllers = IiifControllers(assets, ImageRenderer, imageSettings)
-  lazy val iiifHandlers: IiifHandlers = IiifHandlers(iiifControllers, authorizer)
-  lazy val assetLinkControllers: LinkControllers = LinkControllers(assetLinks)
-  lazy val assetLinkHandlers: LinkHandlers = LinkHandlers(assetLinkControllers, authorizer)
   lazy val sourcePages: SourcePages = SourcePages(
     sources = sources,
     findings = findings,
