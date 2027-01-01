@@ -10,12 +10,12 @@ import domain.library.Citekey
 import domain.library.ingest.PostgresQueueItemRepository
 import domain.library.ingest.QueueItemService
 import domain.library.ingest.{AcquisitionItems, Converter, Ingest, Originals, StoredOriginals, Upload, Worker}
-import domain.library.sources.{Body, Source}
+import domain.library.sources.{Body, PostgresSourceRepository, Samples, Source, SourceService}
 import domain.library.stored.StoredIngest
 import kernel.Newtype
 import kernel.boundary.db.NewtypeDb.given
 import operations.grant.{Authorizer, Grant}
-import util.database.{Instance, TestDatabase}
+import util.database.{Database, Instance, TestDatabase}
 import util.database.Sql.rows
 import util.identity.Ids
 import util.jobs.{Job, JobService, PostgresJobRepository}
@@ -36,6 +36,8 @@ import scala.collection.immutable.ArraySeq
 
 final class StoredIngestSuite extends FunSuite:
   private def writer: Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
+  private def stored(database: Database): SourceService =
+    SourceService(database.transactor, PostgresSourceRepository(), Samples.site, Source.Referrer.Registry.none)
   private object Bytes extends Newtype[ArraySeq[Byte], Pure]:
     def fixture: T =
       val stream = getClass.getClassLoader.getResourceAsStream("ingest/zq-upload.pdf")
@@ -50,12 +52,12 @@ final class StoredIngestSuite extends FunSuite:
           originals = Files.inMemory(Location.IngestOriginals),
           acquired = Files.inMemory(Location.Spool)
         )
-        val sources = LibraryOracleServer.stored(database)
+        val sources = stored(database)
         val jobs = JobService(
           database.transactor,
           PostgresJobRepository(),
-          TestComposition.clock,
-          Ids(TestComposition.clock, Random(19))
+          TestLibraryDefaults.clock,
+          Ids(TestLibraryDefaults.clock, Random(19))
         )
         def queue: Ingest.Queue = Ingest.Queue(
           sources,
@@ -131,12 +133,12 @@ final class StoredIngestSuite extends FunSuite:
           originals = Files.inMemory(Location.IngestOriginals),
           acquired = Files.inMemory(Location.Spool)
         )
-        val sources = LibraryOracleServer.stored(database)
+        val sources = stored(database)
         def jobs: JobService = JobService(
           database.transactor,
           PostgresJobRepository(),
-          TestComposition.clock,
-          Ids(TestComposition.clock, Random(17))
+          TestLibraryDefaults.clock,
+          Ids(TestLibraryDefaults.clock, Random(17))
         )
         val queue =
           Ingest.Queue(
