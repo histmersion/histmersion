@@ -15,24 +15,63 @@ import config.automation.{
   ToolResultCapConfig
 }
 import config.settings.Layers
-import domain.automation.agents.{
-  RunDocuments,
-  RunRead,
-  RunService,
-  RunSupervisor,
-  RunToken,
-  RunWatchdog,
-  Scratch,
-  ToolResultCap
-}
+import domain.automation.agents.{RunDocuments, RunService, RunToken}
 import domain.automation.agents.generation.{AgentGeneration, Canonical}
-import domain.automation.approvals.ApprovalService
 import domain.automation.models.CodexRetention
 import domain.kernel.problem.Problems
 import util.http.Http
 import util.nonempty.NonEmptyVector
-import util.runtime.{Graph, Hot, Live, Plan}
+import util.runtime.{Graph, Hot, Plan}
 import util.settings.Setting
+
+import domain.automation.agents.{
+  AgentStateControllers,
+  AgentStateHandlers,
+  AgentStateService,
+  RunRead,
+  RunSupervisor,
+  RunTokens,
+  RunWatchdog,
+  Scratch,
+  ToolResultCap
+}
+import domain.automation.approvals.{ApprovalService, DecisionPolicy}
+import domain.automation.subjects.Approval
+import util.runtime.Live
+import sttp.tapir.server.netty.sync.NettySyncServerOptions
+
+import scala.caps.SharedCapability
+
+final class RunsComposition(
+    val util: UtilComposition,
+    val agentStates: AgentStateService,
+    val agentStateLimits: Live[Scratch.Limits],
+    val agentGeneration: Live[AgentGeneration],
+    val agentsAtStart: AgentGeneration.AtStart,
+    val runTokens: RunTokens,
+    val toolResultCaps: Live[ToolResultCap],
+    val approvals: ApprovalService,
+    val approvalProposals: ApprovalService.Proposals,
+    val approvalSettings: Live[ApprovalService.Settings],
+    val decisionModes: Live[Set[Approval.Kind]],
+    val runStorage: Option[RunStorage] = None,
+    val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
+    val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
+    val runReading: Option[Live[RunRead.Settings]] = None,
+    val promptDirectories: Live[Canonical.Directory] = Live.fixed(Canonical.Directory(""))
+) extends SharedCapability:
+  export util.{options as _, *}
+  private[server] def options: NettySyncServerOptions = util.options
+  lazy val agentStateControllers: AgentStateControllers = AgentStateControllers(agentStates, agentStateLimits)
+  lazy val agentStateHandlers: AgentStateHandlers = AgentStateHandlers(agentStateControllers, authorizer)
+  lazy val approvalPolicy: Live[DecisionPolicy] = new Live[DecisionPolicy]:
+    def current: DecisionPolicy = DecisionPolicy(
+      automatic = decisionModes.current,
+      held = Set.empty,
+      authority = Set.empty,
+      autoWait = approvalSettings.current.autoWait
+    )
+  lazy val runOwners: RunOwners = RunOwners(ids)
 
 object RunsComposition:
   def agentStateLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Scratch.Limits]] =
