@@ -80,7 +80,7 @@ abstract class ManagerServiceContract extends FunSuite:
       created(id, ManagerKindDefinition.Kind("watch"), Manager.State.Paused)
         .modify(_.goal)
         .setTo(Some(goal))
-    withGoals(Vector(walls), TestComposition.clock) { (managers, _) =>
+    withGoals(Vector(walls), TestDefaults.clock) { (managers, _) =>
       assertEquals(managers.create(watching(unwatched, absent)), refused(ManagerService.Refused.MissingGoal(absent)))
       assertEquals(managers.ensure(watching(unwatched, absent)), refused(ManagerService.Refused.MissingGoal(absent)))
       assertEquals(ok(managers.listed), Vector.empty)
@@ -383,7 +383,7 @@ object ManagerServiceContract:
     def instant(): Instant = start.plus(step.multipliedBy(ticks.getAndIncrement()))
 
   object Generated:
-    def at: Manager.Time = Manager.Time.at(TestComposition.clock)
+    def at: Manager.Time = Manager.Time.at(TestDefaults.clock)
     def other: ManagerKindDefinition.Item = ManagerKindDefinition.Item("other-item")
     def settled: Set[Manager.Item.Status] =
       Set(

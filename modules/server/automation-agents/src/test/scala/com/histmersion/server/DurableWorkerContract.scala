@@ -81,7 +81,7 @@ abstract class DurableWorkerContract extends StepJournalContract:
         clock,
         memory,
         RunErrors(
-          ServerAnswers(),
+          AgentsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),
@@ -203,7 +203,7 @@ abstract class DurableWorkerContract extends StepJournalContract:
         clock,
         memory,
         RunErrors(
-          ServerAnswers(),
+          AgentsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),
@@ -288,7 +288,7 @@ object DurableWorkerContract:
     private[DurableWorkerContract] def of(text: String): T = carry(text)
 
   final class Process extends Streamed.Watch[Unit]:
-    private val pids = AtomicReference(Vector.empty[Long])
+    private val pids: AtomicReference[Vector[Long]] = AtomicReference(Vector.empty)
     private val started = Signal[Unit]()
 
     def seen(line: Streamed.Line): Option[Unit] =

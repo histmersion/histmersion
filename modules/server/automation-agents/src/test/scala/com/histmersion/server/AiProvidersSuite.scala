@@ -43,7 +43,7 @@ final class AiProvidersSuite extends FunSuite:
     def written(level: PluginLog.Level, text: PluginLog.Text): Unit =
       val _ = logged.updateAndGet(_ :+ text.shown)
 
-  private val guarded = Guarded(Duration.ofSeconds(30L), TestComposition.clock, ProviderCalled.Journal.none)
+  private val guarded = Guarded(Duration.ofSeconds(30L), TestDefaults.clock, ProviderCalled.Journal.none)
 
   private def generation(
       settings: String,
@@ -60,7 +60,7 @@ final class AiProvidersSuite extends FunSuite:
       PluginLog(_, Captured),
       outbound,
       Processes.launching(host.bounds),
-      IdSource.counting(TestComposition.clock.instant())
+      IdSource.counting(TestDefaults.clock.instant())
     ).generation(
       guarded.discover(getClass.getClassLoader),
       PluginsConfig.of(layers.resolved, environment),
@@ -74,7 +74,7 @@ final class AiProvidersSuite extends FunSuite:
 
   private def sentences(problems: Problems): Vector[String] = problems.toVector.map(sentence)
 
-  private def sentence(problem: Problem): String = ServerAnswers().wire(problem).text.shown
+  private def sentence(problem: Problem): String = AgentsAnswers().wire(problem).text.shown
 
   private val echo = ModelRef(ModelRef.Provider("hello-ai"), ModelRef.Model("echo"))
 

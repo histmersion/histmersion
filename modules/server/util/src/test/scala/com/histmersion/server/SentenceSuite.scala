@@ -35,7 +35,7 @@ final class SentenceSuite extends FunSuite:
     )
 
   test("a stored value the server cannot read is answered as a fault naming its table and column"):
-    val answered = ServerAnswers().wire(DatabaseProblem.Unreadable(Schema.Table("sources"), Schema.Column("period")))
+    val answered = UtilAnswers().wire(DatabaseProblem.Unreadable(Schema.Table("sources"), Schema.Column("period")))
     assertEquals(
       answered,
       WireProblem(
@@ -49,7 +49,7 @@ final class SentenceSuite extends FunSuite:
     val problem = DatabaseProblem.UncorrectedSpan(Schema.Table("places"), Schema.Column("period"))
     assertEquals(problem.outcome, Outcome.Conflict)
     assertEquals(
-      ServerAnswers().wire(problem),
+      UtilAnswers().wire(problem),
       WireProblem(
         WireProblem.Group("database"),
         WireProblem.Case("UncorrectedSpan"),
@@ -67,7 +67,7 @@ final class SentenceSuite extends FunSuite:
     )
     assertEquals(problem.outcome, Outcome.Unavailable)
     assertEquals(
-      ServerAnswers().wire(problem),
+      UtilAnswers().wire(problem),
       WireProblem(
         WireProblem.Group("query"),
         WireProblem.Case("RoleUnavailable"),

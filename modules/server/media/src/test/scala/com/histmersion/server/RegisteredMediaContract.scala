@@ -83,7 +83,7 @@ abstract class RegisteredMediaContract extends FunSuite:
   private def loaded[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
   final private class Feed extends MediaCollection:
-    private val seen = AtomicReference(Vector.empty[MediaPlace])
+    private val seen: AtomicReference[Vector[MediaPlace]] = AtomicReference(Vector.empty)
     def places: Vector[MediaPlace] = seen.get()
     def title: MediaCollection.Title = MediaCollection.Title("Fixture")
     def role: MediaItem.Role = MediaItem.Role("image")
@@ -115,9 +115,9 @@ abstract class RegisteredMediaContract extends FunSuite:
       Live.fixed(generation),
       PluginsConfig.of(ConfigFactory.empty, Map.empty),
       getClass.getClassLoader,
-      Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
+      Guarded(Duration.ofSeconds(5L), TestDefaults.clock, ProviderCalled.Journal.none),
       outbound,
-      TestComposition.clock,
+      TestDefaults.clock,
       world.store,
       _ => Right(policy),
       PluginRenditions.Limit(1024L),
@@ -214,7 +214,7 @@ abstract class RegisteredMediaContract extends FunSuite:
       Vector("wikidata", "depicts", "europeana", "zq-own", "zq-search").foreach { name =>
         assert(available.map(_.shown).contains(name), name)
       }
-      val text = ServerAnswers().wire(refused.toVector.head).text.shown
+      val text = MediaAnswers().wire(refused.toVector.head).text.shown
       assert(text.contains("'zq-nothing'"), text)
       assert(text.contains(available.map(_.shown).mkString(", ")), text)
       assertEquals(

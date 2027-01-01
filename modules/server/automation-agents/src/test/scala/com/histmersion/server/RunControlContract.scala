@@ -66,7 +66,7 @@ abstract class RunControlContract extends RunWatchdogContract:
         workflows,
         clock,
         SharedMemory(),
-        RunErrors(ServerAnswers(), ids = RunServiceContract.ids(clock), wording = RunErrors.Wording.none),
+        RunErrors(AgentsAnswers(), ids = RunServiceContract.ids(clock), wording = RunErrors.Wording.none),
         RunSupervisorFixture.watchdog
       )
       val first = engine
@@ -115,7 +115,7 @@ abstract class RunControlContract extends RunWatchdogContract:
           workflows,
           clock,
           SharedMemory(),
-          RunErrors(ServerAnswers(), ids = RunServiceContract.ids(clock), wording = RunErrors.Wording.none),
+          RunErrors(AgentsAnswers(), ids = RunServiceContract.ids(clock), wording = RunErrors.Wording.none),
           RunSupervisorFixture.watchdog
         )
         val request = RunSupervisorFixture
@@ -225,7 +225,7 @@ abstract class RunControlContract extends RunWatchdogContract:
         clock,
         SharedMemory(),
         RunErrors(
-          ServerAnswers(),
+          AgentsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),

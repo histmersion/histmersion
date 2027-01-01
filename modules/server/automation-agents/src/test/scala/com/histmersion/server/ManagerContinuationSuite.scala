@@ -104,7 +104,7 @@ final class ManagerContinuationSuite extends FunSuite:
       TestDatabase.opened(settings, Instance.Holder("m9-continuation")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         stored(database)
-        val clock = TestComposition.clock
+        val clock = TestDefaults.clock
         val leases = LeaseService(database.transactor, database.transactor, PostgresLeaseRepository(), clock)
         val lease = leases
           .takeOver(Lease.Name.agents, Lease.Owner("supervisor:1"), Lease.Ttl(300L))
@@ -127,7 +127,7 @@ final class ManagerContinuationSuite extends FunSuite:
         val queues = QueueService(
           database.transactor,
           PostgresQueueRepository(),
-          Carried.Site(clock, Ids(clock, Random(61)), TestComposition.origin)
+          Carried.Site(clock, Ids(clock, Random(61)), TestDefaults.origin)
         )
         val kinds = Vector(
           SupervisorContract.Scripted(ManagerKindDefinition.Kind("review")),
@@ -171,7 +171,7 @@ final class ManagerContinuationSuite extends FunSuite:
           clock,
           Supervisor.Sources.none
         )
-        val ensured = Supervisor.ensured(managers, kinds).getOrElse(fail("ensure"))
+        val ensured = Supervisor.ensured(managers, kinds).fold(_ => fail("ensure"), identity)
         val report = supervisor.tick(lease).getOrElse(fail("the tick"))
         assertEquals(report.failures, Vector.empty)
 
@@ -241,7 +241,8 @@ final class ManagerContinuationSuite extends FunSuite:
           Right(Vector(0L))
         )
 
-        val events = managers.events(Manager.Id("review"), None, Manager.Event.Limit(50)).getOrElse(fail("events"))
+        val events =
+          managers.events(Manager.Id("review"), None, Manager.Event.Limit(50)).fold(_ => fail("events"), identity)
         assert(
           events
             .filterNot(_.id == Manager.Event.Id(500L))

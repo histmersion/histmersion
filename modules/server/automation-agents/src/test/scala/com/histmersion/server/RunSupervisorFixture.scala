@@ -84,7 +84,7 @@ final class RunSupervisorFixture(runs: RunService, leases: LeaseService, journal
       clock,
       memory,
       RunErrors(
-        ServerAnswers(),
+        AgentsAnswers(),
         ids = RunServiceContract.ids(LeaseServiceContract.moving),
         wording = RunErrors.Wording.none
       ),

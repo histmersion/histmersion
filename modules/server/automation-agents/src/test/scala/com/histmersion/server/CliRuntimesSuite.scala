@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicReference
 final class CliRuntimesSuite extends FunSuite:
   import CliRuntimesSuite.*
 
-  private val guarded = Guarded(Duration.ofSeconds(30L), TestComposition.clock, ProviderCalled.Journal.none)
+  private val guarded = Guarded(Duration.ofSeconds(30L), TestDefaults.clock, ProviderCalled.Journal.none)
 
   private def generation(settings: String)(using outbound: Http^): PluginSet =
     val layers = Layers
@@ -49,7 +49,7 @@ final class CliRuntimesSuite extends FunSuite:
       PluginLog(_, (_, _) => ()),
       outbound,
       Processes.launching(host.bounds),
-      IdSource.counting(TestComposition.clock.instant())
+      IdSource.counting(TestDefaults.clock.instant())
     ).generation(
       guarded.discover(getClass.getClassLoader),
       PluginsConfig.of(layers.resolved, Map.empty),
@@ -60,10 +60,17 @@ final class CliRuntimesSuite extends FunSuite:
   private def unbounded(using outbound: Http^): PluginModelClients^ =
     PluginModelClients(Live.fixed(generation("")), guarded, outbound, PluginModelClients.Listening.Loopback, None)
 
+  private def ran(runtime: Runtime, after: CodexHome^ => Unit)(using
+      outbound: Http^
+  ): Either[String, ToolLoop.Result[Document]] =
+    val passes: AtomicReference[Vector[CodexRetention.Pass]] = AtomicReference(Vector.empty)
+    val vacuums: AtomicReference[Vector[Vector[Argument]]] = AtomicReference(Vector.empty)
+    ran(runtime, passes, vacuums, after)
+
   private def ran(
       runtime: Runtime,
-      passes: AtomicReference[Vector[CodexRetention.Pass]] = AtomicReference(Vector.empty),
-      vacuums: AtomicReference[Vector[Vector[Argument]]] = AtomicReference(Vector.empty),
+      passes: AtomicReference[Vector[CodexRetention.Pass]],
+      vacuums: AtomicReference[Vector[Vector[Argument]]],
       after: CodexHome^ => Unit
   )(using outbound: Http^): Either[String, ToolLoop.Result[Document]] =
     val place = Place.named(runtime.provider)
@@ -84,7 +91,7 @@ final class CliRuntimesSuite extends FunSuite:
         HeldHomes.Home(Location.CodexSessions, place.trees / Key("codex/home")),
         Live.fixed(retention),
         vacuum,
-        TestComposition.clock,
+        TestDefaults.clock,
         pass => { val _ = passes.updateAndGet(_ :+ pass) }
       )
     )
@@ -95,7 +102,7 @@ final class CliRuntimesSuite extends FunSuite:
           ToolLoop(step, (_: Message.Call) => Message.Text("{}"), ToolLoop.Decider.never).run(client, whole)
         )
         .left
-        .map(_.toVector.map(problem => ServerAnswers().wire(problem).text.shown).mkString("; "))
+        .map(_.toVector.map(problem => AgentsAnswers().wire(problem).text.shown).mkString("; "))
     after(runtimes.codex)
     result
 
@@ -126,7 +133,7 @@ final class CliRuntimesSuite extends FunSuite:
       Vector(old -> 60L, recent -> 1L, Key("trees/codex/home/state_5.sqlite") -> 400L).foreach((key, days) =>
         place.files
           .write(key, Content.utf8("x" * 100))
-          .flatMap(_ => place.files.touch(key, TestComposition.clock.instant().minus(Duration.ofDays(days))))
+          .flatMap(_ => place.files.touch(key, TestDefaults.clock.instant().minus(Duration.ofDays(days))))
           .fold(problems => fail(problems.toString), identity)
       )
       val passes = AtomicReference(Vector.empty[CodexRetention.Pass])

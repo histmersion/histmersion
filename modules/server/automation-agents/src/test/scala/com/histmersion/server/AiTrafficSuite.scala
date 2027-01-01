@@ -142,12 +142,12 @@ final class AiTrafficSuite extends FunSuite:
       loader = getClass.getClassLoader,
       settings = host,
       environment = Map.empty,
-      clock = TestComposition.clock,
-      names = IdSource.counting(TestComposition.clock.instant())
+      clock = TestDefaults.clock,
+      names = IdSource.counting(TestDefaults.clock.instant())
     ).generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)
     PluginModelClients(
       Live.fixed(generation),
-      Guarded(Duration.ofSeconds(30L), TestComposition.clock, ProviderCalled.Journal.none),
+      Guarded(Duration.ofSeconds(30L), TestDefaults.clock, ProviderCalled.Journal.none),
       outbound,
       PluginModelClients.Listening.Loopback,
       None
@@ -191,7 +191,7 @@ final class AiTrafficSuite extends FunSuite:
 
   private def sentences(problems: Problems): String = problems.toVector.map(sentence).mkString("; ")
 
-  private def sentence(problem: Problem): String = ServerAnswers().wire(problem).text.shown
+  private def sentence(problem: Problem): String = AgentsAnswers().wire(problem).text.shown
 
   private def rendered(result: ToolLoop.Result[Document]): Vector[String] =
     val usage = result.usage
@@ -578,21 +578,22 @@ final class AiTrafficSuite extends FunSuite:
     assertEquals(mismatched, Vector.empty)
 
   test("every follow-up request carries the previous turn's tool calls; the last forced turn offers no tools"):
-    played.foreach { (title, lines) =>
-      val bodies = lines.filter(_.startsWith("  body: "))
-      calls(lines).filter((_, iteration) => iteration < bodies.size).foreach { (id, iteration) =>
-        val answering = Vector(s"\"tool_use_id\":\"$id\"", s"\"tool_call_id\":\"$id\"")
-        assert(
-          answering.exists(bodies(iteration).contains),
-          s"$title: request ${(iteration + 1).toString} carries no result for the call $id"
-        )
-      }
-    }
-    val (_, limited) = played.headOption.getOrElse(fail("no scenario"))
+    played.indices.foreach(index => followedUp(played(index)._1, played(index)._2))
+    val limited = played.headOption.fold(fail("no scenario"))(_._2)
     val bodies = limited.filter(_.startsWith("  body: "))
     assertEquals(bodies.size, 3)
     assert(bodies.init.forall(_.contains("\"tools\"")), "the turns before the last offer the tools")
     assert(!bodies.last.contains("\"tools\""), "the last turn offers no tools")
+
+  private def followedUp(title: String, lines: Vector[String]): Unit =
+    val bodies = lines.filter(_.startsWith("  body: "))
+    calls(lines).filter((_, iteration) => iteration < bodies.size).foreach { (id, iteration) =>
+      val answering = Vector(s"\"tool_use_id\":\"$id\"", s"\"tool_call_id\":\"$id\"")
+      assert(
+        answering.exists(bodies(iteration).contains),
+        s"$title: request ${(iteration + 1).toString} carries no result for the call $id"
+      )
+    }
 
   private def expected: Vector[(String, Expected)] =
     Vector(

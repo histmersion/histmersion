@@ -25,7 +25,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
   test("generation workflows preserve option validation before creating a queued run"):
     withJournal { (runs, leases, journal, clock) =>
       val layers = Layers
-        .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+        .of(TestDefaults.bundled, Layers.UserFile.none, Map.empty)
         .fold(problem => fail(problem.toString), identity)
       val graph = Graph[Layers, Http^{}](layers, clock)
       try
@@ -42,7 +42,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
           RunGenerations(graph, programs),
           clock,
           SharedMemory(),
-          RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
+          RunErrors(AgentsAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
           RunSupervisorFixture.watchdog
         )
         val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("validation:1"), Lease.Ttl(300L)))
@@ -62,9 +62,9 @@ abstract class RunGenerationContract extends RunSupervisorContract:
 
   test("an executing run retains its generation until exit while later runs read the reloaded generation"):
     withJournal { (runs, leases, journal, clock) =>
-      given Http = TestComposition.offline
+      given Http = TestDefaults.offline
       val layers = Layers
-        .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+        .of(TestDefaults.bundled, Layers.UserFile.none, Map.empty)
         .fold(problem => fail(problem.toString), identity)
       val graph = Graph[Layers, Http^{}](layers, clock)
       val memory = SharedMemory()
@@ -91,13 +91,15 @@ abstract class RunGenerationContract extends RunSupervisorContract:
       val before = generation.current.agentMcp
       val began = Signal[Unit]()
       val continue = Signal[Unit]()
+      val stalled = memory.cell(initial = false)
       val programs = new RunGenerations.Programs:
         def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("scripted"))
         def run(record: RunService.Record, steps: RunSteps)(using Hot.Pinned): Either[RunSteps.Halt, Unit] =
           val _ = (record, steps)
           val _ = seen.updateAndGet(_ :+ generation.retained.agentMcp)
           began.complete(())
-          if continue.await(Duration.ofSeconds(15)).isEmpty then fail("the generation test did not release its run")
+          if continue.await(Duration.ofSeconds(15)).isEmpty then
+            val _ = stalled.updateAndGet(_ => true)
           val _ = seen.updateAndGet(_ :+ generation.retained.agentMcp)
           Right(())
       val workflows: Engine.Workflows = RunGenerations(graph, programs)
@@ -109,7 +111,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         clock,
         memory,
         RunErrors(
-          ServerAnswers(),
+          AgentsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),
@@ -130,6 +132,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         assert(next != before)
         continue.complete(())
         val _ = value(running.join())
+        assert(!stalled.get(), "the generation test did not release its run")
         assertEquals(seen.get(), Vector(before, before))
         assertEquals(released.get(), Vector.empty)
         val _ = value(engine.execute(lease, queued.row.id))
@@ -155,9 +158,9 @@ abstract class RunGenerationContract extends RunSupervisorContract:
 
   test("late cleanup from a paused execution cannot discard the resumed run's retained generation"):
     withJournal { (runs, leases, journal, clock) =>
-      given Http = TestComposition.offline
+      given Http = TestDefaults.offline
       val layers = Layers
-        .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+        .of(TestDefaults.bundled, Layers.UserFile.none, Map.empty)
         .fold(problem => fail(problem.toString), identity)
       val graph = Graph[Layers, Http^{}](layers, clock)
       val hot = value(
@@ -206,7 +209,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         clock,
         memory,
         RunErrors(
-          ServerAnswers(),
+          AgentsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),
@@ -260,7 +263,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         clock,
         memory,
         RunErrors(
-          ServerAnswers(),
+          AgentsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),

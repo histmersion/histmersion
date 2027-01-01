@@ -15,8 +15,8 @@ final class InMemoryManagerSuite extends ManagerServiceContract:
     val runs = AtomicLong(0)
     val memory = SharedMemory()
     use(
-      ManagerService.InMemory(memory.cell(ManagerState.empty), KnownGoals.none(memory), TestComposition.clock),
-      () => Id.v7[RunJobs.Row](TestComposition.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
+      ManagerService.InMemory(memory.cell(ManagerState.empty), KnownGoals.none(memory), TestDefaults.clock),
+      () => Id.v7[RunJobs.Row](TestDefaults.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
     )
 
   protected def withGoals[A](goals: Vector[Goal.Slug], clock: Clock)(
@@ -26,5 +26,5 @@ final class InMemoryManagerSuite extends ManagerServiceContract:
     val memory = SharedMemory()
     use(
       ManagerService.InMemory(memory.cell(ManagerState.empty), KnownGoals.of(memory, goals), clock),
-      () => Id.v7[RunJobs.Row](TestComposition.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
+      () => Id.v7[RunJobs.Row](TestDefaults.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
     )
