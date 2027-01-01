@@ -3834,6 +3834,19 @@ a.chip:hover {
   color: var(--ink-muted);
   font-size: var(--fs-xs);
 }
+.map-credits.is-hidden {
+  display: none;
+}
+.map-foot.is-missing {
+  border-color: var(--status-failed);
+}
+.terrain-notice a {
+  color: var(--accent);
+  white-space: nowrap;
+}
+.terrain-notice + .map-credits {
+  margin-top: var(--space-2);
+}
 .map-credits a,
 .map-credits-keep a {
   color: inherit;

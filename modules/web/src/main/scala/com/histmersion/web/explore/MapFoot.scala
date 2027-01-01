@@ -10,22 +10,33 @@ import web.widgets.Icon
 
 import com.raquo.laminar.api.L.*
 
-final class MapFoot(credits: Signal[Vector[String]], online: Signal[Boolean], go: Route => Unit):
+final class MapFoot(
+    credits: Signal[Vector[String]],
+    online: Signal[Boolean],
+    notice: Signal[Option[MapFoot.Notice]],
+    docs: Option[String],
+    go: Route => Unit
+):
   private val chosen: Var[Option[MapFoot.Fold]] = Var(None)
   private val moved: Var[Boolean] = Var(false)
 
   def element(moves: EventStream[Unit]): HtmlElement =
-    val open = chosen.signal.combineWith(moved.signal).map((picked, away) => MapFoot.opened(picked, away))
+    val warns = notice.map(_.exists(_.warns)).distinct
+    val open = chosen.signal
+      .combineWith(moved.signal, warns)
+      .map((picked, away, warning) => MapFoot.opened(picked, moved = away, warns = warning))
+    val label = notice.map(shown => if shown.isDefined then MapFoot.aboutLabel else MapFoot.creditsLabel).distinct
     div(
       Classes.of(Class.MapFoot),
       Classes.when(open, Class.IsOpen),
-      Classes.when(credits.map(_.isEmpty), Class.IsHidden),
+      Classes.when(warns, Class.IsMissing),
+      Classes.when(credits.combineWith(notice).map((all, shown) => all.isEmpty && shown.isEmpty), Class.IsHidden),
       moves --> (_ => moved.set(true)),
       button(
         typ := "button",
         Classes.of(Class.Btn, Class.BtnIcon, Class.BtnSm, Class.MapFootToggle),
-        aria.label := "map credits",
-        title := "map credits",
+        aria.label <-- label,
+        title <-- label,
         aria.expanded <-- open,
         aria.controls := "map-foot-body",
         Icon.Info.element,
@@ -42,11 +53,31 @@ final class MapFoot(credits: Signal[Vector[String]], online: Signal[Boolean], go
       div(
         Classes.of(Class.MapFootBody),
         idAttr := "map-foot-body",
+        child <-- notice.map(_.fold(emptyNode)(noticeView)),
         div(
           Classes.of(Class.MapCredits),
+          Classes.when(credits.map(_.isEmpty), Class.IsHidden),
           span(HtmlSink(credits.map(MapFoot.markup)).bound),
           " · ",
           a(Route.followed(Route.Settings(SettingsSection.Credits), go), "Data sources")
+        )
+      )
+    )
+
+  private def noticeView(shown: MapFoot.Notice): HtmlElement =
+    div(
+      Classes.of(Class.TerrainNotice),
+      role := "note",
+      span(shown.text),
+      docs.fold(emptyNode)(base =>
+        span(
+          " ",
+          a(
+            href := MapFoot.page(base = base, path = shown.kind.page),
+            target := "_blank",
+            rel := "noopener",
+            shown.kind.link
+          )
         )
       )
     )
@@ -58,7 +89,23 @@ object MapFoot:
   object Fold:
     def of(open: Boolean): Fold = if open then Open else Folded
 
-  def opened(picked: Option[Fold], moved: Boolean): Boolean = picked.fold(!moved)(_ == Fold.Open)
+  final case class Notice(text: String, kind: Notice.Kind) derives CanEqual:
+    def warns: Boolean = kind != Notice.Kind.Past
+
+  object Notice:
+    enum Kind(val link: String, val page: String) derives CanEqual:
+      case Past extends Kind("Why?", "exploring/web-ui.md#the-base-map")
+      case Missing extends Kind("How to download it", "how-to/offline.md")
+      case Lacking extends Kind("How to download it", "how-to/offline.md#the-one-time-download")
+
+  def aboutLabel: String = "about this map: its terrain and credits"
+
+  def creditsLabel: String = "map credits"
+
+  def page(base: String, path: String): String = if base.endsWith("/") then s"$base$path" else s"$base/$path"
+
+  def opened(picked: Option[Fold], moved: Boolean, warns: Boolean): Boolean =
+    picked.fold(warns || !moved)(_ == Fold.Open)
 
   def credits(style: JsValue): Vector[String] =
     style

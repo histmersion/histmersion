@@ -16,7 +16,7 @@ import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
 import web.layout.{Drawer, MobileChrome}
-import web.shell.{Preview, Route, SettingsSection}
+import web.shell.{Preview, Route, SettingsSection, Shell}
 import web.widgets.Icon
 import web.windows.{UiState, WindowKey}
 
@@ -118,6 +118,31 @@ object ExplorePage:
 
   def motionNote: String = "Animations are off because your system asks for reduced motion."
 
+  def pastNotice: String = "Today's terrain. Coastlines, rivers, lakes and vegetation were different in the past."
+
+  def missingNotice(fetch: String): String =
+    s"This map is not downloaded on this server. Run `$fetch` on the machine that runs it (a few hundred MB to a few GB), " +
+      "then choose it again."
+
+  def lackingNotice(missing: Vector[String], fetch: String): String =
+    s"This map also draws ${missing.mkString(", ")}, which the download on this server left out. Run " +
+      s"`$fetch --layer vector --keep-all` on the machine that runs it, then choose the map again."
+
+  def baseOptionHint(base: BaseMap, local: BaseMap.Offline, fetch: String): String =
+    if base.vector.isEmpty then "Tiles from the internet"
+    else local.lacking.get(base).filter(_.nonEmpty).fold(pastNotice)(missing => lackingNotice(missing, fetch))
+
+  def footNotice(asked: Option[BaseMap], local: BaseMap.Offline, fetch: String): Option[MapFoot.Notice] =
+    val base = BaseMap.chosen(asked, local)
+    if asked.exists(_.vector.isDefined) && local.downloaded == BaseMap.Downloaded.Absent then
+      Some(MapFoot.Notice(missingNotice(fetch), MapFoot.Notice.Kind.Missing))
+    else
+      base.vector.map { _ =>
+        local.lacking.get(base).filter(_.nonEmpty) match
+          case Some(missing) => MapFoot.Notice(lackingNotice(missing, fetch), MapFoot.Notice.Kind.Lacking)
+          case None          => MapFoot.Notice(pastNotice, MapFoot.Notice.Kind.Past)
+      }
+
   def contoursWhy(base: BaseMap, relief: Boolean, fetch: String): Option[String] =
     if base != BaseMap.Physical then Some("Physical draws contours")
     else if !relief then Some(s"no relief downloaded — `$fetch --layer terrain`")
@@ -143,7 +168,7 @@ object ExplorePage:
   ) derives CanEqual
 
   object Choice:
-    def of(prefs: MapPrefs, local: BaseMap.Downloaded): Choice =
+    def of(prefs: MapPrefs, local: BaseMap.Offline): Choice =
       val base = BaseMap.chosen(prefs.base, local)
       Choice(
         base = base,
@@ -223,9 +248,13 @@ object ExplorePage:
       .startWith(Vector.empty)
       .distinct
     private val foot = MapFoot(
-      credits,
-      choice.map(_.base.online.isDefined).distinct,
-      go
+      credits = credits,
+      online = choice.map(_.base.online.isDefined).distinct,
+      notice = hash.current
+        .map(state => ExplorePage.footNotice(state.map.base, local, written(basemap.fetchCommand)))
+        .distinct,
+      docs = Shell.help(ui),
+      go = go
     )
     private val deepest: Zoom = style.deepest
 
@@ -233,7 +262,6 @@ object ExplorePage:
       div(
         Classes.of(Class.ExploreBody),
         chrome.holding(Drawer.MapTools, fold),
-        notice,
         div(
           Classes.of(Class.ExploreMap),
           div(
@@ -404,14 +432,6 @@ object ExplorePage:
         inContext(element => carded --> (shown => shown.foreach(place(element.ref, _))))
       )
 
-    private def notice: HtmlElement =
-      p(
-        Classes.of(Class.Status),
-        Classes.when(hash.current.map(state => !Shown.missing(state.map, local)), Class.IsHidden),
-        s"The offline base map is not downloaded; run `${written(basemap.fetchCommand)}` to download it. " +
-          "The online map is shown meanwhile."
-      )
-
     private def fold: HtmlElement =
       val open: Var[Boolean] = Var(false)
       val options: Var[Boolean] = Var(false)
@@ -533,8 +553,13 @@ object ExplorePage:
           Classes.of(Class.Field),
           aria.label := "base map",
           title := ExplorePage.baseHelp,
-          BaseMap.values.toVector.map(base =>
-            option(value := base.wire, base.label, selected <-- choice.map(_.base == base))
+          local.offered.map(base =>
+            option(
+              value := base.wire,
+              local.label(base),
+              title := ExplorePage.baseOptionHint(base, local, written(basemap.fetchCommand)),
+              selected <-- choice.map(_.base == base)
+            )
           ),
           onChange.mapToValue --> (wire => BaseMap.read(wire).foreach(base => change(_.showingBase(base))))
         ),
@@ -706,7 +731,3 @@ object ExplorePage:
       )
 
     private def change(update: MapPrefs => MapPrefs): Unit = hash.update(_.mapped(update))
-
-  object Shown:
-    def missing(prefs: MapPrefs, local: BaseMap.Downloaded): Boolean =
-      prefs.base.exists(_.vector.nonEmpty) && local == BaseMap.Downloaded.Absent

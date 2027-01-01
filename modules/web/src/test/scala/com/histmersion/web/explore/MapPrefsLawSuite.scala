@@ -39,15 +39,38 @@ final class MapPrefsLawSuite extends FunSuite:
     assertEquals(MapPrefs.read(Hashed.entries("base=terrain")).base, Some(BaseMap.Readable))
 
   test("a vector base map is chosen only when the local base map is downloaded"):
-    assertEquals(BaseMap.chosen(Some(BaseMap.Physical), BaseMap.Downloaded.Absent), BaseMap.Standard)
-    assertEquals(BaseMap.chosen(Some(BaseMap.Physical), BaseMap.Downloaded.Present), BaseMap.Physical)
-    assertEquals(BaseMap.chosen(None, BaseMap.Downloaded.Present), BaseMap.Readable)
-    assertEquals(BaseMap.chosen(Some(BaseMap.Dark), BaseMap.Downloaded.Absent), BaseMap.Dark)
-    assertEquals(BaseMap.chosen(Some(BaseMap.Muted), BaseMap.Downloaded.Absent), BaseMap.Muted)
+    val absent = BaseMap.Offline.of(BaseMap.Downloaded.Absent)
+    val present = BaseMap.Offline.of(BaseMap.Downloaded.Present)
+    assertEquals(BaseMap.chosen(Some(BaseMap.Physical), absent), BaseMap.Standard)
+    assertEquals(BaseMap.chosen(Some(BaseMap.Physical), present), BaseMap.Physical)
+    assertEquals(BaseMap.chosen(None, present), BaseMap.Readable)
+    assertEquals(BaseMap.chosen(Some(BaseMap.Dark), absent), BaseMap.Dark)
+    assertEquals(BaseMap.chosen(Some(BaseMap.Muted), absent), BaseMap.Muted)
     assertEquals(BaseMap.read("muted"), Some(BaseMap.Muted))
     assertEquals(BaseMap.Muted.online, Some(BaseMap.OnlineTiles.Muted))
     assertEquals(BaseMap.Standard.online, Some(BaseMap.OnlineTiles.Configured))
     assertEquals(BaseMap.Readable.online, None)
+
+  test("local-only mode offers only the vector maps and falls back to one of them, as master"):
+    val local = BaseMap.Offline(BaseMap.Downloaded.Present, BaseMap.Source.Local, Map.empty)
+    assertEquals(local.offered, Vector(BaseMap.Readable, BaseMap.Physical))
+    assertEquals(BaseMap.Offline.of(BaseMap.Downloaded.Present).offered, BaseMap.values.toVector)
+    assertEquals(BaseMap.chosen(Some(BaseMap.Standard), local), BaseMap.Readable)
+    assertEquals(BaseMap.chosen(Some(BaseMap.Physical), local), BaseMap.Physical)
+    val trimmed =
+      BaseMap.Offline(BaseMap.Downloaded.Present, BaseMap.Source.Local, Map(BaseMap.Readable -> Vector("x")))
+    assertEquals(BaseMap.chosen(None, trimmed), BaseMap.Physical)
+    assertEquals(BaseMap.Source.of(" Local "), BaseMap.Source.Local)
+    assertEquals(BaseMap.Source.of("online"), BaseMap.Source.Online)
+
+  test("a vector map's label says when it is not downloaded or needs the full download"):
+    val absent = BaseMap.Offline.of(BaseMap.Downloaded.Absent)
+    assertEquals(absent.label(BaseMap.Readable), "Readable — not downloaded")
+    assertEquals(absent.label(BaseMap.Standard), "Standard (online)")
+    val trimmed =
+      BaseMap.Offline(BaseMap.Downloaded.Present, BaseMap.Source.Online, Map(BaseMap.Readable -> Vector("x")))
+    assertEquals(trimmed.label(BaseMap.Readable), "Readable — needs the full download")
+    assertEquals(trimmed.label(BaseMap.Physical), "Physical")
 
   test("motion follows the system only when asked to"):
     assertEquals(MapMotion.System.moves(SystemMotion.Reduced), MapSurface.Motion.Still)

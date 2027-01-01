@@ -12,7 +12,15 @@ import org.scalajs.dom.window
 import scala.scalajs.js.JavaScriptException
 
 final class BaseStyle(ui: UiConfig, basemap: Basemap.Status):
-  val local: BaseMap.Downloaded = StylePlan.local(basemap)
+  val local: BaseMap.Offline = BaseMap.Offline(
+    downloaded = StylePlan.local(basemap),
+    source = BaseMap.Source.of(BaseStyle.written(ui.baseMapSource)),
+    lacking = basemap.styles
+      .flatMap(style =>
+        BaseMap.read(BaseStyle.written(style.id)).map(base => base -> style.missing.map(BaseStyle.written(_)))
+      )
+      .toMap
+  )
   val downloaded: Map[String, StylePlan.Ready] = StylePlan.downloaded(basemap)
   val configured: MapTone = MapTone.configured(BaseStyle.written(ui.tilesTone))
   val origin: StylePlan.Origin = StylePlan.Origin(window.location.origin)
