@@ -11,12 +11,12 @@ import kernel.Newtype
 import kernel.boundary.dom.DomValue
 import web.explore.Filter
 import web.explore.results.Sidebar
-import web.shell.Preview
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.map.Camera
 import web.kernel.markup.{Classes, Confirmation, HtmlSink}
 import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.{Hashed, HashState}
+import web.shell.Preview
 import web.widgets.{ContextMenu, Icon}
 import web.windows.{UiState, WindowKey}
 
@@ -483,21 +483,16 @@ final class MyLibrary(
   private def bookmarkControls(bookmark: Bookmark, allowed: Allowed[Permission.PersonalWrite]): HtmlElement =
     given Allowed[Permission.PersonalWrite] = allowed
     val remove = Request.of(PersonalOperations, PersonalOperations.RemoveBookmark, transport)
-    val edit = Request.of(PersonalOperations, PersonalOperations.EditBookmark, transport)
-    val label: Var[Option[Bookmark.Label]] = Var(bookmark.label)
-    form(
-      Classes.of(Class.Toolbar),
+    div(
+      Classes.of(Class.BtnGroup),
       mutation(remove),
-      mutation(edit),
-      input(
-        Classes.of(Class.Field),
-        aria.label := "Bookmark label",
-        value := bookmark.label.fold("")(LibraryPage.written(_)),
-        onInput.mapToValue --> (text => label.set(MyLibrary.present[Bookmark.Label](text)))
-      ),
-      button(Classes.of(Class.Btn), typ := "submit", "Rename"),
-      button(Classes.of(Class.Btn), typ := "button", "Remove bookmark", onClick --> (_ => remove.run(bookmark.id))),
-      onSubmit.preventDefault --> (_ => edit.run((bookmark.id, Bookmark.Edit(label.now()))))
+      button(
+        Classes.of(Class.Btn, Class.BtnGhost, Class.BtnSm),
+        typ := "button",
+        "Remove",
+        title := s"Remove the bookmark “${MyLibrary.bookmarkName(bookmark)}”",
+        onClick --> (_ => remove.run(bookmark.id))
+      )
     )
 
   private def noteControls(note: Note, allowed: Allowed[Permission.PersonalWrite]): HtmlElement =
@@ -685,6 +680,9 @@ object MyLibrary:
     val citation =
       item.id.filter(_ => item.kind == Target.Kind.Source).fold("")(id => s" [[${LibraryPage.written(id)}]]")
     s"[$label]($link)" + byline.fold("")(line => s" — $line") + citation
+
+  def bookmarkName(bookmark: Bookmark): String =
+    bookmark.label.fold(LibraryPage.written(bookmark.title))(LibraryPage.written(_))
 
   def present[T](text: String)(using dom: DomValue[T]): Option[T] =
     Option(text.trim).filter(_.nonEmpty).flatMap(dom.read(_).toOption)

@@ -185,14 +185,22 @@ final class ResearchViewSuite extends FunSuite:
       click(container, "show done")
       assert(hash.now().lists.done.contains(ListState.Kind.Tasks))
       val before = asked.size
-      container.querySelector("input[type=search]") match
-        case field: HTMLInputElement =>
-          field.value = "nothing matches"
-          val _ = field.dispatchEvent(new Event("input"))
-        case _ => fail("no search box")
+      hash.update(_.listing(_.searching(ListState.Query.read("nothing matches"))))
       assertEquals(rows(container).size, 0)
       assertEquals(asked.size, before)
-      assert(window.location.hash.contains("listQ=nothing%20matches"))
+      assertEquals(container.querySelectorAll("input[aria-label='Filter list']").length, 0)
+      assert(container.querySelector(".btn-toggle svg, button svg") != null)
+    }
+
+  test("a list narrowed to a goal says so, and 'show every item' widens it again"):
+    val answer: Call -> Fetcher.Answer = _ => Fetcher.Answer.Answered(200, writeToString(listing(Vector(item(1)))))
+    mounted("listGoal=bronze", (hash, links) => queuePage(hash, links, reader, answer), answer) { (container, hash) =>
+      assert(container.textContent.contains("Only the items of the goal Bronze"), container.textContent)
+      val anchors = container.querySelectorAll("a")
+      Vector.tabulate(anchors.length)(anchors(_)).find(_.textContent == "show every item") match
+        case Some(anchor: HTMLElement) => anchor.click()
+        case _                         => fail("no 'show every item'")
+      assertEquals(hash.now().lists.goal, None)
     }
 
   test("a successful write refreshes an existing keyed row and sends the patch operation"):
@@ -568,20 +576,6 @@ final class ResearchViewSuite extends FunSuite:
     val stopped = calls.size
     ticks.emit(())
     assertEquals(calls.size, stopped)
-
-  test("a list filter keeps the space being typed, and follows the address when it is changed elsewhere"):
-    val answer: Call -> Fetcher.Answer =
-      _ => Fetcher.Answer.Answered(200, writeToString(listing((1 to 3).map(item(_)).toVector)))
-    mounted("", (hash, links) => queuePage(hash, links, reader, answer), answer) { (container, hash) =>
-      def shown: String = container.querySelector("input[aria-label='Filter list']") match
-        case field: HTMLInputElement => field.value
-        case _                       => fail("no filter field")
-      enter(container, label = "Filter list", text = "bronze ")
-      hash.update(_.listing(_.searching(ListState.Query.read("bronze"))))
-      assertEquals(shown, "bronze ")
-      hash.update(_.listing(_.searching(ListState.Query.read("copper"))))
-      assertEquals(shown, "copper")
-    }
 
   test("the worklog shows its newest page and asks for the older one only when asked"):
     val asked = ArrayBuffer.empty[Call]
