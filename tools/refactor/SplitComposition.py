@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from SplitCompositionText import MEMBER, PARAMETER, filtered_imports, first_code, opened, split_header, starts_member
 
 ROOT = Path("modules/server/src/main/scala/com/histmersion/server/Composition.scala")
+FORWARDED = "options"
 
 
 def class_bounds(lines):
@@ -49,18 +50,21 @@ def member_spans(lines, begin, end):
     return spans
 
 
-def split_root(names, part_class, field, lower):
+def split_root(names, part_class, field, lower, copied=()):
     text = ROOT.read_text()
     lines = text.split("\n")
     start, close, end = class_bounds(lines)
     parameters = parameter_spans(lines, start, close)
     members = member_spans(lines, close + 1, end)
-    missing = [n for n in names if n not in parameters and n not in members]
+    missing = [n for n in list(names) + list(copied) if n not in parameters and n not in members]
     if missing:
         raise SystemExit(f"not in Composition: {', '.join(missing)}")
     moved_parameters = []
     moved_members = []
     dropped = set()
+    for name in copied:
+        a, b = parameters[name]
+        moved_parameters.append(lines[a:b])
     for name in names:
         if name in parameters:
             a, b = parameters[name]
@@ -77,10 +81,14 @@ def split_root(names, part_class, field, lower):
         if i == start:
             kept_lines.append(f"    val {field}: {part_class},")
         if i == close:
-            kept_lines.append(f"  export {field}.*")
+            kept_lines.append(f"  export {field}.{{{FORWARDED} as _, *}}")
     if lower:
         name = lower.split(":")[0]
-        kept_lines = [line for line in kept_lines if line.strip() not in (f"export {name}.*",) and not line.startswith(f"    val {name}: ")]
+        kept_lines = [
+            line.replace(f" = {name}.{FORWARDED}", f" = {field}.{FORWARDED}")
+            for line in kept_lines
+            if not line.strip().startswith(f"export {name}.") and not line.startswith(f"    val {name}: ")
+        ]
     ROOT.write_text("\n".join(kept_lines))
     return text, moved_parameters, moved_members
 
@@ -95,7 +103,9 @@ def write_part(target, part_class, lower, original, moved_parameters, moved_memb
         parameters = [f"    val {name}: {kind}" + ("," if parameters else "")] + parameters
     body = []
     if lower:
-        body.append(f"  export {lower.split(':')[0]}.*")
+        name = lower.split(":")[0]
+        body.append(f"  export {name}.{{{FORWARDED} as _, *}}")
+        body.append(f"  private[server] def {FORWARDED}: NettySyncServerOptions = {name}.{FORWARDED}")
     for block in moved_members:
         body.extend(block)
     code = "\n".join(
@@ -161,7 +171,7 @@ def top_level_arguments(text, open_index):
     raise SystemExit("unclosed call")
 
 
-def regroup(call_site, names, part_class, field):
+def regroup(call_site, names, part_class, field, copied=frozenset()):
     text = call_site.read_text()
     match = re.search(r"(?<![A-Za-z0-9_.])Composition\(", text)
     if not match:
@@ -179,6 +189,8 @@ def regroup(call_site, names, part_class, field):
             continue
         name = argument.strip().split("=", 1)[0].strip()
         (grouped if name in names else others).append(argument.strip())
+        if name in copied:
+            grouped.append(argument.strip())
     if not grouped:
         raise SystemExit(f"no {part_class} argument in {call_site}")
 
@@ -202,19 +214,21 @@ def main():
     parser.add_argument("--lower")
     parser.add_argument("--names", required=True)
     parser.add_argument("--call-site", action="append", default=[])
+    parser.add_argument("--copy", default="")
     arguments = parser.parse_args()
     names = [n for n in Path(arguments.names).read_text().split() if n]
+    copied = [n for n in arguments.copy.split(",") if n]
     target = Path(f"modules/server/{arguments.part}/src/main/scala/com/histmersion/server/{arguments.class_name}.scala")
     if target.exists() and f"final class {arguments.class_name}(" in target.read_text():
         raise SystemExit(f"{target} already holds {arguments.class_name}")
     original, moved_parameters, moved_members = split_root(
-        names, arguments.class_name, arguments.field, arguments.lower
+        names, arguments.class_name, arguments.field, arguments.lower, copied
     )
     write_part(target, arguments.class_name, arguments.lower, original, moved_parameters, moved_members)
     prune_root()
     grouped = set(names) | ({arguments.lower.split(":")[0]} if arguments.lower else set())
     for call_site in arguments.call_site:
-        regroup(Path(call_site), grouped, arguments.class_name, arguments.field)
+        regroup(Path(call_site), grouped, arguments.class_name, arguments.field, frozenset(copied))
     print(target)
 
 
