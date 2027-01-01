@@ -101,6 +101,7 @@ def main():
         for selector in selectors:
             names[bound_name(selector)] = package_rank(path)
     names.update(server_types())
+    names.pop("ServerAnswers")
 
     helper_names = [re.match(r"  private def (\w+)", helper).group(1) for helper in helpers]
     helper_heads = [re.match(r"  private def \w+\(\w+: (\w+)", helper) for helper in helpers]
@@ -136,17 +137,12 @@ def main():
 
     case_calls = [calls(case, -1) for case in cases]
     case_rank = [max([own_rank(case)] + [helper_rank[c] for c in case_calls[i]]) for i, case in enumerate(cases)]
-    if max(case_rank) >= ROOT_RANK or max(helper_rank) >= ROOT_RANK:
-        sys.exit("a case names the root's own types")
+    if max(helper_rank) >= ROOT_RANK:
+        sys.exit("a helper names the root's own types")
 
     def class_name(rank):
         return PARTS[rank][1] + "Answers"
 
-    needed_helpers = {rank: set() for rank in range(len(PARTS))}
-    for index, called in enumerate(case_calls):
-        needed_helpers[case_rank[index]].update(called)
-    for index in range(len(helpers)):
-        needed_helpers[helper_rank[index]].add(index)
     shared_across = set()
     for index, called in enumerate(helper_calls):
         for c in called:
@@ -183,6 +179,8 @@ def main():
         for c in helper_calls[index]:
             if helper_rank[c] != rank:
                 code = re.sub(rf"(?<![\w.]){helper_names[c]}\(", f"{class_name(helper_rank[c])}.{helper_names[c]}(", code)
+        for name in SHARED:
+            code = code.replace(f"ServerAnswers.{name}(", f"UtilAnswers.{name}(")
         return code.replace("ServerAnswers.", class_name(rank) + ".")
 
     for position, rank in enumerate(present):
@@ -205,8 +203,16 @@ def main():
             opening = f"final class {name} private (lower: Answers) extends Answers:"
             closing = "    case _ => lower.wire(problem)"
             factory = [f"  def apply(): {name} = new {name}({lower}())", ""]
-        uses_shared = rank != RANK["util"] and any(re.search(r"(?<![\w.])(entry|text)\(", h) for h in own_helpers)
-        companion_lines = factory + (["  import UtilAnswers.{entry, text}", ""] if uses_shared else []) + [
+        used_shared = sorted(
+            name for name in SHARED
+            if rank != RANK["util"] and any(re.search(rf"(?<![\w.]){name}\(", h) for h in own_helpers)
+        )
+        shared_import = []
+        if len(used_shared) == 1:
+            shared_import = [f"  import UtilAnswers.{used_shared[0]}", ""]
+        elif used_shared:
+            shared_import = [f"  import UtilAnswers.{{{', '.join(used_shared)}}}", ""]
+        companion_lines = factory + shared_import + [
             h + "\n" for h in own_helpers
         ]
         code = "\n".join(
@@ -218,7 +224,9 @@ def main():
         tokens = set(TOKEN.findall(code))
         kept = []
         for path, selectors in imports:
-            used = [s for s in selectors if bound_name(s) in tokens or bound_name(s) == "given"]
+            used = [
+                s for s in selectors if bound_name(s) in tokens or (bound_name(s) == "given" and rank == RANK["util"])
+            ]
             if used:
                 kept.append(render_import(path, used))
         directory = PARTS[rank][0]
@@ -227,13 +235,24 @@ def main():
         print(f"{target} {len(own_cases)} cases {len(own_helpers)} helpers")
 
     top = class_name(present[-1])
-    SOURCE.write_text(
-        "\n".join(package_lines)
-        + "\n\nimport api.kernel.problem.Problem as WireProblem\nimport domain.kernel.problem.Problem\n"
-        + "import operations.registry.Answers\n\n"
-        + f"final class ServerAnswers extends Answers:\n  private val parts: {top} = {top}()\n\n"
-        + "  def wire(problem: Problem): WireProblem = parts.wire(problem)\n"
-    )
+    root_cases = [qualify(case, ROOT_RANK) for i, case in enumerate(cases) if case_rank[i] == ROOT_RANK]
+    code = "\n".join(
+        [
+            "final class ServerAnswers extends Answers:",
+            f"  private val parts: {top} = {top}()",
+            "",
+            "  def wire(problem: Problem): WireProblem = problem match",
+        ]
+        + root_cases
+        + ["    case _ => parts.wire(problem)"]
+    ) + "\n"
+    tokens = set(TOKEN.findall(code))
+    kept = []
+    for path, selectors in imports:
+        used = [s for s in selectors if bound_name(s) in tokens]
+        if used:
+            kept.append(render_import(path, used))
+    SOURCE.write_text("\n".join(package_lines) + "\n\n" + "\n".join(kept) + "\n\n" + code)
 
 
 main()
