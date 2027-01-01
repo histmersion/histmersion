@@ -19,10 +19,10 @@ final class ApprovalDigestTickSuite extends FunSuite:
 
   private def ok[A](found: Either[Problems, A]): A = found.fold(problems => fail(problems.toString), identity)
 
-  private def composed: Composition^ =
-    TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+  private def composed: AgentsComposition =
+    TestAgentsComposition(TestAgentDefaults.bundled, Vector.empty, TestAgentDefaults.owner)
 
-  private def lines(composition: Composition^): Vector[String] =
+  private def lines(composition: AgentsComposition): Vector[String] =
     ok(composition.queues.listed(QueueItem.List.Log)).map(item => Lines.raw(item.text))
 
   test("the digest goes to the worklog once a UTC day after its hour"):
