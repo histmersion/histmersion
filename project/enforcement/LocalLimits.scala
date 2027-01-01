@@ -23,6 +23,8 @@ object LocalLimits {
         Tags.limit(stainlessFork, localStainlessForks)
       )
 
+  def linkerBatchMode(environment: Map[String, String]): Boolean = onCi(environment)
+
   def stainlessHeap(environment: Map[String, String]): Seq[String] =
     if onCi(environment) then Seq.empty else Seq(localStainlessHeap)
 }

@@ -164,3 +164,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0123](0123-release-bundles-built-on-the-owners-mac.md) | Release bundles are built on the owner's Mac; CI builds the JVM bundles |
 | [0124](0124-secret-vaults-launch-their-cli-through-the-host.md) | Secret vaults launch their CLI through the host and are asked once per generation |
 | [0125](0125-server-util-holds-no-scala-allocated-arrays.md) | The server's supporting part hands no Scala-allocated array to Java |
+| [0125](0125-link-scala-js-in-batch-mode-on-ci.md) | Link Scala.js in batch mode on CI, so the sbt server keeps no linker state |

@@ -98,7 +98,11 @@ object HistmersionBuild extends AutoPlugin {
     ) ++ TimeoutThreadDump.settings ++ (part.platform match {
       case Target.JVM => Seq(Test / fork := true, Test / javaOptions += "-Xmx2g") ++ VolumeTests.settings
       case Target.JS  =>
-        Seq(Compile / scalacOptions += "-scalajs", Test / scalacOptions += "-scalajs") ++
+        Seq(
+          Compile / scalacOptions += "-scalajs",
+          Test / scalacOptions += "-scalajs",
+          ScalaJSPlugin.autoImport.scalaJSLinkerConfig ~= (_.withBatchMode(LocalLimits.linkerBatchMode(sys.env)))
+        ) ++
           (if part.libraries.exists(library => library == Libraries.scalaJsDom || library == Libraries.laminar) then
              Seq(
                Test / ScalaJSPlugin.autoImport.jsEnv := Def.uncached(new org.scalajs.jsenv.jsdomnodejs.JSDOMNodeJSEnv())
