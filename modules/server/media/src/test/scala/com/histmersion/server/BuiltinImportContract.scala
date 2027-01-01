@@ -112,7 +112,7 @@ abstract class BuiltinImportContract extends FunSuite:
             .part(described.info.provider.check, selected, snapshot.context, dryRun, query.refresh, creator)
         )
         val pending = loaded(world.imports.targets(snapshot.candidates, everyTarget))
-        val report = new ImportReports(ServerAnswers(), ImportReports.Samples(20)).report(
+        val report = new ImportReports(MediaAnswers(), ImportReports.Samples(20)).report(
           MediaJobs.Request(query, MediaJobs.Batch(3), dryRun, creator = creator, requester = creator),
           MediaJobs.Report(Vector(part)),
           described.rule,

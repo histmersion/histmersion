@@ -57,14 +57,6 @@ abstract class RunApprovalContract extends FunSuite:
   private def request(dry: RunJobs.Dry = RunJobs.Dry.No): RunService.Request =
     RunService.Request(RunJobs.Pipeline("approval"), RunJobs.Target("article"), RunJobs.Document("{}"), dry)
 
-  private def proposal: ApprovalService.Proposed = ApprovalService.Proposed(
-    Approval.Kind("article-publish"),
-    Subject("zzagent2019_tin"),
-    None,
-    None,
-    ApprovalService.Payload("{\"zz\":1}")
-  )
-
   private def effects(): ApprovalService.Effects = new ApprovalService.Effects:
     def validate(record: ApprovalService.Record): Either[Problems, Unit] = Right(())
     def apply(
@@ -72,43 +64,6 @@ abstract class RunApprovalContract extends FunSuite:
     )(using Granted[Permission.ResearchWrite], Creator): Either[Problems, ApprovalService.Result] =
       throw AssertionError("a blocking decision must leave the effect to its run")
     def failed(problems: Problems): ApprovalService.Result = ApprovalService.Result("unreadable proposal")
-
-  private def engine(
-      world: World,
-      store: RunApprovals,
-      proposer: Creator = ApprovalServiceContract.creator,
-      mode: RunApprovals.Mode = RunApprovals.Mode.Configured
-  ): Engine =
-    val programs = new Engine.Workflows:
-      def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("approval"))
-      override def queued(record: RunService.Record): Either[Problems, Option[Engine.Admission]] =
-        assertEquals(record.state, RunState.Queued)
-        Right(None)
-      def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
-        steps
-          .approval(Checkpoint.Name("publish"), ApprovalCheckpoint.codec, proposal, mode = mode)(using proposer)
-          .flatMap { decision =>
-            if decision.approved == RunApprovals.Approved.no then Right(())
-            else
-              steps
-                .code(Checkpoint.Name("apply"), JsonCheckpoint.of[Scratch.Value]) { writes =>
-                  writes.write(Checkpoint.Output("{\"article\":\"written\"}"))(
-                    world.scratch.put(Scratch.Key("continued"), Scratch.Value("1")).map(_.value)
-                  )(Scratch.Value("dry"))
-                }
-                .map(_ => ())
-          }
-    Engine(
-      world.storage.runs,
-      world.storage.journal,
-      world.storage.leases,
-      programs,
-      world.clock,
-      SharedMemory(),
-      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
-      RunSupervisorFixture.watchdog,
-      approvals = Some(store)
-    )
 
   private def row(world: World): ApprovalService.Record =
     value(world.approvals.snapshot).headOption.getOrElse(fail("no approval"))
@@ -154,7 +109,7 @@ abstract class RunApprovalContract extends FunSuite:
       assertEquals(
         value(
           world.approvals.decide(opened.id, ApprovalService.Decision.Approve, None)(
-            ApprovalSettlement(StoredProposals(), Vector.empty, ServerAnswers())
+            ApprovalSettlement(StoredProposals(), Vector.empty, ResearchAnswers())
           )
         ).state,
         DecisionState.Failed
@@ -163,7 +118,9 @@ abstract class RunApprovalContract extends FunSuite:
       assertEquals(
         value(world.approvals.found(opened.id)).result,
         Some(
-          ApprovalService.Result.lift.carried(ServerAnswers().wire(ApprovalService.Refused.Unreadable(opened.id)).text)
+          ApprovalService.Result.lift.carried(
+            ResearchAnswers().wire(ApprovalService.Refused.Unreadable(opened.id)).text
+          )
         )
       )
       value(running.resumeDue(lease))
@@ -416,7 +373,7 @@ abstract class RunApprovalContract extends FunSuite:
         Live.fixed(
           ApprovalService.Limits(ApprovalService.Size(2), ApprovalService.Size(2), ApprovalService.Size(2000))
         ),
-        ServerAnswers(),
+        ResearchAnswers(),
         ApprovalControllers.Outlook.none,
         world.clock
       )
@@ -440,6 +397,51 @@ abstract class RunApprovalContract extends FunSuite:
     }
 
 object RunApprovalContract:
+  private def proposal: ApprovalService.Proposed = ApprovalService.Proposed(
+    Approval.Kind("article-publish"),
+    Subject("zzagent2019_tin"),
+    None,
+    None,
+    ApprovalService.Payload("{\"zz\":1}")
+  )
+
+  private def engine(
+      world: World,
+      store: RunApprovals,
+      proposer: Creator = ApprovalServiceContract.creator,
+      mode: RunApprovals.Mode = RunApprovals.Mode.Configured
+  ): Engine =
+    val programs = new Engine.Workflows:
+      def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("approval"))
+      override def queued(record: RunService.Record): Either[Problems, Option[Engine.Admission]] =
+        munit.Assertions.assertEquals(record.state, RunState.Queued)
+        Right(None)
+      def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
+        steps
+          .approval(Checkpoint.Name("publish"), ApprovalCheckpoint.codec, proposal, mode = mode)(using proposer)
+          .flatMap { decision =>
+            if decision.approved == RunApprovals.Approved.no then Right(())
+            else
+              steps
+                .code(Checkpoint.Name("apply"), JsonCheckpoint.of[Scratch.Value]) { writes =>
+                  writes.write(Checkpoint.Output("{\"article\":\"written\"}"))(
+                    world.scratch.put(Scratch.Key("continued"), Scratch.Value("1")).map(_.value)
+                  )(Scratch.Value("dry"))
+                }
+                .map(_ => ())
+          }
+    Engine(
+      world.storage.runs,
+      world.storage.journal,
+      world.storage.leases,
+      programs,
+      world.clock,
+      SharedMemory(),
+      RunErrors(ResearchAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
+      RunSupervisorFixture.watchdog,
+      approvals = Some(store)
+    )
+
   final case class World(
       storage: RunStorage,
       approvals: ApprovalService,

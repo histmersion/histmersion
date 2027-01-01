@@ -40,7 +40,7 @@ final class ImportReportsSuite extends FunSuite:
   private def commons: MediaImport.Report = commonsBy("wikimedia-commons")
   private def stored: MediaImport.Report = storedBy("met-museum")
 
-  private val providers = Vector(
+  private val providers: Vector[String] = Vector(
     "art-institute-chicago",
     "cleveland-museum",
     "europeana",
@@ -152,7 +152,7 @@ final class ImportReportsSuite extends FunSuite:
       creator = Creator.unrecorded,
       requester = Creator.unrecorded
     )
-    val report = new ImportReports(ServerAnswers(), ImportReports.Samples(3)).report(
+    val report = new ImportReports(MediaAnswers(), ImportReports.Samples(3)).report(
       request,
       MediaJobs.Report(Vector(CollectionImport.Report(found, plan, None, Vector.empty, Vector.empty))),
       MediaImporter.Rule.Own,

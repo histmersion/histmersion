@@ -41,7 +41,7 @@ final class PostgresSupervisorSuite extends LibraryKindsContract:
             )
           )
           .getOrElse(fail("the goal rows"))
-        val clock = TestComposition.clock
+        val clock = TestDefaults.clock
         val leases = LeaseService(database.transactor, database.transactor, PostgresLeaseRepository(), clock)
         val lease = leases
           .takeOver(Lease.Name.agents, Lease.Owner("supervisor:1"), Lease.Ttl(300L))
@@ -69,7 +69,7 @@ final class PostgresSupervisorSuite extends LibraryKindsContract:
             QueueService(
               database.transactor,
               PostgresQueueRepository(),
-              Carried.Site(clock, Ids(clock, Random(61)), TestComposition.origin)
+              Carried.Site(clock, Ids(clock, Random(61)), TestDefaults.origin)
             ),
             SchedulerService.store(database.transactor, PostgresSchedulerRepository(), clock)
           )

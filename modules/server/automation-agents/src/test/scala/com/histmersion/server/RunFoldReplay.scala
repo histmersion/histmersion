@@ -86,7 +86,7 @@ object RunFoldReplay extends Assertions:
       leases,
       clock,
       SharedMemory().cell(Checkpoint.Seq.first),
-      RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
+      RunErrors(AgentsAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
       control
     )
 

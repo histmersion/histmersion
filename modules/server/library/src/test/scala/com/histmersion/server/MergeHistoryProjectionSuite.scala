@@ -14,18 +14,17 @@ import hearth.kindlings.optics.syntax.*
 import io.github.iltotore.iron.constraint.any.Pure
 import munit.FunSuite
 
-import java.nio.charset.StandardCharsets.UTF_8
 import java.util.{Locale, UUID}
 
 final class MergeHistoryProjectionSuite extends FunSuite:
-  private def encoding: MergeEncoding.Historical = MergeEncoding.Historical(ServerAnswers())
+  private def encoding: MergeEncoding.Historical = MergeEncoding.Historical(LibraryAnswers())
   private def accepted[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
   private def header: History.Header = History.Header(
     Id.of[History.Merge](UUID(0L, 1L)),
     Id.of[Bundle](UUID(0L, 2L)),
     Bundle.Digest("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
     Bundle.Instance(Id.of[Origin](UUID(0L, 3L)), None),
-    Bundle.Time.now(TestComposition.clock),
+    Bundle.Time.now(TestDefaults.clock),
     None,
     None
   )
@@ -109,7 +108,7 @@ final class MergeHistoryProjectionSuite extends FunSuite:
         )
       assertEquals(requests.size, 1, suite)
       requests.foreach { request =>
-        val original = String(DataReplay.expected(request).body.toArray, UTF_8)
+        val original = ByteFixture.text(DataReplay.expected(request).body)
         val expected = DataOracle.json(original)
         val value = readFromString[WireHistory.Detail](original)
         assertEquals(value.applied.toVector.flatMap(_.problems), Vector.empty)

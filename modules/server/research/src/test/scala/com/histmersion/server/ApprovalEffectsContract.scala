@@ -286,7 +286,7 @@ object ApprovalEffectsContract:
           record: ApprovalService.Record
       )(using Granted[Permission.ResearchWrite], Creator): Either[Problems, ApprovalService.Result] = effect(record)
       def failed(problems: Problems): ApprovalService.Result =
-        val _ = problems.toVector.map(problem => ServerAnswers().wire(problem).text.shown)
+        val _ = problems.toVector.map(problem => ResearchAnswers().wire(problem).text.shown)
         ApprovalService.Result("owner refused")
 
   def citationSite(sources: SourceService): CitationService.Site =
@@ -302,7 +302,7 @@ object ApprovalEffectsContract:
       ),
       reasons = Article.Rationale.Chars(2000),
       ids = Ids(ApprovalServiceContract.clock, Random(19)),
-      origin = TestComposition.origin,
+      origin = TestDefaults.origin,
       clock = ApprovalServiceContract.clock
     )
 
@@ -317,5 +317,5 @@ object ApprovalEffectsContract:
           record: ApprovalService.Record
       )(using Granted[Permission.ResearchWrite], Creator): Either[Problems, ApprovalService.Result] = effect(record)
       def failed(problems: Problems): ApprovalService.Result =
-        val _ = problems.toVector.map(problem => ServerAnswers().wire(problem).text.shown)
+        val _ = problems.toVector.map(problem => ResearchAnswers().wire(problem).text.shown)
         ApprovalService.Result("owner refused")

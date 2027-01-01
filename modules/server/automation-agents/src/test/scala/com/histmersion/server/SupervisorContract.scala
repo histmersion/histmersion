@@ -71,7 +71,7 @@ abstract class SupervisorContract extends SchedulerServiceContract:
         keepEvents = Duration.ofDays(30)
       ),
       SupervisorContract.caps,
-      TestComposition.clock,
+      TestDefaults.clock,
       held => Right(held.intersect(present))
     )
 
@@ -186,7 +186,7 @@ abstract class SupervisorContract extends SchedulerServiceContract:
       failOnce()
       val retried = ok(engine.managers.item(first.id))
       assertEquals((retried.status, retried.failures), (Manager.Item.Status.Pending, Manager.Item.Failures(1)))
-      assertEquals(retried.notBefore, Some(Timed.at(TestComposition.clock.instant().plusSeconds(300))))
+      assertEquals(retried.notBefore, Some(Timed.at(TestDefaults.clock.instant().plusSeconds(300))))
       val forced = ok(
         engine.managers.transition(
           first.id,
@@ -485,10 +485,10 @@ object SupervisorContract:
             .toSet
         def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] = Right(())
       ,
-      TestComposition.clock,
+      TestDefaults.clock,
       memory,
       RunErrors(
-        ServerAnswers(),
+        AgentsAnswers(),
         ids = RunServiceContract.ids(LeaseServiceContract.moving),
         wording = RunErrors.Wording.none
       ),

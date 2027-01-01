@@ -44,7 +44,7 @@ final class MergePlanSurfaceSuite extends FunSuite:
 
   private def fixture(work: (Site^ -> Unit)^): Unit =
     val layers = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(error => fail(error.toString), identity)
     val bundleSettings = BundlesConfig.read(layers.resolved).fold(error => fail(error.toString), identity)
     val mergeSettings = MergeConfig.read(layers.resolved).fold(error => fail(error.toString), identity)
@@ -54,7 +54,7 @@ final class MergePlanSurfaceSuite extends FunSuite:
     val origin = Origin(
       Id.of[Origin](UUID(0L, 7L)),
       None,
-      Record.Time.lift.carried(Bundle.Time.now(TestComposition.clock))
+      Record.Time.lift.carried(Bundle.Time.now(TestDefaults.clock))
     )
     val origins = OriginService.InMemory(Some(origin))
     val codec = BundleEncoding.withManifests(ManifestEncoding())
@@ -65,7 +65,7 @@ final class MergePlanSurfaceSuite extends FunSuite:
       bundleSettings,
       Schema.Version("116"),
       codec,
-      TestComposition.clock
+      TestDefaults.clock
     )
     val bundles = BundleService.InMemory(archives, permit)
     val exported = accepted(bundles.create(Bundle.Scope(None))(using writeGrant))
@@ -78,9 +78,9 @@ final class MergePlanSurfaceSuite extends FunSuite:
     val snapshots = accepted(MergeRule.Set.of(registry, Vector.empty, foundation))
     val planner = MergePlanner.InMemory(memory.cell(()), snapshots)
     val plans = MergePlans.InMemory(planner, snapshots, archives)
-    val sessions = Session.Service.InMemory(memory.cell(Map.empty), TestComposition.clock, permit)
+    val sessions = Session.Service.InMemory(memory.cell(Map.empty), TestDefaults.clock, permit)
     val controller =
-      MergeControllers(bundles, plans, sessions, YamlResolution(), Live.fixed(mergeSettings), ServerAnswers())
+      MergeControllers(bundles, plans, sessions, YamlResolution(), Live.fixed(mergeSettings), UtilAnswers())
     work(Site(controller, WireBundle.Digest.lift.carried(exported.sha256)))
 
   private def request(digest: WireBundle.Digest): WireMerge.Plan.Request = WireMerge.Plan.Request(

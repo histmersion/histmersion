@@ -16,7 +16,7 @@ import java.util.Random
 
 final class InMemorySupervisorSuite extends LibraryKindsContract:
   protected def withEngine[A](use: SupervisorContract.Engine => A): A =
-    val clock = TestComposition.clock
+    val clock = TestDefaults.clock
     val memory = SharedMemory()
     val leases = LeaseService.InMemory(memory.cell(Map.empty), clock)
     val lease = leases
@@ -43,7 +43,7 @@ final class InMemorySupervisorSuite extends LibraryKindsContract:
         ScheduleService.InMemory(memory.cell(Vector.empty), memory, managers, clock),
         QueueService.InMemory(
           memory.cell(Vector.empty),
-          Carried.Site(clock, Ids(clock, Random(61)), TestComposition.origin)
+          Carried.Site(clock, Ids(clock, Random(61)), TestDefaults.origin)
         ),
         SchedulerService.InMemory.store(memory.cell(Option.empty[SchedulerService.Chosen]), clock)
       )

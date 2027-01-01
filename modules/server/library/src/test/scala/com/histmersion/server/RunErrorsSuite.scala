@@ -33,7 +33,7 @@ final class RunErrorsSuite extends FunSuite:
       )
     )
     val errors = RunErrors(
-      ServerAnswers(),
+      LibraryAnswers(),
       ids = RunServiceContract.ids(LeaseServiceContract.moving),
       wording = EnrichmentWording()
     )
@@ -53,7 +53,7 @@ final class RunErrorsSuite extends FunSuite:
       )
       .toVector
     val errors = RunErrors(
-      ServerAnswers(),
+      LibraryAnswers(),
       ids = RunServiceContract.ids(LeaseServiceContract.moving),
       wording = EnrichmentWording()
     )

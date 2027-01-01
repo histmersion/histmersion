@@ -99,7 +99,7 @@ abstract class OwnImportContract extends FunSuite:
             )
           )
         )
-        val report = new ImportReports(ServerAnswers(), ImportReports.Samples(5)).report(
+        val report = new ImportReports(MediaAnswers(), ImportReports.Samples(5)).report(
           MediaJobs.Request(query, MediaJobs.Batch(20), scenario._2, creator = creator, requester = creator),
           MediaJobs.Report(Vector(part)),
           MediaImporter.Rule.Own,
@@ -219,7 +219,7 @@ abstract class OwnImportContract extends FunSuite:
             )
           )
         )
-        val report = new ImportReports(ServerAnswers(), ImportReports.Samples(5)).report(
+        val report = new ImportReports(MediaAnswers(), ImportReports.Samples(5)).report(
           MediaJobs.Request(query, MediaJobs.Batch(3), dryRun, creator = creator, requester = creator),
           MediaJobs.Report(Vector(part)),
           MediaImporter.Rule.Museum,

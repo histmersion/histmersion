@@ -31,7 +31,7 @@ final class PostgresManagerSuite extends ManagerServiceContract:
     }
 
   private def started(database: Database, runs: AtomicLong)(): Id[RunJobs.Row] =
-    val run = Id.v7[RunJobs.Row](TestComposition.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
+    val run = Id.v7[RunJobs.Row](TestDefaults.clock.instant(), Id.Random(high = 7L, low = runs.incrementAndGet()))
     val _ = database.transactor
       .write {
         Right(sql"""INSERT INTO jobs (id, kind, status, creator)
@@ -47,7 +47,7 @@ final class PostgresManagerSuite extends ManagerServiceContract:
           database.transactor,
           PostgresManagerRepository(),
           KnownGoals.stored(database.transactor),
-          TestComposition.clock
+          TestDefaults.clock
         ),
         started(database, AtomicLong(0))
       )
@@ -64,7 +64,7 @@ final class PostgresManagerSuite extends ManagerServiceContract:
               VALUES ($goal, 'Known goal', ${StoredCreator.written(Creator.unrecorded)}::jsonb)""".update.written
           })
         }
-        .getOrElse(fail("the goal rows"))
+        .fold(_ => fail("the goal rows"), _ => ())
       use(
         ManagerService(database.transactor, PostgresManagerRepository(), KnownGoals.stored(database.transactor), clock),
         started(database, AtomicLong(0))
@@ -77,7 +77,7 @@ final class PostgresManagerSuite extends ManagerServiceContract:
         database.transactor,
         PostgresManagerRepository(),
         KnownGoals.stored(database.transactor),
-        TestComposition.clock
+        TestDefaults.clock
       )
       val _ = database.transactor.write {
         val _ = sql"SET LOCAL session_replication_role = replica".update.written
@@ -106,18 +106,19 @@ final class PostgresManagerSuite extends ManagerServiceContract:
       val watcher = managers.found(Manager.Id("watch:rome")).getOrElse(fail("manager"))
       assertEquals((watcher.state, watcher.pauseRuns), (Manager.State.Paused, Manager.PauseRuns(literal = true)))
       assertEquals(watcher.config.sweeps, Some(Vector(Manager.Config.Sweep("acquisition"))))
-      val items = managers.items(Manager.Id("watch:rome"), Set.empty).getOrElse(fail("items"))
+      val items = managers.items(Manager.Id("watch:rome"), Set.empty).fold(_ => fail("items"), identity)
       assertEquals(items.map(_.status), Vector(Manager.Item.Status.Held, Manager.Item.Status.Active))
       assertEquals(items.head.hold.flatMap(_.focus), Some(Manager.Item.Hold.Focus("rome")))
       assertEquals(items.head.state, Manager.Item.State("""{"oa":{"doi":"10.1/x","goals":["rome"]}}"""))
-      val hints = managers.live(Manager.Id("watch:rome"), None).getOrElse(fail("hints"))
+      val hints = managers.live(Manager.Id("watch:rome"), None).fold(_ => fail("hints"), identity)
       assertEquals(
         hints.map(hint => (hint.standing, hint.effect.map(_.action))),
         Vector(
           (Manager.Hint.Standing.Once, Some(Manager.Hint.Effect.Action("prioritise")))
         )
       )
-      val events = managers.events(Manager.Id("watch:rome"), None, Manager.Event.Limit(5)).getOrElse(fail("events"))
+      val events =
+        managers.events(Manager.Id("watch:rome"), None, Manager.Event.Limit(5)).fold(_ => fail("events"), identity)
       assertEquals(events.map(_.kind), Vector(Manager.Event.Kind.Fired))
       val next = managers
         .appended(
@@ -133,7 +134,7 @@ final class PostgresManagerSuite extends ManagerServiceContract:
         database.transactor,
         PostgresManagerRepository(),
         KnownGoals.stored(database.transactor),
-        TestComposition.clock
+        TestDefaults.clock
       )
       given Creator = Creator.Manual(Creator.Part.Known(Creator.Surface.Cli))
       val _ = managers

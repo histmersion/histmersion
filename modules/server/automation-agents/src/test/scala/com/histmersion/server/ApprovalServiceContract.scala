@@ -395,7 +395,7 @@ abstract class ApprovalServiceContract extends FunSuite:
         ApprovalService
           .Limits(page = ApprovalService.Size(2), most = ApprovalService.Size(50), note = ApprovalService.Size(2000))
       ),
-      ServerAnswers(),
+      AgentsAnswers(),
       ApprovalControllers.Outlook.none,
       clock
     )
