@@ -13,12 +13,29 @@ case "${1:?$usage}" in
     ;;
 esac
 
-sbt -batch "server/Test/compile; shutdown"
-sbt -Dhistmersion.verify.fresh=true -batch "Test/compile; shutdown"
+server_gone() {
+  local waited=0
+  while [ -e project/target/active.json ] && [ "$waited" -lt 120 ]; do
+    sleep 1
+    waited=$((waited + 1))
+  done
+  if [ -e project/target/active.json ]; then
+    echo "the previous sbt server did not exit within 120 s; removing its stale project/target/active.json" >&2
+    rm -f project/target/active.json
+  fi
+}
+
+run_sbt() {
+  server_gone
+  sbt "$@"
+}
+
+run_sbt -batch "server/Test/compile; shutdown"
+run_sbt -Dhistmersion.verify.fresh=true -batch "Test/compile; shutdown"
 
 failed=()
 for group in server-parts server jvm js; do
-  if ! sbt -Dhistmersion.verify.fresh=true -batch "testOnlyIn $group $filter; shutdown"; then
+  if ! run_sbt -Dhistmersion.verify.fresh=true -batch "testOnlyIn $group $filter; shutdown"; then
     failed+=("$group")
     sbt -batch shutdown || true
   fi
