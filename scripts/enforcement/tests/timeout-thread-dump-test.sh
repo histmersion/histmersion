@@ -17,7 +17,15 @@ SCALA_VERSION="$(sed -n 's/^ *val scala = "\(.*\)"$/\1/p' "$root/project/enforce
 MUNIT_VERSION="$(sed -n 's/^ *val munit = "\(.*\)"$/\1/p' "$root/project/enforcement/Versions.scala")"
 
 failures=0
+coloured_log="$work/sbt-coloured.log"
 log="$work/sbt.log"
+escape=$'\033'
+
+run_sbt() {
+  (cd "$build" && sbt -mem 1024 --server -batch "$1") > "$coloured_log" 2>&1
+  code=$?
+  sed "s/${escape}\[[0-9;?]*[A-Za-z]//g" "$coloured_log" > "$log"
+}
 
 expect() {
   local label="$1"
@@ -30,13 +38,11 @@ expect() {
   fi
 }
 
-(cd "$build" && sbt -mem 1024 --server -batch timeoutLaws) > "$log" 2>&1
-code=$?
+run_sbt timeoutLaws
 grep '^ok   timeout\|^FAIL timeout' "$log"
 expect "the laws of the timeout detection hold" test "$code" -eq 0
 
-(cd "$build" && sbt -mem 1024 --server -batch test) > "$log" 2>&1
-code=$?
+run_sbt test
 expect "the timed-out test fails the run" test "$code" -ne 0
 expect "munit reports the timeout" grep -q "test timed out after 2 seconds" "$log"
 expect "a thread dump of the forked test JVM follows the timeout" grep -q "thread dump of forked test JVM" "$log"
