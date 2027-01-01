@@ -36,6 +36,9 @@
   --sidebar-big-step: 64;
   --font: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
   color-scheme: light dark;
+  --edge-superseded: var(--light-edge-superseded);
+  --edge-compilation: var(--light-edge-compilation);
+  --edge-review: var(--light-edge-review);
   --surface: var(--light-surface);
   --surface-raised: var(--light-surface-raised);
   --ink: var(--light-ink);
@@ -1648,6 +1651,9 @@
   --light-status-debunked: #b42318;
   --light-status-retracted: #b42318;
   --light-status-unassessed: #7a8494;
+  --light-edge-superseded: #8e2a1e;
+  --light-edge-compilation: #8b3fa8;
+  --light-edge-review: #0e7490;
   --light-review-passed: #25683a;
   --light-ok: #25683a;
   --light-review-passed-soft: #e1f0e5;
@@ -1696,6 +1702,9 @@
   --dark-status-debunked: #f97066;
   --dark-status-retracted: #f97066;
   --dark-status-unassessed: #98a2af;
+  --dark-edge-superseded: #e0776e;
+  --dark-edge-compilation: #c890e0;
+  --dark-edge-review: #60b0d0;
   --dark-review-passed: #86c79a;
   --dark-ok: #86c79a;
   --dark-review-passed-soft: #1a3022;
@@ -1715,6 +1724,9 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  --edge-superseded: var(--dark-edge-superseded);
+  --edge-compilation: var(--dark-edge-compilation);
+  --edge-review: var(--dark-edge-review);
   --merge-left: var(--dark-merge-left);
   --merge-right: var(--dark-merge-right);
   --merge-result: var(--dark-merge-result);
@@ -1767,6 +1779,9 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+  --edge-superseded: var(--light-edge-superseded);
+  --edge-compilation: var(--light-edge-compilation);
+  --edge-review: var(--light-edge-review);
   --merge-left: var(--light-merge-left);
   --merge-right: var(--light-merge-right);
   --merge-result: var(--light-merge-result);
@@ -1819,6 +1834,9 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
+    --edge-superseded: var(--dark-edge-superseded);
+    --edge-compilation: var(--dark-edge-compilation);
+    --edge-review: var(--dark-edge-review);
     --merge-left: var(--dark-merge-left);
     --merge-right: var(--dark-merge-right);
     --merge-result: var(--dark-merge-result);
@@ -3743,13 +3761,13 @@ a.chip:hover {
   --edge-challenges: var(--status-contested);
   --edge-refutes: var(--status-debunked);
   --edge-updates: var(--status-current);
-  --edge-superseded-by: var(--status-superseded);
-  --edge-supersedes: var(--status-superseded);
+  --edge-superseded-by: var(--edge-superseded);
+  --edge-supersedes: var(--edge-superseded);
   --edge-confirms: var(--status-current);
   --edge-cites: var(--ink-muted);
   --edge-foundational-for: var(--status-foundational);
-  --edge-compilation-of: var(--accent);
-  --edge-review-of: var(--ink-muted);
+  --edge-compilation-of: var(--edge-compilation);
+  --edge-review-of: var(--edge-review);
   --edge-verifies: var(--review-passed);
 }
 

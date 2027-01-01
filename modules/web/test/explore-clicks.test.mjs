@@ -131,6 +131,22 @@ test("a vector base map's foot says it is today's terrain, and local-only mode o
   }
 });
 
+test("the graph's supersession, compilation and review edges keep master's own colours in both themes", { timeout: 60000 }, async () => {
+  await withExplore("/explore", async (page) => {
+    const edges = () => page.evaluate(() => {
+      const style = getComputedStyle(document.documentElement);
+      return ["--edge-superseded-by", "--edge-supersedes", "--edge-compilation-of", "--edge-review-of", "--status-superseded", "--accent"]
+        .map((name) => style.getPropertyValue(name).trim().toLowerCase());
+    });
+    const [supersededBy, supersedes, compilation, review, superseded, accent] = await edges();
+    assert.deepEqual([supersededBy, supersedes, compilation, review], ["#8e2a1e", "#8e2a1e", "#8b3fa8", "#0e7490"]);
+    assert.notEqual(supersedes, superseded);
+    assert.notEqual(compilation, accent);
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    assert.deepEqual((await edges()).slice(0, 4), ["#e0776e", "#e0776e", "#c890e0", "#60b0d0"]);
+  });
+});
+
 test("playback walks the chosen span without changing it, pauses and resumes, and Stop shows the whole span again", { timeout: 60000 }, async () => {
   await withExplore("/explore#from=-50&to=50", async (page) => {
     const timeline = page.locator(".timeline");
