@@ -1,11 +1,20 @@
 package com.histmersion
 package server
 
-import api.kernel.problem.{Problem as WireProblem}
+import api.kernel.problem.Problem as WireProblem
 import domain.kernel.problem.Problem
 import domain.library.LibraryControllers
 import domain.library.SourceProposalEffect
-import domain.library.acquisition.{AcquireWording, Acquiring, Discovery, DiscoveryWording, Identifier, Scholarly, Sweeping, Worklist}
+import domain.library.acquisition.{
+  AcquireWording,
+  Acquiring,
+  Discovery,
+  DiscoveryWording,
+  Identifier,
+  Scholarly,
+  Sweeping,
+  Worklist
+}
 import domain.library.citations.Edge
 import domain.library.collections.{Collection, CollectionWording}
 import domain.library.formatting.{Format, FormatWording}
@@ -63,25 +72,25 @@ final class LibraryAnswers private (lower: Answers) extends Answers:
         WireProblem.Case("GoalRequired"),
         WireProblem.Text("goal is required")
       )
-    case collection: Collection.Problem      => CollectionWording.problem(collection)
-    case source: Source.Problem              => LibraryAnswers.source(source)
-    case refused: Format.Refused             =>
+    case collection: Collection.Problem => CollectionWording.problem(collection)
+    case source: Source.Problem         => LibraryAnswers.source(source)
+    case refused: Format.Refused        =>
       UtilAnswers.entry(
         WireProblem.Group("formatting"),
         WireProblem.Case("Strict"),
         WireProblem.Text.lift.carried(FormatWording.refused(refused))
       )
-    case noted: SourceNote.Problem             => LibraryAnswers.note(noted)
-    case noted: NotePublication.Problem        => LibraryAnswers.note(noted)
-    case patched: Patch.Problem                => LibraryAnswers.patched(patched)
-    case linked: Edge.Problem                  => LibraryAnswers.edge(linked)
-    case renamed: Rename.Problem               => LibraryAnswers.renamed(renamed)
-    case deletion: Deletion.Problem            => LibraryAnswers.deleted(deletion)
-    case found: Passages.Problem               => LibraryAnswers.passages(found)
-    case upload: Ingest.Problem                => IngestWording.problem(upload)
-    case stored: Originals.Problem             => IngestWording.original(stored)
-    case request: IngestControllers.Problem    => IngestWording.request(request)
-    case asked: LibraryControllers.Problem     => LibraryAnswers.library(asked)
+    case noted: SourceNote.Problem            => LibraryAnswers.note(noted)
+    case noted: NotePublication.Problem       => LibraryAnswers.note(noted)
+    case patched: Patch.Problem               => LibraryAnswers.patched(patched)
+    case linked: Edge.Problem                 => LibraryAnswers.edge(linked)
+    case renamed: Rename.Problem              => LibraryAnswers.renamed(renamed)
+    case deletion: Deletion.Problem           => LibraryAnswers.deleted(deletion)
+    case found: Passages.Problem              => LibraryAnswers.passages(found)
+    case upload: Ingest.Problem               => IngestWording.problem(upload)
+    case stored: Originals.Problem            => IngestWording.original(stored)
+    case request: IngestControllers.Problem   => IngestWording.request(request)
+    case asked: LibraryControllers.Problem    => LibraryAnswers.library(asked)
     case SeedControllers.Problem.Unconfigured =>
       UtilAnswers.entry(
         WireProblem.Group("seed"),

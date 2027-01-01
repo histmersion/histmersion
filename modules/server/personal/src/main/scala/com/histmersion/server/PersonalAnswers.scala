@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import api.kernel.problem.{Problem as WireProblem}
+import api.kernel.problem.Problem as WireProblem
 import domain.kernel.problem.Problem
 import domain.personal.{Bookmark, Note, Personal, ReadMark, Seen, Target}
 import kernel.boundary.text.Show.shown
@@ -9,13 +9,13 @@ import operations.registry.Answers
 
 final class PersonalAnswers private (lower: Answers) extends Answers:
   def wire(problem: Problem): WireProblem = problem match
-    case owner: Personal.Problem             => PersonalAnswers.owner(owner)
-    case target: Target.Problem              => PersonalAnswers.target(target)
-    case missing: Bookmark.Problem           => PersonalAnswers.bookmark(missing)
-    case note: Note.Problem                  => PersonalAnswers.note(note)
-    case mark: ReadMark.Problem              => PersonalAnswers.reading(mark)
-    case board: Seen.Problem                 => PersonalAnswers.seen(board)
-    case _ => lower.wire(problem)
+    case owner: Personal.Problem   => PersonalAnswers.owner(owner)
+    case target: Target.Problem    => PersonalAnswers.target(target)
+    case missing: Bookmark.Problem => PersonalAnswers.bookmark(missing)
+    case note: Note.Problem        => PersonalAnswers.note(note)
+    case mark: ReadMark.Problem    => PersonalAnswers.reading(mark)
+    case board: Seen.Problem       => PersonalAnswers.seen(board)
+    case _                         => lower.wire(problem)
 
 object PersonalAnswers:
   def apply(): PersonalAnswers = new PersonalAnswers(UtilAnswers())

@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import api.kernel.problem.{Problem as WireProblem}
+import api.kernel.problem.Problem as WireProblem
 import domain.kernel.problem.Problem
 import domain.research.articles.{Article, ArticlesControllers, Coverage, Draft, FilterEffect, ImportControllers}
 import domain.research.articles.review.Ledger
@@ -25,12 +25,12 @@ final class ResearchAnswers private (lower: Answers) extends Answers:
           s"'${slug.shown}' was renamed to '${current.shown}' — import the note under '${current.shown}' instead"
         )
       )
-    case missing: Article.Problem                   => ResearchAnswers.article(missing)
-    case covered: Coverage.Problem                  => ResearchAnswers.coverage(covered)
-    case recorded: FilterEffect.Refused             => ResearchAnswers.filterRecorded(recorded)
-    case unreadable: Ledger.Problem                 => ResearchAnswers.ledger(unreadable)
-    case drafted: Draft.Problem                     => ResearchAnswers.draft(drafted)
-    case _ => lower.wire(problem)
+    case missing: Article.Problem       => ResearchAnswers.article(missing)
+    case covered: Coverage.Problem      => ResearchAnswers.coverage(covered)
+    case recorded: FilterEffect.Refused => ResearchAnswers.filterRecorded(recorded)
+    case unreadable: Ledger.Problem     => ResearchAnswers.ledger(unreadable)
+    case drafted: Draft.Problem         => ResearchAnswers.draft(drafted)
+    case _                              => lower.wire(problem)
 
 object ResearchAnswers:
   def apply(): ResearchAnswers = new ResearchAnswers(LibraryAnswers())

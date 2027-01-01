@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import api.kernel.problem.{Problem as WireProblem}
+import api.kernel.problem.Problem as WireProblem
 import domain.catalogue.events.Event
 import domain.catalogue.evidence.Attestation
 import domain.catalogue.gazetteer.{GazetteerAnswers, GazetteerLoader, GazetteerService}
@@ -20,8 +20,8 @@ final class CatalogueAnswers private (lower: Answers) extends Answers:
     case attestation: Attestation.Problem    => CatalogueAnswers.catalogueAttestation(attestation)
     case gazetteer: GazetteerService.Problem => GazetteerAnswers.wire(gazetteer)
     case loader: GazetteerLoader.Problem     => GazetteerAnswers.wire(loader)
-    case tile: MapTileService.Problem         => MapTilesAnswers.wire(tile)
-    case _ => lower.wire(problem)
+    case tile: MapTileService.Problem        => MapTilesAnswers.wire(tile)
+    case _                                   => lower.wire(problem)
 
 object CatalogueAnswers:
   def apply(): CatalogueAnswers = new CatalogueAnswers(AgentsAnswers())
