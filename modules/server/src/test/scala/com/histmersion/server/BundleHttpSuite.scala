@@ -27,7 +27,7 @@ import scala.caps.SharedCapability
 final class BundleHttpSuite extends FunSuite:
   final private class Site(val composition: Composition^, val files: Files) extends SharedCapability
   private def source: Bundle.Source = new Bundle.Source:
-    def entries: Vector[(Contribution.Owner, Entry)] = Composition.dataRegistry.carried
+    def entries: Vector[(Contribution.Owner, Entry)] = DataComposition.dataRegistry.carried
     def metadata(scope: Bundle.Scope): Either[Problems, Bundle.Metadata] =
       val _ = scope
       Right(

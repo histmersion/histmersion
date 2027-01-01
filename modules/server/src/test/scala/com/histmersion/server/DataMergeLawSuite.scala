@@ -310,7 +310,13 @@ final class DataMergeLawSuite extends FunSuite:
           StoredBundles(
             Files.inMemory(Location.Bundles),
             BundleWiring
-              .source(Composition.dataRegistry, bindings(world), origins, Schema.Version("116"), Bundle.PageSize(2)),
+              .source(
+                DataComposition.dataRegistry,
+                bindings(world),
+                origins,
+                Schema.Version("116"),
+                Bundle.PageSize(2)
+              ),
             bundleSettings,
             Schema.Version("116"),
             codec,
@@ -621,7 +627,7 @@ final class DataMergeLawSuite extends FunSuite:
         val baseline = exported(workBundles)
         val baselineRules = accepted(
           MergeRule.Set.of(
-            Composition.dataRegistry,
+            DataComposition.dataRegistry,
             bindings(home),
             new MergeRule.Set.Foundation:
               def detached: Either[Problems, MergeRule.Set.Base] = Right(
@@ -640,7 +646,7 @@ final class DataMergeLawSuite extends FunSuite:
         val importing = ImportWiring.database(
           transactor(home),
           home.transaction,
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           baselineRules,
           workBundles,
           sources(home),
@@ -808,7 +814,7 @@ final class DataMergeLawSuite extends FunSuite:
                   .read(keyOf(s"work-backups/$dump"))
                   .flatMap(directory.write(keyOf(s"restored/work-backups/$dump"), _))
               )
-              val leftOut = Composition.dataRegistry.backups.flatMap(_._2.rowsLeftOut).map(_.shown).toSet
+              val leftOut = DataComposition.dataRegistry.backups.flatMap(_._2.rowsLeftOut).map(_.shown).toSet
               val restoredIds = Ids(clock, Random(31L))
               val restoring =
                 fixture(Twin.Postgres, fixtureSite.modify(_.ids).setTo(restoredIds), "data_merge_law_restored") {
@@ -896,7 +902,7 @@ final class DataMergeLawSuite extends FunSuite:
               history.remembered,
               Vector.empty
             )
-        val snapshots = accepted(MergeRule.Set.of(Composition.dataRegistry, bindings(home), foundation))
+        val snapshots = accepted(MergeRule.Set.of(DataComposition.dataRegistry, bindings(home), foundation))
         val plans = MergePlans(MergePlanner(home.transaction, snapshots), snapshots, workBundles)
         val permit = Permit()
         val kept = BundleService(workBundles, permit)
@@ -954,7 +960,7 @@ final class DataMergeLawSuite extends FunSuite:
         val application = ImportWiring.applying(
           transactor(home),
           home.transaction,
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           checkedSnapshots,
           workBundles,
           sources(home),

@@ -203,7 +203,7 @@ final class LibraryMergeApplySuite extends FunSuite:
           StoredBundles(
             Files.inMemory(Location.Bundles),
             BundleWiring.source(
-              Composition.dataRegistry,
+              DataComposition.dataRegistry,
               bindings(world, active),
               origins,
               Schema.Version("116"),
@@ -292,7 +292,7 @@ final class LibraryMergeApplySuite extends FunSuite:
         val first = exported(libBundles)
         val empty = accepted(
           MergeRule.Set.of(
-            Composition.dataRegistry,
+            DataComposition.dataRegistry,
             bindings(home, homeSite),
             new MergeRule.Set.Foundation:
               def detached: Either[Problems, MergeRule.Set.Base] = Right(
@@ -318,7 +318,7 @@ final class LibraryMergeApplySuite extends FunSuite:
             .database(
               transactor(home),
               home.transaction,
-              Composition.dataRegistry,
+              DataComposition.dataRegistry,
               empty,
               libBundles,
               sources(home, homeSite),
@@ -366,7 +366,7 @@ final class LibraryMergeApplySuite extends FunSuite:
               history.remembered,
               Vector.empty
             )
-        val snapshots = accepted(MergeRule.Set.of(Composition.dataRegistry, bindings(home, homeSite), foundation))
+        val snapshots = accepted(MergeRule.Set.of(DataComposition.dataRegistry, bindings(home, homeSite), foundation))
         val plans = MergePlans(MergePlanner(home.transaction, snapshots), snapshots, libBundles)
         val kept = BundleService(libBundles, permit)
         val uploaded = accepted(kept.upload(LibraryMergeApplySuite.Input(bundle)))
@@ -410,7 +410,7 @@ final class LibraryMergeApplySuite extends FunSuite:
         val application = ImportWiring.applying(
           transactor(home),
           home.transaction,
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           snapshots,
           libBundles,
           sources(home, homeSite),

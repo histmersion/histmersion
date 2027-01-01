@@ -1,7 +1,7 @@
 package com.histmersion
 package server.data
 
-import server.{Composition, GazetteerMounts}
+import server.{DataComposition, GazetteerMounts}
 import util.data.registry.Contribution
 import util.data.storage.StorageReports
 import util.storage.{Location, Root}
@@ -83,7 +83,7 @@ final class InstalledStoresSuite extends FunSuite:
   test("every installed or registered location resolves to a shown store with master's key"):
     val roots =
       InstalledStores.Roots(data = Root("/data"), bundle = Some(Root("/opt")), agents = Root(""), codex = Root(""))
-    val names = InstalledStores.targets(roots).flatMap(_.store(Composition.dataRegistry)).map(_.name)
+    val names = InstalledStores.targets(roots).flatMap(_.store(DataComposition.dataRegistry)).map(_.name)
     assertEquals(
       names,
       Vector(

@@ -103,7 +103,7 @@ final class BundlePlanningVolumeSuite extends FunSuite:
             val wiring = BundleWiring.live(
               Live.fixed(settings),
               Live.fixed(merge),
-              Composition.dataRegistry,
+              DataComposition.dataRegistry,
               Vector(
                 BundleWiring.automation(opened.transactor, opened.transactor, sources, articles, site),
                 BundleWiring.catalogue(
@@ -192,7 +192,7 @@ object BundlePlanningVolumeSuite:
       Bundle.Row(Text.cursor(index), Text.payload(json), Vector.empty)
 
     def source(schema: Schema.Version): Bundle.Source = new Bundle.Source:
-      def entries: Vector[(Contribution.Owner, Entry)] = Composition.dataRegistry.carried
+      def entries: Vector[(Contribution.Owner, Entry)] = DataComposition.dataRegistry.carried
       def metadata(scope: Bundle.Scope): Either[Problems, Bundle.Metadata] =
         val _ = scope
         Right(

@@ -194,7 +194,7 @@ final class MediaMergeApplySuite extends FunSuite:
       StoredBundles(
         Files.inMemory(Location.Bundles),
         BundleWiring.source(
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           bindings(world, here),
           origins,
           Schema.Version("116"),
@@ -421,7 +421,7 @@ final class MediaMergeApplySuite extends FunSuite:
       val historyReader = MergeHistory(transactor(world), StoredPlans())
       accepted(
         MergeRule.Set.of(
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           bindings(world, here),
           new MergeRule.Set.Foundation:
             def detached: Either[Problems, MergeRule.Set.Base] =
@@ -446,7 +446,7 @@ final class MediaMergeApplySuite extends FunSuite:
           .database(
             transactor(world),
             world.transaction,
-            Composition.dataRegistry,
+            DataComposition.dataRegistry,
             snapshots(world, here),
             archives(world, here),
             sources(world, here),
@@ -537,7 +537,7 @@ final class MediaMergeApplySuite extends FunSuite:
         val application = ImportWiring.applying(
           transactor(home),
           home.transaction,
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           homeSnapshots,
           srcBundles,
           sources(home, into),

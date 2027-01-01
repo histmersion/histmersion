@@ -177,7 +177,7 @@ final class CatalogueMergeApplySuite extends FunSuite:
       StoredBundles(
         Files.inMemory(Location.Bundles),
         BundleWiring.source(
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           bindings(world, here),
           origins,
           Schema.Version("116"),
@@ -200,7 +200,7 @@ final class CatalogueMergeApplySuite extends FunSuite:
       val historyReader = MergeHistory(transactor(world), StoredPlans())
       accepted(
         MergeRule.Set.of(
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           bindings(world, here),
           new MergeRule.Set.Foundation:
             def detached: Either[Problems, MergeRule.Set.Base] =
@@ -286,7 +286,7 @@ final class CatalogueMergeApplySuite extends FunSuite:
             .database(
               transactor(home),
               home.transaction,
-              Composition.dataRegistry,
+              DataComposition.dataRegistry,
               snapshots(home, into),
               workBundles,
               atHome.sources,
@@ -421,7 +421,7 @@ final class CatalogueMergeApplySuite extends FunSuite:
         val application = ImportWiring.applying(
           transactor(home),
           home.transaction,
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           homeSnapshots,
           workBundles,
           atHome.sources,

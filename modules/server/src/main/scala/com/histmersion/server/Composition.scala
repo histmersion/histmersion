@@ -7,7 +7,7 @@ import api.automation.approvals.ApprovalOperations
 import api.automation.autopilot.AutopilotOperations
 import api.automation.goals.GoalOperations
 import api.automation.managers.ManagerOperations
-import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardInfo, QuotaGuardOperations}
+import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardOperations}
 import api.automation.scheduler.SchedulerOperations
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
@@ -95,7 +95,6 @@ import domain.automation.agents.{
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.approvals.ApprovalSettlement
 import domain.automation.autopilot.Housekeeper
-import domain.automation.data.MetaMirror
 import domain.automation.goals.GoalPlanning
 import domain.automation.managers.{
   ManagerControllers,
@@ -117,62 +116,28 @@ import domain.automation.models.{
   PlanRefresh,
   PluginModelClients,
   ProviderControllers,
-  QuotaGuardControllers,
   ReservingClients,
   Spending
 }
 import domain.automation.workflows.ObjectiveProgress
-import domain.catalogue.checks.CatalogueChecks
-import domain.catalogue.data.CatalogueFigures
 import domain.catalogue.gazetteer.{GazetteerJobKinds, Geocode}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
-import domain.kernel.problem.{Problem, Problems}
-import domain.library.checks.{LibraryChecks, PlacementChecks, SourcePlacesChecks}
-import domain.library.data.LibraryFigures
+import domain.kernel.problem.Problems
 import domain.library.ingest.Ingest
 import domain.library.ingest.IngestJobKinds
-import domain.library.notes.SourceMirror
 import domain.library.search.{PostgresSourcePlacesRepository, SourcePlacesService}
 import domain.library.workflows.{AcquisitionSweep, AutoEnrichment, EnrichSource}
-import domain.media.assets.MediaChecks
-import domain.media.covers.{CoverHandlers, CoverReports, CoverRun, CoversControllers}
-import domain.media.imports.{ImportHandlers, ImportJobPresentation, ImportReports, ImportsControllers, MediaJobRunner}
 import domain.personal.{BookmarkService, Note, NoteService, ReadingService, Seen, SeenService}
-import domain.research.articles.ResearchChecks
-import domain.research.data.ResearchFigures
-import domain.research.data.NoteMirror
 import domain.research.workflows.{CompileArticle, InferFilter, ProposeArticles, ReviewArticle}
 import kernel.boundary.text.Show.shown
-import operations.registry.{Admission, Gated, Handlers, Mcp, OperationReference, Tool}
+import operations.registry.{Handlers, Mcp, OperationReference, Tool}
 import plugin.api.Registry as PluginRegistry
-import server.data.Contributions
-import server.views.{AboutControllers, AboutHandlers, LintSubjects}
-import util.data.backup.BackupControllers
-import util.data.backup.handlers.BackupHandlers
-import util.data.checks.{LintControllers, LintReport, LintService}
-import util.data.checks.handlers.CheckHandlers
-import util.data.diagnostics.DiagnosticsService
-import util.data.exchange.BundleControllers
-import util.data.exchange.{
-  BundleImportControllers,
-  HistoryControllers,
-  ImportedBundles,
-  MergeApplyJobs,
-  MergeControllers,
-  YamlResolution
-}
-import util.data.exchange.handlers.BundleHandlers
-import util.data.exchange.handlers.MergeHandlers
+import server.views.{AboutControllers, AboutHandlers}
 import util.data.maintenance.{Maintenance, MaintenanceControllers, MaintenanceService, VacuumJobs}
 import util.data.maintenance.handlers.MaintenanceHandlers
-import util.data.mirror.{Mirror, MirrorControllers}
-import util.data.mirror.handlers.MirrorHandlers
-import util.data.registry.Registry as DataRegistry
-import util.data.storage.{StorageBudgets, StorageControllers, StorageFigures}
-import util.data.storage.handlers.StorageHandlers
 import util.database.{Savepoints, SharedMemory, SharedTransactor, Writes}
 import util.http.Http
 import util.identity.{OriginService, PostgresOriginRepository}
@@ -200,22 +165,17 @@ import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
 final class Composition(
-    val researching: ResearchComposition,
+    val dataPart: DataComposition,
     private val clock: Clock,
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val reading: ReadingService,
     val seen: SeenService,
-    val backups: BackupWiring^,
-    val bundles: BundleWiring^,
-    val merges: MergeWiring^,
-    val maintenance: MaintenanceWiring^,
     val noteLength: Live[Note.Length],
-    private val mediaTransactions: SharedTransactor & Savepoints,
-    val lintLimit: Live[LintReport.Limit]
+    private val mediaTransactions: SharedTransactor & Savepoints
 ) extends SharedCapability:
-  export researching.{options as _, *}
-  private[server] def options: NettySyncServerOptions = researching.options
+  export dataPart.{options as _, *}
+  private[server] def options: NettySyncServerOptions = dataPart.options
 
   def startWorkers()(using Scope): Either[Problems, Unit] =
     for
@@ -278,12 +238,6 @@ final class Composition(
           recoverKinds(rest)
 
   lazy val pageReadings: PageReadings = ServerPageReadings(basemap, runSupervision)
-  private lazy val requestAdmission: Admission = new Admission:
-    def apply[A](operation: Operation.Id)(work: => Either[Problems, A]): Either[Problems, A] =
-      if operation == MaintenanceOperations.operation(MaintenanceOperations.Restore).id ||
-        operation == MaintenanceOperations.operation(MaintenanceOperations.Status).id
-      then work
-      else maintenance.admission.lease().flatMap(lease => lease(work).flatten)
 
   private def admitted[Op[_, _]](
       catalogue: Catalogue[Op],
@@ -457,33 +411,17 @@ final class Composition(
     PersonalComposition(bookmarks, notes, reading, seen, noteLength, boardTallies, listLimit, authorizer)
   export personal.{marksControllers, marksHandlers}
 
-  lazy val mediaRunner: MediaJobRunner^ =
-    MediaJobRunner(jobs, ImportJobPresentation(), answers, maintenance.admission)
-  lazy val importsControllers: ImportsControllers^ =
-    val settings = mediaImportSettings.current
-    ImportsControllers(
-      registeredMedia,
-      mediaImports,
-      mediaImportTargets,
-      mediaRunner,
-      new ImportReports(answers, ImportReports.Samples.lift.carried(settings.samples)),
-      ImportsControllers
-        .Limits(defaultLimit = settings.defaultLimit, maxLimit = settings.maxLimit, batch = settings.importBatch),
-      JobsControllers.info,
-      contributions
-    )
-  lazy val importHandlers: ImportHandlers^ = ImportHandlers(importsControllers, authorizer)
   lazy val jobKinds: Job.Kinds[?]^ =
     new Job.Kinds(
       Vector(
-        researching.library.media.catalogue.agents.runs.util.basemapRunner,
+        dataPart.researching.library.media.catalogue.agents.runs.util.basemapRunner,
         vacuumJobs,
-        mergeApplyJobs,
-        mediaRunner.control,
-        mediaRunner.coverControl,
-        researching.library.media.catalogue.runner.control,
-        researching.library.rechecking.control
-      ) ++ researching.library.media.catalogue.eventsRunner.controls,
+        dataPart.mergeApplyJobs,
+        dataPart.mediaRunner.control,
+        dataPart.mediaRunner.coverControl,
+        dataPart.researching.library.media.catalogue.runner.control,
+        dataPart.researching.library.rechecking.control
+      ) ++ dataPart.researching.library.media.catalogue.eventsRunner.controls,
       Vector(
         IngestJobKinds.Ingest,
         IngestJobKinds.Reocr,
@@ -496,46 +434,6 @@ final class Composition(
   private def recoveredKinds: Vector[Job.Kinds.Entry] = jobKinds.controlled
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds, jobLimits)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
-  lazy val backupControllers: BackupControllers =
-    BackupControllers(backups.service, backups.jobs, backups.settings, clock, answers)
-  lazy val backupHandlers: BackupHandlers = BackupHandlers(backupControllers, authorizer, backups.chunks)
-  lazy val bundleControllers: BundleControllers =
-    BundleControllers(bundles.service, bundles.origins, answers, bundles.permit)
-  lazy val bundleHandlers: BundleHandlers =
-    BundleHandlers(bundleControllers, authorizer, backups.chunks, importControllers)
-  lazy val mergeControllers: MergeControllers =
-    MergeControllers(
-      bundles.service,
-      bundles.planning.service,
-      merges.sessions,
-      YamlResolution(),
-      bundles.planning.settings,
-      answers
-    )
-  lazy val historyControllers: HistoryControllers = HistoryControllers(merges.history, merges.settings, answers)
-  lazy val importControllers: BundleImportControllers =
-    BundleImportControllers(
-      ImportedBundles.backedUp(bundles.imports, backups.beforeMerge),
-      bundles.service,
-      mergeControllers,
-      bundles.planning.settings,
-      answers
-    )
-  lazy val mergeHandlers: MergeHandlers =
-    MergeHandlers(mergeControllers, historyControllers, authorizer, importControllers, mergeApplyJobs)
-  lazy val mergeApplyJobs: MergeApplyJobs = MergeApplyJobs(
-    merges.runs,
-    bundles.applying.service(backups.beforeMerge),
-    bundles.service,
-    mergeControllers,
-    bundles.planning.settings,
-    merges.waitForRequest,
-    authorizer,
-    maintenance.admission,
-    answers,
-    clock,
-    JobsControllers.info
-  )
   lazy val maintenanceService: MaintenanceService = maintenance.service(
     new Maintenance.Owners:
       def guarded(using ReadTx): Either[Problems, Maintenance.Rows] = sources.guarded
@@ -599,37 +497,6 @@ final class Composition(
       JobsControllers.info
     )
   lazy val maintenanceHandlers: MaintenanceHandlers = MaintenanceHandlers(maintenanceControllers, authorizer)
-  lazy val diagnostics: DiagnosticsService = DiagnosticsService(
-    Composition.dataRegistry,
-    Vector(CatalogueFigures(events, places, periods), LibraryFigures(sources), ResearchFigures(articles)),
-    physicalStats
-  ).fold(problems => throw Problem.Raised(problems), identity)
-  lazy val storageControllers: StorageControllers^ =
-    val budgets: Live[StorageBudgets] = storageBudgets
-    StorageControllers(
-      StorageFigures(
-        storageReports,
-        diagnostics,
-        backups.service,
-        new Live[StorageFigures.Settings]:
-          def current: StorageFigures.Settings =
-            StorageFigures.Settings(tables = budgets.current.tables, keep = backups.settings.current.keep)
-        ,
-        clock
-      ),
-      storageCache,
-      budgets,
-      backups.settings
-    )
-  lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
-  lazy val mirror: Mirror = Mirror(
-    Composition.dataRegistry.mirror.map(_._2) :+ MetaMirror.files,
-    Vector(
-      SourceMirror(sources, libraryControllers),
-      NoteMirror(articles, articleExports),
-      MetaMirror(queues, goalControllers)
-    )
-  )
   lazy val runControllers: Option[RunControllers] =
     (runStorage, runEngine, runSupervisor, modelSpending, runReading) match
       case (Some(storage), Some(engine), Some(supervisor), Some(spending), Some(reading)) =>
@@ -680,35 +547,6 @@ final class Composition(
         )
       case _ => None
   lazy val managerHandlers: ManagersHandlers = ManagersHandlers(managerControllers, authorizer)
-  lazy val mirrorControllers: MirrorControllers = MirrorControllers(mirror)
-  lazy val mirrorHandlers: MirrorHandlers = MirrorHandlers(mirrorControllers, authorizer)
-  lazy val lintService: LintService = LintService(
-    Composition.dataRegistry,
-    Vector(
-      CatalogueChecks(events, placeChecks),
-      MediaChecks(licences),
-      LibraryChecks(sourceChecks, PlacementChecks(findingChecks), SourcePlacesChecks(sourcePlaces)),
-      ResearchChecks(auditControllers)
-    )
-  ).fold(problems => throw Problem.Raised(problems), identity)
-  lazy val lintControllers: LintControllers = LintControllers(lintService, lintLimit)
-  lazy val lintHandlers: CheckHandlers =
-    CheckHandlers(lintControllers, LintSubjects(formatting, articleFormattingControllers, authorizer), authorizer)
-
-  lazy val housekeepingJobs: Housekeeping.Jobs^ =
-    Housekeeping.Jobs(
-      backups.jobs,
-      backups.settings,
-      lintService,
-      authorizer,
-      queues,
-      clock,
-      new Housekeeping.Failures:
-        def unrecorded(chore: Housekeeping.Chore, problems: Problems): Unit =
-          Logger.root.error(
-            s"housekeeping: the worklog line of ${chore.toString} was not written: ${problems.toString}"
-          )
-    )
 
   def managerTick(settings: ManagersConfig.Settings): Either[Problems, Unit] =
     given Creator = Creator.Automated(
@@ -881,21 +719,6 @@ final class Composition(
     admission = runAdmission
   )
 
-  lazy val quotaGuard: Gated[QuotaGuardInfo, QuotaGuardInfo.Reply]^ =
-    val controller = modelSpending match
-      case Some(spending) =>
-        QuotaGuardControllers(runTokens, spending.pools, spending.plans, mediaTransactions, authorizer, clock)
-      case None => QuotaGuardControllers.unavailable(runTokens, authorizer)
-    new Gated[QuotaGuardInfo, QuotaGuardInfo.Reply]:
-      def answer(
-          input: QuotaGuardInfo,
-          authorization: Option[Gated.Authorization],
-          human: => Either[Problems, Principal]
-      ): Either[Problems, QuotaGuardInfo.Reply] =
-        requestAdmission(QuotaGuardOperations.operation(QuotaGuardOperations.Claude).id)(
-          controller.answer(input, authorization, human)
-        )
-
   lazy val modelHandlers: Handlers[ModelOperations] = (modelSpending, modelChoice) match
     case (Some(spending), Some(choice)) =>
       ModelHandlers(
@@ -931,11 +754,6 @@ final class Composition(
       new Handlers[ModelOperations]:
         def answer[I, O](operation: ModelOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
           Left(NonEmptyVector.one(Spending.Problem.Unconfigured))
-  lazy val coversControllers: CoversControllers^ =
-    val workers = new CoversControllers.Workers:
-      def retained: CoverRun^ = coverRun()
-    CoversControllers(workers, mediaRunner, CoverReports(answers), JobsControllers.info)
-  lazy val coverHandlers: CoverHandlers^ = CoverHandlers(coverControllers, coversControllers, authorizer)
 
   private lazy val runChildren: CompileArticle.Children = new CompileArticle.Children:
     def started(parent: RunService.Record, child: RunService.Request)(using
@@ -1192,8 +1010,6 @@ final class Composition(
     )) ++ articleRoutes.endpoints :+ ApiFallback.route
 
 object Composition:
-
-  def dataRegistry: DataRegistry = Contributions.registered
 
   def spendingSettings(
       graph: Graph[Layers, Http^{}]

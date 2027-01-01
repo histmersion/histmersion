@@ -34,7 +34,7 @@ final class BasemapStorageSuite extends FunSuite:
 
   private def readAt(
       root: Root,
-      registry: Registry = Composition.dataRegistry,
+      registry: Registry = DataComposition.dataRegistry,
       volumes: Inspector.Volumes = TestComposition.volumes
   ): WireReport =
     val reports = FileStorageReports(
@@ -101,7 +101,7 @@ final class BasemapStorageSuite extends FunSuite:
     result.fold(problems => fail(problems.toString), identity)
 
   test("the catalogue alone owns the basemap store, whose three caches are named and keyed apart"):
-    val registry = Composition.dataRegistry
+    val registry = DataComposition.dataRegistry
     val owners = registry.contributions.flatMap(part => part.stores.map(_.location.toString -> part.owner.shown))
     assertEquals(owners.map(_._1).distinct, owners.map(_._1))
     assertEquals(owners.toMap.get("Basemap"), Some("catalogue"))
@@ -120,7 +120,7 @@ final class BasemapStorageSuite extends FunSuite:
       val parent = summon[Files]
       val root = parent.path(Key("work-basemap"))
       val reports = FileStorageReports(
-        Composition.dataRegistry,
+        DataComposition.dataRegistry,
         Vector(StorageReports.Target(Location.Basemap, root)),
         StorageReports.Discovery.none,
         Live.fixed(Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))),
@@ -176,7 +176,7 @@ final class BasemapStorageSuite extends FunSuite:
       val graph = Graph[Layers, Http^{}](initial, TestComposition.clock)
       val limits = UtilComposition.storageLimits(graph).fold(problems => fail(problems.toString), identity)
       val reports = FileStorageReports(
-        Composition.dataRegistry,
+        DataComposition.dataRegistry,
         Vector(StorageReports.Target(Location.Basemap, files.path(Key.Root))),
         StorageReports.Discovery.none,
         limits,
@@ -234,7 +234,7 @@ final class BasemapStorageSuite extends FunSuite:
     val result = Files.temporary(Location.Scratch) {
       val files = summon[Files]
       written(files, Key("vector-cache/payload"), Content.utf8("m".repeat(3000)))
-      val original = Composition.dataRegistry.at(Location.Basemap).getOrElse(fail("no basemap definition"))
+      val original = DataComposition.dataRegistry.at(Location.Basemap).getOrElse(fail("no basemap definition"))
       val changed = Contribution.Store(
         original.location,
         original.name,
