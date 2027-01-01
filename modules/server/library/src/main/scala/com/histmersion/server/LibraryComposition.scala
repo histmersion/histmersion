@@ -16,13 +16,271 @@ import config.plugins.FetchChainConfig
 import domain.automation.subjects.Approval
 import config.settings.Layers
 import domain.kernel.problem.Problems
-import domain.library.acquisition.{Acquiring, CandidateService, ChainFetching, Recheck, Sweeping, Verdict}
-import domain.library.managers.Seeding
+import domain.library.acquisition.ChainFetching
 import domain.library.workflows.{AutoEnrich, CurrencyCheck}
 import util.http.Http
 import util.nonempty.NonEmptyVector
-import util.runtime.{Graph, Hot, Live, Plan}
+import util.runtime.{Graph, Hot, Plan}
 import util.settings.Setting
+
+import api.kernel.Markdown
+import api.library.Citekey as WireCitekey
+import api.media.assets.{Asset as WireAsset, FigureText, Iiif as WireIiif}
+import config.library.OcrConfig
+import domain.automation.worklists.{QueueControllers, QueueHandlers}
+import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
+import domain.library.{QueryControllers, QueryHandlers}
+import domain.library.{SearchControllers, SearchHandlers}
+import domain.library.acquisition.UpstreamQuotaService
+import domain.library.acquisition.{
+  AcquireControllers,
+  AcquireRoutes,
+  Acquiring,
+  AcquisitionControllers,
+  AcquisitionFacts,
+  AcquisitionHandlers,
+  Attempt,
+  AttemptService,
+  BrowserAcquiring,
+  CandidateService,
+  CoreQuota,
+  Discovery,
+  DiscoveryControllers,
+  DiscoveryRoutes,
+  Fetching,
+  OpenWorkControllers,
+  Recheck,
+  RecheckControllers,
+  Rechecking,
+  RecheckRoutes,
+  Retraction,
+  Searching,
+  Sweeping,
+  Verdict,
+  WorklistService
+}
+import domain.library.agents.LibraryAgentTools
+import domain.library.checks.CheckService as SourceChecks
+import domain.library.citations.{Articles, CitationService}
+import domain.library.collections.{Collections, CollectionsControllers, PluginCollections, Routes as CollectionsRoutes}
+import domain.library.findings.FindingService
+import domain.library.formatting.{FormatControllers, MarkdownParser}
+import domain.library.ingest.{Controllers as IngestControllers, Handlers as IngestHandlers, Ingest, Originals, Upload}
+import domain.library.ingest.{CorpusDocuments, Worker}
+import domain.library.managers.{IngestBacklog, Seeding, WatchBacklog, WatchKind}
+import domain.library.notes.{NoteFiles, NoteImportService, NotePublication, SourceNote}
+import domain.library.page.SourcePages
+import domain.library.query.QueryService
+import domain.library.search.{Histogram, Search, SearchService, SourcePlacesService}
+import domain.library.sources.{Source, SourceService}
+import domain.library.workflows.acquire.BacklogLegal
+import domain.media.assets.{FigureControllers, FigureHandlers}
+import domain.media.covers.{CoverRun, SourcePictures}
+import kernel.boundary.markdown.MarkdownHtml
+import server.views.PictureViews
+import util.database.{Savepoints, SharedTransactor}
+import util.jobs.JobsControllers
+import util.plugins.ProviderCalled
+import util.plugins.guard.Guarded
+import util.runtime.Live
+import util.storage.Files
+import hearth.kindlings.di.DI
+import scribe.Logger
+import sttp.tapir.server.netty.sync.NettySyncServerOptions
+import java.time.{Clock, Duration}
+import scala.caps.SharedCapability
+
+final class LibraryComposition(
+    val media: MediaComposition,
+    private val clock: Clock,
+    private val mediaTransactions: SharedTransactor & Savepoints,
+    private val acquisitionClock: Clock,
+    val acquirePolicy: Live[Acquiring.Policy],
+    val acquisitionGeneration: Live[Option[Attempt.Generation]],
+    val acquisitionPlan: Option[AcquisitionWiring.Inputs] = None,
+    val attempts: AttemptService,
+    val autoEnrichSettings: Option[Live[AutoEnrich.Settings]] = None,
+    val backlogSettings: Option[IngestBacklog.Settings] = None,
+    val candidateLimits: Live[CandidateService.Limits],
+    val candidates: CandidateService,
+    val citations: CitationService,
+    private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
+    val coreLimits: Live[CoreQuota.Limits],
+    val currencySettings: Option[Live[CurrencyCheck.Settings]] = None,
+    val discovery: Discovery,
+    val doiResolver: Source.Doi.Resolver,
+    val fetching: Fetching,
+    val findings: FindingService,
+    val goalPlanning: Option[GoalPlanningWiring.Inputs] = None,
+    val ingestQueue: Worker,
+    val mediaImportTargets: ImportCatalogue,
+    val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
+    val originals: Originals,
+    val query: QueryService,
+    val recheckSchedule: Live[Recheck.Schedule],
+    val recheckSettings: Live[Recheck.Settings],
+    val retractions: Retraction.Mirror,
+    val search: SearchService,
+    val searchLimits: Search.Limits,
+    val searching: Searching,
+    val seedSettings: Option[Live[Seeding.Settings]] = None,
+    val sourceArticles: Articles,
+    val sourceChecks: SourceChecks,
+    val sourceNotes: SourceNote.Format,
+    val sourcePlaces: SourcePlacesService,
+    val sources: SourceService,
+    val sweepSettings: Live[Sweeping.Settings],
+    val timeline: Histogram.Limits,
+    val uploadLimit: Upload.Size,
+    val upstreamQuotas: UpstreamQuotaService,
+    val verdictSettings: Live[Verdict.Settings],
+    val watchSettings: Option[WatchKind.Settings] = None,
+    val worklist: WorklistService
+) extends SharedCapability:
+  export media.{options as _, *}
+  private[server] def options: NettySyncServerOptions = media.options
+  lazy val acquireControllers: AcquireControllers = AcquireControllers(acquiring)
+  lazy val acquireHandlers: AcquireRoutes = AcquireRoutes(acquireControllers, authorizer)
+  lazy val acquiring: Acquiring = Acquiring(
+    sources,
+    discovery,
+    fetching,
+    ingestQueue,
+    acquirePolicy,
+    BrowserAcquiring(worklist, attempts, fetching, acquisitionClock)
+  )
+  lazy val acquisitionAbout: AcquisitionAbout =
+    AcquisitionAbout(rechecking, upstreamQuotas, coreLimits, recheckSettings, recheckSchedule, verdictSettings)
+  lazy val acquisitionControllers: AcquisitionControllers = AcquisitionControllers(
+    worklist,
+    candidates,
+    attempts,
+    acquisitionClock,
+    verdictSettings,
+    acquisitionGeneration,
+    candidateLimits,
+    AcquisitionFacts(sources, worklist, attempts),
+    OpenWorkControllers(openWork, decisionModes),
+    contributions
+  )
+  lazy val acquisitionHandlers: AcquisitionHandlers = AcquisitionHandlers(acquisitionControllers, authorizer)
+  lazy val backlogDrains: BacklogDrains = BacklogDrains()
+  def backlogWork(backlog: WatchBacklog): BacklogDrains.Drains^ =
+    BacklogDrains.Drains(
+      backlog,
+      BacklogLegal(sources, discovery, fetching, ingestQueue),
+      authorizer,
+      clock,
+      new BacklogDrains.Failures:
+        def failed(problems: Problems): Unit =
+          Logger.root.error(s"ingest backlog: the drain failed: ${problems.toString}")
+    )
+  lazy val collections: Collections = Collections(
+    sources,
+    PluginCollections(plugins, Guarded(collectionCallBudget, clock, ProviderCalled.Journal.none)),
+    originals,
+    ingestQueue
+  )
+  lazy val collectionsControllers: CollectionsControllers = CollectionsControllers(collections, sources, answers)
+  lazy val collectionsHandlers: CollectionsRoutes = CollectionsRoutes(collectionsControllers, authorizer)
+  def coverRun(): CoverRun^ = CoverRun(
+    coverCandidates,
+    assets,
+    sourceDisplays,
+    SourcePictures(assets, openLibrary),
+    illustrations,
+    CalibreCover(plugins.current, pluginGuard, sources, covers, mediaTransactions),
+    coverFiles,
+    remoteCovers,
+    illustrationRules.current,
+    illustrationThumbnails
+  )
+  lazy val discoveryControllers: DiscoveryControllers = DiscoveryControllers(discovery, retractions)
+  lazy val discoveryHandlers: DiscoveryRoutes = DiscoveryRoutes(discoveryControllers, authorizer)
+  lazy val figureControllers: FigureControllers = FigureControllers(mediaReads, assets, LibraryControllers.wire)
+  lazy val figureHandlers: FigureHandlers = FigureHandlers(figureControllers, figureUploads, authorizer)
+  lazy val formatting: FormatControllers = FormatControllers(sources, sourceArticles, MarkdownParser.tables)
+  lazy val ingestControllers: IngestControllers =
+    IngestControllers(sources, originals, ingestQueue, CorpusDocuments(corpus, uploadLimit))
+  lazy val ingestHandlers: IngestHandlers = DI.wire[IngestHandlers]
+  def ingestPictures(): Ingest.Pictures^ = IngestPictures(
+    illustrations,
+    coverCandidates,
+    openLibrary,
+    illustrationRules,
+    illustrationThumbnails,
+    remoteCovers,
+    authorizer
+  )
+  lazy val libraryAgentTools: LibraryAgentTools^ =
+    LibraryAgentTools(libraryControllers, searchControllers, queryControllers, discoveryControllers, toolResultCaps)
+  lazy val libraryControllers: LibraryControllers = DI.wire[LibraryControllers]
+  lazy val libraryHandlers: LibraryHandlers =
+    LibraryHandlers(libraryControllers, writingControllers, formatting, authorizer, pictureViews.sources)
+  lazy val noteImports: NoteImportService = NoteImportService(mediaTransactions, sources, assets)
+  lazy val notePublication: NotePublication = NotePublication(noteImports, figureMeasure, assetLimit)
+  def noteSeed(files: Files^): NoteSeed^ =
+    NoteSeed(files, NoteFiles(files, sourceNotes, figureMeasure, assetLimit), noteImports, sources)
+  lazy val pages: ServerPages = ServerPages(
+    sources = sourcePages,
+    authentication = authentication,
+    authorizer = authorizer,
+    answers = answers,
+    build = webBuild,
+    theme = pageTheme
+  )
+  lazy val pictureViews: PictureViews = PictureViews(cardPictures, cardSettings, mediaTransactions)
+  lazy val queryControllers: QueryControllers = DI.wire[QueryControllers]
+  lazy val queryHandlers: QueryHandlers = DI.wire[QueryHandlers]
+  lazy val queueControllers: QueueControllers =
+    QueueControllers(
+      queues,
+      goals,
+      AcquisitionQueueItems(worklist, authorizer),
+      QueueControllers.Pages(size = searchLimits.most, most = searchLimits.most)
+    )
+  lazy val queueHandlers: QueueHandlers = QueueHandlers(queueControllers, authorizer)
+  lazy val recheckControllers: RecheckControllers =
+    RecheckControllers(rechecking, acquisitionClock, JobsControllers.info)
+  lazy val recheckHandlers: RecheckRoutes = RecheckRoutes(recheckControllers, authorizer)
+  lazy val rechecking: Rechecking = Rechecking(
+    sources,
+    worklist,
+    attempts,
+    fetching,
+    acquiring,
+    jobs,
+    acquisitionClock,
+    verdictSettings,
+    recheckSettings,
+    recheckSchedule,
+    subjects
+  )
+  lazy val searchControllers: SearchControllers = DI.wire[SearchControllers]
+  lazy val searchHandlers: SearchHandlers = DI.wire[SearchHandlers]
+  lazy val seedControllers: SeedControllers =
+    SeedControllers(corpus, sourceNotes, figureMeasure, assetLimit, noteImports, sources, answers)
+  lazy val seedHandlers: SeedHandlers = SeedHandlers(seedControllers, authorizer)
+  lazy val seedingPasses: SeedingPasses = SeedingPasses()
+  lazy val sourceImages: LibraryControllers.Images = new LibraryControllers.Images:
+    def absolute(citekey: WireCitekey, markdown: Markdown): Markdown =
+      Markdown.lift.carried(
+        FigureText.lift
+          .carried(markdown)
+          .absolute(
+            WireAsset.Source.lift.carried(citekey),
+            WireIiif.PublicUrl.lift.carried(imageSettings.current.publicUrl)
+          )
+      )
+  lazy val sourcePages: SourcePages = SourcePages(
+    sources = sources,
+    findings = findings,
+    citations = citations,
+    prose = MarkdownHtml.tables,
+    resolver = doiResolver,
+    images = Some(sourceImages)
+  )
+  lazy val writingControllers: WritingControllers = DI.wire[WritingControllers]
 
 object LibraryComposition:
   def verdictSettings(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Verdict.Settings]] =

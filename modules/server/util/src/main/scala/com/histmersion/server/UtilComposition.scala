@@ -96,7 +96,8 @@ final class UtilComposition(
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val converterHealth: ConverterSupervisor.Latest = ConverterSupervisor.Latest(),
     val fetchOrder: Live[Vector[PluginRegistry.Id]] = Live.fixed(Vector.empty),
-    val runGraph: Option[Graph[Layers, Http^{}]] = None
+    val runGraph: Option[Graph[Layers, Http^{}]] = None,
+    val pageTheme: Live[PageTheme] = Live.fixed(PageTheme.System)
 ) extends SharedCapability:
   def fetchChain(
       guarded: Guarded,
@@ -169,6 +170,13 @@ object UtilComposition:
             source
           )
         case failure: RequestResult.Failure => failure)
+
+  def pageTheme(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[PageTheme]] =
+    graph
+      .node[PageTheme](Plan.Name("ui.theme"), Vector.empty, Vector(Plan.Key("histmersion.ui.theme")))(building =>
+        Ui.of(building.config.resolved).map(ui => PageTheme.of(ui.theme)).left.map(NonEmptyVector.one(_))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
 
   def mcpLimits(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Mcp.Limits]] =
     graph
