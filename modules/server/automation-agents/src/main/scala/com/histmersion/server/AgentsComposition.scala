@@ -15,12 +15,9 @@ import domain.automation.agents.generation.{
 import domain.automation.approvals.{
   ApprovalControllers,
   ApprovalHandlers,
-  ApprovalOpening,
   ApprovalRunFacts,
   ApprovalService,
-  ApprovalSettlement,
-  DecisionState,
-  RunApprovalStore
+  DecisionState
 }
 import domain.automation.autopilot.{AutopilotGoals, AutopilotService, AutopilotUpkeep}
 import domain.automation.focus.FocusService
@@ -168,17 +165,6 @@ final class AgentsComposition(
     promptDirectories,
     AgentDefinition.bundled.flatMap(_.tools).distinct,
     AgentRole.values.toVector
-  )
-  lazy val runApprovals: RunApprovalStore = RunApprovalStore(
-    approvals,
-    Some(
-      ApprovalOpening(
-        approvals,
-        ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
-        authorizer,
-        approvalPolicy
-      )
-    )
   )
   lazy val scheduler: Either[Problems, Option[SchedulerService]] =
     (schedulerStore, schedulerSettings, managerStore) match

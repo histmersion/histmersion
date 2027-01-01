@@ -105,7 +105,7 @@ import domain.automation.agents.{
   ToolName
 }
 import domain.automation.agents.generation.AgentGeneration
-import domain.automation.approvals.ApprovalSettlement
+import domain.automation.approvals.{ApprovalOpening, ApprovalSettlement, RunApprovalStore}
 import domain.automation.autopilot.{
   AutopilotControllers,
   AutopilotDrain,
@@ -1141,6 +1141,17 @@ final class Composition(
         )
       case _ => None
   lazy val runHandlers: Handlers[RunOperations] = RunHandlers(runControllers, authorizer)
+  lazy val runApprovals: RunApprovalStore = RunApprovalStore(
+    approvals,
+    Some(
+      ApprovalOpening(
+        approvals,
+        ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
+        authorizer,
+        approvalPolicy
+      )
+    )
+  )
   lazy val approvalEffects: Vector[ApprovalEffect.Transactional] =
     Vector(
       SourceProposalEffect(
