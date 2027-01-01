@@ -216,6 +216,11 @@ object ExplorePage:
     private val geo = Request.of(PlacesOperations, PlacesOperations.Geo, transport)
     private val shown = Request.of(PlacesOperations, PlacesOperations.Show, transport)
     private val selectedPlace: Var[Option[Place.Id]] = Var(None)
+    private val chosenPlaces: Signal[Vector[Place.Id]] =
+      hash.current.map(state => Shown.gazetteers(state.filter)).distinct
+    private val outlines: Var[Map[Place.Id, PlaceShape]] = Var(Map.empty)
+    private val pickedShapes: Signal[Vector[PlaceShape]] =
+      outlines.signal.combineWith(chosenPlaces).map((drawn, ids) => Shown.drawn(ids, drawn))
     private val chosenShape: Var[Option[PlaceShape]] = Var(None)
     private def regions: Regions = hash.now().filter.span(ui.time)
     private val period = hash.current.map(_.filter.span(ui.time)).distinctBy(span => (span.from, span.to))
@@ -285,6 +290,8 @@ object ExplorePage:
           credits --> credited,
           card,
           chosenPlace,
+          placeChips,
+          outlined,
           points.element,
           child <-- entitlements.map(menu.element)
         ),
@@ -312,6 +319,15 @@ object ExplorePage:
         },
         surface.signal.combineWith(choice) --> { (held, chosen) =>
           held.foreach(mounted => style.restyle(mounted, chosen))
+        },
+        surface.signal.combineWith(pickedShapes.map(PlaceShape.chosen), choice) --> { (held, shapes, _) =>
+          held.foreach(mounted =>
+            mounted.overlay(
+              PlaceShape.picked,
+              shapes.toJs,
+              PlaceShape.pickLayers(MapColour.of(Token.Accent, mounted.container))
+            )
+          )
         },
         surface.signal.combineWith(choice, regionsData.signal, period, boundaries) --> {
           (held, chosen, data, _, shown) =>
@@ -382,6 +398,42 @@ object ExplorePage:
           ink = MapColour.of(ink, mounted.container),
           halo = MapColour.of(halo, mounted.container)
         )
+      )
+
+    private def outlined: HtmlElement =
+      div(
+        Classes.of(Class.IsHidden),
+        children <-- chosenPlaces.split(identity) { (id, _, _) =>
+          val read = Request.of(PlacesOperations, PlacesOperations.Show, transport)
+          div(
+            read.state --> {
+              case Loaded.Ready(detail) => outlines.update(_.updated(id, PlaceShape(detail)))
+              case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+            },
+            period --> (span => read.run((id, Some(span.middle), None))),
+            onUnmountCallback(_ => outlines.update(_ - id))
+          )
+        }
+      )
+
+    private def placeChips: HtmlElement =
+      div(
+        Classes.of(Class.MapPlaceChips),
+        Classes.when(chosenPlaces.map(_.isEmpty), Class.IsHidden),
+        children <-- chosenPlaces.split(identity) { (id, _, _) =>
+          span(
+            Classes.of(Class.Chip),
+            span(Classes.of(Class.Pfx), "place: "),
+            PlacePicker.label(id, transport),
+            button(
+              typ := "button",
+              Classes.of(Class.ChipX),
+              aria.label := "Remove this place from the filter",
+              "×",
+              onClick --> (_ => hash.update(_.filtered(_.removing(Filter.Chip.Gazetteer(id)))))
+            )
+          )
+        }
       )
 
     private def chosenPlace: HtmlElement =
@@ -731,3 +783,13 @@ object ExplorePage:
       )
 
     private def change(update: MapPrefs => MapPrefs): Unit = hash.update(_.mapped(update))
+
+  object Shown:
+    def gazetteers(filter: Filter): Vector[Place.Id] = filter.chips.flatMap {
+      case Filter.Chip.Gazetteer(id) => Some(id)
+      case Filter.Chip.Tag(_) | Filter.Chip.Author(_) | Filter.Chip.Place(_) | Filter.Chip.Topic(_) |
+          Filter.Chip.Status(_) | Filter.Chip.Goal(_) =>
+        None
+    }
+
+    def drawn(ids: Vector[Place.Id], shapes: Map[Place.Id, PlaceShape]): Vector[PlaceShape] = ids.flatMap(shapes.get)

@@ -83,6 +83,31 @@ test("the results list walks with the arrows and opens a row's card with Enter, 
   });
 });
 
+test("the place menu ends in master's text row, which keeps the words as a region name", { timeout: 60000 }, async () => {
+  await withExplore(async (page) => {
+    const picker = page.getByRole("combobox", { name: "Add a gazetteer place" });
+    await picker.pressSequentially("Knoss");
+    const text = page.locator("#place-suggestions [role=option]", { hasText: 'text: "Knoss"' });
+    await text.waitFor();
+    assert.match(await text.textContent(), /match the region name/);
+    await picker.press("Enter");
+    await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("place") === "Knoss");
+    assert.equal(await page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get("placeId")), null);
+  });
+});
+
+test("a chosen gazetteer place shows as a chip on the map in the narrow layout", { timeout: 60000 }, async () => {
+  await withExplore(async (page) => {
+    await page.setViewportSize({ width: 420, height: 800 });
+    const chip = page.locator(".map-place-chips .chip");
+    await chip.waitFor();
+    assert.match(await chip.textContent(), /^place: /);
+    await chip.getByRole("button", { name: "Remove this place from the filter" }).click();
+    await page.waitForFunction(() => !new URLSearchParams(location.hash.slice(1)).has("placeId"));
+    await page.locator(".map-place-chips").waitFor({ state: "hidden" });
+  }, { address: "/explore#placeId=pleiades%3A589796" });
+});
+
 test("a chosen period is kept among my periods, chosen again from the Periods menu and removed", { timeout: 60000 }, async () => {
   await withExplore(async (page, server) => {
     const periods = page.getByRole("button", { name: /^Zoom to period/ });

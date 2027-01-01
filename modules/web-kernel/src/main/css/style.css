@@ -3676,6 +3676,40 @@ a.chip:hover {
   display: none;
 }
 
+.map-place-chips {
+  display: none;
+}
+
+.is-narrow .map-place-chips {
+  position: absolute;
+  top: var(--gap-group);
+  right: var(--gap-group);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+  max-width: calc(100% - 4 * var(--tap, 44px));
+}
+
+.is-narrow .map-place-chips.is-hidden {
+  display: none;
+}
+
+.is-narrow .map-place-chips .chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: calc(var(--tap, 44px) * 0.8);
+  background: var(--surface-raised);
+  border: 1px solid var(--accent);
+  box-shadow: 0 4px 14px var(--shadow);
+}
+
+.is-narrow .map-place-chips .chip-x {
+  min-width: calc(var(--tap, 44px) * 0.7);
+  min-height: calc(var(--tap, 44px) * 0.7);
+}
+
 .map-card-title {
   font-weight: var(--fw-strong);
 }
@@ -4772,6 +4806,20 @@ a.chip:hover {
   color: var(--ink-muted);
   font-size: var(--fs-xs);
   font-weight: var(--fw-strong);
+}
+
+.suggest-item.text-fallback {
+  margin-top: 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  font-style: italic;
+}
+
+.contested {
+  opacity: 0.7;
+  font-size: var(--fs-xs);
+  font-style: italic;
 }
 
 .suggest-item.is-current,
