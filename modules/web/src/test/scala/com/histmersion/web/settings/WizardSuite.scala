@@ -78,6 +78,7 @@ final class WizardSuite extends FunSuite:
     "pageSize":30,"facetSuggestions":10,"placeSearchLetters":3,"treeDepth":3,"treeSamples":3,"maxBuckets":400,
     "debounce":{"suggestMs":100,"searchMs":100,"reloadMs":100,"previewMs":100},
     "time":{"min":-10000,"max":2026,"defaultFrom":-3000,"defaultTo":2026},
+    "published":{"min":1850,"max":2026},
     "narrowMaxWidthPx":600,"narrowMaxHeightPx":500,"tabletMaxWidthPx":900,
     "events":{"localFadeSeconds":1,"regionalFadeSeconds":1,"mapLimit":100,"outlineToleranceDeg":1},
     "mapTiles":{"maxZoom":14,"playbackBucketSeconds":1},"countersPollSeconds":30,"jobPollMs":60000,

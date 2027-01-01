@@ -1067,6 +1067,8 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.ui.page-size</code> | Number |  | <code>20</code> | Rebuilt | sources listed in the sidebar per request |
 | <code>histmersion.ui.page-width</code> | Text | <code>HISTMERSION&#95;UI&#95;PAGE&#95;WIDTH</code> | <code>"reading"</code> | Rebuilt | the text width of the /source and /article pages: "reading" (a measure for reading) or "wide" (the window's width); the pages' control writes it |
 | <code>histmersion.ui.place-search-letters</code> | Number | <code>HISTMERSION&#95;UI&#95;PLACE&#95;SEARCH&#95;LETTERS</code> | <code>3</code> | Rebuilt | letters typed before the results' Places tab searches places |
+| <code>histmersion.ui.published.max</code> | Number | <code>HISTMERSION&#95;UI&#95;PUBLISHED&#95;MAX</code> | <code>2026</code> | Rebuilt | the latest publication year it reaches |
+| <code>histmersion.ui.published.min</code> | Number | <code>HISTMERSION&#95;UI&#95;PUBLISHED&#95;MIN</code> | <code>1850</code> | Rebuilt | the earliest publication year it reaches |
 | <code>histmersion.ui.tablet-max-width-px</code> | Number | <code>HISTMERSION&#95;UI&#95;TABLET&#95;MAX&#95;WIDTH&#95;PX</code> | <code>1366</code> | Rebuilt | above the phone layout and at or below this width: the same map-first layout at tablet size (0: none) |
 | <code>histmersion.ui.theme</code> | Text | <code>HISTMERSION&#95;UI&#95;THEME</code> | <code>"system"</code> | Rebuilt | the page's colours: "system" (the computer's light or dark setting), "light" or "dark"; the top bar's theme button writes it |
 | <code>histmersion.ui.tiles</code> | Text | <code>HISTMERSION&#95;TILES</code> | <code>"https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"</code> | Rebuilt |  |

@@ -21,6 +21,10 @@
     "defaultFrom": -100,
     "defaultTo": 100
   },
+  "published": {
+    "min": 100,
+    "max": 1000
+  },
   "narrowMaxWidthPx": 600,
   "narrowMaxHeightPx": 500,
   "tabletMaxWidthPx": 900,

@@ -37,6 +37,7 @@ final class ResearchViewSuite extends FunSuite:
     "pageSize":2, "facetSuggestions":8, "placeSearchLetters":3, "treeDepth":4, "treeSamples":3, "maxBuckets":100,
     "debounce":{"suggestMs":20,"searchMs":20,"reloadMs":20,"previewMs":20},
     "time":{"min":-10000,"max":2100,"defaultFrom":-1400,"defaultTo":-1000},
+    "published":{"min":1850,"max":2026},
     "narrowMaxWidthPx":600,"narrowMaxHeightPx":500,"tabletMaxWidthPx":900,
     "events":{"localFadeSeconds":10,"regionalFadeSeconds":20,"mapLimit":100,"outlineToleranceDeg":0.1},
     "mapTiles":{"maxZoom":14,"playbackBucketSeconds":1},"countersPollSeconds":30,"jobPollMs":1000,

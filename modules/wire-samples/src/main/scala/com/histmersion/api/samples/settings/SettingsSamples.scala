@@ -29,6 +29,7 @@ object SettingsSamples:
         previewMs = UiConfig.Millis(100)
       ),
       time = UiConfig.Time(min = Year(-1000L), max = Year(1000L), defaultFrom = Year(-100L), defaultTo = Year(100L)),
+      published = UiConfig.Published(min = Year(100L), max = Year(1000L)),
       narrowMaxWidthPx = UiConfig.Pixels(600),
       narrowMaxHeightPx = UiConfig.Pixels(500),
       tabletMaxWidthPx = UiConfig.Pixels(900),

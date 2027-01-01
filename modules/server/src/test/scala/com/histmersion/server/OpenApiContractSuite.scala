@@ -504,8 +504,9 @@ object OpenApiContractSuite:
     """schema MapTilesUiConfig (next: MapTiles): only next has required = ["maxZoom","playbackBucketSeconds"]""",
     """schema UiConfig.properties: only next has doiResolver = {"type":"string"}""",
     """schema UiConfig.properties: only next has placeSearchLetters = {"type":"integer","format":"int32"}""",
+    """schema UiConfig.properties: only next has published = {"$ref":"#/components/schemas/Published"}""",
     """schema UiConfig.properties: only next has tilesMuted = {"type":"string"}""",
-    "schema UiConfig.required: only next lists placeSearchLetters, mapTiles, countersPollSeconds, jobPollMs, " +
+    "schema UiConfig.required: only next lists placeSearchLetters, published, mapTiles, countersPollSeconds, jobPollMs, " +
       "keyRequired, tilesTone, tilesMuted, docsUrl, doiResolver, mapStart, setupDue, buildId, " +
       "baseMapSource, mapLanguage, agentsEnabled"
   )

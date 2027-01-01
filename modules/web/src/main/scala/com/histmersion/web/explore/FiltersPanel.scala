@@ -3,17 +3,18 @@ package web.explore
 
 import api.catalogue.places.Place
 import api.kernel.operation.Permission
-import api.kernel.style.Class
+import api.kernel.style.{Class, Token}
 import api.kernel.time.Year
 import api.library.sources.Source
 import api.settings.instance.UiConfig
-import web.explore.results.Sidebar
+import kernel.boundary.dom.DomValue.writeProperty
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.Classes
 import web.kernel.request.Fetcher
 import web.widgets.{Icon, StatusBadge}
 
 import com.raquo.laminar.api.L.*
+import org.scalajs.dom.{Element, MouseEvent}
 
 final class FiltersPanel(
     held: Entitlements,
@@ -203,43 +204,81 @@ final class FiltersPanel(
     )
 
   private def published: HtmlElement =
+    val range = PublishedRange.of(config)
+    val dragging: Var[Option[PublishedRange.End]] = Var(None)
     div(
       Classes.of(Class.F),
       label(forId := FiltersPanel.publishedFromId, "Published between"),
       div(
-        Classes.of(Class.FPeriodEnds),
-        publishedEnd(
-          id = FiltersPanel.publishedFromId,
-          caption = "Published from",
-          shown = _.yearFrom,
-          changed = (current, year) => current.published(start = year, end = current.yearTo)
+        Classes.of(Class.FYearsRow),
+        span(Classes.of(Class.YrLabel), child.text <-- filter.map(current => range.from(current).toString)),
+        div(
+          Classes.of(Class.YearRange),
+          div(Classes.of(Class.YearRangeTrack)),
+          div(
+            Classes.of(Class.YearRangeFill),
+            inContext(element =>
+              filter --> { current =>
+                val start = range.share(range.from(current))
+                element.ref.writeProperty(s"--${Token.RangeFrom.name}", PublishedRange.Share.of(start))
+                element.ref.writeProperty(
+                  s"--${Token.RangeSpan.name}",
+                  PublishedRange.Share.of(range.share(range.to(current)) - start)
+                )
+              }
+            )
+          ),
+          handle(range, PublishedRange.End.From, id = FiltersPanel.publishedFromId, caption = "Published from"),
+          handle(range, PublishedRange.End.To, id = FiltersPanel.publishedToId, caption = "Published until"),
+          inContext { track =>
+            Seq(
+              onPointerDown.compose(_.withCurrentValueOf(filter)) --> { (event, current) =>
+                track.ref.setPointerCapture(event.pointerId)
+                val at = FiltersPanel.along(track.ref, event)
+                val end = range.end(current, at)
+                dragging.set(Some(end))
+                refine(_ => range.dragged(current, end, at))
+              },
+              onPointerMove.compose(_.withCurrentValueOf(filter)) --> { (event, current) =>
+                dragging
+                  .now()
+                  .foreach(end => refine(_ => range.dragged(current, end, FiltersPanel.along(track.ref, event))))
+              },
+              onPointerUp --> (_ => dragging.set(None)),
+              onPointerCancel --> (_ => dragging.set(None))
+            )
+          }
         ),
-        span(Classes.of(Class.Muted), "and"),
-        publishedEnd(
-          id = FiltersPanel.publishedToId,
-          caption = "Published until",
-          shown = _.yearTo,
-          changed = (current, year) => current.published(start = current.yearFrom, end = year)
-        )
+        span(Classes.of(Class.YrLabel), child.text <-- filter.map(current => range.to(current).toString))
       )
     )
 
-  private def publishedEnd(
+  private def handle(
+      range: PublishedRange,
+      side: PublishedRange.End,
       id: String,
-      caption: String,
-      shown: Filter => Option[Year],
-      changed: (Filter, Option[Year]) => Filter
+      caption: String
   ): HtmlElement =
-    input(
-      typ := "text",
-      Classes.of(Class.Field),
+    val year = filter.map(current => range.year(current, side))
+    div(
+      Classes.of(Class.YearRangeHandle),
       idAttr := id,
+      role := "slider",
+      tabIndex := 0,
       aria.label := caption,
-      inputMode := "numeric",
-      placeholder := "any",
-      value <-- filter.map(current => shown(current).fold("")(year => Sidebar.written(year))),
-      onChange.mapToValue.compose(_.withCurrentValueOf(filter)) --> { (text, current) =>
-        refine(_ => changed(current, Filter.typedYear(text)))
+      aria.valueMin := range.least.toDouble,
+      aria.valueMax := range.most.toDouble,
+      aria.valueNow <-- year.map(_.toDouble),
+      inContext(element =>
+        year --> (shown =>
+          element.ref.writeProperty(s"--${Token.RangeAt.name}", PublishedRange.Share.of(range.share(shown)))
+        )
+      ),
+      onKeyDown.compose(_.withCurrentValueOf(filter, year)) --> { (event, current, shown) =>
+        FiltersPanel.stepped(event.key, shown, range).foreach { next =>
+          event.preventDefault()
+          refine(_ => range.dragged(current, side, range.share(next)))
+        }
       }
     )
 
@@ -267,6 +306,21 @@ final class FiltersPanel(
     )
 
 object FiltersPanel:
+  def along(track: Element, event: MouseEvent): Double =
+    val box = track.getBoundingClientRect()
+    if box.width <= 0 then 0.0 else ((event.clientX - box.left) / box.width).max(0.0).min(1.0)
+
+  def stepped(key: String, year: Long, range: PublishedRange): Option[Long] =
+    val next = key match
+      case "ArrowLeft" | "ArrowDown" => Some(year - 1)
+      case "ArrowRight" | "ArrowUp"  => Some(year + 1)
+      case "PageDown"                => Some(year - 10)
+      case "PageUp"                  => Some(year + 10)
+      case "Home"                    => Some(range.least)
+      case "End"                     => Some(range.most)
+      case _                         => None
+    next.map(_.max(range.least).min(range.most))
+
   def wordsId: String = "f-words"
   def periodFromId: String = "f-period-from"
   def periodToId: String = "f-period-to"

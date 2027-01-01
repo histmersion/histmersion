@@ -22,6 +22,7 @@ final case class Ui(
     maxBuckets: Ui.Limit,
     debounce: Ui.Debounce,
     time: Ui.Time,
+    published: Ui.Published,
     narrowMaxWidthPx: Ui.Pixels,
     narrowMaxHeightPx: Ui.Pixels,
     tabletMaxWidthPx: Ui.Pixels,
@@ -55,6 +56,8 @@ object Ui:
       derives ConfigReader
 
   final case class Time(min: Year, max: Year, defaultFrom: Year, defaultTo: Year) derives ConfigReader
+
+  final case class Published(min: Year, max: Year) derives ConfigReader
 
   final case class Events(
       localFadeSeconds: Interval,

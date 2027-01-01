@@ -34,6 +34,7 @@ final class UiSuite extends FunSuite:
       found.time,
       Ui.Time(min = Ui.Year(-12000L), max = Ui.Year(2026L), defaultFrom = Ui.Year(-3500L), defaultTo = Ui.Year(-500L))
     )
+    assertEquals(found.published, Ui.Published(min = Ui.Year(1850L), max = Ui.Year(2026L)))
     assertEquals(found.events.localFadeSeconds, Ui.Interval(2.5))
     assertEquals(found.mapTiles, Ui.MapTiles(maxZoom = Ui.Zoom(11), playbackBucketSeconds = Ui.Interval(1.0)))
     assertEquals(
