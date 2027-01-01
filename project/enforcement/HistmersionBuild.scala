@@ -46,6 +46,7 @@ object HistmersionBuild extends AutoPlugin {
       )
       .settings(AssetComments.settings)
       .settings(LoadCheck.settings)
+      .settings(SuiteGroups.settings)
 
   private def sourceRoots(part: Part, base: File, configuration: String): Seq[File] = {
     val shared = part.sharedSources.map(dir => file(dir).getAbsoluteFile)

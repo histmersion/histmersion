@@ -15,4 +15,15 @@ esac
 
 sbt -batch "server/Test/compile; shutdown"
 sbt -Dhistmersion.verify.fresh=true -batch "Test/compile; shutdown"
-sbt -Dhistmersion.verify.fresh=true -batch "testOnly $filter"
+
+failed=()
+for group in server-parts server jvm js; do
+  if ! sbt -Dhistmersion.verify.fresh=true -batch "testOnlyIn $group $filter; shutdown"; then
+    failed+=("$group")
+    sbt -batch shutdown || true
+  fi
+done
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "suites failed in: ${failed[*]}" >&2
+  exit 1
+fi

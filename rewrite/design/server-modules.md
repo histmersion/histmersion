@@ -538,6 +538,15 @@ Other projects still compile alongside a server unit, as they do alongside `serv
   before compiling every project. One sbt compiling every project holds Zinc's analyses of all of them until the command
   ends (1.15 M analysed classes in E1 against 729 K on `next`, the nine parts adding ≈ 420 K even while empty), and the
   root's test compile on top of that ran out of 6 GB; alone it peaks at 4.4 GB.
+- As built, `scripts/enforcement/suites.sh` then runs each shard's suites in four fresh sbt processes, one per group of
+  projects (`testOnlyIn server-parts|server|jvm|js <filter>`, `project/enforcement/SuiteGroups.scala`): the server parts
+  of the chain, the root, the other JVM projects and the Scala.js projects. The groups partition the projects the root
+  aggregates, so every suite still runs once. One `testOnly` over every project kept every project's Zinc analysis, test
+  loaders and Scala.js linker state until it ended, and C2–C11's test files filled the 8 GB heap there in CI; a failing
+  group does not stop the next, and the script fails after the last. Measured at 8 GB on E1–C11 (live heap after a full
+  collection, sampled every 20 s, at most): `server` shard 3.2 GB (server parts), 3.8 GB (root), 5.2 GB (JVM), 2.8 GB
+  (Scala.js); `others` shard 1.7 GB (root), 5.2 GB (JVM), 2.9 GB (Scala.js), its server parts holding no suite of the
+  shard. The JVM and Scala.js groups together in one sbt reached 8.0 GB, seven compaction pauses in a row.
 - `scripts/enforcement/suites.sh` shards by package (`com.histmersion.server.*` in the `server` shard). The package stays,
   so the shards do not change. Root `testOnly` finds each suite in its new project.
 - `.jvmopts`: `-Xmx8g` → `-Xmx4g` in E2. CI honours it through `sbt --server -batch`, so every pull request then proves
