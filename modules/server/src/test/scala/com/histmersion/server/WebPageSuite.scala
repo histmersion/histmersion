@@ -118,11 +118,26 @@ final class WebPageSuite extends FunSuite:
     assert(WebPage.mapPolicy(WebPageSuite.tiles).contains("connect-src 'self' https://a.tile.openstreetmap.org"))
     assert(!WebPage.mapPolicy(WebPageSuite.tiles).contains("script-src"))
 
-  test("the page, its boot script, its script and its stylesheet are on the server's class path"):
+  test("the page, its boot script, its script, its stylesheet and its icon are on the server's class path"):
     val loader = classOf[WebPage].getClassLoader
-    Vector(WebPage.indexResource, "web/boot.js", "web/main.js", "web/style.css", WebPage.buildResource).foreach(name =>
-      assert(Option(loader.getResource(name)).isDefined, s"$name is missing")
-    )
+    Vector(
+      WebPage.indexResource,
+      "web/boot.js",
+      "web/main.js",
+      "web/style.css",
+      "web/favicon.svg",
+      WebPage.buildResource
+    ).foreach(name => assert(Option(loader.getResource(name)).isDefined, s"$name is missing"))
+
+  test("the page names its icon, served from its own origin as an svg"):
+    val loader = classOf[WebPage].getClassLoader
+    val stream = loader.getResourceAsStream(WebPage.indexResource)
+    val index =
+      try String(stream.readAllBytes(), "UTF-8")
+      finally stream.close()
+    assert(index.contains("""<link rel="icon" type="image/svg+xml" href="/web/favicon.svg" />"""), index)
+    assertEquals(WebPage.contentType("web/favicon.svg"), "image/svg+xml")
+    assertEquals(WebPage.resource(List("favicon.svg")), Some("web/favicon.svg"))
 
   test("the build wrote its id, and the page names its script by it"):
     val loader = classOf[WebPage].getClassLoader
