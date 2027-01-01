@@ -94,7 +94,7 @@ abstract class RunReadContract extends RunSurfaceContract:
         leases,
         clock,
         SharedMemory().cell(Checkpoint.Seq.first),
-        RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none)
+        RunErrors(RunsAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none)
       )
       val codec = JsonCheckpoint.of[RunInfo.Resume]
       val payload = RunInfo.Resume(budgetUsd = None, budgetTokens = None)

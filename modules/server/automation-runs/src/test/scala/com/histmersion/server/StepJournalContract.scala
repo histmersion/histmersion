@@ -163,7 +163,7 @@ abstract class StepJournalContract extends FunSuite:
         workflows,
         clock,
         SharedMemory(),
-        RunErrors(AgentsAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
+        RunErrors(RunsAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
         RunSupervisorFixture.watchdog,
         live
       )

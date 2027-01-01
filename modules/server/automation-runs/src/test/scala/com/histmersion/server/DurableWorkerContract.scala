@@ -81,7 +81,7 @@ abstract class DurableWorkerContract extends StepJournalContract:
         clock,
         memory,
         RunErrors(
-          AgentsAnswers(),
+          RunsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),
@@ -203,7 +203,7 @@ abstract class DurableWorkerContract extends StepJournalContract:
         clock,
         memory,
         RunErrors(
-          AgentsAnswers(),
+          RunsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),

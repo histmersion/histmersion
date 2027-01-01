@@ -99,7 +99,7 @@ abstract class RunSurfaceContract extends RunControlContract:
       val holder: RunSupervisor = Held(lease)
       val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
       val composition =
-        TestComposition("histmersion.server.port = 8000", Vector(loopback), TestComposition.owner).composition
+        TestUtilComposition("histmersion.server.port = 8000", Vector(loopback), TestDefaults.owner)
       val controller = RunControllers(
         runs,
         journal,
@@ -490,7 +490,7 @@ abstract class RunSurfaceContract extends RunControlContract:
       val holder: RunSupervisor = Held(lease)
       val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
       val composition =
-        TestComposition("histmersion.server.port = 8000", Vector(loopback), TestComposition.owner).composition
+        TestUtilComposition("histmersion.server.port = 8000", Vector(loopback), TestDefaults.owner)
       val controller = RunControllers(
         runs,
         journal,
