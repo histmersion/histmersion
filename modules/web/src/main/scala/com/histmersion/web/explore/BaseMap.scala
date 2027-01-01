@@ -42,7 +42,34 @@ object BaseMap:
   enum Downloaded derives CanEqual:
     case Present, Absent
 
-  def chosen(asked: Option[BaseMap], downloaded: Downloaded): BaseMap =
-    asked.filter(base => base.vector.isEmpty || downloaded == Downloaded.Present) match
-      case Some(base) => base
-      case None       => if downloaded == Downloaded.Present then Readable else Standard
+  enum Source derives CanEqual:
+    case Local, Online
+
+  object Source:
+    def of(word: String): Source = if word.trim.equalsIgnoreCase("local") then Local else Online
+
+  final case class Offline(downloaded: Downloaded, source: Source, lacking: Map[BaseMap, Vector[String]])
+      derives CanEqual:
+    def offered: Vector[BaseMap] = source match
+      case Source.Local  => values.toVector.filter(_.vector.isDefined)
+      case Source.Online => values.toVector
+
+    def fallback: BaseMap =
+      if downloaded == Downloaded.Present && lacking.get(Readable).forall(_.isEmpty) then Readable else Physical
+
+    def label(base: BaseMap): String =
+      if base.vector.isEmpty then base.label
+      else if downloaded == Downloaded.Absent then s"${base.label} — not downloaded"
+      else if lacking.get(base).exists(_.nonEmpty) then s"${base.label} — needs the full download"
+      else base.label
+
+  object Offline:
+    def of(downloaded: Downloaded): Offline = Offline(downloaded, Source.Online, Map.empty)
+
+  def chosen(asked: Option[BaseMap], offline: Offline): BaseMap =
+    offline.source match
+      case Source.Local  => asked.filter(_.vector.isDefined).getOrElse(offline.fallback)
+      case Source.Online =>
+        asked.filter(base => base.vector.isEmpty || offline.downloaded == Downloaded.Present) match
+          case Some(base) => base
+          case None       => if offline.downloaded == Downloaded.Present then Readable else Standard

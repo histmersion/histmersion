@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
-import { servePoints } from "./points-fixture.mjs";
+import { config, servePoints } from "./points-fixture.mjs";
 import { sample } from "./wire-samples.mjs";
 
 const event = sample("catalogue/event");
@@ -103,6 +103,32 @@ test("the layers' choices are master's icon menus: event kinds by group, tiers w
     const providers = page.getByRole("listbox", { name: "provider" });
     assert.deepEqual(await providers.getByRole("option").allTextContents(), ["all", "fixture"]);
   });
+});
+
+test("a vector base map's foot says it is today's terrain, and local-only mode offers no online map", { timeout: 60000 }, async () => {
+  await withExplore("/explore#base=physical", async (page) => {
+    const foot = page.locator(".map-foot");
+    const notice = foot.getByRole("note");
+    await notice.waitFor();
+    assert.match(await notice.textContent(), /^Today's terrain\. .* Why\?$/);
+    assert.match(await notice.getByRole("link", { name: "Why?" }).getAttribute("href"), /exploring\/web-ui\.md#the-base-map$/);
+    assert.equal(await foot.getByRole("button", { name: "about this map: its terrain and credits" }).count(), 1);
+  });
+  const linked = process.env.HISTMERSION_WEB_LINKED;
+  const server = await servePoints(linked, { answers: { ...answers, "/api/config": { ...config, baseMapSource: "local" } } });
+  const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(`${server.origin}/explore#base=standard`);
+    await page.locator(".explore-grid").waitFor();
+    await page.locator(".map-fold-toggle").click();
+    const bases = await page.getByRole("combobox", { name: "base map" }).locator("option").allTextContents();
+    assert.deepEqual(bases, ["Readable", "Physical"]);
+    await page.locator(".map-foot .terrain-notice").waitFor();
+  } finally {
+    await browser.close();
+    await server.close();
+  }
 });
 
 test("playback walks the chosen span without changing it, pauses and resumes, and Stop shows the whole span again", { timeout: 60000 }, async () => {
