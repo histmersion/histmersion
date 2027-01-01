@@ -8,7 +8,7 @@ import api.kernel.problem.Error
 import api.kernel.style.{Class, Token}
 import api.kernel.time.Year
 import api.library.Citekey
-import api.library.search.{Histogram, Search, SearchOperations}
+import api.library.search.{Search, SearchOperations}
 import api.media.assets.Asset
 import api.media.pictures.{Picture, PictureOperations}
 import api.personal.Target
@@ -64,8 +64,6 @@ final class Sidebar(
   private val grip: Var[Option[Sheet.Grip]] = Var(None)
   private val pulling: Var[Option[Px]] = Var(None)
   private val gesture: Var[Option[Sidebar.Drag]] = Var(None)
-  private val grouping: Var[Option[Grouping]] = Var(None)
-  private val opened: Var[Set[Vector[Histogram.Node.Key]]] = Var(Set.empty)
 
   private def limit: Option[Search.Count] = Some(Search.Count.lift.rewrapped(config.pageSize))
 
@@ -463,29 +461,7 @@ final class Sidebar(
 
   private def sources(allowed: Allowed[Permission.LibraryRead]): HtmlElement =
     given Allowed[Permission.LibraryRead] = allowed
-    div(
-      div(
-        Classes.of(Class.Toolbar),
-        div(
-          Classes.of(Class.BtnGroup),
-          groupButton(None, "List"),
-          Grouping.values.toVector.map(by => groupButton(Some(by), by.label))
-        )
-      ),
-      child <-- grouping.signal.map {
-        case Some(by) => tree(by)
-        case None     => sourceList
-      }
-    )
-
-  private def groupButton(by: Option[Grouping], label: String): HtmlElement =
-    button(
-      typ := "button",
-      Classes.of(Class.Btn, Class.BtnToggle),
-      Classes.when(grouping.signal.map(_ == by), Class.IsCurrent),
-      label,
-      onClick --> (_ => grouping.set(by))
-    )
+    sourceList
 
   private def sortChoice: HtmlElement =
     select(
@@ -571,97 +547,6 @@ final class Sidebar(
     )
 
   private def present(item: Preview.Item): Unit = hash.update(_.presenting(item))
-
-  private def tree(by: Grouping)(using Allowed[Permission.LibraryRead]): HtmlElement =
-    val request = Request.of(SearchOperations, SearchOperations.Timeline, transport)
-    div(
-      Classes.of(Class.Results),
-      filter.map(grouped(_, by)).distinct --> (asked => request.run(asked)),
-      p(Classes.bound(request.state.map(Sidebar.statusClasses)), child.text <-- request.state.map(Sidebar.treeLine)),
-      ul(
-        Classes.of(Class.Tree),
-        role := "tree",
-        aria.label := s"Sources by ${by.label.toLowerCase(Locale.ROOT)}",
-        Sidebar.roving(s".${Class.TreeLabel.name}"),
-        children <-- request.state.map(_.shown.fold(Vector.empty[Histogram.Node])(_.tree).map(node(_, Vector.empty)))
-      )
-    )
-
-  private def grouped(shown: Filter, by: Grouping): Histogram.Asked =
-    Histogram.Asked(
-      by = Some(by.axis),
-      unit = None,
-      filter = shown.asked(limit = None, offset = None),
-      depth = Some(Histogram.Depth.lift.rewrapped(config.treeDepth)),
-      asOf = None,
-      samples = Some(Histogram.Samples.lift.rewrapped(config.treeSamples)),
-      size = None
-    )
-
-  private def node(shown: Histogram.Node, above: Vector[Histogram.Node.Key]): HtmlElement =
-    val path = above :+ shown.key
-    val openable = shown.children.nonEmpty || shown.samples.nonEmpty
-    val unfolded = opened.signal.map(_.contains(path)).distinct
-    li(
-      Classes.of(Class.TreeNode),
-      role := "treeitem",
-      if openable then aria.expanded <-- unfolded else emptyMod,
-      div(
-        Classes.of(Class.TreeHead),
-        button(
-          typ := "button",
-          Classes.of(Class.Btn, Class.BtnIcon, Class.TreeToggle),
-          tabIndex := -1,
-          disabled := !openable,
-          aria.label <-- unfolded.map(shownNow => if shownNow then "Fold" else "Unfold"),
-          child.text <-- unfolded.map(shownNow => Sidebar.fold(openable = openable, open = shownNow)),
-          onClick --> (_ => opened.update(Sidebar.toggled(path)))
-        ),
-        button(
-          typ := "button",
-          Classes.of(Class.Btn, Class.TreeLabel),
-          Sidebar.written(shown.label),
-          onClick --> (_ => refine(Sidebar.drilled(shown))),
-          onKeyDown.filter(_ => openable) --> { event =>
-            Sidebar.unfolding(event.key, opened.now().contains(path)).foreach { unfold =>
-              event.preventDefault()
-              opened.update(held => if unfold then held + path else held - path)
-            }
-          }
-        ),
-        span(Classes.of(Class.TreeCount), Sidebar.written(shown.count))
-      ),
-      branches(shown, path, unfolded),
-      samples(shown, unfolded)
-    )
-
-  private def branches(shown: Histogram.Node, path: Vector[Histogram.Node.Key], unfolded: Signal[Boolean]): Node =
-    if shown.children.isEmpty then emptyNode
-    else
-      ul(
-        Classes.of(Class.Tree),
-        role := "group",
-        Classes.when(unfolded.map(!_), Class.IsHidden),
-        shown.children.map(node(_, path))
-      )
-
-  private def samples(shown: Histogram.Node, unfolded: Signal[Boolean]): Node =
-    if shown.samples.isEmpty then emptyNode
-    else
-      ul(
-        Classes.of(Class.TreeSamples),
-        Classes.when(unfolded.map(!_), Class.IsHidden),
-        shown.samples.map(sample =>
-          li(
-            button(
-              typ := "button",
-              Classes.of(Class.Btn),
-              Sidebar.written(sample.title),
-              onClick --> (_ => open(WindowKey.Source(sample.citekey)))
-            )
-          )
-        )
-      )
 
   private def articles(allowed: Allowed[Permission.ResearchRead]): HtmlElement =
     given Allowed[Permission.ResearchRead] = allowed
@@ -1037,16 +922,6 @@ object Sidebar:
         case "End"       => Some(size - 1)
         case _           => None
 
-  def unfolding(key: String, open: Boolean): Option[Boolean] = key match
-    case "ArrowRight" if !open => Some(true)
-    case "ArrowLeft" if open   => Some(false)
-    case _                     => None
-
-  def toggled[K](key: K)(held: Set[K]): Set[K] = if held.contains(key) then held - key else held + key
-
-  def fold(openable: Boolean, open: Boolean): String =
-    if !openable then "·" else if open then "▾" else "▸"
-
   def roving(selector: String): Modifier[HtmlElement] =
     inContext(container =>
       onKeyDown --> { event =>
@@ -1101,12 +976,6 @@ object Sidebar:
       found.regionName.fold("")(region => written(region))
     ).filter(_.nonEmpty).mkString(" · ")
     li(written(found.claim), if where.isEmpty then emptyNode else span(Classes.of(Class.Muted), s" — $where"))
-
-  def drilled(node: Histogram.Node): Filter => Filter =
-    (node.start, node.end, node.placeId) match
-      case (_, _, Some(place))            => _.adding(Filter.Chip.Gazetteer(Place.Id.lift.rewrapped(place)))
-      case (Some(start), Some(end), None) => _.during(start = Some(start), end = Some(end))
-      case _                              => identity
 
   def eventsAsked(
       shown: Filter,
@@ -1170,9 +1039,6 @@ object Sidebar:
     case Loaded.Unreachable(_) => "The server does not answer."
     case Loaded.Garbled        => "The server's answer could not be read."
     case Loaded.Failed(error)  => problem(error)
-
-  def treeLine(loaded: Loaded[Histogram]): String =
-    line[Histogram](histogram => s"${written(histogram.total)} ${written(histogram.unit)} grouped")(loaded)
 
   def problem(error: Error): String = written(error.problems.head.text)
 

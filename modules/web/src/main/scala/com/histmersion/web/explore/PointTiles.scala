@@ -11,9 +11,6 @@ object PointTiles:
   def source(kind: PointLayers.Kind): MapSurface.SourceId = MapSurface.SourceId(s"hm-tiles-${kind.wire}")
   def layer(kind: PointLayers.Kind): MapSurface.LayerId = MapSurface.LayerId(s"hm-tiles-${kind.wire}-read")
 
-  def events(span: Regions, layers: PointLayers, limit: Option[EventsOperations.Limit]): EventsOperations.ListInput =
-    selection(PointLayers.Kind.Events, span, layers, limit)
-
   private def selection(
       kind: PointLayers.Kind,
       span: Regions,
@@ -21,9 +18,8 @@ object PointTiles:
       limit: Option[EventsOperations.Limit]
   ): EventsOperations.ListInput =
     val selectedKind = kind match
-      case PointLayers.Kind.Events                            => layers.filters.get(PointLayers.Field.EventKind)
-      case PointLayers.Kind.Pictures                          => layers.filters.get(PointLayers.Field.MediaKind)
-      case PointLayers.Kind.Findings | PointLayers.Kind.Sites => None
+      case PointLayers.Kind.Events => layers.filters.get(PointLayers.Field.EventKind)
+      case PointLayers.Kind.Pictures | PointLayers.Kind.Findings | PointLayers.Kind.Sites => None
     (
       None,
       Vector.empty,

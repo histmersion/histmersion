@@ -35,19 +35,6 @@ final class ResultsKeysSuite extends FunSuite:
     assertEquals(Sidebar.stepped(Some(1), 0, "ArrowDown"), None)
     assertEquals(Sidebar.stepped(Some(1), 3, "x"), None)
 
-  test("right unfolds a folded group, left folds an unfolded one, and nothing else changes it"):
-    assertEquals(Sidebar.unfolding("ArrowRight", open = false), Some(true))
-    assertEquals(Sidebar.unfolding("ArrowLeft", open = true), Some(false))
-    assertEquals(Sidebar.unfolding("ArrowRight", open = true), None)
-    assertEquals(Sidebar.unfolding("ArrowLeft", open = false), None)
-    assertEquals(Sidebar.unfolding("Enter", open = false), None)
-
-  test("toggling a group twice leaves the kept groups as they were"):
-    holds(Prop.forAll(Gen.containerOf[Set, Int](Gen.choose(0, 9)), Gen.choose(0, 9)) { (held, key) =>
-      Sidebar.toggled(key)(Sidebar.toggled(key)(held)) == held && Sidebar.toggled(key)(held).contains(key) != held
-        .contains(key)
-    })
-
   test("Enter and Space activate a row, other keys do not"):
     assert(Sidebar.activates("Enter"))
     assert(Sidebar.activates(" "))

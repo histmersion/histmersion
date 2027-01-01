@@ -80,6 +80,31 @@ test("the results count as master's, and an article row wears its review badge, 
   }, ["research.read"]);
 });
 
+test("the layers' choices are master's icon menus: event kinds by group, tiers with hints, providers by title", { timeout: 60000 }, async () => {
+  await withExplore("/explore#layer.events=shown&layer.media=shown", async (page) => {
+    await page.locator(".map-fold-toggle").click();
+    const kind = page.getByRole("button", { name: "event kind" });
+    await kind.click();
+    const kinds = page.getByRole("listbox", { name: "event kind" });
+    await kinds.waitFor();
+    assert.deepEqual(await kinds.locator(".icon-select-group").allTextContents(), ["natural events", "human events"]);
+    assert.ok(await kinds.locator(".icon-select-option .map-key-badge").count() > 20, "each kind wears its badge");
+    await kinds.getByRole("option", { name: "siege" }).click();
+    await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("layer.eventKind") === "siege");
+    assert.match(await kind.textContent(), /event kind: siege/);
+    assert.equal(await kinds.isVisible(), false, "choosing folds the menu");
+
+    await page.getByRole("button", { name: "tier" }).click();
+    const catalogue = page.getByRole("listbox", { name: "tier" }).getByRole("option", { name: "catalogue only" });
+    assert.match(await catalogue.getAttribute("title"), /external catalogue/);
+    await catalogue.click();
+
+    await page.getByRole("button", { name: "provider" }).click();
+    const providers = page.getByRole("listbox", { name: "provider" });
+    assert.deepEqual(await providers.getByRole("option").allTextContents(), ["all", "fixture"]);
+  });
+});
+
 test("playback walks the chosen span without changing it, pauses and resumes, and Stop shows the whole span again", { timeout: 60000 }, async () => {
   await withExplore("/explore#from=-50&to=50", async (page) => {
     const timeline = page.locator(".timeline");
