@@ -528,6 +528,12 @@ Other projects still compile alongside a server unit, as they do alongside `serv
 - As built, `scripts/enforcement/suites.sh` compiles every project in one sbt and runs the shard's suites in a second,
   fresh one: `next`'s shards already left 0.2 GB of the 8 GB heap free while their suites ran, the compiler's and
   Zinc's state still held, and E1's nine projects ran it out.
+- As built, `WebAssets.releasedAfterLinking` tags `web`'s `fullLinkJS` with `server-compile` and, once it has linked,
+  clears the linker and frees its IR cache. The stylesheet check puts `web` after the server projects, so the root's
+  resources link the page inside the same sbt as the root's test compile; the linker then kept ≈ 770 MB (1 471 MB
+  retained after the link against 706 MB with the release), and the pre-push queue's 6 GB run of E1 ran out while
+  compiling the root's 432 test sources. With the release, the same `web/clean; server/clean; server/Test/compile`
+  passes at 6 GB, the live heap after a full collection at most 4.9 GB during the compile.
 - `scripts/enforcement/suites.sh` shards by package (`com.histmersion.server.*` in the `server` shard). The package stays,
   so the shards do not change. Root `testOnly` finds each suite in its new project.
 - `.jvmopts`: `-Xmx8g` → `-Xmx4g` in E2. CI honours it through `sbt --server -batch`, so every pull request then proves

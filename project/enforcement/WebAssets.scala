@@ -16,7 +16,17 @@ object WebAssets {
     digest.digest().map(byte => f"${byte & 0xff}%02x").mkString.take(32)
   }
 
-  val page: Seq[Setting[?]] = Seq(scalaJSUseMainModuleInitializer := true) ++ Stylesheet.checked
+  val releasedAfterLinking: Seq[Setting[?]] = Seq(
+    Compile / fullLinkJS := Def.uncached {
+      val report = (Compile / fullLinkJS).tag(HistmersionBuild.serverCompile).value
+      (Compile / fullLinkJS / scalaJSLinkerBox).value.foreach(_.clear())
+      (Compile / fullLinkJS / scalaJSIRCacheBox).value.foreach(_.free())
+      report
+    }
+  )
+
+  val page: Seq[Setting[?]] =
+    Seq(scalaJSUseMainModuleInitializer := true) ++ releasedAfterLinking ++ Stylesheet.checked
 
   val server: Seq[Setting[?]] = Seq(
     Compile / resourceGenerators += Def.taskDyn {
