@@ -24,14 +24,17 @@ outer_seconds=600
 timeout_tool="$(command -v timeout || command -v gtimeout)"
 
 failures=0
+coloured_log="$work/sbt-coloured.log"
 log="$work/sbt.log"
+escape=$'\033'
 
 run() {
   local started
   started=$(date +%s)
-  (cd "$build" && "$timeout_tool" -k 30 "$outer_seconds" sbt -mem 1024 --server -batch "testOnly $1") > "$log" 2>&1
+  (cd "$build" && "$timeout_tool" -k 30 "$outer_seconds" sbt -mem 1024 --server -batch "testOnly $1") > "$coloured_log" 2>&1
   code=$?
   elapsed=$(($(date +%s) - started))
+  sed "s/${escape}\[[0-9;?]*[A-Za-z]//g" "$coloured_log" > "$log"
 }
 
 expect() {
