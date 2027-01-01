@@ -3,6 +3,7 @@ package web.research
 
 import api.automation.activity.ActivityPage
 import api.automation.agents.{RunInfo, RunOperations}
+import api.automation.approvals.{Approval, ApprovalOperations}
 import api.automation.goals.{Goal, GoalOperations}
 import api.automation.managers.{ManagerInfo, ManagerOperations}
 import api.automation.worklists.{QueueImported, QueueItem, QueueOperations}
@@ -276,7 +277,9 @@ final class Research(
       ),
       div(
         Classes.of(Class.BtnGroup, Class.GoalActions),
-        held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => planNow(goal.slug, note, write, changed)),
+        held
+          .allowed[Permission.ResearchWrite]
+          .fold(emptyNode)(write => planNow(goal.slug, note, write, held.allowed[Permission.ResearchRead], changed)),
         held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => checkNow(goal.slug, note, write, changed)),
         held
           .allowed[Permission.ResearchWrite]
@@ -310,11 +313,12 @@ final class Research(
       slug: Goal.Slug,
       note: Var[Option[String]],
       allowed: Allowed[Permission.ResearchWrite],
+      reading: Option[Allowed[Permission.ResearchRead]],
       changed: () => Unit
   ): HtmlElement =
     given Allowed[Permission.ResearchWrite] = allowed
     val start = Request.of(RunOperations, RunOperations.Start, transport)
-    buttonTag(
+    val plan = buttonTag(
       typ := "button",
       Classes.of(Class.Btn, Class.BtnPrimary),
       "Plan this goal",
@@ -330,6 +334,25 @@ final class Research(
         case Loaded.Idle | Loaded.Loading(_) => ()
       }
     )
+    reading.fold(plan) { readable =>
+      given Allowed[Permission.ResearchRead] = readable
+      val pending = Request.of(ApprovalOperations, ApprovalOperations.ListApprovals, transport)
+      span(
+        child <-- pending.state
+          .map(_.shown.exists(_.approvals.nonEmpty))
+          .distinct
+          .map(waiting =>
+            if waiting then
+              span(
+                Classes.of(Class.Muted),
+                "A plan waits for your decision. Nothing is created before you approve it. ",
+                routeLink(Route.Research(ResearchSection.Decisions), "Decide it")
+              )
+            else plan
+          ),
+        onMountCallback(_ => pending.run(Research.waitingPlan(slug)))
+      )
+    }
 
   private def checkNow(
       slug: Goal.Slug,
@@ -1121,6 +1144,18 @@ object Research:
   def currencyCheck(slug: Goal.Slug): RunInfo.Start = started(RunInfo.Pipeline("currency-check"), slug)
 
   def planGoal(slug: Goal.Slug): RunInfo.Start = started(RunInfo.Pipeline("plan-goal"), slug)
+
+  def waitingPlan(slug: Goal.Slug): Approval.Query =
+    Approval.Query(
+      state = Some(Approval.Word("open")),
+      kind = Some(Approval.Word("goal-plan")),
+      subject = Some(Approval.Word.lift.rewrapped(slug)),
+      goal = None,
+      decidedBy = None,
+      limit = Some(Approval.Count(1)),
+      before = None,
+      upTo = None
+    )
 
   private def started(pipeline: RunInfo.Pipeline, slug: Goal.Slug): RunInfo.Start =
     RunInfo.Start(

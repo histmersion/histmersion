@@ -439,6 +439,16 @@ final class ResearchViewSuite extends FunSuite:
     mounted("", (_, links) => links.goal(Goal.Slug("bronze"), reader), answer) { (container, _) =>
       assert(!container.textContent.contains("Plan this goal"))
     }
+    val waiting: Call -> Fetcher.Answer = call =>
+      if call.segments == Vector("api", "agents", "approvals") then
+        assert(call.query.contains("kind" -> "goal-plan"), call.query)
+        assert(call.query.contains("subject" -> "bronze"), call.query)
+        Fetcher.Answer.Answered(200, writeToString(AutomationSamples.approvals))
+      else answer(call)
+    mounted("", (_, links) => links.goal(Goal.Slug("bronze"), writer), waiting) { (container, _) =>
+      assert(container.textContent.contains("A plan waits for your decision"), container.textContent)
+      assert(!container.textContent.contains("Plan this goal"))
+    }
 
   test("a malformed goal response is visible instead of rendering an empty page"):
     val answer: Call -> Fetcher.Answer = _ => Fetcher.Answer.Answered(200, "not-json")
