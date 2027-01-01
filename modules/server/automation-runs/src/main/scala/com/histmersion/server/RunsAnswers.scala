@@ -1,9 +1,28 @@
 package com.histmersion
 package server
 
-import api.kernel.problem.{Problem as WireProblem}
+import api.kernel.problem.Problem as WireProblem
 import domain.automation.activity.ActivityControllers
-import domain.automation.agents.{AgentGateway, AgentStateControllers, AgentStateService, Engine, LeaseService, LentTools, RunControllers, RunDocuments, RunFault, RunOptions, RunPrograms, RunRead, RunService, RunSteps, RunToken, RunWording, StepJournal, Toolbox}
+import domain.automation.agents.{
+  AgentGateway,
+  AgentStateControllers,
+  AgentStateService,
+  Engine,
+  LeaseService,
+  LentTools,
+  RunControllers,
+  RunDocuments,
+  RunFault,
+  RunOptions,
+  RunPrograms,
+  RunRead,
+  RunService,
+  RunSteps,
+  RunToken,
+  RunWording,
+  StepJournal,
+  Toolbox
+}
 import domain.automation.approvals.{ApprovalControllers, ApprovalService}
 import domain.automation.worklists.{QueueControllers, QueueItem}
 import domain.kernel.problem.Problem
@@ -87,11 +106,11 @@ final class RunsAnswers private (lower: Answers) extends Answers:
       )
     case QueueItem.Refused.BlankText =>
       UtilAnswers.entry(WireProblem.Group("queue"), WireProblem.Case("BlankText"), UtilAnswers.text("text: empty"))
-    case token: RunToken.Refused              => RunsAnswers.runToken(token)
-    case run: RunDocuments.Refused            => RunWording.document(run)
-    case run: RunFault                        => RunWording.fault(run)
-    case run: RunControllers.Refused          => RunWording.request(run)
-    case run: RunOptions.Refused              => RunWording.options(run)
+    case token: RunToken.Refused                   => RunsAnswers.runToken(token)
+    case run: RunDocuments.Refused                 => RunWording.document(run)
+    case run: RunFault                             => RunWording.fault(run)
+    case run: RunControllers.Refused               => RunWording.request(run)
+    case run: RunOptions.Refused                   => RunWording.options(run)
     case run: RunPrograms.Refused                  => RunWording.program(run)
     case run: RunRead.Refused                      => RunWording.read(run)
     case run: Engine.Refused                       => RunWording.engine(run)

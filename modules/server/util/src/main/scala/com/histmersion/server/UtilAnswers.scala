@@ -1,7 +1,7 @@
 package com.histmersion
 package server
 
-import api.kernel.problem.{Problem as WireProblem}
+import api.kernel.problem.Problem as WireProblem
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problem
 import domain.kernel.time.Period
@@ -13,7 +13,18 @@ import plugin.api.Plugin
 import util.basemap.{Basemap, BasemapAnswers}
 import util.data.backup.{Backup, BackupControllers, LiveArchives, LiveRestore, Restore, StoredArchives}
 import util.data.checks.CheckPlan
-import util.data.exchange.{Bundle, BundleAnswers, History, MergeAnswers, MergeApply, MergeControllers, MergeEncoding, PlanQuestions, Resolution, Session}
+import util.data.exchange.{
+  Bundle,
+  BundleAnswers,
+  History,
+  MergeAnswers,
+  MergeApply,
+  MergeControllers,
+  MergeEncoding,
+  PlanQuestions,
+  Resolution,
+  Session
+}
 import util.data.maintenance.{Maintenance, Permit}
 import util.database.{DatabaseProblem, Replacement, Statement}
 import util.identity.Origin
@@ -87,8 +98,8 @@ final class UtilAnswers extends Answers:
         WireProblem.Case("Disconnected"),
         WireProblem.Text("the incoming request disconnected")
       )
-    case refused: Maintenance.Refused         => UtilAnswers.maintenance(refused)
-    case Permit.Refused.Busy =>
+    case refused: Maintenance.Refused => UtilAnswers.maintenance(refused)
+    case Permit.Refused.Busy          =>
       UtilAnswers.entry(
         WireProblem.Group("maintenance"),
         WireProblem.Case("Busy"),
@@ -239,8 +250,8 @@ final class UtilAnswers extends Answers:
         WireProblem.Case("Closed"),
         WireProblem.Text("the server is stopping and takes no new settings")
       )
-    case period: Period.Problem              => UtilAnswers.period(period)
-    case creator: RequestedCreator.Problem     => RequestedCreator.wire(creator)
+    case period: Period.Problem                     => UtilAnswers.period(period)
+    case creator: RequestedCreator.Problem          => RequestedCreator.wire(creator)
     case statement: Statement.Problem               => UtilAnswers.statement(statement)
     case DatabaseProblem.QueryRoleUnavailable(_, _) =>
       UtilAnswers.entry(
@@ -260,7 +271,7 @@ final class UtilAnswers extends Answers:
         WireProblem.Case("UncorrectedSpan"),
         Sentence.uncorrected(table, column)
       )
-    case lint: CheckPlan.Problem                => UtilAnswers.lint(lint)
+    case lint: CheckPlan.Problem                            => UtilAnswers.lint(lint)
     case StorageProblem.Absent(Location.CorpusFolder, root) =>
       UtilAnswers.entry(
         WireProblem.Group("storage"),
@@ -279,10 +290,10 @@ final class UtilAnswers extends Answers:
         WireProblem.Case("NotADirectory"),
         UtilAnswers.text(s"not a directory on the server: ${key.shown}")
       )
-    case basemap: Basemap.Problem             => BasemapAnswers.wire(basemap)
-    case job: Job.Problem                     => JobsAnswers.wire(job)
-    case control: Job.Control.Problem         => JobsAnswers.wire(control)
-    case logged: LogProblem                   => LogAnswers.wire(logged)
+    case basemap: Basemap.Problem                    => BasemapAnswers.wire(basemap)
+    case job: Job.Problem                            => JobsAnswers.wire(job)
+    case control: Job.Control.Problem                => JobsAnswers.wire(control)
+    case logged: LogProblem                          => LogAnswers.wire(logged)
     case PluginSet.Problem.UnclaimedSettings(plugin) =>
       UtilAnswers.entry(
         WireProblem.Group("plugin"),
@@ -361,7 +372,11 @@ object UtilAnswers:
       case DecodeResult.Value(found) => found
       case _                         => WireProblem.Text("unreadable")
 
-  private[server] def entry(group: WireProblem.Group, problemCase: WireProblem.Case, text: WireProblem.Text): WireProblem =
+  private[server] def entry(
+      group: WireProblem.Group,
+      problemCase: WireProblem.Case,
+      text: WireProblem.Text
+  ): WireProblem =
     WireProblem(group, problemCase, text)
 
   private[server] def undecodable(input: Undecodable.Input, failure: Undecodable.Failure): WireProblem =
