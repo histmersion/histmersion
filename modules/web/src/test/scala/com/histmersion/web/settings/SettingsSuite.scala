@@ -2,6 +2,7 @@ package com.histmersion
 package web.settings
 
 import api.kernel.operation.{Command, Permission}
+import api.kernel.style.Class
 import api.plugins.PluginsReport
 import api.samples.settings.SettingsSamples
 import api.settings.{Field, Page, Write, Written}
@@ -148,6 +149,15 @@ final class SettingsSuite extends FunSuite:
     container.querySelector("input[aria-label='Find a setting']") match
       case found: HTMLInputElement => entered(found, "ui.")
       case _                       => fail("no search box")
+
+  test("About's health rows carry master's coloured dot; other rows carry none"):
+    assertEquals(Installation.health("Health", Installation.Row("Overall" -> "ok", None, 0)), Some(Class.HealthOk))
+    assertEquals(
+      Installation.health("Health", Installation.Row("Database" -> "unreachable", None, 0)),
+      Some(Class.HealthDown)
+    )
+    assertEquals(Installation.health("Health", Installation.Row("Converter" -> "ok", None, 0)), None)
+    assertEquals(Installation.health("Server", Installation.Row("Overall" -> "ok", None, 0)), None)
 
   test("the server's kinds drive controls and undo restores their state"):
     val transport = Fetcher.scripted(_ => Fetcher.Answer.Answered(200, writeToString(fixture)))

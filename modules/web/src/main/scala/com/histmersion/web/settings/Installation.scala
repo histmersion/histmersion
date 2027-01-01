@@ -238,6 +238,13 @@ final class Installation(transport: Fetcher, open: WindowKey => Unit, baseCredit
             )
           )
         }),
+        h2(Classes.of(Class.CreditsTitle), "Pictures"),
+        p("Each picture shows its own author, licence and source beside it."),
+        h2(Classes.of(Class.CreditsTitle), "Software"),
+        p(
+          "Histmersion is free software under the AGPL 3.0. The libraries, fonts and icons it ships are listed with " +
+            "their licences in its NOTICE and THIRD-PARTY files."
+        ),
         onMountCallback(_ => listed.run(()))
       )
     }
@@ -413,6 +420,11 @@ object Installation:
     )
     Vector(server, health, jobs) ++ store ++ storage.toVector ++ problems.toVector
 
+  def health(section: String, found: Row): Option[Class] =
+    Option.when(section == "Health" && (found.label == "Overall" || found.label == "Database"))(
+      if found.value == "ok" then Class.HealthOk else Class.HealthDown
+    )
+
   def aboutFacts(about: AboutView.About): HtmlElement =
     div(
       Classes.of(Class.AboutSections),
@@ -427,7 +439,13 @@ object Installation:
                 dd(
                   if found.label == "Source" then
                     found.detail.fold[HtmlElement](span(found.value))(url => a(href := url, found.value))
-                  else span(found.value),
+                  else
+                    Installation
+                      .health(section.title, found)
+                      .fold(span(found.value))(state =>
+                        span(Classes.of(Class.AboutState, Class.AboutHealth, state), found.value)
+                      )
+                  ,
                   found.detail.map(text => span(Classes.of(Class.AboutDetail, Class.Muted), text))
                 )
               )

@@ -13,7 +13,7 @@ import api.library.search.{Search, SearchOperations}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
 import web.activity.Activity
-import web.explore.{Delay, Filter}
+import web.explore.Filter
 import web.explore.results.Sidebar
 import web.kernel.entitlement.{Allowed, Entitlements}
 import web.kernel.markup.{Classes, Confirmation}
@@ -21,6 +21,7 @@ import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.HashState
 import web.library.ItemReference
 import web.shell.Route
+import web.widgets.Icon
 import web.windows.{UiState, WindowKey}
 
 import com.raquo.laminar.api.L.{input as inputTag, *}
@@ -142,20 +143,6 @@ final class Lists(
     def poll(): Unit =
       replacing.set(Lists.Refresh.Merge)
       request.run(input(hash.now().lists, None))
-    val query = TypedText[ListState.Query](
-      shown = state.map(_.query),
-      read = ListState.Query.read,
-      write = Research.written(_),
-      commit = typedQuery => hash.update(_.listing(_.searching(typedQuery))),
-      delay = None
-    )
-    val goal = TypedText[Goal.Slug](
-      shown = state.map(_.goal),
-      read = text => summon[DomValue[Goal.Slug]].read(text.trim).toOption.flatMap(Research.present(_)),
-      write = Research.written(_),
-      commit = typedGoal => hash.update(_.listing(_.serving(typedGoal))),
-      delay = Some(Delay.configured(settings.debounce.searchMs))
-    )
     sectionTag(
       Classes.of(Class.ResearchPane, Class.QueuePane),
       kind match
@@ -171,8 +158,9 @@ final class Lists(
             Classes.of(Class.Btn, Class.BtnToggle),
             Classes.when(state.map(_.done.contains(kind)), Class.IsCurrent),
             aria.pressed <-- state.map(_.done.contains(kind).toString),
-            title := "Show the items already done as well",
-            "show done",
+            title := "show done",
+            Lists.icon(kind).element,
+            span("show done"),
             onClick --> (_ => hash.update(shown => shown.listing(_.including(kind, !shown.lists.done.contains(kind)))))
           )
         ,
@@ -182,7 +170,9 @@ final class Lists(
             Classes.of(Class.Btn, Class.BtnToggle),
             Classes.when(addingOpen.signal, Class.IsCurrent),
             aria.pressed <-- addingOpen.signal.map(_.toString),
-            if kind == ListState.Kind.Log then "add entry" else "add item",
+            title := Lists.addWord(kind),
+            Icon.Edit.element,
+            span(Lists.addWord(kind)),
             onClick --> (_ => addingOpen.update(!_))
           )
         else emptyNode,
@@ -196,10 +186,26 @@ final class Lists(
               )
             )
         else emptyNode,
-        span(Classes.of(Class.Muted), child.text <-- allRows.signal.map(found => Lists.summary(kind, found))),
-        query.field(label = "Filter list", hint = "Filter list"),
-        goal.field(label = "Filter by goal", hint = "Goal slug")
+        span(Classes.of(Class.Muted), child.text <-- allRows.signal.map(found => Lists.summary(kind, found)))
       ),
+      child <-- state
+        .map(_.goal)
+        .distinct
+        .map(
+          _.fold(emptyNode)(goal =>
+            p(
+              Classes.of(Class.Muted),
+              "Only the items of the goal ",
+              links.goalLink(goal, Research.humanize(Research.written(goal))),
+              " · ",
+              a(
+                href := "#",
+                "show every item",
+                onClick.preventDefault --> (_ => hash.update(_.listing(_.serving(None))))
+              )
+            )
+          )
+        ),
       child <-- addingOpen.signal.map(open => if open then div(addition(() => load())) else emptyNode),
       allRows.signal.map(Lists.topicsOf) --> topics.writer,
       dataList(
@@ -741,6 +747,15 @@ object Lists:
     case First, Following
 
   def topicsId: String = "queue-topics"
+
+  def icon(kind: ListState.Kind): Icon = kind match
+    case ListState.Kind.Tasks   => Icon.Tasks
+    case ListState.Kind.Acquire => Icon.Acquire
+    case ListState.Kind.Log     => Icon.Log
+
+  def addWord(kind: ListState.Kind): String = kind match
+    case ListState.Kind.Log                            => "add entry"
+    case ListState.Kind.Tasks | ListState.Kind.Acquire => "add item"
 
   def topicsOf(rows: Vector[Row]): Vector[QueueItem.Topic] =
     rows
