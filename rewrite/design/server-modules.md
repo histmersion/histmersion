@@ -369,6 +369,33 @@ handlers. Each part's composition builds its registry over its own `<P>Answers` 
 can be served in its own tests (`registry.rest(RunOperations, handlers)` is already how `RunSurfaceContract` does it).
 Only the root's registry knows every operation, and the whole OpenAPI and MCP contracts are compared there.
 
+As built (2027-01-01), the first compositions:
+
+- `UtilComposition` (server-util) holds the util constructor values and the members built only from them: the page,
+  the policy and authorizer, the registry, the settings, credit, basemap and log controllers and handlers, the storage
+  cache, the fetch chain, the server's options and, in its companion, the response interceptors and the MCP and storage
+  readers. `Composition` takes it first and `export util.{options as _, *}`. Its answers are a constructor value: the
+  root passes `ServerAnswers`, `TestUtilComposition` a part's chain (`UtilAnswers` by default). Its clock stays private
+  and `Composition` keeps a private clock of its own, because the rules refuse a public member of an untracked library
+  type (`E-CAPABILITY-MEMBER`: `Clock`, `NettySyncServerOptions`); `options` is `private[server]` in both. An anonymous
+  class in `Composition` that reads an exported value now captures `Composition.this`, so it reads a local copy
+  (`pluginsControllers`' fetch order, `storageControllers`' budgets).
+- `PersonalComposition` (server-personal) is built last, inside `Composition`, from the four personal services, the
+  note length, the board tallies, the list limit and the authorizer, and `Composition` exports only its marks
+  controllers and handlers. It does not export util's members, so it and the domain chain never both export a name.
+  `TestPersonalComposition` builds one from the targets a part's tests know.
+- Each part's settings readers moved from `Composition`'s companion to its composition's companion
+  (`tools/refactor/MoveCompanionMembers.py`): `RunsComposition`, `MediaComposition` and `LibraryComposition` are, for
+  now, companions only; their classes come with C4, C7 and C8. `decisionModes` reads the library's `OpenWorkConfig`, so
+  it is `LibraryComposition`'s.
+- The run contract chain under `RunControlContract` (`RunSurfaceContract` to `InMemoryStepSuite`) now needs only
+  util's members, but `RunControlContract` sits in server-automation-agents' tests and `RunSurfaceContract` imports
+  `cli.kernel`, a test edge only server-automation-runs and the root have. The chain stays in the root until
+  server-automation-agents gets the `cli` test edge (an enforcement change for the owner) or `RunControlContract` moves
+  down.
+- Most remaining root suites serve the whole server (`served`, `endpoints`, `tools`, `references`, `listing`,
+  `requirements`) even when they exercise one domain's routes; they move with the per-part registries of this section.
+
 ### 5.4 What stays in the root
 
 `histmersionServer`, `Serving` (the boot), `Composition` (the join and the whole-registry members), `ServerAnswers`
