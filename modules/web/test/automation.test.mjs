@@ -64,9 +64,9 @@ test("Research › Overview shows the agents' state, the oldest decisions, the g
     assert.equal(await page.locator(".goal-progress .meter").getAttribute("aria-label"), "The Bronze Age: 25% of its steps done");
     await page.getByText("today 1.25 USD, 70.8M tokens").first().waitFor();
     await page.getByText("3 legal open-access works in the ingest backlog (~2 more days at the current allowance)").first().waitFor();
-    await page.locator(".pill", { hasText: "2 decisions wait" }).waitFor();
+    await page.locator(".pill", { hasText: "2 need your decision" }).waitFor();
     await page.locator(".pill", { hasText: "Agents working · 1 running" }).waitFor();
-    await page.locator(".pill", { hasText: "2 decisions wait" }).click();
+    await page.locator(".pill", { hasText: "2 need your decision" }).click();
     await page.waitForURL(/\/research\/decisions$/);
     await page.getByRole("heading", { name: "Needs your decision" }).waitFor();
     await page.getByText("Waiting for a person: 2 approvals, 1 manager item held for a person").waitFor();

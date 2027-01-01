@@ -29,7 +29,7 @@ final class TopBar(
         aria.label := "Histmersion — explore",
         Route.followed(Route.Explore, go),
         span(Classes.of(Class.BrandMark), aria.hidden := true, "H"),
-        span("Histmersion")
+        span(Classes.of(Class.BrandName), "Histmersion")
       ),
       navTag(
         Classes.of(Class.Places),
@@ -40,10 +40,11 @@ final class TopBar(
       div(
         Classes.of(Class.TopStatus),
         child <-- status,
-        child <-- entitlements.map(_.allowed[Permission.SettingsRead]).distinctBy(_.isDefined).map {
-          case Some(reading) => themed(using reading)
-          case None          => emptyNode
-        },
+        child <-- entitlements
+          .distinctBy(held =>
+            (held.allowed[Permission.SettingsRead].isDefined, held.allowed[Permission.SettingsWrite].isDefined)
+          )
+          .map(themed),
         child <-- config.map(_.shown.flatMap(Shell.help)).distinct.map(_.fold(emptyNode)(helpLink))
       )
     )
@@ -66,25 +67,28 @@ final class TopBar(
       "Help"
     )
 
-  private def themed(using Allowed[Permission.SettingsRead]): HtmlElement =
-    val read = Request.of(SettingsOperations, SettingsOperations.Read, transport)
+  private def themed(held: Entitlements): HtmlElement =
+    val read = held.allowed[Permission.SettingsRead].map { reading =>
+      given Allowed[Permission.SettingsRead] = reading
+      Request.of(SettingsOperations, SettingsOperations.Read, transport)
+    }
     span(
       Classes.of(Class.BtnGroup),
-      read.state --> {
-        case Loaded.Ready(page) => theme.set(Theme.chosen(page))
-        case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
-      },
-      child <-- entitlements.map(_.allowed[Permission.SettingsWrite]).distinctBy(_.isDefined).map {
+      read.fold(emptyMod)(request =>
+        Seq(
+          request.state --> {
+            case Loaded.Ready(page) => theme.set(Theme.chosen(page))
+            case Loaded.Idle | Loaded.Loading(_) | Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => ()
+          },
+          onMountCallback(_ => request.run(Some(Theme.key)))
+        )
+      ),
+      held.allowed[Permission.SettingsWrite] match
         case Some(writing) => themeButton(read)(using writing)
-        case None          => emptyNode
-      },
-      onMountCallback(_ => read.run(Some(Theme.key)))
+        case None          => themeToggle
     )
 
-  private def themeButton(read: Request[Option[Field.Key], SettingsPage])(using
-      Allowed[Permission.SettingsWrite]
-  ): HtmlElement =
-    val save = Request.of(SettingsOperations, SettingsOperations.Save, transport)
+  private def themeToggle: HtmlElement =
     button(
       typ := "button",
       Classes.of(Class.Btn, Class.BtnGhost, Class.BtnIcon, Class.ThemeBtn),
@@ -92,11 +96,15 @@ final class TopBar(
       aria.label <-- theme.signal.map(_.tooltip),
       title <-- theme.signal.map(_.tooltip),
       child <-- theme.signal.map(_.icon.element),
-      onClick --> { _ =>
-        val chosen = theme.now().next
-        theme.set(chosen)
-        save.run(Theme.write(chosen))
-      },
+      onClick --> (_ => theme.update(_.next))
+    )
+
+  private def themeButton(read: Option[Request[Option[Field.Key], SettingsPage]])(using
+      Allowed[Permission.SettingsWrite]
+  ): HtmlElement =
+    val save = Request.of(SettingsOperations, SettingsOperations.Save, transport)
+    themeToggle.amend(
+      onClick --> (_ => save.run(Theme.write(theme.now()))),
       save.state.changes.collect { case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => () } -->
-        (_ => read.run(Some(Theme.key)))
+        (_ => read.foreach(_.run(Some(Theme.key))))
     )

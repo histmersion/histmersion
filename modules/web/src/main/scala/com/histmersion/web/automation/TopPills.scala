@@ -38,18 +38,29 @@ final class TopPills(go: Route => Unit, transport: Fetcher, ticks: EventStream[U
           Classes.of(Class.Pill),
           aria.label <-- agents.map(TopPills.agentsLine.tupled),
           title <-- agents.map(TopPills.agentsLine.tupled),
-          span(Classes.of(Class.PillDot), Classes.when(agents.map((_, moving) => TopPills.busy(moving)), Class.IsOn)),
+          span(
+            Classes.of(Class.PillDot),
+            Classes.when(agents.map((_, moving) => TopPills.busy(moving)), Class.IsOn),
+            Classes.when(agents.map((mode, moving) => TopPills.paused(mode, moving)), Class.IsPaused)
+          ),
           span(Classes.of(Class.PillText), child.text <-- agents.map(TopPills.agentsLine.tupled)),
           onClick --> (_ => go(Route.Activity(Activity.Tab.Running)))
         ),
-        button(
-          typ := "button",
-          Classes.of(Class.Pill),
-          Classes.when(open.map(TopPills.waiting), Class.PillAttn),
-          aria.label <-- open.map(TopPills.decisionsLine),
-          title <-- open.map(TopPills.decisionsLine),
-          span(Classes.of(Class.PillText), child.text <-- open.map(TopPills.decisionsLine)),
-          onClick --> (_ => go(Route.Research(ResearchSection.Decisions)))
+        child <-- open.map(total =>
+          TopPills
+            .decisionsLine(total)
+            .fold(emptyNode)(line =>
+              button(
+                typ := "button",
+                Classes.of(Class.Pill, Class.PillAttn),
+                aria.label := line,
+                title := line,
+                span(Classes.of(Class.PillLong), line),
+                span(Classes.of(Class.PillShort), aria.hidden := true, TopPills.decisionsShort(total)),
+                span(Classes.of(Class.PillCount), aria.hidden := true, total.fold("")(TopPills.written(_))),
+                onClick --> (_ => go(Route.Research(ResearchSection.Decisions)))
+              )
+            )
         ),
         ticks --> (_ => load()),
         onMountCallback(_ => load())
@@ -72,9 +83,15 @@ object TopPills:
     )
     moving.fold(state)(count => s"$state · ${written(count)} running")
 
-  def waiting(total: Option[Approval.Count]): Boolean = total.exists(_ != Approval.Count(0))
+  def paused(mode: Option[AutopilotInfo.Mode], moving: Option[RunInfo.Count]): Boolean =
+    mode.map(written(_)).exists(found => found == "pause" || (found == "finish" && !busy(moving)))
 
-  def decisionsLine(total: Option[Approval.Count]): String = total match
-    case Some(count) if count != Approval.Count(0) => s"${written(count)} decisions wait"
-    case Some(_)                                   => "No decisions wait"
-    case None                                      => "Decisions"
+  def decisionsLine(total: Option[Approval.Count]): Option[String] = total match
+    case Some(count) if count == Approval.Count(1) => Some("1 needs your decision")
+    case Some(count) if count != Approval.Count(0) => Some(s"${written(count)} need your decision")
+    case Some(_) | None                            => None
+
+  def decisionsShort(total: Option[Approval.Count]): String = total match
+    case Some(count) if count == Approval.Count(1) => "1 needs you"
+    case Some(count)                               => s"${written(count)} need you"
+    case None                                      => ""

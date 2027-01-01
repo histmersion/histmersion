@@ -2257,6 +2257,12 @@ body {
   font-weight: normal;
   font-size: var(--fs-sm);
 }
+.side-note {
+  margin: var(--space-5) 10px var(--space-2);
+}
+.is-narrow .side-note {
+  display: none;
+}
 .side-count--attn {
   padding: 0 7px;
   border-radius: var(--radius-pill);
@@ -5660,12 +5666,33 @@ a.chip:hover {
   overflow-x: auto;
 }
 
-.is-phone .shell-brand,
+.is-narrow .brand-name,
 .is-phone .shell-bar .status,
 .is-phone .help-link,
 .is-phone .theme-btn,
-.is-narrow .top-search {
+.is-phone .top-search,
+.is-tablet.is-exploring .top-search {
   display: none;
+}
+
+.is-narrow .brand-mark {
+  width: 28px;
+  height: 28px;
+}
+
+.mb-maptools {
+  position: relative;
+}
+
+.mb-maptools.has-news::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
 }
 
 .is-narrow .shell-nav {
@@ -6280,6 +6307,16 @@ a.chip:hover {
 .seg-option.is-on {
   background: var(--review-passed-soft);
   color: var(--review-passed);
+}
+
+.seg-option.seg-paused.is-on {
+  background: var(--attn-soft);
+  color: var(--attn);
+}
+
+.seg-option.seg-finishing.is-on {
+  background: var(--sunk);
+  color: var(--time);
 }
 
 .seg-option:focus-visible {
@@ -7069,6 +7106,7 @@ a.chip:hover {
 }
 
 .research-managers-head {
+  cursor: pointer;
   margin: 0 0 8px;
   font-size: var(--fs-md);
   font-weight: var(--fw-strong);
@@ -7279,8 +7317,27 @@ a.chip:hover {
   background: var(--review-passed);
 }
 
+.pill-dot.is-paused {
+  background: none;
+  border: 2px solid var(--ink-muted);
+}
+
 .is-phone .pill-text {
   display: none;
+}
+
+.pill-short,
+.pill-count {
+  display: none;
+}
+
+.is-narrow .pill-long {
+  display: none;
+}
+
+.is-tablet .pill-short,
+.is-phone .pill-count {
+  display: inline;
 }
 
 .data-table {

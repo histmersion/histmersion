@@ -27,6 +27,18 @@ final class ManagersView(router: Router[Route], open: WindowKey -> Unit, transpo
       val autopilot = Request.of(AutopilotOperations, AutopilotOperations.ShowAutopilot, transport)
       div(
         Classes.of(Class.ActivityPane),
+        div(
+          Classes.of(Class.Toolbar),
+          button(
+            typ := "button",
+            Classes.of(Class.Btn),
+            "Refresh",
+            onClick --> { _ =>
+              autopilot.run(())
+              request.run(())
+            }
+          )
+        ),
         child <-- autopilot.state.map(_.shown).distinct.map(_.fold(emptyNode)(status)),
         ticks --> (_ => autopilot.run(())),
         onMountCallback(_ => autopilot.run(())),

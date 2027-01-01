@@ -34,6 +34,8 @@ final class Notices(transport: Fetcher, watched: Signal[Notices.Watched]):
       )
     }
 
+  def anyFresh: Signal[Boolean] = boards.signal.map(_.values.exists(Notices.fresh)).distinct
+
   def badge(route: Route): Modifier[HtmlElement] =
     Notices.shownOn(route).fold(emptyMod) { board =>
       val counter = boards.signal.map(_.get(board)).distinct
