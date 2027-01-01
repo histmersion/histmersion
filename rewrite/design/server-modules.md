@@ -380,19 +380,39 @@ As built (2027-01-01), the first compositions:
   type (`E-CAPABILITY-MEMBER`: `Clock`, `NettySyncServerOptions`); `options` is `private[server]` in both. An anonymous
   class in `Composition` that reads an exported value now captures `Composition.this`, so it reads a local copy
   (`pluginsControllers`' fetch order, `storageControllers`' budgets).
+- The page theme (`PageTheme`, from next's Explore work) lives in server-util beside `WebPage`, which fills it in. Its
+  live value is a `UtilComposition` constructor value (`pageTheme`, read by `UtilComposition.pageTheme`), so the
+  source pages in server-library and the article routes in server-research reach it through the exports.
 - `PersonalComposition` (server-personal) is built last, inside `Composition`, from the four personal services, the
   note length, the board tallies, the list limit and the authorizer, and `Composition` exports only its marks
   controllers and handlers. It does not export util's members, so it and the domain chain never both export a name.
   `TestPersonalComposition` builds one from the targets a part's tests know.
 - Each part's settings readers moved from `Composition`'s companion to its composition's companion
-  (`tools/refactor/MoveCompanionMembers.py`): `RunsComposition`, `MediaComposition` and `LibraryComposition` are, for
-  now, companions only; their classes come with C4, C7 and C8. `decisionModes` reads the library's `OpenWorkConfig`, so
-  it is `LibraryComposition`'s.
-- The run contract chain under `RunControlContract` (`RunSurfaceContract` to `InMemoryStepSuite`) now needs only
-  util's members, but `RunControlContract` sits in server-automation-agents' tests and `RunSurfaceContract` imports
-  `cli.kernel`, a test edge only server-automation-runs and the root have. The chain stays in the root until
-  server-automation-agents gets the `cli` test edge (an enforcement change for the owner) or `RunControlContract` moves
-  down.
+  (`tools/refactor/MoveCompanionMembers.py`). `decisionModes` reads the library's `OpenWorkConfig`, so its reader
+  is `LibraryComposition`'s, and the caller hands the value to `RunsComposition`.
+- The run contract chain (`StepJournalContract` to `RunControlContract`, and `RunSurfaceContract` to
+  `InMemoryStepSuite` and `PostgresStepSuite` below it) lives in server-automation-runs' tests and builds a
+  `TestUtilComposition`: runs has the `cli` test edge `RunSurfaceContract` needs.
+- The domain chain is complete (2027-01-01): `Composition` takes `DataComposition` (field `dataPart`), which wraps
+  `ResearchComposition` (`researching`: the root's `research` is the research settings), `LibraryComposition`,
+  `MediaComposition`, `CatalogueComposition`, `AgentsComposition` and `RunsComposition` in turn, each exporting the one
+  below (`export x.{options as _, *}`) and taking the private clock (and the media transactor where a member needs it)
+  as a copy of the root's (`SplitComposition.py --copy`). A member moved to the highest part whose types and members it
+  names; what reads the run engine or the personal services (the run, manager and model controllers, the compile
+  workflow, the manager tick, the maintenance service, the instance controllers) stays in the root.
+- The values that join every domain reach `AgentsComposition` as a contribution, `AgentsComposition.Contributed`: the
+  approval effects, the manager kinds, the registry's objectives and offered tools, and the goal link titles and
+  limits. The root builds them; `Serving` and `TestComposition` hand them down through a forwarder over the
+  composition under construction (a lazy value, aliased by a strict one for the scope that serves it), and
+  `TestAgentsComposition` passes `Contributed.none` unless a suite gives its own. Nothing built while `Composition` is
+  constructed may read a contribution, or the boot recurses: the strict run supervisor builds the run engine, so the
+  run approvals (which read the approval effects) are built beside the effects, in `ResearchComposition`, not in agents.
+- A value read through several export forwarders can name a lower part's capability in its type, which a local value
+  or lambda in the root cannot hold: the job kinds read their runners through `dataPart.researching.library.…`, the
+  root's engine builds its pinned model clients with `AgentsComposition.pinnedModels`, and the agent registry is
+  built by `ResearchComposition.agentRegistryWith` over the root's compile workflow.
+- `Composition.Unconfigured` is `AgentsComposition.Unconfigured`, worded by `AgentsAnswers`, and the data registry is
+  `DataComposition.dataRegistry`.
 - Most remaining root suites serve the whole server (`served`, `endpoints`, `tools`, `references`, `listing`,
   `requirements`) even when they exercise one domain's routes; they move with the per-part registries of this section.
 
