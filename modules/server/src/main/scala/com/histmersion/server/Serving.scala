@@ -1498,184 +1498,179 @@ object Serving:
                                 case Right(bin) => StoredRelinkRecord(bin)
                                 case Left(_)    => RelinkRecord.InMemory(None)
                             lazy val composed: Composition = Composition(
-                              library = LibraryComposition(
-                                media = MediaComposition(
-                                  catalogue = CatalogueComposition(
-                                    agents = AgentsComposition(
-                                      contributed = new AgentsComposition.Contributed:
-                                        def approvalEffects: Vector[ApprovalEffect.Transactional] =
-                                          composed.approvalEffects
-                                        def managerKinds: Vector[ManagerKindDefinition] = composed.managerKinds
-                                        def objectives: Vector[ObjectiveProgress] = composed.objectives
-                                        def offered: Vector[ToolName] = composed.offered
-                                        def goalTitles: GoalsFile.Titles = composed.goalTitles
-                                        def goalLimits: GoalControllers.Limits = composed.goalLimits
-                                      ,
-                                      runs = RunsComposition(
-                                        util = UtilComposition(
-                                          settings = settings,
-                                          authentication = ServerAuthentication(
-                                            access,
-                                            SessionKey.random(SecureRandom(), clock, sessionLifetime)
-                                          ),
-                                          roles = roles,
-                                          systemRoles = systemRoles,
-                                          info = Info(Info.Name("Histmersion"), Info.Version("next")),
-                                          build = About.Build(
-                                            version = Info.Version("next"),
-                                            gitCommit = bundled.commit,
-                                            commitDate = bundled.commitDate,
-                                            dirty = About.Build.Dirty(literal = false),
-                                            licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
-                                            sourceUrl = Some(source)
-                                          ),
-                                          schema = schema,
-                                          jobs = jobs,
-                                          credits = Credits(dataConf.credits.map(_.defined)),
-                                          relinkRecord = relinkRecord,
-                                          storageReports = FileStorageReports(
-                                            Composition.dataRegistry,
-                                            InstalledStores.served(
-                                              InstalledStores.Served(
-                                                backups = backupSettings.backups.current.directory,
-                                                originals =
-                                                  runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")),
-                                                spool = ingest.acquire.spoolDir.orElse(fallbackSpool),
-                                                bundles = bundleSettings.current.directory,
-                                                basemap = basemapRoot,
-                                                logs = runtime.fold(dataHome)(_.data) / Key("logs"),
-                                                corpus = ingest.corpus.dir.specified,
-                                                roots = installedRoots,
-                                                gazetteer = gazetteerTargets
+                              researching = ResearchComposition(
+                                library = LibraryComposition(
+                                  media = MediaComposition(
+                                    catalogue = CatalogueComposition(
+                                      agents = AgentsComposition(
+                                        contributed = new AgentsComposition.Contributed:
+                                          def approvalEffects: Vector[ApprovalEffect.Transactional] =
+                                            composed.approvalEffects
+                                          def managerKinds: Vector[ManagerKindDefinition] = composed.managerKinds
+                                          def objectives: Vector[ObjectiveProgress] = composed.objectives
+                                          def offered: Vector[ToolName] = composed.offered
+                                          def goalTitles: GoalsFile.Titles = composed.goalTitles
+                                          def goalLimits: GoalControllers.Limits = composed.goalLimits
+                                        ,
+                                        runs = RunsComposition(
+                                          util = UtilComposition(
+                                            settings = settings,
+                                            authentication = ServerAuthentication(
+                                              access,
+                                              SessionKey.random(SecureRandom(), clock, sessionLifetime)
+                                            ),
+                                            roles = roles,
+                                            systemRoles = systemRoles,
+                                            info = Info(Info.Name("Histmersion"), Info.Version("next")),
+                                            build = About.Build(
+                                              version = Info.Version("next"),
+                                              gitCommit = bundled.commit,
+                                              commitDate = bundled.commitDate,
+                                              dirty = About.Build.Dirty(literal = false),
+                                              licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
+                                              sourceUrl = Some(source)
+                                            ),
+                                            schema = schema,
+                                            jobs = jobs,
+                                            credits = Credits(dataConf.credits.map(_.defined)),
+                                            relinkRecord = relinkRecord,
+                                            storageReports = FileStorageReports(
+                                              Composition.dataRegistry,
+                                              InstalledStores.served(
+                                                InstalledStores.Served(
+                                                  backups = backupSettings.backups.current.directory,
+                                                  originals =
+                                                    runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")),
+                                                  spool = ingest.acquire.spoolDir.orElse(fallbackSpool),
+                                                  bundles = bundleSettings.current.directory,
+                                                  basemap = basemapRoot,
+                                                  logs = runtime.fold(dataHome)(_.data) / Key("logs"),
+                                                  corpus = ingest.corpus.dir.specified,
+                                                  roots = installedRoots,
+                                                  gazetteer = gazetteerTargets
+                                                )
+                                              ),
+                                              StorageReports.Discovery(caches = Some(cacheRoot), data = Some(dataHome)),
+                                              storageLimits,
+                                              clock,
+                                              context.volumes
+                                            ),
+                                            storageBudgets = storageBudgets,
+                                            physicalStats = opened.maintenance,
+                                            ui = ui,
+                                            webBuild = build,
+                                            basemap = BasemapService(
+                                              basemapStore,
+                                              new HttpBasemapFetch(
+                                                summon[Http^],
+                                                basemapGrants,
+                                                Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
+                                                clock,
+                                                PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
+                                                minimumFree =
+                                                  BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
+                                                timeout = Some(basemapConf.timeoutSeconds),
+                                                retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
+                                                gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs),
+                                                overfetch = BasemapService.Overfetch.lift.carried(basemapConf.overfetch)
+                                              ),
+                                              basemapSite,
+                                              RasterTerrainSampler(
+                                                TerrainSampler.Limits(
+                                                  bytes =
+                                                    TerrainSampler.Bytes.lift.carried(basemapConf.maxRequestMb.bytes),
+                                                  pixels =
+                                                    TerrainSampler.Pixels.lift.carried(basemapConf.sampling.maxPixels),
+                                                  decoded = TerrainSampler.Decoded.lift
+                                                    .carried(basemapConf.sampling.decodedCacheEntries),
+                                                  rendered = TerrainSampler.Rendered.lift
+                                                    .carried(basemapConf.sampling.renderedCacheEntries),
+                                                  maximumDepth = TerrainSampler.Depth.lift.carried(
+                                                    basemapConf.sampling.ancestorLevels
+                                                  )
+                                                )
                                               )
                                             ),
-                                            StorageReports.Discovery(caches = Some(cacheRoot), data = Some(dataHome)),
-                                            storageLimits,
-                                            clock,
-                                            context.volumes
-                                          ),
-                                          storageBudgets = storageBudgets,
-                                          physicalStats = opened.maintenance,
-                                          ui = ui,
-                                          webBuild = build,
-                                          basemap = BasemapService(
-                                            basemapStore,
-                                            new HttpBasemapFetch(
-                                              summon[Http^],
-                                              basemapGrants,
-                                              Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
+                                            basemapSite = basemapSite,
+                                            clock = clock,
+                                            listLimit = listLimit,
+                                            jobLimits = Job.Limits(standard = jobPage, most = jobMost),
+                                            fetchOrder = new Live[Vector[Registry.Id]]:
+                                              def current: Vector[Registry.Id] = fetchSettings.current.order
+                                            ,
+                                            runGraph = Some(graph),
+                                            pageTheme = UtilComposition
+                                              .pageTheme(graph)
+                                              .fold(
+                                                problems =>
+                                                  Logger.root.error(s"the page theme is not live: ${problems.toString}")
+                                                  Live.fixed(PageTheme.System)
+                                                ,
+                                                identity
+                                              ),
+                                            mcpLimits = mcpLimits,
+                                            corpus = ingest.corpus.dir.specified,
+                                            agentHomes = agentRuntimes.orElse(dataHome / Key("agents")),
+                                            reloading = Reloading(graph, settings, reload.drain),
+                                            restarter = stop,
+                                            plugins = plugins,
+                                            pluginHttp = summon[Http],
+                                            pluginGuard = Guarded(
+                                              pluginHost.callSeconds.period,
                                               clock,
-                                              PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
-                                              minimumFree =
-                                                BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
-                                              timeout = Some(basemapConf.timeoutSeconds),
-                                              retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
-                                              gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs),
-                                              overfetch = BasemapService.Overfetch.lift.carried(basemapConf.overfetch)
+                                              ProviderCalled.Journal.none
                                             ),
-                                            basemapSite,
-                                            RasterTerrainSampler(
-                                              TerrainSampler.Limits(
-                                                bytes =
-                                                  TerrainSampler.Bytes.lift.carried(basemapConf.maxRequestMb.bytes),
-                                                pixels =
-                                                  TerrainSampler.Pixels.lift.carried(basemapConf.sampling.maxPixels),
-                                                decoded = TerrainSampler.Decoded.lift
-                                                  .carried(basemapConf.sampling.decodedCacheEntries),
-                                                rendered = TerrainSampler.Rendered.lift
-                                                  .carried(basemapConf.sampling.renderedCacheEntries),
-                                                maximumDepth =
-                                                  TerrainSampler.Depth.lift.carried(basemapConf.sampling.ancestorLevels)
+                                            upstreamBudgets = budgets,
+                                            ids = Ids(clock, SecureRandom()),
+                                            origin = origin.id,
+                                            log = log,
+                                            answers = ServerAnswers(),
+                                            converterSupervisor = supervisor,
+                                            converterHealth = converterHealth
+                                          ),
+                                          decisionModes = decisionModes,
+                                          runStorage = Some(
+                                            RunStorage
+                                              .postgres(
+                                                opened.transactor,
+                                                clock,
+                                                Ids(clock, SecureRandom()),
+                                                runDocuments
                                               )
-                                            )
                                           ),
-                                          basemapSite = basemapSite,
-                                          clock = clock,
-                                          listLimit = listLimit,
-                                          jobLimits = Job.Limits(standard = jobPage, most = jobMost),
-                                          fetchOrder = new Live[Vector[Registry.Id]]:
-                                            def current: Vector[Registry.Id] = fetchSettings.current.order
-                                          ,
-                                          runGraph = Some(graph),
-                                          pageTheme = UtilComposition
-                                            .pageTheme(graph)
-                                            .fold(
-                                              problems =>
-                                                Logger.root.error(s"the page theme is not live: ${problems.toString}")
-                                                Live.fixed(PageTheme.System)
-                                              ,
-                                              identity
-                                            ),
-                                          mcpLimits = mcpLimits,
-                                          corpus = ingest.corpus.dir.specified,
-                                          agentHomes = agentRuntimes.orElse(dataHome / Key("agents")),
-                                          reloading = Reloading(graph, settings, reload.drain),
-                                          restarter = stop,
-                                          plugins = plugins,
-                                          pluginHttp = summon[Http],
-                                          pluginGuard =
-                                            Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
-                                          upstreamBudgets = budgets,
-                                          ids = Ids(clock, SecureRandom()),
-                                          origin = origin.id,
-                                          log = log,
-                                          answers = ServerAnswers(),
-                                          converterSupervisor = supervisor,
-                                          converterHealth = converterHealth
-                                        ),
-                                        decisionModes = decisionModes,
-                                        runStorage = Some(
-                                          RunStorage
-                                            .postgres(
-                                              opened.transactor,
-                                              clock,
-                                              Ids(clock, SecureRandom()),
-                                              runDocuments
-                                            )
-                                        ),
-                                        runSupervision = Some(runSupervision),
-                                        runWatchdog = Some(runWatchdog),
-                                        runReading = Some(runReading),
-                                        promptDirectories = promptDirectories,
-                                        agentStates =
-                                          AgentStateService(transactor, PostgresAgentStateRepository(), clock),
-                                        approvals =
-                                          ApprovalService(transactor, transactor, PostgresApprovalRepository(), clock),
-                                        approvalProposals = StoredProposals(),
-                                        approvalSettings = approvalSettings,
-                                        agentStateLimits = agentStateLimits,
-                                        agentGeneration = agentGeneration,
-                                        agentsAtStart = agentsAtStart,
-                                        runTokens = RunTokens(clock, SecureRandom(), SharedState(Vector.empty)),
-                                        toolResultCaps = toolResultCaps
-                                      ),
-                                      clock = clock,
-                                      openWork = domain.automation.subjects.OpenWorkService(
-                                        opened.transactor,
-                                        domain.automation.subjects.PostgresOpenWorkRepository()
-                                      ),
-                                      subjects = SubjectService(opened.transactor, PostgresSubjectRepository()),
-                                      activityLimits = Timeline.Limits(standard = activityPage, most = activityMost),
-                                      modelListening = Serving.listening(
-                                        layers.resolved.getStringList("histmersion.server.host").asScala.toVector
-                                      ),
-                                      modelSpending = Some(modelSpending),
-                                      modelAdmissions = Some(modelAdmissions),
-                                      managerStore = Some(
-                                        ManagerService(
-                                          opened.transactor,
-                                          PostgresManagerRepository(),
-                                          ManagerService.Goals.over(
-                                            GoalService(opened.transactor, PostgresGoalRepository())
+                                          runSupervision = Some(runSupervision),
+                                          runWatchdog = Some(runWatchdog),
+                                          runReading = Some(runReading),
+                                          promptDirectories = promptDirectories,
+                                          agentStates =
+                                            AgentStateService(transactor, PostgresAgentStateRepository(), clock),
+                                          approvals = ApprovalService(
+                                            transactor,
+                                            transactor,
+                                            PostgresApprovalRepository(),
+                                            clock
                                           ),
-                                          clock
-                                        )
-                                      ),
-                                      scheduleStore = Some(
-                                        ScheduleService(
+                                          approvalProposals = StoredProposals(),
+                                          approvalSettings = approvalSettings,
+                                          agentStateLimits = agentStateLimits,
+                                          agentGeneration = agentGeneration,
+                                          agentsAtStart = agentsAtStart,
+                                          runTokens = RunTokens(clock, SecureRandom(), SharedState(Vector.empty)),
+                                          toolResultCaps = toolResultCaps
+                                        ),
+                                        clock = clock,
+                                        openWork = domain.automation.subjects.OpenWorkService(
                                           opened.transactor,
-                                          opened.transactor,
-                                          PostgresScheduleRepository(),
+                                          domain.automation.subjects.PostgresOpenWorkRepository()
+                                        ),
+                                        subjects = SubjectService(opened.transactor, PostgresSubjectRepository()),
+                                        activityLimits = Timeline.Limits(standard = activityPage, most = activityMost),
+                                        modelListening = Serving.listening(
+                                          layers.resolved.getStringList("histmersion.server.host").asScala.toVector
+                                        ),
+                                        modelSpending = Some(modelSpending),
+                                        modelAdmissions = Some(modelAdmissions),
+                                        managerStore = Some(
                                           ManagerService(
                                             opened.transactor,
                                             PostgresManagerRepository(),
@@ -1683,479 +1678,513 @@ object Serving:
                                               GoalService(opened.transactor, PostgresGoalRepository())
                                             ),
                                             clock
-                                          ),
-                                          clock
-                                        )
-                                      ),
-                                      managersSettings = ManagersConfig.settings(layers.resolved).toOption,
-                                      focusStore = Some(
-                                        FocusService(
-                                          opened.transactor,
-                                          opened.transactor,
-                                          PostgresFocusRepository(),
-                                          GoalService(opened.transactor, PostgresGoalRepository()),
-                                          QueueService(
+                                          )
+                                        ),
+                                        scheduleStore = Some(
+                                          ScheduleService(
                                             opened.transactor,
-                                            PostgresQueueRepository(),
-                                            Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
-                                          ),
-                                          clock
-                                        )
-                                      ),
-                                      schedulerStore = Some(
-                                        SchedulerService.store(opened.transactor, PostgresSchedulerRepository(), clock)
-                                      ),
-                                      schedulerSettings = SchedulerConfig.read(layers.resolved).toOption,
-                                      schedulerPoolCaps = SchedulerConfig.poolCaps(layers.resolved).toOption,
-                                      focusSettings = FocusConfig.settings(layers.resolved).toOption,
-                                      autopilotStore = Some(
-                                        AutopilotService(opened.transactor, PostgresAutopilotRepository(), clock)
-                                      ),
-                                      autopilotSettings = AutopilotConfig.settings(layers.resolved).toOption,
-                                      autoApprovalSettings = AutoApprovalsConfig.settings(layers.resolved).toOption,
-                                      autopilotUpkeep = AutopilotConfig.upkeep(layers.resolved).toOption,
-                                      modelRuntimes = pluginHost.runtimes.map(bounds =>
-                                        PluginModelClients.Runtimes(
-                                          launcher = processes,
-                                          trees = agentRuntimes.orElse(dataHome / Key("agents")),
-                                          home = serverHome,
-                                          bounds = GrantedAiRun
-                                            .Bounds(
-                                              bounds.output,
-                                              bounds.diagnostics,
-                                              drain = bounds.drain,
-                                              grace = bounds.grace,
-                                              inherited = bounds.inherit
+                                            opened.transactor,
+                                            PostgresScheduleRepository(),
+                                            ManagerService(
+                                              opened.transactor,
+                                              PostgresManagerRepository(),
+                                              ManagerService.Goals.over(
+                                                GoalService(opened.transactor, PostgresGoalRepository())
+                                              ),
+                                              clock
                                             ),
-                                          codex = retainedHome
+                                            clock
+                                          )
+                                        ),
+                                        managersSettings = ManagersConfig.settings(layers.resolved).toOption,
+                                        focusStore = Some(
+                                          FocusService(
+                                            opened.transactor,
+                                            opened.transactor,
+                                            PostgresFocusRepository(),
+                                            GoalService(opened.transactor, PostgresGoalRepository()),
+                                            QueueService(
+                                              opened.transactor,
+                                              PostgresQueueRepository(),
+                                              Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                                            ),
+                                            clock
+                                          )
+                                        ),
+                                        schedulerStore = Some(
+                                          SchedulerService
+                                            .store(opened.transactor, PostgresSchedulerRepository(), clock)
+                                        ),
+                                        schedulerSettings = SchedulerConfig.read(layers.resolved).toOption,
+                                        schedulerPoolCaps = SchedulerConfig.poolCaps(layers.resolved).toOption,
+                                        focusSettings = FocusConfig.settings(layers.resolved).toOption,
+                                        autopilotStore = Some(
+                                          AutopilotService(opened.transactor, PostgresAutopilotRepository(), clock)
+                                        ),
+                                        autopilotSettings = AutopilotConfig.settings(layers.resolved).toOption,
+                                        autoApprovalSettings = AutoApprovalsConfig.settings(layers.resolved).toOption,
+                                        autopilotUpkeep = AutopilotConfig.upkeep(layers.resolved).toOption,
+                                        modelRuntimes = pluginHost.runtimes.map(bounds =>
+                                          PluginModelClients.Runtimes(
+                                            launcher = processes,
+                                            trees = agentRuntimes.orElse(dataHome / Key("agents")),
+                                            home = serverHome,
+                                            bounds = GrantedAiRun
+                                              .Bounds(
+                                                bounds.output,
+                                                bounds.diagnostics,
+                                                drain = bounds.drain,
+                                                grace = bounds.grace,
+                                                inherited = bounds.inherit
+                                              ),
+                                            codex = retainedHome
+                                          )
+                                        ),
+                                        queues = QueueService(
+                                          transactor,
+                                          PostgresQueueRepository(),
+                                          Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                                        ),
+                                        goals = GoalService(transactor, PostgresGoalRepository()),
+                                        goalRecords = GoalRecordService(
+                                          transactor,
+                                          PostgresGoalRepository(),
+                                          Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                                         )
                                       ),
-                                      queues = QueueService(
-                                        transactor,
-                                        PostgresQueueRepository(),
-                                        Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
-                                      ),
-                                      goals = GoalService(transactor, PostgresGoalRepository()),
-                                      goalRecords = GoalRecordService(
-                                        transactor,
-                                        PostgresGoalRepository(),
-                                        Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
-                                      )
-                                    ),
-                                    clock = clock,
-                                    findingPlacements = FindingPlacements(
-                                      opened.transactor,
-                                      PostgresGazetteerRepository(),
-                                      Live.fixed(GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm))
-                                    ),
-                                    periods =
-                                      PeriodService(transactor, PostgresPeriodRepository(), PeriodService.Site(clock)),
-                                    periodsSources = PeriodsSources(
-                                      seedDocument = () =>
-                                        Files
-                                          .mount(Location.DataDirectory, dataRoot)
-                                          .flatMap(_.read(periodsConf.seedFile))
-                                          .flatMap(content => document(content.text)),
-                                      download = _ => Http.open(client)(http ?=> fetch(http)(periodsConf.periodoUrl)),
-                                      collections = periodsConf.periodoCollections.map(id =>
-                                        PeriodsOperations.Collection.lift.carried(id)
-                                      )
-                                    ),
-                                    periodsBounds = PeriodoDataset
-                                      .Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
-                                    places = PlaceService(
-                                      transactor,
-                                      PostgresPlaceRepository(
-                                        placesConf.pointToleranceKm.transformInto[GazetteerService.ToleranceKm],
-                                        shapes = ShapeCache(ShapeCache.Bytes.lift.carried(placesConf.shapeCacheBytes))
-                                      ),
-                                      PlaceService.Site(
-                                        modernFrom = placesConf.modernFrom,
-                                        candidates = Place.Search.Candidates.lift.carried(placesConf.searchCandidates)
-                                      ),
-                                      referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
-                                    ),
-                                    siteTypes = RefinementService(
-                                      transactor,
-                                      RefinementRepository()
-                                    ),
-                                    gazetteer = GazetteerService(
-                                      transactor,
-                                      PostgresGazetteerRepository(),
-                                      GazetteerService.Site(
-                                        placeholderMin =
-                                          Geocode.PlaceholderMin.lift.carried(placesConf.geocodePlaceholderMin),
-                                        openStartWindowYears =
-                                          Gazetteer.WindowYears.lift.carried(placesConf.sources.openStartWindowYears),
-                                        pointAreaKinds = pointAreaKinds,
-                                        batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch)
-                                      )
-                                    ),
-                                    gazetteerFiles = gazetteerFiles,
-                                    gazetteerLimits = GazetteerControllers.Limits(
-                                      importBatch = GazetteerService.BatchSize.lift.carried(placesConf.importBatch),
-                                      toleranceKm =
-                                        GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
-                                    ),
-                                    gazetteerSettings = CatalogueJobs.Settings(
-                                      batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch),
-                                      toleranceKm =
-                                        GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm),
-                                      pointAreaKinds = pointAreaKinds
-                                    ),
-                                    placesLimits = PlacesControllers.Limits(
-                                      search = PlacesControllers.Limits.Search.lift.carried(placesConf.searchLimit),
-                                      children =
-                                        PlacesControllers.Limits.Children.lift.carried(placesConf.childrenLimit),
-                                      tree = PlacesControllers.Limits.Tree.lift.carried(placesConf.treeLimit),
-                                      treeDepth = PlacesControllers.Limits.TreeDepth.lift.carried(placesConf.treeDepth),
-                                      geoMax = PlacesControllers.Limits.GeoMax.lift.carried(placesConf.geoMaxLimit),
-                                      maxPage = maxPage
-                                    ),
-                                    placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
-                                    events = eventComponents.current.service,
-                                    mapTiles = mapTiles,
-                                    eventsLimits = eventComponents.current.limits,
-                                    attestations = AttestationService(
-                                      opened.transactor,
-                                      PostgresAttestationRepository(),
-                                      passageSource
-                                    ),
-                                    eventLinks = eventLinksService,
-                                    eventJobs = EventJobs(
-                                      store = EventImportService(
-                                        transactor = opened.transactor,
-                                        repository = PostgresEventImportRepository(evidenceEvents),
-                                        geometry = GeometryCodec(),
-                                        clock = clock
-                                      ),
-                                      catalogues = RegisteredCatalogues(
-                                        plugins,
-                                        Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
-                                        summon[Http],
-                                        clock,
-                                        new Live[EventsConfig.Wikidata]:
-                                          def current: EventsConfig.Wikidata = eventComponents.current.settings.wikidata
-                                      ),
-                                      links = eventLinksService,
-                                      settings = new Live[EventJobs.Settings]:
-                                        def current: EventJobs.Settings = eventComponents.current.jobs
-                                      ,
-                                      clock = clock
-                                    ),
-                                    liveEvents = Some(eventComponents),
-                                    findingChecks =
-                                      FindingCheckService(
-                                        transactor,
-                                        PostgresFindingCheckRepository(),
+                                      clock = clock,
+                                      findingPlacements = FindingPlacements(
+                                        opened.transactor,
                                         PostgresGazetteerRepository(),
-                                        FindingCheck.Settings(
+                                        Live.fixed(
+                                          GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
+                                        )
+                                      ),
+                                      periods = PeriodService(
+                                        transactor,
+                                        PostgresPeriodRepository(),
+                                        PeriodService.Site(clock)
+                                      ),
+                                      periodsSources = PeriodsSources(
+                                        seedDocument = () =>
+                                          Files
+                                            .mount(Location.DataDirectory, dataRoot)
+                                            .flatMap(_.read(periodsConf.seedFile))
+                                            .flatMap(content => document(content.text)),
+                                        download = _ => Http.open(client)(http ?=> fetch(http)(periodsConf.periodoUrl)),
+                                        collections = periodsConf.periodoCollections.map(id =>
+                                          PeriodsOperations.Collection.lift.carried(id)
+                                        )
+                                      ),
+                                      periodsBounds = PeriodoDataset
+                                        .Bounds(minYear = periodsConf.minYear, maxYear = periodsConf.maxYear),
+                                      places = PlaceService(
+                                        transactor,
+                                        PostgresPlaceRepository(
+                                          placesConf.pointToleranceKm.transformInto[GazetteerService.ToleranceKm],
+                                          shapes = ShapeCache(ShapeCache.Bytes.lift.carried(placesConf.shapeCacheBytes))
+                                        ),
+                                        PlaceService.Site(
+                                          modernFrom = placesConf.modernFrom,
+                                          candidates = Place.Search.Candidates.lift.carried(placesConf.searchCandidates)
+                                        ),
+                                        referrers = Referrers(Vector(PostgresPlaceSourceReferrer()))
+                                      ),
+                                      siteTypes = RefinementService(
+                                        transactor,
+                                        RefinementRepository()
+                                      ),
+                                      gazetteer = GazetteerService(
+                                        transactor,
+                                        PostgresGazetteerRepository(),
+                                        GazetteerService.Site(
                                           placeholderMin =
                                             Geocode.PlaceholderMin.lift.carried(placesConf.geocodePlaceholderMin),
-                                          repairKm = FindingCheck.Km.lift.carried(placesConf.geocodeRepairKm),
+                                          openStartWindowYears =
+                                            Gazetteer.WindowYears.lift.carried(placesConf.sources.openStartWindowYears),
+                                          pointAreaKinds = pointAreaKinds,
+                                          batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch)
+                                        )
+                                      ),
+                                      gazetteerFiles = gazetteerFiles,
+                                      gazetteerLimits = GazetteerControllers.Limits(
+                                        importBatch = GazetteerService.BatchSize.lift.carried(placesConf.importBatch),
+                                        toleranceKm =
+                                          GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
+                                      ),
+                                      gazetteerSettings = CatalogueJobs.Settings(
+                                        batch = GazetteerService.BatchSize.lift.carried(placesConf.sources.batch),
+                                        toleranceKm =
+                                          GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm),
+                                        pointAreaKinds = pointAreaKinds
+                                      ),
+                                      placesLimits = PlacesControllers.Limits(
+                                        search = PlacesControllers.Limits.Search.lift.carried(placesConf.searchLimit),
+                                        children =
+                                          PlacesControllers.Limits.Children.lift.carried(placesConf.childrenLimit),
+                                        tree = PlacesControllers.Limits.Tree.lift.carried(placesConf.treeLimit),
+                                        treeDepth =
+                                          PlacesControllers.Limits.TreeDepth.lift.carried(placesConf.treeDepth),
+                                        geoMax = PlacesControllers.Limits.GeoMax.lift.carried(placesConf.geoMaxLimit),
+                                        maxPage = maxPage
+                                      ),
+                                      placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
+                                      events = eventComponents.current.service,
+                                      mapTiles = mapTiles,
+                                      eventsLimits = eventComponents.current.limits,
+                                      attestations = AttestationService(
+                                        opened.transactor,
+                                        PostgresAttestationRepository(),
+                                        passageSource
+                                      ),
+                                      eventLinks = eventLinksService,
+                                      eventJobs = EventJobs(
+                                        store = EventImportService(
+                                          transactor = opened.transactor,
+                                          repository = PostgresEventImportRepository(evidenceEvents),
+                                          geometry = GeometryCodec(),
+                                          clock = clock
+                                        ),
+                                        catalogues = RegisteredCatalogues(
+                                          plugins,
+                                          Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
+                                          summon[Http],
+                                          clock,
+                                          new Live[EventsConfig.Wikidata]:
+                                            def current: EventsConfig.Wikidata =
+                                              eventComponents.current.settings.wikidata
+                                        ),
+                                        links = eventLinksService,
+                                        settings = new Live[EventJobs.Settings]:
+                                          def current: EventJobs.Settings = eventComponents.current.jobs
+                                        ,
+                                        clock = clock
+                                      ),
+                                      liveEvents = Some(eventComponents),
+                                      findingChecks =
+                                        FindingCheckService(
+                                          transactor,
+                                          PostgresFindingCheckRepository(),
+                                          PostgresGazetteerRepository(),
+                                          FindingCheck.Settings(
+                                            placeholderMin =
+                                              Geocode.PlaceholderMin.lift.carried(placesConf.geocodePlaceholderMin),
+                                            repairKm = FindingCheck.Km.lift.carried(placesConf.geocodeRepairKm),
+                                            tolerance =
+                                              GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
+                                          ),
+                                          clock
+                                        ),
+                                      placeChecks = PlaceCheckService(
+                                        transactor,
+                                        PostgresPlaceCheckRepository(),
+                                        PlaceCheckService.Settings(
+                                          extant = PlacesConfig.pleiadesExtant,
+                                          kinds =
+                                            pointAreaKinds.toVector.map(kind => Place.Kind.lift.carried(kind)).distinct,
+                                          batch =
+                                            PlaceCheckService.Batch.lift.carried(placesConf.sources.pointAreaFixBatch),
+                                          budget = PlaceCheckService.BudgetSeconds.lift.carried(
+                                            placesConf.sources.pointAreaFixSeconds
+                                          ),
                                           tolerance =
                                             GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
                                         ),
                                         clock
-                                      ),
-                                    placeChecks = PlaceCheckService(
-                                      transactor,
-                                      PostgresPlaceCheckRepository(),
-                                      PlaceCheckService.Settings(
-                                        extant = PlacesConfig.pleiadesExtant,
-                                        kinds =
-                                          pointAreaKinds.toVector.map(kind => Place.Kind.lift.carried(kind)).distinct,
-                                        batch =
-                                          PlaceCheckService.Batch.lift.carried(placesConf.sources.pointAreaFixBatch),
-                                        budget = PlaceCheckService.BudgetSeconds.lift.carried(
-                                          placesConf.sources.pointAreaFixSeconds
-                                        ),
-                                        tolerance =
-                                          GazetteerService.ToleranceKm.lift.carried(placesConf.pointToleranceKm)
-                                      ),
-                                      clock
-                                    )
-                                  ),
-                                  clock = clock,
-                                  cardPictures = CardService(
-                                    opened.transactor,
-                                    CardRepo(),
-                                    PictureEquivalentsService(opened.transactor, PostgresPictureEquivalents())
-                                  ),
-                                  cardSettings = cardSettings,
-                                  assetLinks = AssetLinkService(
-                                    transactor = opened.transactor,
-                                    sources = PostgresSourceFacts(PostgresSourceRepository()),
-                                    aliases = ResearchLinkAliases(
-                                      PostgresArticleRepository(),
-                                      LibraryLinkAliases(
-                                        PostgresSourceRepository(),
-                                        CatalogueLinkAliases(PictureSiteService(transactor, PostgresPictureSites()))
                                       )
                                     ),
-                                    site = mediaSite,
-                                    repository = AssetLinkRepo()
-                                  ),
-                                  assets = AssetService(
-                                    transactor = opened.transactor,
-                                    sources = PostgresSourceFacts(PostgresSourceRepository()),
-                                    site = mediaSite,
-                                    repository = AssetRepo()
-                                  ),
-                                  figureMeasure = FigureHeader,
-                                  openLibrary = OpenLibraryService(
-                                    opened.transactor,
-                                    AssetService(
+                                    clock = clock,
+                                    cardPictures = CardService(
                                       opened.transactor,
-                                      AssetRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      mediaSite
+                                      CardRepo(),
+                                      PictureEquivalentsService(opened.transactor, PostgresPictureEquivalents())
                                     ),
-                                    PictureService(
-                                      opened.transactor,
-                                      AssetRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
-                                      mediaSite
-                                    ),
-                                    DisplayService(
-                                      opened.transactor,
-                                      AssetRepo(),
-                                      DisplayedRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
-                                      mediaSite
-                                    ),
-                                    ImportStore(opened.transactor, clock)
-                                  ),
-                                  openLibrarySettings = openLibrarySettings,
-                                  coverCandidates = CoverCandidateStore(opened.transactor, PostgresCoverSources()),
-                                  sourceDisplays = DisplayService(
-                                    opened.transactor,
-                                    AssetRepo(),
-                                    DisplayedRepo(),
-                                    PostgresSourceFacts(PostgresSourceRepository()),
-                                    CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
-                                    mediaSite
-                                  ),
-                                  figureLicences = FigureStore(opened.transactor, PostgresFigureSources(), clock),
-                                  illustrations = IllustrationService(
-                                    opened.transactor,
-                                    AssetService(
-                                      opened.transactor,
-                                      AssetRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      mediaSite
-                                    ),
-                                    PictureService(
-                                      opened.transactor,
-                                      AssetRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
-                                      mediaSite
-                                    ),
-                                    DisplayService(
-                                      opened.transactor,
-                                      AssetRepo(),
-                                      DisplayedRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
-                                      mediaSite
-                                    ),
-                                    SourceIllustrations(sources)
-                                  ),
-                                  illustrationRules = illustrationRules,
-                                  illustrationThumbnails = new NewFigure.Thumbnails:
-                                    def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
-                                      val settings = coverSettings.current
-                                      converter
-                                        .thumbnails(
-                                          Conversion.Pixels.lift.rewrapped(settings.thumbPx),
-                                          settings.thumbnailTimeoutSeconds
+                                    cardSettings = cardSettings,
+                                    assetLinks = AssetLinkService(
+                                      transactor = opened.transactor,
+                                      sources = PostgresSourceFacts(PostgresSourceRepository()),
+                                      aliases = ResearchLinkAliases(
+                                        PostgresArticleRepository(),
+                                        LibraryLinkAliases(
+                                          PostgresSourceRepository(),
+                                          CatalogueLinkAliases(PictureSiteService(transactor, PostgresPictureSites()))
                                         )
-                                        .thumbnail(figure)
-                                  ,
-                                  covers = CoverService(
-                                    opened.transactor,
-                                    AssetService(
-                                      opened.transactor,
-                                      AssetRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      mediaSite
+                                      ),
+                                      site = mediaSite,
+                                      repository = AssetLinkRepo()
                                     ),
-                                    PictureService(
-                                      opened.transactor,
-                                      AssetRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
-                                      mediaSite
+                                    assets = AssetService(
+                                      transactor = opened.transactor,
+                                      sources = PostgresSourceFacts(PostgresSourceRepository()),
+                                      site = mediaSite,
+                                      repository = AssetRepo()
                                     ),
-                                    DisplayService(
+                                    figureMeasure = FigureHeader,
+                                    openLibrary = OpenLibraryService(
+                                      opened.transactor,
+                                      AssetService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        mediaSite
+                                      ),
+                                      PictureService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                        mediaSite
+                                      ),
+                                      DisplayService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        DisplayedRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                        mediaSite
+                                      ),
+                                      ImportStore(opened.transactor, clock)
+                                    ),
+                                    openLibrarySettings = openLibrarySettings,
+                                    coverCandidates = CoverCandidateStore(opened.transactor, PostgresCoverSources()),
+                                    sourceDisplays = DisplayService(
                                       opened.transactor,
                                       AssetRepo(),
                                       DisplayedRepo(),
                                       PostgresSourceFacts(PostgresSourceRepository()),
                                       CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
                                       mediaSite
+                                    ),
+                                    figureLicences = FigureStore(opened.transactor, PostgresFigureSources(), clock),
+                                    illustrations = IllustrationService(
+                                      opened.transactor,
+                                      AssetService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        mediaSite
+                                      ),
+                                      PictureService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                        mediaSite
+                                      ),
+                                      DisplayService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        DisplayedRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                        mediaSite
+                                      ),
+                                      SourceIllustrations(sources)
+                                    ),
+                                    illustrationRules = illustrationRules,
+                                    illustrationThumbnails = new NewFigure.Thumbnails:
+                                      def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
+                                        val settings = coverSettings.current
+                                        converter
+                                          .thumbnails(
+                                            Conversion.Pixels.lift.rewrapped(settings.thumbPx),
+                                            settings.thumbnailTimeoutSeconds
+                                          )
+                                          .thumbnail(figure)
+                                    ,
+                                    covers = CoverService(
+                                      opened.transactor,
+                                      AssetService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        mediaSite
+                                      ),
+                                      PictureService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                        mediaSite
+                                      ),
+                                      DisplayService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        DisplayedRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                        mediaSite
+                                      )
+                                    ),
+                                    coverFiles = new CoverService.Files:
+                                      def prepare(key: Asset.Key, bytes: Bytes): Either[Problems, ProviderAsset] =
+                                        val settings = coverSettings.current
+                                        CoverFiles(
+                                          settings.maxBytes,
+                                          converter.thumbnails(
+                                            Conversion.Pixels.lift.rewrapped(settings.thumbPx),
+                                            settings.thumbnailTimeoutSeconds
+                                          )
+                                        ).prepare(key, bytes)
+                                      def thumbnail(key: Asset.Key, figure: NewFigure): Option[NewFigure] =
+                                        val settings = coverSettings.current
+                                        CoverFiles(
+                                          settings.maxBytes,
+                                          converter.thumbnails(
+                                            Conversion.Pixels.lift.rewrapped(settings.thumbPx),
+                                            settings.thumbnailTimeoutSeconds
+                                          )
+                                        ).thumbnail(key, figure)
+                                    ,
+                                    assetLimit = media.limits.assetBytes,
+                                    mediaReads = ReadService(
+                                      transactor = opened.transactor,
+                                      sources = PostgresSourceFacts(PostgresSourceRepository()),
+                                      repository = MediaRepo()
+                                    ),
+                                    pictures = PictureService(
+                                      transactor = opened.transactor,
+                                      sources = PostgresSourceFacts(PostgresSourceRepository()),
+                                      targets =
+                                        CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                      site = mediaSite,
+                                      assets = AssetRepo()
+                                    ),
+                                    pictureLimits = PictureControllers.Limits.of(library.maxPage),
+                                    imageSettings = imageSettings,
+                                    mediaImports = ImportStore(opened.transactor, clock),
+                                    mediaStore = MediaStore(
+                                      opened.transactor,
+                                      PictureService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                        mediaSite
+                                      ),
+                                      DisplayService(
+                                        opened.transactor,
+                                        AssetRepo(),
+                                        DisplayedRepo(),
+                                        PostgresSourceFacts(PostgresSourceRepository()),
+                                        CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
+                                        mediaSite
+                                      ),
+                                      ImportStore(opened.transactor, clock),
+                                      PictureCategoryService(opened.transactor, PostgresPictureCategories())
+                                    ),
+                                    mediaImportSettings = mediaImportSettings,
+                                    mediaLicences = mediaLicences,
+                                    licences = LicenceCheck(transactor, PostgresLicenceCheck())
+                                  ),
+                                  clock = clock,
+                                  mediaTransactions = opened.transactor,
+                                  mediaImportTargets = ImportCatalogue(
+                                    opened.transactor,
+                                    PictureCatalogueService(opened.transactor, PostgresPictureCatalogue()),
+                                    FindingService(opened.transactor, PostgresFindingRepository(), sources)
+                                  ),
+                                  watchSettings = WatchManagerConfig.settings(layers.resolved).toOption,
+                                  backlogSettings = ManagersConfig
+                                    .settings(layers.resolved)
+                                    .toOption
+                                    .flatMap(managers =>
+                                      WatchManagerConfig.backlog(layers.resolved, managers.supervisor.retries).toOption
+                                    ),
+                                  currencySettings = Some(currencySettings),
+                                  seedSettings = Some(seedSettings),
+                                  goalPlanning = Some(goalPlanning),
+                                  autoEnrichSettings = Some(autoEnrichSettings),
+                                  acquisitionPlan = Some(acquisitionPlan),
+                                  sources = sources,
+                                  search = SearchService(
+                                    transactor = transactor,
+                                    repository = PostgresSearchRepository(),
+                                    site = SearchService.Site(
+                                      places = PlaceScopeService(transactor, PostgresPlaceScopeRepository()),
+                                      snippet = library.searching.snippet.words,
+                                      goals = GoalLinks(GoalService(transactor, PostgresGoalRepository()))
                                     )
                                   ),
-                                  coverFiles = new CoverService.Files:
-                                    def prepare(key: Asset.Key, bytes: Bytes): Either[Problems, ProviderAsset] =
-                                      val settings = coverSettings.current
-                                      CoverFiles(
-                                        settings.maxBytes,
-                                        converter.thumbnails(
-                                          Conversion.Pixels.lift.rewrapped(settings.thumbPx),
-                                          settings.thumbnailTimeoutSeconds
-                                        )
-                                      ).prepare(key, bytes)
-                                    def thumbnail(key: Asset.Key, figure: NewFigure): Option[NewFigure] =
-                                      val settings = coverSettings.current
-                                      CoverFiles(
-                                        settings.maxBytes,
-                                        converter.thumbnails(
-                                          Conversion.Pixels.lift.rewrapped(settings.thumbPx),
-                                          settings.thumbnailTimeoutSeconds
-                                        )
-                                      ).thumbnail(key, figure)
+                                  sourcePlaces = SourcePlacesService(transactor, PostgresSourcePlacesRepository()),
+                                  searchLimits = library.searching,
+                                  timeline = timeline,
+                                  query = QueryService(reader, clock),
+                                  originals = originals,
+                                  ingestQueue = worker,
+                                  uploadLimit = ingest.limits.uploadBytes,
+                                  findings = FindingService(
+                                    transactor = transactor,
+                                    repository = PostgresFindingRepository(),
+                                    sources = sources
+                                  ),
+                                  citations = CitationService(
+                                    transactor = transactor,
+                                    repository = PostgresEdgeRepository(),
+                                    site = CitationService.Site(
+                                      sources = sources,
+                                      articles = ArticleTitles(articles),
+                                      depth = library.graph.depth,
+                                      deepest = library.graph.maxDepth
+                                    )
+                                  ),
+                                  sourceArticles = ArticleTitles(articles),
+                                  sourceNotes = NoteYaml(),
+                                  doiResolver = shown.doiResolver,
+                                  upstreamQuotas = quotas,
+                                  coreLimits = coreLimits,
+                                  worklist = worklist,
+                                  candidates = CandidateService(transactor, PostgresCandidateRepository(), clock),
+                                  attempts = AttemptService(transactor, PostgresAttemptRepository(), worklist),
+                                  acquisitionClock = clock,
+                                  verdictSettings = verdicts,
+                                  acquisitionGeneration = new Live[Option[Attempt.Generation]]:
+                                    def current: Option[Attempt.Generation] = Some(fetching.generation)
                                   ,
-                                  assetLimit = media.limits.assetBytes,
-                                  mediaReads = ReadService(
-                                    transactor = opened.transactor,
-                                    sources = PostgresSourceFacts(PostgresSourceRepository()),
-                                    repository = MediaRepo()
+                                  recheckSettings = recheckSettings,
+                                  recheckSchedule = recheckSchedule,
+                                  sweepSettings = sweepSettings,
+                                  searching = HttpCandidates(
+                                    summon[Http],
+                                    scholarlySettings,
+                                    candidateAddresses,
+                                    new Live[Option[Secret[Header.Value]]]:
+                                      def current: Option[Secret[Header.Value]] = plugins.current
+                                        .credential(Plugin.Info.Id("oa-core"), Credential.Setting("api-key"))
+                                        .map(_.map(Header.Value.lift.rewrapped(_)))
+                                    ,
+                                    budgets.searching,
+                                    clock
                                   ),
-                                  pictures = PictureService(
-                                    transactor = opened.transactor,
-                                    sources = PostgresSourceFacts(PostgresSourceRepository()),
-                                    targets =
-                                      CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
-                                    site = mediaSite,
-                                    assets = AssetRepo()
+                                  candidateLimits = candidateLimits,
+                                  discovery = Discovery(sources, scholarly, assessments, discoverySettings),
+                                  retractions =
+                                    Retraction.Mirror(scholarly, assessments, scholarlySettings.retractions),
+                                  fetching = fetching,
+                                  acquirePolicy = acquirePolicy,
+                                  sourceChecks = SourceChecks(
+                                    transactor,
+                                    PostgresCheckRepository(),
+                                    SourceChecks.Site(
+                                      sources = sources,
+                                      suggestions = sourceLint.suggestions,
+                                      budget = library.reindexChars,
+                                      parser = MarkdownParser.tables
+                                    )
                                   ),
-                                  pictureLimits = PictureControllers.Limits.of(library.maxPage),
-                                  imageSettings = imageSettings,
-                                  mediaImports = ImportStore(opened.transactor, clock),
-                                  mediaStore = MediaStore(
-                                    opened.transactor,
-                                    PictureService(
-                                      opened.transactor,
-                                      AssetRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
-                                      mediaSite
-                                    ),
-                                    DisplayService(
-                                      opened.transactor,
-                                      AssetRepo(),
-                                      DisplayedRepo(),
-                                      PostgresSourceFacts(PostgresSourceRepository()),
-                                      CatalogueTargetFacts(PictureSiteService(transactor, PostgresPictureSites())),
-                                      mediaSite
-                                    ),
-                                    ImportStore(opened.transactor, clock),
-                                    PictureCategoryService(opened.transactor, PostgresPictureCategories())
-                                  ),
-                                  mediaImportSettings = mediaImportSettings,
-                                  mediaLicences = mediaLicences,
-                                  licences = LicenceCheck(transactor, PostgresLicenceCheck())
+                                  ocrParallelism = ocr.converter.parallelism,
+                                  collectionCallBudget = pluginHost.callSeconds.period
                                 ),
                                 clock = clock,
                                 mediaTransactions = opened.transactor,
-                                mediaImportTargets = ImportCatalogue(
-                                  opened.transactor,
-                                  PictureCatalogueService(opened.transactor, PostgresPictureCatalogue()),
-                                  FindingService(opened.transactor, PostgresFindingRepository(), sources)
-                                ),
-                                watchSettings = WatchManagerConfig.settings(layers.resolved).toOption,
-                                backlogSettings = ManagersConfig
-                                  .settings(layers.resolved)
-                                  .toOption
-                                  .flatMap(managers =>
-                                    WatchManagerConfig.backlog(layers.resolved, managers.supervisor.retries).toOption
-                                  ),
-                                currencySettings = Some(currencySettings),
-                                seedSettings = Some(seedSettings),
-                                goalPlanning = Some(goalPlanning),
-                                autoEnrichSettings = Some(autoEnrichSettings),
-                                acquisitionPlan = Some(acquisitionPlan),
-                                sources = sources,
-                                search = SearchService(
-                                  transactor = transactor,
-                                  repository = PostgresSearchRepository(),
-                                  site = SearchService.Site(
-                                    places = PlaceScopeService(transactor, PostgresPlaceScopeRepository()),
-                                    snippet = library.searching.snippet.words,
-                                    goals = GoalLinks(GoalService(transactor, PostgresGoalRepository()))
-                                  )
-                                ),
-                                sourcePlaces = SourcePlacesService(transactor, PostgresSourcePlacesRepository()),
-                                searchLimits = library.searching,
-                                timeline = timeline,
-                                query = QueryService(reader, clock),
-                                originals = originals,
-                                ingestQueue = worker,
-                                uploadLimit = ingest.limits.uploadBytes,
-                                findings = FindingService(
-                                  transactor = transactor,
-                                  repository = PostgresFindingRepository(),
-                                  sources = sources
-                                ),
-                                citations = CitationService(
-                                  transactor = transactor,
-                                  repository = PostgresEdgeRepository(),
-                                  site = CitationService.Site(
-                                    sources = sources,
-                                    articles = ArticleTitles(articles),
-                                    depth = library.graph.depth,
-                                    deepest = library.graph.maxDepth
-                                  )
-                                ),
-                                sourceArticles = ArticleTitles(articles),
-                                sourceNotes = NoteYaml(),
-                                doiResolver = shown.doiResolver,
-                                upstreamQuotas = quotas,
-                                coreLimits = coreLimits,
-                                worklist = worklist,
-                                candidates = CandidateService(transactor, PostgresCandidateRepository(), clock),
-                                attempts = AttemptService(transactor, PostgresAttemptRepository(), worklist),
+                                articles = articles,
+                                ledgers = LedgerService(opened.transactor, PostgresLedgerRepository()),
+                                researchManagers = ResearchManagersConfig.read(layers.resolved).toOption,
+                                enrichment = Some(enrichment),
+                                researchWorkflows = Some(researchWorkflows),
+                                articleFollower = GoalLinkFollower(GoalService.References(PostgresGoalRepository())),
                                 acquisitionClock = clock,
-                                verdictSettings = verdicts,
-                                acquisitionGeneration = new Live[Option[Attempt.Generation]]:
-                                  def current: Option[Attempt.Generation] = Some(fetching.generation)
-                                ,
-                                recheckSettings = recheckSettings,
-                                recheckSchedule = recheckSchedule,
-                                sweepSettings = sweepSettings,
-                                searching = HttpCandidates(
-                                  summon[Http],
-                                  scholarlySettings,
-                                  candidateAddresses,
-                                  new Live[Option[Secret[Header.Value]]]:
-                                    def current: Option[Secret[Header.Value]] = plugins.current
-                                      .credential(Plugin.Info.Id("oa-core"), Credential.Setting("api-key"))
-                                      .map(_.map(Header.Value.lift.rewrapped(_)))
-                                  ,
-                                  budgets.searching,
-                                  clock
-                                ),
-                                candidateLimits = candidateLimits,
-                                discovery = Discovery(sources, scholarly, assessments, discoverySettings),
-                                retractions = Retraction.Mirror(scholarly, assessments, scholarlySettings.retractions),
-                                fetching = fetching,
-                                acquirePolicy = acquirePolicy,
-                                sourceChecks = SourceChecks(
-                                  transactor,
-                                  PostgresCheckRepository(),
-                                  SourceChecks.Site(
-                                    sources = sources,
-                                    suggestions = sourceLint.suggestions,
-                                    budget = library.reindexChars,
-                                    parser = MarkdownParser.tables
-                                  )
-                                ),
-                                ocrParallelism = ocr.converter.parallelism,
-                                collectionCallBudget = pluginHost.callSeconds.period
+                                research = research
                               ),
                               clock = clock,
                               mediaTransactions = opened.transactor,
@@ -2229,8 +2258,6 @@ object Serving:
                                 environment.get("PATH"),
                                 clock
                               ),
-                              articles = articles,
-                              ledgers = LedgerService(opened.transactor, PostgresLedgerRepository()),
                               bookmarks = BookmarkService(
                                 transactor = transactor,
                                 repository = PostgresBookmarkRepository(),
@@ -2267,13 +2294,7 @@ object Serving:
                                 repository = PostgresSeenRepository(),
                                 clock = clock
                               ),
-                              researchManagers = ResearchManagersConfig.read(layers.resolved).toOption,
-                              enrichment = Some(enrichment),
-                              researchWorkflows = Some(researchWorkflows),
                               noteLength = noteLength,
-                              articleFollower = GoalLinkFollower(GoalService.References(PostgresGoalRepository())),
-                              acquisitionClock = clock,
-                              research = research,
                               lintLimit = Live.fixed(lintLimit)
                             )
                             val composition: Composition = composed
