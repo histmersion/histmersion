@@ -56,7 +56,7 @@ import api.plugins.PluginsOperations
 import api.research.articles.ArticleOperations
 import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
-import api.settings.instance.{About, Info, InstanceOperations, UiConfig}
+import api.settings.instance.{About, InstanceOperations}
 import config.automation.{
   AgentStateConfig,
   ApprovalConfig,
@@ -114,7 +114,6 @@ import config.research.{
   ResearchManagersConfig,
   ReviewArticleConfig
 }
-import config.settings.Ui
 import config.settings.{Layers, McpConfig}
 import config.storage.StorageConfig
 import domain.automation.activity.{ActivityControllers, ActivityHandlers, Timeline}
@@ -258,10 +257,8 @@ import domain.catalogue.places.{
   PlacesHandlers
 }
 import domain.catalogue.places.refinement.Service
-import domain.kernel.contribution.PluginContribution
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
-import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.principal.Principal
@@ -447,9 +444,8 @@ import domain.research.workflows.{
 }
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
-import operations.grant.Authorizer
-import operations.registry.{Admission, Gated, Handlers, Mcp, OperationReference, Registry, Tool}
-import plugin.api.{Registry as PluginRegistry, UpstreamBudget}
+import operations.registry.{Admission, Gated, Handlers, Mcp, OperationReference, Tool}
+import plugin.api.Registry as PluginRegistry
 import server.data.Contributions
 import server.views.{
   AboutControllers,
@@ -464,14 +460,10 @@ import server.views.{
   ResolveControllers,
   ResolveHandlers
 }
-import util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
-import util.basemap.handlers.BasemapHandlers
 import util.data.backup.BackupControllers
 import util.data.backup.handlers.BackupHandlers
 import util.data.checks.{LintControllers, LintReport, LintService}
 import util.data.checks.handlers.CheckHandlers
-import util.data.credits.{CreditControllers, Credits}
-import util.data.credits.handlers.CreditHandlers
 import util.data.diagnostics.DiagnosticsService
 import util.data.exchange.BundleControllers
 import util.data.exchange.{
@@ -489,54 +481,25 @@ import util.data.maintenance.handlers.MaintenanceHandlers
 import util.data.mirror.{Mirror, MirrorControllers}
 import util.data.mirror.handlers.MirrorHandlers
 import util.data.registry.Registry as DataRegistry
-import util.data.storage.{
-  StorageBudgets,
-  StorageCache,
-  StorageControllers,
-  StorageFigures,
-  StorageReport,
-  StorageReports
-}
+import util.data.storage.{StorageBudgets, StorageControllers, StorageFigures}
 import util.data.storage.handlers.StorageHandlers
-import util.database.PhysicalStats
-import util.database.{Savepoints, Schema, SharedMemory, SharedTransactor, Writes}
+import util.database.{Savepoints, SharedMemory, SharedTransactor, Writes}
 import util.http.Http
-import util.identity.{Origin, OriginService, PostgresOriginRepository}
+import util.identity.{OriginService, PostgresOriginRepository}
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers, PostgresJobRepository, RunJobs}
 import util.jobs.stored.JobTable
-import util.log.{LogControllers, LogHandlers}
 import util.nonempty.NonEmptyVector
-import util.ocr.ConverterSupervisor
-import util.plugins.{
-  FetchChain,
-  KnownContributions,
-  PluginsControllers,
-  PluginSet,
-  PluginsHandlers,
-  ProviderCalled,
-  RelinkRecord
-}
-import util.plugins.guard.{Guarded, HostDownload, PluginLog}
+import util.plugins.{PluginsControllers, PluginsHandlers, ProviderCalled}
+import util.plugins.guard.Guarded
 import util.runtime.Response as StreamResponse
 import util.runtime.{Graph, Hot, Live, Plan, Scope, Serial}
 import util.settings.Setting
-import util.settings.{
-  Restarter,
-  Roles,
-  SettingsControllers,
-  SettingsHandlers,
-  SettingsService,
-  SettingsSource,
-  SystemRoles
-}
 import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections, PageReadings}
-import util.storage.{Files, Root}
+import util.storage.Files
 import util.storage.inspection.Measurement
 
 import hearth.kindlings.di.DI
 import hearth.kindlings.optics.syntax.*
-import io.github.iltotore.iron.constraint.any.Pure
-import io.scalaland.chimney.dsl.*
 import org.ekrich.config.ConfigFactory
 import scribe.Logger
 import sttp.model.Header
@@ -555,16 +518,8 @@ import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
 final class Composition(
-    val settings: SettingsSource,
-    val authentication: ServerAuthentication,
-    val roles: Roles,
-    val systemRoles: SystemRoles,
-    val info: Info,
-    val build: About.Build,
-    val schema: Schema.Version,
-    val jobs: JobService,
-    val ui: Ui,
-    val webBuild: BuildId,
+    val util: UtilComposition,
+    private val clock: Clock,
     val articles: ArticleService,
     val ledgers: LedgerService,
     val subjects: SubjectService,
@@ -597,23 +552,12 @@ final class Composition(
     val gazetteerFiles: Gazetteer.Files^,
     val gazetteerLimits: GazetteerControllers.Limits,
     val gazetteerSettings: CatalogueJobs.Settings,
-    val basemap: BasemapService,
-    val basemapSite: BasemapService.Site,
-    val credits: Credits,
-    val storageReports: StorageReports,
-    val relinkRecord: RelinkRecord^,
-    val storageBudgets: Live[StorageBudgets],
-    val physicalStats: PhysicalStats,
     val backups: BackupWiring^,
     val bundles: BundleWiring^,
     val merges: MergeWiring^,
     val maintenance: MaintenanceWiring^,
-    private val clock: Clock,
-    val listLimit: Live[Paging.Size],
-    val jobLimits: Job.Limits,
     val activityLimits: Timeline.Limits,
     val noteLength: Live[Note.Length],
-    val mcpLimits: Live[Mcp.Limits],
     val sources: SourceService,
     val search: SearchService,
     val sourcePlaces: SourcePlacesService,
@@ -644,7 +588,6 @@ final class Composition(
     val originals: Originals,
     val ingestQueue: Worker,
     val uploadLimit: Upload.Size,
-    val corpus: Option[Root],
     val queues: QueueService,
     val goals: GoalService,
     val goalRecords: GoalRecordService,
@@ -654,7 +597,6 @@ final class Composition(
     val approvalSettings: Live[ApprovalService.Settings],
     val agentStateLimits: Live[Scratch.Limits],
     val agentGeneration: Live[AgentGeneration],
-    val agentHomes: Root,
     val agentsAtStart: AgentGeneration.AtStart,
     val runTokens: RunTokens,
     val toolResultCaps: Live[ToolResultCap],
@@ -664,14 +606,8 @@ final class Composition(
     val sourceArticles: Articles,
     val sourceNotes: SourceNote.Format,
     val doiResolver: Source.Doi.Resolver,
-    val reloading: Reloading^,
-    val restarter: Restarter,
-    val plugins: Live[PluginSet],
-    val pluginHttp: Http^,
-    val pluginGuard: Guarded,
     val upstreamQuotas: UpstreamQuotaService,
     val coreLimits: Live[CoreQuota.Limits],
-    val upstreamBudgets: UpstreamBudget.Lender,
     val worklist: WorklistService,
     val candidates: CandidateService,
     val attempts: AttemptService,
@@ -684,27 +620,21 @@ final class Composition(
     val searching: Searching,
     val candidateLimits: Live[CandidateService.Limits],
     val research: ResearchConfig,
-    val ids: IdSource,
-    val origin: Id[Origin],
     val discovery: Discovery,
     val retractions: Retraction.Mirror,
     val fetching: Fetching,
     val acquirePolicy: Live[Acquiring.Policy],
-    val log: ServerLog,
     val sourceChecks: SourceChecks,
     val licences: LicenceCheck,
     val findingChecks: FindingCheckService,
     val placeChecks: PlaceCheckService,
     val lintLimit: Live[LintReport.Limit],
-    val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
-    val converterHealth: ConverterSupervisor.Latest = ConverterSupervisor.Latest(),
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
     val liveEvents: Option[Live[EventComponents]] = None,
     val modelListening: PluginModelClients.Listening = PluginModelClients.Listening.Remote,
     val modelRuntimes: Option[PluginModelClients.Runtimes^] = None,
     val modelSpending: Option[ModelSpending] = None,
-    val fetchOrder: Live[Vector[PluginRegistry.Id]] = Live.fixed(Vector.empty),
     val modelAdmissions: Option[Admissions] = None,
     val runStorage: Option[RunStorage] = None,
     val managerStore: Option[ManagerService] = None,
@@ -724,7 +654,6 @@ final class Composition(
     val autoApprovalSettings: Option[AutoApprovalsConfig.Settings] = None,
     val autopilotUpkeep: Option[AutopilotUpkeep.Settings] = None,
     val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
-    val runGraph: Option[Graph[Layers, Http^{}]] = None,
     val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
     val runReading: Option[Live[RunRead.Settings]] = None,
     val currencySettings: Option[Live[CurrencyCheck.Settings]] = None,
@@ -735,6 +664,7 @@ final class Composition(
     val researchWorkflows: Option[ResearchWorkflowsWiring.Inputs] = None,
     val promptDirectories: Live[Canonical.Directory] = Live.fixed(Canonical.Directory(""))
 ) extends SharedCapability:
+  export util.*
   private lazy val promptSource: Canonical.Source = CanonicalFiles.reader(
     promptDirectories,
     AgentDefinition.bundled.flatMap(_.tools).distinct,
@@ -867,27 +797,7 @@ final class Composition(
           Logger.root.info(s"${entry.kind} recovery: $count unfinished job(s) marked failed")
           recoverKinds(rest)
 
-  def fetchChain(
-      guarded: Guarded,
-      sink: PluginLog.Sink,
-      download: HostDownload^,
-      generation: PluginSet
-  ): FetchChain^{download, upstreamBudgets} =
-    FetchChain(guarded, sink, download, upstreamBudgets, generation.registered.toSet)
-
-  lazy val page: UiConfig = ui
-    .into[UiConfig]
-    .withFieldConst(_.keyRequired, UiConfig.KeyRequired(literal = true))
-    .withFieldConst(_.setupDue, UiConfig.SetupDue(literal = false))
-    .withFieldConst(_.buildId, webBuild)
-    .withFieldConst(_.mapLanguage, UiConfig.MapLanguage.lift.carried(basemapSite.language))
-    .withFieldConst(_.agentsEnabled, UiConfig.AgentsEnabled(literal = false))
-    .transform
   lazy val pageReadings: PageReadings = ServerPageReadings(basemap, runSupervision)
-  lazy val policy: ServerPolicy = DI.wire[ServerPolicy]
-  lazy val authorizer: Authorizer = DI.wire[Authorizer]
-  lazy val answers: ServerAnswers = DI.wire[ServerAnswers]
-  lazy val registry: Registry = Registry(authentication, authorizer, log.answers(answers))
   private lazy val requestAdmission: Admission = new Admission:
     def apply[A](operation: Operation.Id)(work: => Either[Problems, A]): Either[Problems, A] =
       if operation == MaintenanceOperations.operation(MaintenanceOperations.Restore).id ||
@@ -1010,30 +920,27 @@ final class Composition(
       BasemapOperations.requirements ++
       LogOperations.requirements
   )
-  lazy val contributions: PluginContribution.Directory = contribution =>
-    plugins.current.directory(KnownContributions.firstParty).standing(contribution)
-  lazy val pluginsControllers: PluginsControllers = PluginsControllers(
-    plugins,
-    answers,
-    new PluginsControllers.Named:
-      def fetchChain: Vector[PluginRegistry.Id] = fetchOrder.current
-      def modelProviders: Either[Problems, Vector[PluginRegistry.Id]] = modelSpending match
-        case None           => Right(Vector.empty)
-        case Some(spending) =>
-          spending.saved.saved.map { saved =>
-            AgentRole.values.toVector
-              .flatMap(role => saved.chain(role, spending.defaults.current).value.toOption.toVector)
-              .flatMap(_.models)
-              .map(_.provider)
-              .distinct
-              .map(provider => PluginRegistry.Id.lift.carried(provider))
-          },
-    relinkRecord
-  )
+  lazy val pluginsControllers: PluginsControllers =
+    val order: Live[Vector[PluginRegistry.Id]] = fetchOrder
+    PluginsControllers(
+      plugins,
+      answers,
+      new PluginsControllers.Named:
+        def fetchChain: Vector[PluginRegistry.Id] = order.current
+        def modelProviders: Either[Problems, Vector[PluginRegistry.Id]] = modelSpending match
+          case None           => Right(Vector.empty)
+          case Some(spending) =>
+            spending.saved.saved.map { saved =>
+              AgentRole.values.toVector
+                .flatMap(role => saved.chain(role, spending.defaults.current).value.toOption.toVector)
+                .flatMap(_.models)
+                .map(_.provider)
+                .distinct
+                .map(provider => PluginRegistry.Id.lift.carried(provider))
+            },
+      relinkRecord
+    )
   lazy val pluginsHandlers: PluginsHandlers = PluginsHandlers(pluginsControllers, authorizer)
-  lazy val settingsService: SettingsService = SettingsService(settings, reloading, restarter)
-  lazy val settingsControllers: SettingsControllers = SettingsControllers(settingsService, answers)
-  lazy val settingsHandlers: SettingsHandlers = SettingsHandlers(settingsControllers, authorizer)
   lazy val acquisitionAbout: AcquisitionAbout =
     AcquisitionAbout(rechecking, upstreamQuotas, coreLimits, recheckSettings, recheckSchedule, verdictSettings)
   lazy val inspections: InstanceInspections = new InstanceInspections:
@@ -1216,8 +1123,6 @@ final class Composition(
   private def recoveredKinds: Vector[Job.Kinds.Entry] = jobKinds.controlled
   lazy val jobsControllers: JobsControllers^ = new JobsControllers(jobs, jobKinds, jobLimits)
   lazy val jobsHandlers: JobsHandlers^ = new JobsHandlers(jobsControllers, authorizer)
-  lazy val creditControllers: CreditControllers = DI.wire[CreditControllers]
-  lazy val creditHandlers: CreditHandlers = DI.wire[CreditHandlers]
   lazy val backupControllers: BackupControllers =
     BackupControllers(backups.service, backups.jobs, backups.settings, clock, answers)
   lazy val backupHandlers: BackupHandlers = BackupHandlers(backupControllers, authorizer, backups.chunks)
@@ -1326,27 +1231,23 @@ final class Composition(
     Vector(CatalogueFigures(events, places, periods), LibraryFigures(sources), ResearchFigures(articles)),
     physicalStats
   ).fold(problems => throw Problem.Raised(problems), identity)
-  lazy val storageCache: StorageCache[StorageReport] = StorageCache(
-    new Live[StorageCache.Settings]:
-      def current: StorageCache.Settings = storageBudgets.current.cache
-    ,
-    clock
-  )
-  lazy val storageControllers: StorageControllers^ = StorageControllers(
-    StorageFigures(
-      storageReports,
-      diagnostics,
-      backups.service,
-      new Live[StorageFigures.Settings]:
-        def current: StorageFigures.Settings =
-          StorageFigures.Settings(tables = storageBudgets.current.tables, keep = backups.settings.current.keep)
-      ,
-      clock
-    ),
-    storageCache,
-    storageBudgets,
-    backups.settings
-  )
+  lazy val storageControllers: StorageControllers^ =
+    val budgets: Live[StorageBudgets] = storageBudgets
+    StorageControllers(
+      StorageFigures(
+        storageReports,
+        diagnostics,
+        backups.service,
+        new Live[StorageFigures.Settings]:
+          def current: StorageFigures.Settings =
+            StorageFigures.Settings(tables = budgets.current.tables, keep = backups.settings.current.keep)
+        ,
+        clock
+      ),
+      storageCache,
+      budgets,
+      backups.settings
+    )
   lazy val storageHandlers: StorageHandlers^ = DI.wire[StorageHandlers]
   lazy val mirror: Mirror = Mirror(
     Composition.dataRegistry.mirror.map(_._2) :+ MetaMirror.files,
@@ -2070,10 +1971,6 @@ final class Composition(
     resolver = doiResolver
   )
   lazy val articleRoutes: ArticleRoutes = ArticleRoutes(articlePages, authentication, authorizer, answers, webBuild)
-  lazy val basemapRunner: BasemapJobs = new BasemapJobs(basemap, jobs)
-  lazy val basemapControllers: BasemapControllers =
-    new BasemapControllers(basemap, jobs, basemapRunner, basemapSite)
-  lazy val basemapHandlers: BasemapHandlers = new BasemapHandlers(basemapControllers, authorizer)
 
   lazy val acquisitionControllers: AcquisitionControllers = AcquisitionControllers(
     worklist,
@@ -2416,8 +2313,6 @@ final class Composition(
   )
   lazy val acquireControllers: AcquireControllers = AcquireControllers(acquiring)
   lazy val acquireHandlers: AcquireRoutes = AcquireRoutes(acquireControllers, authorizer)
-  lazy val logControllers: LogControllers = LogControllers(log.service, clock, log.pages)
-  lazy val logHandlers: LogHandlers = LogHandlers(logControllers, authorizer)
 
   lazy val collections: Collections = Collections(
     sources,

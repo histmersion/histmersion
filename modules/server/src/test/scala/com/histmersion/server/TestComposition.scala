@@ -2,10 +2,9 @@ package com.histmersion
 package server
 
 import api.catalogue.periods.PeriodsOperations
-import api.settings.instance.{About, Info}
 import config.automation.{ApprovalConfig, FocusConfig, ManagersConfig, SchedulerConfig}
 import config.catalogue.PlacesConfig
-import config.data.{BundlesConfig, DataConfig, HistoryConfig, LintConfig, MergeConfig, StorageBudgetsConfig}
+import config.data.{BundlesConfig, HistoryConfig, LintConfig, MergeConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.media.{
   CardConfig,
@@ -16,10 +15,8 @@ import config.media.{
   MediaConfig,
   OpenLibraryConfig
 }
-import config.plugins.PluginHostConfig
 import config.research.ResearchConfig
-import config.settings.{LayeredSettings, Layers, ReferenceConf, SystemRolesConfig, Ui}
-import config.storage.StorageConfig
+import config.settings.{LayeredSettings, Layers, ReferenceConf}
 import domain.automation.activity.Timeline
 import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolResultCap}
 import domain.automation.agents.generation.AgentGeneration
@@ -61,7 +58,6 @@ import domain.catalogue.places.stored.SiteTypeDecoder
 import domain.kernel.creator.Creator
 import domain.kernel.database.WriteTx
 import domain.kernel.entity.Id
-import domain.kernel.entity.IdSource
 import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
@@ -133,14 +129,11 @@ import domain.personal.{
 import domain.research.articles.{Article, ArticleService, ResearchState}
 import domain.research.articles.review.LedgerService
 import kernel.Like
-import kernel.Secret
 import operations.registry.Mcp
-import plugin.api.UpstreamBudget
 import server.views.{ArticleMentioning, ArticleReadable, ArticleReferable, ArticleTitles, PictureReferable}
 import util.basemap.BasemapService
 import util.data.backup.Restore
 import util.data.backup.{Backup, BackupJobs, BackupService, StoredArchives}
-import util.data.credits.Credits
 import util.data.exchange.{
   BundleEncoding,
   BundleService,
@@ -161,7 +154,7 @@ import util.data.exchange.{
   StoredImports
 }
 import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
-import util.data.storage.{FileStorageReports, StorageReports}
+import util.data.storage.StorageReports
 import util.database.{PhysicalStats, Savepoints, Schema, SharedMemory, SharedState, SharedTransactor, Writes}
 import util.http.Http
 import util.identity.{Alias, IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
@@ -169,11 +162,9 @@ import util.jobs.{Job, JobService, MergeApplyRuns}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
 import util.plugins.PluginSet
-import util.plugins.ProviderCalled
 import util.plugins.RelinkRecord
-import util.plugins.guard.Guarded
 import util.runtime.{Graph, Live, Response as StreamResponse}
-import util.settings.{Access, Reload, Restarter, Roles, SettingsFile}
+import util.settings.{Access, Roles, SettingsFile}
 import util.storage.{Content, Files, Location, Root}
 
 import org.ekrich.config.{Config, ConfigFactory}
@@ -519,17 +510,6 @@ final case class TestComposition(
         .settings(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
         .fold(problem => throw AssertionError(problem.toString), identity)
     val file = SettingsFile.InMemory(transactions.cell(None))
-    val creditConfig = DataConfig
-      .settings(
-        layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve()
-      )
-      .fold(problem => throw AssertionError(problem.toString), identity)
-    val storageConfig = StorageConfig
-      .settings(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
-      .fold(problem => throw AssertionError(problem.toString), identity)
-    val storageBudgets = StorageBudgetsConfig
-      .read(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
-      .fold(problem => throw AssertionError(problem.toString), identity)
     val settings = runtimeSettings.getOrElse(
       LayeredSettings(
         layers,
@@ -588,6 +568,31 @@ final case class TestComposition(
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
     Composition(
+      util = TestUtilComposition.of(
+        layers = layers,
+        settings = settings,
+        jobs = jobs,
+        trusted = trusted,
+        trustedAs = trustedAs,
+        keyed = keyed,
+        mcpLimits = mcpLimits,
+        plugins = plugins,
+        relinkRecord = relinkRecord,
+        storageReports = TestUtilComposition.storageReports(Composition.dataRegistry, layers, dataRoots, discovery),
+        physicalStats = physicalStats,
+        outbound = outbound,
+        livePageSize = livePageSize,
+        runtimeGraph = runtimeGraph,
+        compositionClock = compositionClock,
+        basemap = basemap,
+        basemapSite = basemapSite,
+        corpus = corpus,
+        agentHomes = agentHomes,
+        supervisor = supervisor,
+        log = log,
+        answers = ServerAnswers()
+      ),
+      clock = compositionClock,
       findingPlacements =
         FindingPlacements.InMemory(catalogue, GeometryCodec(), Live.fixed(GazetteerService.ToleranceKm(10.0))),
       mediaTransactions = storedMediaTransactions.getOrElse(transactions),
@@ -652,7 +657,7 @@ final case class TestComposition(
           new NewFigure.Thumbnails:
             def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
               Left(NonEmptyVector.one(CoverService.Problem.NotImage))
-      ,
+        ,
       covers = storedCovers.getOrElse(
         CoverService.InMemory(
           transactions,
@@ -690,40 +695,7 @@ final case class TestComposition(
       merges = TestComposition.merges(bundledLayers, backups),
       openWork = domain.automation.subjects.OpenWorkService
         .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
-      settings = settings,
-      authentication = TestComposition.authentication(
-        Access(
-          trusted = trusted,
-          authenticated = keyed.networks,
-          refused = Vector.empty,
-          proxies = Vector.empty,
-          hosts = Vector.empty,
-          origins = Vector.empty,
-          key = keyed.key,
-          delegate = None
-        ),
-        trusted
-      ),
-      roles = Roles
-        .of(TestComposition.roles, trustedAs, ServerPolicy.known)
-        .fold(problems => throw AssertionError(problems.toString), identity),
-      systemRoles = SystemRolesConfig
-        .roles(ConfigFactory.parseResources("reference.conf").resolve(), ServerPolicy.known)
-        .fold(problems => throw AssertionError(problems.toString), identity),
-      info = Info(Info.Name("Histmersion"), Info.Version("test")),
-      build = About.Build(
-        version = Info.Version("test"),
-        gitCommit = None,
-        commitDate = None,
-        dirty = About.Build.Dirty(literal = false),
-        licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
-        sourceUrl = Some(About.Build.Source("https://github.com/histmersion/histmersion"))
-      ),
-      schema = Schema.Version("116"),
-      jobs = jobs,
       maintenance = maintenance,
-      ui = bundledUi,
-      webBuild = TestComposition.build,
       articles = articles,
       ledgers = ledgers,
       subjects = subjects,
@@ -806,28 +778,10 @@ final case class TestComposition(
       gazetteerFiles = gazetteerFiles,
       gazetteerLimits = gazetteerLimits,
       gazetteerSettings = gazetteerSettings,
-      basemap = basemap,
-      basemapSite = basemapSite,
-      credits = Credits(creditConfig.credits.map(_.defined)),
       backups = backups,
-      relinkRecord = relinkRecord,
-      storageReports = FileStorageReports(
-        Composition.dataRegistry,
-        dataRoots,
-        discovery,
-        Live.fixed(storageConfig.limits),
-        TestComposition.clock,
-        TestComposition.volumes
-      ),
-      storageBudgets = Live.fixed(storageBudgets),
-      physicalStats = physicalStats,
-      clock = compositionClock,
-      listLimit = livePageSize.getOrElse(Live.fixed(Paging.Size(200))),
-      jobLimits = Job.Limits(standard = Job.Limit(50), most = Job.Limit(500)),
       activityLimits = Timeline.Limits(standard = Timeline.Limit(30), most = Timeline.Limit(500)),
       liveEvents = liveEvents,
       noteLength = Live.fixed(Note.Length(50000)),
-      mcpLimits = Live.fixed(mcpLimits),
       sources = sources,
       originals = originals,
       search = search,
@@ -839,7 +793,6 @@ final case class TestComposition(
       query = query,
       ingestQueue = queue,
       uploadLimit = ingest.limits.uploadBytes,
-      corpus = corpus,
       queues = queues,
       goals = goals,
       goalRecords = goalRecords,
@@ -880,7 +833,6 @@ final case class TestComposition(
       ),
       agentStateLimits = Live.fixed(agentStateLimits),
       agentGeneration = Live.fixed(agentGeneration),
-      agentHomes = agentHomes,
       agentsAtStart = agentsAtStart,
       runTokens = runTokens,
       toolResultCaps = Live.fixed(toolResultCaps),
@@ -890,18 +842,6 @@ final case class TestComposition(
       sourceArticles = sourceArticles,
       sourceNotes = NoteYaml(),
       doiResolver = Source.Doi.Resolver("https://doi.org/"),
-      reloading = Reloading(
-        runtimeGraph.getOrElse(Graph[Layers, Http^{}](layers, TestComposition.clock)),
-        settings,
-        Reload.Drain(0L)
-      )(using
-        TestComposition.offline
-      ),
-      restarter = Restarter.manual,
-      converterSupervisor = supervisor,
-      plugins = plugins,
-      pluginHttp = outbound,
-      pluginGuard = Guarded(java.time.Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
       upstreamQuotas = quotaStore.getOrElse(
         UpstreamQuotaService.InMemory(transactions.cell(Option.empty[CoreQuota.State]), TestComposition.clock)
       ),
@@ -915,7 +855,6 @@ final case class TestComposition(
           .read(bundledLayers)
           .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
       ),
-      upstreamBudgets = UpstreamBudget.Lender.withheld,
       worklist = worklist,
       candidates = candidateStore.getOrElse(
         CandidateService.InMemory(transactions.cell(CandidateService.State.empty), TestComposition.clock)
@@ -953,8 +892,6 @@ final case class TestComposition(
         articleVersions = Article.Version.Most(20),
         articleSummaryChars = Article.Summary.Chars(80)
       ),
-      ids = Ids(TestComposition.clock, Random(31)),
-      origin = TestComposition.origin,
       discovery = Discovery(
         sources,
         scholarly,
@@ -964,7 +901,6 @@ final case class TestComposition(
       retractions = Retraction.Mirror(scholarly, assessed, scholarlySettings.retractions),
       fetching = fetching,
       acquirePolicy = Live.fixed(acquirePolicy),
-      log = log,
       sourceChecks = storedSourceChecks.getOrElse(
         SourceChecks.InMemory(
           library,
@@ -992,17 +928,9 @@ final case class TestComposition(
       )
     )
 
-  def bundledUi: Ui =
-    val stream = getClass.getClassLoader.getResourceAsStream("reference.conf")
-    val bundled =
-      try String(stream.readAllBytes(), "UTF-8")
-      finally stream.close()
-    Layers
-      .of(bundled, Layers.UserFile.none, Map.empty)
-      .flatMap(layers => Ui.of(layers.resolved))
-      .fold(problem => throw AssertionError(problem.toString), identity)
-
 object TestComposition extends TestLibraryDefaults:
+  export TestUtilComposition.{bundledPlugins, Keyed}
+
   def merges(config: Config, backups: BackupWiring^): MergeWiring =
     val settings = HistoryConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
     val memory = SharedMemory()
@@ -1187,25 +1115,11 @@ object TestComposition extends TestLibraryDefaults:
     def check(item: Ingest.Item): Either[Problems, Unit] =
       Left(NonEmptyVector.one(Ingest.Problem.MissingItem(item)))
 
-  final case class Keyed(networks: Vector[Access.Network], key: Option[Secret[Access.Written]])
-
   def noPeriodsSources: PeriodsSources =
     PeriodsSources(
       seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
       download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
       collections = Vector.empty
-    )
-
-  def bundledPlugins: Live[PluginSet] =
-    val layers = Layers
-      .of(TestComposition.bundled, Layers.UserFile.none, Map.empty)
-      .fold(problem => throw AssertionError(problem.toString), identity)
-    val settings = PluginHostConfig
-      .settings(layers.resolved)
-      .fold(problem => throw AssertionError(problem.toString), identity)
-    Live.fixed(
-      PluginBoot(getClass.getClassLoader, settings, Map.empty, clock, IdSource.counting(clock.instant()))
-        .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using offline)
     )
 
   def attestations(state: SharedState[CatalogueState]): AttestationService =

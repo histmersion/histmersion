@@ -37,12 +37,12 @@ final class DeclaredPluginSettingsSuite extends FunSuite:
 
   test("the settings answer lists the bundled plugins' declared settings in its plugins section"):
     given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
-    val composition = TestComposition(
-      LibraryOracleServer.bundled,
+    val composition = TestUtilComposition(
+      TestDefaults.bundled,
       Vector.empty,
-      TestComposition.owner,
-      plugins = TestComposition.bundledPlugins
-    ).composition
+      TestDefaults.owner,
+      plugins = TestUtilComposition.bundledPlugins
+    )
     val page = composition.settingsControllers
       .page(Some(Field.Key("histmersion.plugins")))
       .fold(problems => fail(problems.toString), identity)
