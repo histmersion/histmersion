@@ -101,7 +101,7 @@ final class LibraryMergePlanSuite extends FunSuite:
         site.chunk
       )
       val identity = IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty))
-      val queueSite = Carried.Site(TestComposition.clock, site.ids, site.origin)
+      val queueSite = Carried.Site(TestDefaults.clock, site.ids, site.origin)
       val worklist = QueueService.InMemory(memory.cell(Vector.empty), queueSite)
       val automated = AutomationExchange(
         GoalService.InMemory(memory.cell(GoalService.State.empty), identity, queueSite),
@@ -134,7 +134,7 @@ final class LibraryMergePlanSuite extends FunSuite:
             site.chunk
           )
           val identity = IdentityExchange(database.transactor, PostgresIdentityExchange())
-          val queueSite = Carried.Site(TestComposition.clock, site.ids, site.origin)
+          val queueSite = Carried.Site(TestDefaults.clock, site.ids, site.origin)
           val worklist = QueueService(database.transactor, PostgresQueueRepository(), queueSite)
           val automated = BundleWiring.automation(
             database.transactor,
@@ -216,7 +216,7 @@ final class LibraryMergePlanSuite extends FunSuite:
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     given Creator = Creator.Unattributed(Creator.Surface.Rest)
     val requests = DataReplay.requests("LibraryOracleSuite")
-    def response(index: Int): Json = DataOracle.json(String(DataReplay.expected(requests(index)).body.toArray, UTF_8))
+    def response(index: Int): Json = DataOracle.json(ByteFixture.text(DataReplay.expected(requests(index)).body))
     val from = Id.of[Origin](UUID.fromString(DataOracle.text(DataOracle.field(response(1), "source"), "origin")))
     val into = Id.of[Origin](UUID.fromString(DataOracle.text(DataOracle.field(response(24), "into"), "id")))
     val moment = AtomicReference(Instant.parse("2026-01-02T03:04:05Z"))
@@ -240,7 +240,7 @@ final class LibraryMergePlanSuite extends FunSuite:
               readFromString[WireCitekey]("\"" + request.path.stripPrefix("/api/sources/").takeWhile(_ != '/') + "\"")
             )
             .fold(problem => fail(problem.toString), identity)
-          val body = String(request.input.toArray, UTF_8)
+          val body = ByteFixture.text(request.input)
           val _ = moment.updateAndGet(_.plusSeconds(1L))
           if request.method == "PUT" then
             val row = DataOracle.field(response(index), "source")
@@ -353,13 +353,13 @@ final class LibraryMergePlanSuite extends FunSuite:
           Session.Service.InMemory(memory.cell(Map.empty), clock, permit),
           YamlResolution(),
           Live.fixed(decisions),
-          ServerAnswers()
+          ResearchAnswers()
         )
         def publicPlan(answers: Vector[PlanQuestions.Answer]): WireMerge.Plan = accepted(
           controller.plan(
             WireMerge.Plan.Request(
               WireBundle.Digest.lift.carried(uploaded.sha256),
-              Some(MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))),
+              Some(MergeEncoding(ResearchAnswers()).resolution(Resolution(answers, None, None))),
               resolutionFile = None,
               resolve = None,
               editions = None,
@@ -441,9 +441,8 @@ final class LibraryMergePlanSuite extends FunSuite:
           )
         )
         assertEquals(questions(readBack), questions(secondWire), "the resolution file reads back as answered")
-        Vector(first -> Vector.empty[PlanQuestions.Answer], second -> answers).foreach { (result, chosen) =>
-          assertEquals(plan(chosen).hash, result.hash, "planning again gives the same plan")
-        }
+        assertEquals(plan(Vector.empty).hash, first.hash, "planning again gives the same plan")
+        assertEquals(plan(answers).hash, second.hash, "planning again gives the same plan")
         assertNotEquals(second.hash, first.hash)
         assertEquals(
           exported(reader) -> exported(archives(home, Bundle.Instance(into, None), clock)),
