@@ -534,6 +534,10 @@ Other projects still compile alongside a server unit, as they do alongside `serv
   retained after the link against 706 MB with the release), and the pre-push queue's 6 GB run of E1 ran out while
   compiling the root's 432 test sources. With the release, the same `web/clean; server/clean; server/Test/compile`
   passes at 6 GB, the live heap after a full collection at most 4.9 GB during the compile.
+- As built, `scripts/enforcement/suites.sh` and the pre-push queue compile the root's tests in an sbt of their own
+  before compiling every project. One sbt compiling every project holds Zinc's analyses of all of them until the command
+  ends (1.15 M analysed classes in E1 against 729 K on `next`, the nine parts adding ≈ 420 K even while empty), and the
+  root's test compile on top of that ran out of 6 GB; alone it peaks at 4.4 GB.
 - `scripts/enforcement/suites.sh` shards by package (`com.histmersion.server.*` in the `server` shard). The package stays,
   so the shards do not change. Root `testOnly` finds each suite in its new project.
 - `.jvmopts`: `-Xmx8g` → `-Xmx4g` in E2. CI honours it through `sbt --server -batch`, so every pull request then proves
