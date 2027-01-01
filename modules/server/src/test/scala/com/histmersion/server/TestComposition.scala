@@ -569,373 +569,381 @@ final case class TestComposition(
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
     lazy val composition: Composition = Composition(
-      researching = ResearchComposition(
-        library = LibraryComposition(
-          media = MediaComposition(
-            catalogue = CatalogueComposition(
-              agents = AgentsComposition(
-                contributed = new AgentsComposition.Contributed:
-                  def approvalEffects: Vector[ApprovalEffect.Transactional] = composition.approvalEffects
-                  def managerKinds: Vector[ManagerKindDefinition] = composition.managerKinds
-                  def objectives: Vector[ObjectiveProgress] = composition.objectives
-                  def offered: Vector[ToolName] = composition.offered
-                  def goalTitles: GoalsFile.Titles = composition.goalTitles
-                  def goalLimits: GoalControllers.Limits = composition.goalLimits
-                ,
-                runs = RunsComposition(
-                  util = TestUtilComposition.of(
-                    layers = layers,
-                    settings = settings,
-                    jobs = jobs,
-                    trusted = trusted,
-                    trustedAs = trustedAs,
-                    keyed = keyed,
-                    mcpLimits = mcpLimits,
-                    plugins = plugins,
-                    relinkRecord = relinkRecord,
-                    storageReports =
-                      TestUtilComposition.storageReports(Composition.dataRegistry, layers, dataRoots, discovery),
-                    physicalStats = physicalStats,
-                    outbound = outbound,
-                    livePageSize = livePageSize,
-                    runtimeGraph = runtimeGraph,
-                    compositionClock = compositionClock,
-                    basemap = basemap,
-                    basemapSite = basemapSite,
-                    corpus = corpus,
-                    agentHomes = agentHomes,
-                    supervisor = supervisor,
-                    log = log,
-                    answers = ServerAnswers()
+      dataPart = DataComposition(
+        researching = ResearchComposition(
+          library = LibraryComposition(
+            media = MediaComposition(
+              catalogue = CatalogueComposition(
+                agents = AgentsComposition(
+                  contributed = new AgentsComposition.Contributed:
+                    def approvalEffects: Vector[ApprovalEffect.Transactional] = composition.approvalEffects
+                    def managerKinds: Vector[ManagerKindDefinition] = composition.managerKinds
+                    def objectives: Vector[ObjectiveProgress] = composition.objectives
+                    def offered: Vector[ToolName] = composition.offered
+                    def goalTitles: GoalsFile.Titles = composition.goalTitles
+                    def goalLimits: GoalControllers.Limits = composition.goalLimits
+                  ,
+                  runs = RunsComposition(
+                    util = TestUtilComposition.of(
+                      layers = layers,
+                      settings = settings,
+                      jobs = jobs,
+                      trusted = trusted,
+                      trustedAs = trustedAs,
+                      keyed = keyed,
+                      mcpLimits = mcpLimits,
+                      plugins = plugins,
+                      relinkRecord = relinkRecord,
+                      storageReports =
+                        TestUtilComposition.storageReports(DataComposition.dataRegistry, layers, dataRoots, discovery),
+                      physicalStats = physicalStats,
+                      outbound = outbound,
+                      livePageSize = livePageSize,
+                      runtimeGraph = runtimeGraph,
+                      compositionClock = compositionClock,
+                      basemap = basemap,
+                      basemapSite = basemapSite,
+                      corpus = corpus,
+                      agentHomes = agentHomes,
+                      supervisor = supervisor,
+                      log = log,
+                      answers = ServerAnswers()
+                    ),
+                    agentStates = agentStates,
+                    approvals =
+                      ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
+                    approvalProposals = StoredProposals(),
+                    approvalSettings = Live.fixed(
+                      ApprovalConfig
+                        .read(
+                          layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
+                        )
+                        .fold(problem => throw AssertionError(problem.toString), _.settings)
+                    ),
+                    agentStateLimits = Live.fixed(agentStateLimits),
+                    agentGeneration = Live.fixed(agentGeneration),
+                    agentsAtStart = agentsAtStart,
+                    runTokens = runTokens,
+                    toolResultCaps = Live.fixed(toolResultCaps),
+                    decisionModes = Live.fixed(
+                      config.library.OpenWorkConfig
+                        .read(bundledLayers)
+                        .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
+                    )
                   ),
-                  agentStates = agentStates,
-                  approvals =
-                    ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
-                  approvalProposals = StoredProposals(),
-                  approvalSettings = Live.fixed(
-                    ApprovalConfig
-                      .read(
-                        layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
-                      )
-                      .fold(problem => throw AssertionError(problem.toString), _.settings)
+                  clock = compositionClock,
+                  openWork = domain.automation.subjects.OpenWorkService
+                    .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
+                  subjects = subjects,
+                  activityLimits = Timeline.Limits(standard = Timeline.Limit(30), most = Timeline.Limit(500)),
+                  queues = queues,
+                  goals = goals,
+                  goalRecords = goalRecords,
+                  managerStore = Some(managers),
+                  scheduleStore = Some(
+                    ScheduleService
+                      .InMemory(transactions.cell(Vector.empty), transactions, managers, TestComposition.clock)
                   ),
-                  agentStateLimits = Live.fixed(agentStateLimits),
-                  agentGeneration = Live.fixed(agentGeneration),
-                  agentsAtStart = agentsAtStart,
-                  runTokens = runTokens,
-                  toolResultCaps = Live.fixed(toolResultCaps),
-                  decisionModes = Live.fixed(
-                    config.library.OpenWorkConfig
-                      .read(bundledLayers)
-                      .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
-                  )
+                  managersSettings = ManagersConfig
+                    .settings(
+                      layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
+                    )
+                    .toOption,
+                  focusStore = Some(
+                    FocusService
+                      .InMemory(transactions.cell(FocusService.State.empty), goals, queues, TestComposition.clock)
+                  ),
+                  schedulerStore = Some(
+                    SchedulerService.InMemory.store(
+                      transactions.cell(Option.empty[SchedulerService.Chosen]),
+                      TestComposition.clock
+                    )
+                  ),
+                  schedulerSettings = SchedulerConfig
+                    .read(
+                      ConfigFactory
+                        .parseString("histmersion.agents.scheduler { type-weights = \"\", type-priorities = \"\" }")
+                        .withFallback(layers.resolved)
+                        .withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled))
+                        .resolve()
+                    )
+                    .toOption,
+                  focusSettings = FocusConfig
+                    .settings(
+                      layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
+                    )
+                    .toOption
                 ),
                 clock = compositionClock,
-                openWork = domain.automation.subjects.OpenWorkService
-                  .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
-                subjects = subjects,
-                activityLimits = Timeline.Limits(standard = Timeline.Limit(30), most = Timeline.Limit(500)),
-                queues = queues,
-                goals = goals,
-                goalRecords = goalRecords,
-                managerStore = Some(managers),
-                scheduleStore = Some(
-                  ScheduleService
-                    .InMemory(transactions.cell(Vector.empty), transactions, managers, TestComposition.clock)
-                ),
-                managersSettings = ManagersConfig
-                  .settings(
-                    layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
-                  )
-                  .toOption,
-                focusStore = Some(
-                  FocusService
-                    .InMemory(transactions.cell(FocusService.State.empty), goals, queues, TestComposition.clock)
-                ),
-                schedulerStore = Some(
-                  SchedulerService.InMemory.store(
-                    transactions.cell(Option.empty[SchedulerService.Chosen]),
-                    TestComposition.clock
+                findingPlacements = FindingPlacements
+                  .InMemory(catalogue, GeometryCodec(), Live.fixed(GazetteerService.ToleranceKm(10.0))),
+                periods = periods,
+                periodsSources = periodsSources,
+                periodsBounds = TestComposition.periodsBounds,
+                mapTiles = Live.fixed(
+                  tileService.getOrElse(
+                    MapTileService.InMemory(
+                      catalogue,
+                      MvtWriter(),
+                      Live.fixed(TestComposition.tileSettings),
+                      events,
+                      GeometryCodec(),
+                      SiteTypeDecoder(),
+                      media = Some(MediaMapLayer.InMemory(library, Source.Media(), PictureMapProjection()))
+                    )
                   )
                 ),
-                schedulerSettings = SchedulerConfig
-                  .read(
-                    ConfigFactory
-                      .parseString("histmersion.agents.scheduler { type-weights = \"\", type-priorities = \"\" }")
-                      .withFallback(layers.resolved)
-                      .withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled))
-                      .resolve()
-                  )
-                  .toOption,
-                focusSettings = FocusConfig
-                  .settings(
-                    layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve()
-                  )
-                  .toOption
-              ),
-              clock = compositionClock,
-              findingPlacements =
-                FindingPlacements.InMemory(catalogue, GeometryCodec(), Live.fixed(GazetteerService.ToleranceKm(10.0))),
-              periods = periods,
-              periodsSources = periodsSources,
-              periodsBounds = TestComposition.periodsBounds,
-              mapTiles = Live.fixed(
-                tileService.getOrElse(
-                  MapTileService.InMemory(
-                    catalogue,
-                    MvtWriter(),
-                    Live.fixed(TestComposition.tileSettings),
-                    events,
-                    GeometryCodec(),
-                    SiteTypeDecoder(),
-                    media = Some(MediaMapLayer.InMemory(library, Source.Media(), PictureMapProjection()))
-                  )
+                places = places,
+                siteTypes = siteTypes,
+                placesLimits = placesLimits,
+                placeScope = placeScope,
+                events = events,
+                eventsLimits = eventsLimits,
+                attestations = attestations,
+                eventLinks = eventLinks,
+                eventJobs = eventJobs,
+                gazetteer = gazetteer,
+                gazetteerFiles = gazetteerFiles,
+                gazetteerLimits = gazetteerLimits,
+                gazetteerSettings = gazetteerSettings,
+                liveEvents = liveEvents,
+                findingChecks = storedFindingChecks.getOrElse(
+                  FindingCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.findingCheckSettings)
+                ),
+                placeChecks = storedPlaceChecks.getOrElse(
+                  PlaceCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.placeCheckSettings)
                 )
               ),
-              places = places,
-              siteTypes = siteTypes,
-              placesLimits = placesLimits,
-              placeScope = placeScope,
-              events = events,
-              eventsLimits = eventsLimits,
-              attestations = attestations,
-              eventLinks = eventLinks,
-              eventJobs = eventJobs,
-              gazetteer = gazetteer,
-              gazetteerFiles = gazetteerFiles,
-              gazetteerLimits = gazetteerLimits,
-              gazetteerSettings = gazetteerSettings,
-              liveEvents = liveEvents,
-              findingChecks = storedFindingChecks.getOrElse(
-                FindingCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.findingCheckSettings)
+              clock = compositionClock,
+              cardPictures = storedCards.getOrElse(
+                CardService.InMemory(
+                  transactions,
+                  library,
+                  Source.Media(),
+                  PictureEquivalentsService.InMemory(catalogue, GeometryCodec())
+                )
               ),
-              placeChecks = storedPlaceChecks.getOrElse(
-                PlaceCheckService.InMemory(catalogue, GeometryCodec(), TestComposition.placeCheckSettings)
-              )
-            ),
-            clock = compositionClock,
-            cardPictures = storedCards.getOrElse(
-              CardService.InMemory(
-                transactions,
-                library,
-                Source.Media(),
-                PictureEquivalentsService.InMemory(catalogue, GeometryCodec())
-              )
-            ),
-            cardSettings = Live.fixed(
-              CardConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
-            ),
-            coverCandidates = storedCoverCandidates.getOrElse(CoverCandidates.InMemory(library, Source.Media())),
-            sourceDisplays =
-              DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
-            openLibrary = OpenLibraryService.InMemory(
-              transactions,
-              AssetService.InMemory(library, Source.Media(), mediaSite),
-              PictureService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite),
-              DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
-              ImportService.InMemory(library, Source.Media(), TestComposition.clock)
-            ),
-            openLibrarySettings = Live.fixed(
-              OpenLibraryConfig
-                .settings(bundledLayers)
-                .fold(problem => throw AssertionError(problem.toString), identity)
-            ),
-            assetLinks = storedAssetLinks.getOrElse(
-              AssetLinkService.InMemory(
-                library,
-                Source.Media(),
-                Source.LinkAliases(LinkAliases.Known[LibraryState](Map.empty, Map.empty)),
-                mediaSite
-              )
-            ),
-            assets = storedAssets.getOrElse(
-              AssetService.InMemory(
-                library,
-                Source.Media(),
-                mediaSite
-              )
-            ),
-            figureMeasure = FigureHeader,
-            figureLicences =
-              storedFigureLicences.getOrElse(FigureService.InMemory(library, Source.Media(), TestComposition.clock)),
-            illustrations = storedIllustrations.getOrElse(
-              IllustrationService.InMemory(
-                transactions,
-                storedAssets.getOrElse(AssetService.InMemory(library, Source.Media(), mediaSite)),
-                storedPictures.getOrElse(
-                  PictureService
-                    .InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite)
-                ),
+              cardSettings = Live.fixed(
+                CardConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+              ),
+              coverCandidates = storedCoverCandidates.getOrElse(CoverCandidates.InMemory(library, Source.Media())),
+              sourceDisplays =
                 DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
-                SourceIllustrations(sources)
-              )
-            ),
-            illustrationRules = Live.fixed(
-              IllustrationConfig
-                .settings(bundledLayers)
-                .fold(problem => throw AssertionError(problem.toString), identity)
-            ),
-            illustrationThumbnails = storedCoverThumbnails match
-              case Some(found) => found
-              case None        =>
-                new NewFigure.Thumbnails:
-                  def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
-                    Left(NonEmptyVector.one(CoverService.Problem.NotImage))
-              ,
-            covers = storedCovers.getOrElse(
-              CoverService.InMemory(
+              openLibrary = OpenLibraryService.InMemory(
                 transactions,
-                storedAssets.getOrElse(AssetService.InMemory(library, Source.Media(), mediaSite)),
-                storedPictures.getOrElse(
-                  PictureService
-                    .InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite)
-                ),
-                DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty))
-              )
-            ),
-            coverFiles = CoverFiles(
-              media.media.maxBytes,
-              storedCoverThumbnails match
+                AssetService.InMemory(library, Source.Media(), mediaSite),
+                PictureService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite),
+                DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
+                ImportService.InMemory(library, Source.Media(), TestComposition.clock)
+              ),
+              openLibrarySettings = Live.fixed(
+                OpenLibraryConfig
+                  .settings(bundledLayers)
+                  .fold(problem => throw AssertionError(problem.toString), identity)
+              ),
+              assetLinks = storedAssetLinks.getOrElse(
+                AssetLinkService.InMemory(
+                  library,
+                  Source.Media(),
+                  Source.LinkAliases(LinkAliases.Known[LibraryState](Map.empty, Map.empty)),
+                  mediaSite
+                )
+              ),
+              assets = storedAssets.getOrElse(
+                AssetService.InMemory(
+                  library,
+                  Source.Media(),
+                  mediaSite
+                )
+              ),
+              figureMeasure = FigureHeader,
+              figureLicences =
+                storedFigureLicences.getOrElse(FigureService.InMemory(library, Source.Media(), TestComposition.clock)),
+              illustrations = storedIllustrations.getOrElse(
+                IllustrationService.InMemory(
+                  transactions,
+                  storedAssets.getOrElse(AssetService.InMemory(library, Source.Media(), mediaSite)),
+                  storedPictures.getOrElse(
+                    PictureService
+                      .InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite)
+                  ),
+                  DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
+                  SourceIllustrations(sources)
+                )
+              ),
+              illustrationRules = Live.fixed(
+                IllustrationConfig
+                  .settings(bundledLayers)
+                  .fold(problem => throw AssertionError(problem.toString), identity)
+              ),
+              illustrationThumbnails = storedCoverThumbnails match
                 case Some(found) => found
                 case None        =>
                   new NewFigure.Thumbnails:
                     def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
                       Left(NonEmptyVector.one(CoverService.Problem.NotImage))
-            ),
-            assetLimit = media.limits.assetBytes,
-            mediaReads = storedMedia.getOrElse(ReadService.InMemory(library, Source.Media(), Like.Folding.Unicode)),
-            pictures = storedPictures.getOrElse(
-              PictureService.InMemory(
+                ,
+              covers = storedCovers.getOrElse(
+                CoverService.InMemory(
+                  transactions,
+                  storedAssets.getOrElse(AssetService.InMemory(library, Source.Media(), mediaSite)),
+                  storedPictures.getOrElse(
+                    PictureService
+                      .InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite)
+                  ),
+                  DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty))
+                )
+              ),
+              coverFiles = CoverFiles(
+                media.media.maxBytes,
+                storedCoverThumbnails match
+                  case Some(found) => found
+                  case None        =>
+                    new NewFigure.Thumbnails:
+                      def thumbnail(figure: NewFigure): Either[Problems, NewFigure] =
+                        Left(NonEmptyVector.one(CoverService.Problem.NotImage))
+              ),
+              assetLimit = media.limits.assetBytes,
+              mediaReads = storedMedia.getOrElse(ReadService.InMemory(library, Source.Media(), Like.Folding.Unicode)),
+              pictures = storedPictures.getOrElse(
+                PictureService.InMemory(
+                  library,
+                  Source.Media(),
+                  TargetFacts.Known[LibraryState](Map.empty),
+                  mediaSite
+                )
+              ),
+              pictureLimits = PictureControllers.Limits.of(mediaMaximum),
+              imageSettings = Live.fixed(
+                IiifConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+              ),
+              mediaImports = ImportService.InMemory(library, Source.Media(), TestComposition.clock),
+              mediaStore = MediaStore.InMemory(
                 library,
-                Source.Media(),
-                TargetFacts.Known[LibraryState](Map.empty),
-                mediaSite
+                PictureService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite),
+                DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
+                ImportService.InMemory(library, Source.Media(), TestComposition.clock),
+                PictureCategoryService.InMemory(catalogue)
+              ),
+              mediaImportSettings = Live.fixed(
+                ImportConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+              ),
+              mediaLicences = Live.fixed(
+                LicenceConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+              ),
+              licences = storedLicences.getOrElse(LicenceCheck.InMemory(library, Source.Media()))
+            ),
+            clock = compositionClock,
+            mediaTransactions = storedMediaTransactions.getOrElse(transactions),
+            mediaImportTargets =
+              ImportCatalogue(transactions, PictureCatalogueService.InMemory(catalogue, GeometryCodec()), findings),
+            sources = sources,
+            originals = originals,
+            search = search,
+            sourcePlaces = SourcePlacesService.InMemory(transactions.cell(Vector.empty)),
+            searchLimits = TestComposition.searching,
+            timeline = LibraryConfig
+              .timeline(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
+              .fold(problem => throw AssertionError(problem.toString), identity),
+            query = query,
+            ingestQueue = queue,
+            uploadLimit = ingest.limits.uploadBytes,
+            findings = findings,
+            citations = citations,
+            sourceArticles = sourceArticles,
+            sourceNotes = NoteYaml(),
+            doiResolver = Source.Doi.Resolver("https://doi.org/"),
+            upstreamQuotas = quotaStore.getOrElse(
+              UpstreamQuotaService.InMemory(transactions.cell(Option.empty[CoreQuota.State]), TestComposition.clock)
+            ),
+            coreLimits = Live.fixed(
+              config.library.CoreBudgetConfig
+                .settings(bundledLayers)
+                .fold(error => throw IllegalArgumentException(error.toString), _.limits)
+            ),
+            worklist = worklist,
+            candidates = candidateStore.getOrElse(
+              CandidateService.InMemory(transactions.cell(CandidateService.State.empty), TestComposition.clock)
+            ),
+            attempts = acquireAttempts.getOrElse(AttemptService.InMemory(transactions.cell(Map.empty), worklist)),
+            acquisitionClock = TestComposition.clock,
+            verdictSettings = Live.fixed(
+              Verdict.Settings(
+                every = Duration.ofDays(7L),
+                retry = Duration.ofHours(6L),
+                giveUpChecks = Verdict.Failures(5),
+                giveUpAfter = Duration.ofDays(14L)
               )
             ),
-            pictureLimits = PictureControllers.Limits.of(mediaMaximum),
-            imageSettings = Live.fixed(
-              IiifConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+            acquisitionGeneration = new Live[Option[Attempt.Generation]]:
+              def current: Option[Attempt.Generation] = Some(fetching.generation)
+            ,
+            recheckSettings = Live.fixed(
+              Recheck.Settings(perPass = Recheck.Count(3), perDay = Recheck.Count(40), kept = Attempt.Kept(20))
             ),
-            mediaImports = ImportService.InMemory(library, Source.Media(), TestComposition.clock),
-            mediaStore = MediaStore.InMemory(
-              library,
-              PictureService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty), mediaSite),
-              DisplayService.InMemory(library, Source.Media(), TargetFacts.Known[LibraryState](Map.empty)),
-              ImportService.InMemory(library, Source.Media(), TestComposition.clock),
-              PictureCategoryService.InMemory(catalogue)
+            recheckSchedule = Live.fixed(
+              config.library.RecheckConfig
+                .schedule(bundledLayers)
+                .fold(error => throw IllegalArgumentException(error.toString), identity)
             ),
-            mediaImportSettings = Live.fixed(
-              ImportConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+            sweepSettings = Live.fixed(
+              CandidateSweepConfig
+                .read(bundledLayers)
+                .fold(error => throw IllegalArgumentException(error.toString), _.settings)
             ),
-            mediaLicences = Live.fixed(
-              LicenceConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
+            searching = candidateSearching,
+            candidateLimits =
+              Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500))),
+            discovery = Discovery(
+              sources,
+              scholarly,
+              assessed,
+              DiscoveryConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
             ),
-            licences = storedLicences.getOrElse(LicenceCheck.InMemory(library, Source.Media()))
+            retractions = Retraction.Mirror(scholarly, assessed, scholarlySettings.retractions),
+            fetching = fetching,
+            acquirePolicy = Live.fixed(acquirePolicy),
+            sourceChecks = storedSourceChecks.getOrElse(
+              SourceChecks.InMemory(
+                library,
+                SourceChecks.Site(
+                  sources = sources,
+                  suggestions = LibraryConfig
+                    .checks(bundledLayers)
+                    .fold(problem => throw AssertionError(problem.toString), _.suggestions),
+                  budget = LibraryConfig
+                    .settings(bundledLayers)
+                    .fold(problem => throw AssertionError(problem.toString), _.reindexChars),
+                  parser = MarkdownParser.tables
+                )
+              )
+            )
           ),
           clock = compositionClock,
           mediaTransactions = storedMediaTransactions.getOrElse(transactions),
-          mediaImportTargets =
-            ImportCatalogue(transactions, PictureCatalogueService.InMemory(catalogue, GeometryCodec()), findings),
-          sources = sources,
-          originals = originals,
-          search = search,
-          sourcePlaces = SourcePlacesService.InMemory(transactions.cell(Vector.empty)),
-          searchLimits = TestComposition.searching,
-          timeline = LibraryConfig
-            .timeline(layers.resolved.withFallback(ConfigFactory.parseString(TestComposition.bundled)).resolve())
-            .fold(problem => throw AssertionError(problem.toString), identity),
-          query = query,
-          ingestQueue = queue,
-          uploadLimit = ingest.limits.uploadBytes,
-          findings = findings,
-          citations = citations,
-          sourceArticles = sourceArticles,
-          sourceNotes = NoteYaml(),
-          doiResolver = Source.Doi.Resolver("https://doi.org/"),
-          upstreamQuotas = quotaStore.getOrElse(
-            UpstreamQuotaService.InMemory(transactions.cell(Option.empty[CoreQuota.State]), TestComposition.clock)
-          ),
-          coreLimits = Live.fixed(
-            config.library.CoreBudgetConfig
-              .settings(bundledLayers)
-              .fold(error => throw IllegalArgumentException(error.toString), _.limits)
-          ),
-          worklist = worklist,
-          candidates = candidateStore.getOrElse(
-            CandidateService.InMemory(transactions.cell(CandidateService.State.empty), TestComposition.clock)
-          ),
-          attempts = acquireAttempts.getOrElse(AttemptService.InMemory(transactions.cell(Map.empty), worklist)),
+          articles = articles,
+          ledgers = ledgers,
+          articleFollower = articleFollower,
           acquisitionClock = TestComposition.clock,
-          verdictSettings = Live.fixed(
-            Verdict.Settings(
-              every = Duration.ofDays(7L),
-              retry = Duration.ofHours(6L),
-              giveUpChecks = Verdict.Failures(5),
-              giveUpAfter = Duration.ofDays(14L)
-            )
-          ),
-          acquisitionGeneration = new Live[Option[Attempt.Generation]]:
-            def current: Option[Attempt.Generation] = Some(fetching.generation)
-          ,
-          recheckSettings = Live.fixed(
-            Recheck.Settings(perPass = Recheck.Count(3), perDay = Recheck.Count(40), kept = Attempt.Kept(20))
-          ),
-          recheckSchedule = Live.fixed(
-            config.library.RecheckConfig
-              .schedule(bundledLayers)
-              .fold(error => throw IllegalArgumentException(error.toString), identity)
-          ),
-          sweepSettings = Live.fixed(
-            CandidateSweepConfig
-              .read(bundledLayers)
-              .fold(error => throw IllegalArgumentException(error.toString), _.settings)
-          ),
-          searching = candidateSearching,
-          candidateLimits =
-            Live.fixed(CandidateService.Limits(defaultSize = Paging.Size(20), maximum = Paging.Size(500))),
-          discovery = Discovery(
-            sources,
-            scholarly,
-            assessed,
-            DiscoveryConfig.settings(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
-          ),
-          retractions = Retraction.Mirror(scholarly, assessed, scholarlySettings.retractions),
-          fetching = fetching,
-          acquirePolicy = Live.fixed(acquirePolicy),
-          sourceChecks = storedSourceChecks.getOrElse(
-            SourceChecks.InMemory(
-              library,
-              SourceChecks.Site(
-                sources = sources,
-                suggestions = LibraryConfig
-                  .checks(bundledLayers)
-                  .fold(problem => throw AssertionError(problem.toString), _.suggestions),
-                budget = LibraryConfig
-                  .settings(bundledLayers)
-                  .fold(problem => throw AssertionError(problem.toString), _.reindexChars),
-                parser = MarkdownParser.tables
-              )
-            )
+          research = ResearchConfig(
+            coverageSources = Search.Selection.Most(1000),
+            coverageReasonChars = Article.Rationale.Chars(500),
+            articleVersions = Article.Version.Most(20),
+            articleSummaryChars = Article.Summary.Chars(80)
           )
         ),
         clock = compositionClock,
         mediaTransactions = storedMediaTransactions.getOrElse(transactions),
-        articles = articles,
-        ledgers = ledgers,
-        articleFollower = articleFollower,
-        acquisitionClock = TestComposition.clock,
-        research = ResearchConfig(
-          coverageSources = Search.Selection.Most(1000),
-          coverageReasonChars = Article.Rationale.Chars(500),
-          articleVersions = Article.Version.Most(20),
-          articleSummaryChars = Article.Summary.Chars(80)
+        bundles = bundles,
+        merges = TestComposition.merges(bundledLayers, backups),
+        maintenance = maintenance,
+        backups = backups,
+        lintLimit = Live.fixed(
+          LintConfig.read(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
         )
       ),
       clock = compositionClock,
       mediaTransactions = storedMediaTransactions.getOrElse(transactions),
-      bundles = bundles,
-      merges = TestComposition.merges(bundledLayers, backups),
-      maintenance = maintenance,
       bookmarks = storedBookmarks.getOrElse(
         BookmarkService.InMemory(
           transactions.cell(Map.empty[Id[Bookmark], Bookmark]),
@@ -970,11 +978,7 @@ final case class TestComposition(
         state = transactions.cell(Map.empty[Seen.Board, Personal.Time]),
         clock = TestComposition.clock
       ),
-      backups = backups,
-      noteLength = Live.fixed(Note.Length(50000)),
-      lintLimit = Live.fixed(
-        LintConfig.read(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
-      )
+      noteLength = Live.fixed(Note.Length(50000))
     )
     composition
 
@@ -1016,7 +1020,7 @@ object TestComposition extends TestLibraryDefaults:
     val settings = BundlesConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
     val archives = StoredBundles(
       Files.inMemory(Location.Bundles),
-      BundleWiring.unbound(Composition.dataRegistry),
+      BundleWiring.unbound(DataComposition.dataRegistry),
       settings,
       Schema.Version("116"),
       BundleEncoding.withManifests(ManifestEncoding()),
@@ -1032,7 +1036,7 @@ object TestComposition extends TestLibraryDefaults:
       memory
     )
     val snapshots = MergeRule.Set
-      .of(Composition.dataRegistry, Vector.empty, foundation)
+      .of(DataComposition.dataRegistry, Vector.empty, foundation)
       .fold(problems => throw AssertionError(problems.toString), identity)
     val plans = MergePlans.InMemory(MergePlanner.InMemory(memory.cell(()), snapshots), snapshots, archives)
     val mergeSettings = MergeConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
@@ -1046,7 +1050,7 @@ object TestComposition extends TestLibraryDefaults:
         memory.cell(()),
         snapshots,
         archives,
-        StoredImports(Vector.empty, Files.inMemory(Location.Scratch), settings.chunk, Composition.dataRegistry),
+        StoredImports(Vector.empty, Files.inMemory(Location.Scratch), settings.chunk, DataComposition.dataRegistry),
         Vector.empty,
         ImportHistory
           .InMemory(memory.cell(History.State.empty), previous, Carried.Site(clock, Ids(clock, Random(83)), origin)),
@@ -1058,7 +1062,7 @@ object TestComposition extends TestLibraryDefaults:
             memory.cell(()),
             snapshots,
             archives,
-            StoredImports(Vector.empty, Files.inMemory(Location.Scratch), settings.chunk, Composition.dataRegistry),
+            StoredImports(Vector.empty, Files.inMemory(Location.Scratch), settings.chunk, DataComposition.dataRegistry),
             Vector.empty,
             backup,
             MergeApply.Journal.InMemory(
@@ -1115,7 +1119,7 @@ object TestComposition extends TestLibraryDefaults:
           archives.create(Backup.Time.now(clock), Backup.Keep(2)).map(_.file)
     )
   def maintenance(sources: SourceService, backups: BackupWiring^): MaintenanceWiring^ =
-    val registered = Composition.dataRegistry.tables.map(_._2.name).toSet
+    val registered = DataComposition.dataRegistry.tables.map(_._2.name).toSet
     val budget = Check.Budget(100000)
     val site = new Maintenance.Site:
       def prepare(file: Backup.File): Either[Problems, Restore.Prepared^] =

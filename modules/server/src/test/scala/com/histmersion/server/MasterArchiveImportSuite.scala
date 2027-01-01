@@ -71,7 +71,7 @@ final class MasterArchiveImportSuite extends FunSuite:
         BundleWiring.live(
           Live.fixed(settings.modify(_.directory).setTo(summon[Files].path(Key.Root))),
           Live.fixed(merge),
-          Composition.dataRegistry,
+          DataComposition.dataRegistry,
           Vector(
             BundleWiring.automation(database.transactor, database.transactor, sources, articles, site),
             BundleWiring.catalogue(
@@ -133,7 +133,7 @@ final class MasterArchiveImportSuite extends FunSuite:
       .toVector
       .flatMap(_.linesIterator.filter(_.nonEmpty).map(DataOracle.json).map(DataOracle.text(_, "uid")))
       .toSet
-    Composition.dataRegistry.carried.map(_._2).flatMap { entry =>
+    DataComposition.dataRegistry.carried.map(_._2).flatMap { entry =>
       entry.table.map(_.shown).zip(files.get(entry.name.toString)).map { (table, text) =>
         val lines = text.linesIterator.filter(_.nonEmpty).map(DataOracle.json).toVector
         val rows = imported.getOrElse(table, fail(s"no table $table")).map(DataOracle.json)
@@ -272,7 +272,7 @@ final class MasterArchiveImportSuite extends FunSuite:
         }
       }
     }
-    val carried = Composition.dataRegistry.contributions.flatMap(_.tables).collect {
+    val carried = DataComposition.dataRegistry.contributions.flatMap(_.tables).collect {
       case OwnedTable(name, OwnedTable.Transfer.Carried(_)) => name.shown
     }
     assertEquals(
