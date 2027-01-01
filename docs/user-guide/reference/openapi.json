@@ -15539,6 +15539,24 @@
         "title": "ProviderInfo",
         "type": "object"
       },
+      "Published": {
+        "properties": {
+          "max": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "min": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "min",
+          "max"
+        ],
+        "title": "Published",
+        "type": "object"
+      },
       "Push": {
         "properties": {
           "citekey": {
@@ -21293,6 +21311,9 @@
             "format": "int32",
             "type": "integer"
           },
+          "published": {
+            "$ref": "#/components/schemas/Published"
+          },
           "setupDue": {
             "type": "boolean"
           },
@@ -21342,6 +21363,7 @@
           "maxBuckets",
           "debounce",
           "time",
+          "published",
           "narrowMaxWidthPx",
           "narrowMaxHeightPx",
           "tabletMaxWidthPx",

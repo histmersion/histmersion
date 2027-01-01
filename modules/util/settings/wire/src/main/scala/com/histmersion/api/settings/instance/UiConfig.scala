@@ -24,6 +24,7 @@ final case class UiConfig(
     maxBuckets: UiConfig.Limit,
     debounce: UiConfig.Debounce,
     time: UiConfig.Time,
+    published: UiConfig.Published,
     narrowMaxWidthPx: UiConfig.Pixels,
     narrowMaxHeightPx: UiConfig.Pixels,
     tabletMaxWidthPx: UiConfig.Pixels,
@@ -68,6 +69,8 @@ object UiConfig:
   final case class Time(min: Year, max: Year, defaultFrom: Year, defaultTo: Year)
       derives KindlingsJsonValueCodec,
         KindlingsSchema
+
+  final case class Published(min: Year, max: Year) derives KindlingsJsonValueCodec, KindlingsSchema
 
   final case class Events(
       localFadeSeconds: Interval,

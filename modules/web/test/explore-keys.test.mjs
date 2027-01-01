@@ -108,6 +108,24 @@ test("a chosen gazetteer place shows as a chip on the map in the narrow layout",
   }, { address: "/explore#placeId=pleiades%3A589796" });
 });
 
+test("Published between is master's slider over the configured years, by keys and by pointer", { timeout: 60000 }, async () => {
+  await withExplore(async (page) => {
+    await page.getByRole("button", { name: /^More filters/ }).click();
+    const until = page.getByRole("slider", { name: "Published until" });
+    assert.equal(await until.getAttribute("aria-valuemax"), "1000");
+    await until.focus();
+    await until.press("PageDown");
+    await page.waitForFunction(() => new URLSearchParams(location.hash.slice(1)).get("yearTo") === "990");
+    const from = page.getByRole("slider", { name: "Published from" });
+    assert.equal(await from.getAttribute("aria-valuenow"), "100");
+    const track = page.locator(".year-range");
+    const box = await track.boundingBox();
+    await page.mouse.click(box.x + box.width * 0.3, box.y + box.height / 2);
+    await page.waitForFunction(() => Number(new URLSearchParams(location.hash.slice(1)).get("yearFrom")) > 300);
+    assert.equal(await page.evaluate(() => new URLSearchParams(location.hash.slice(1)).get("yearTo")), "990");
+  });
+});
+
 test("a chosen period is kept among my periods, chosen again from the Periods menu and removed", { timeout: 60000 }, async () => {
   await withExplore(async (page, server) => {
     const periods = page.getByRole("button", { name: /^Zoom to period/ });
