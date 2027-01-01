@@ -13,5 +13,6 @@ case "${1:?$usage}" in
     ;;
 esac
 
+sbt -batch "server/Test/compile" shutdown
 sbt -Dhistmersion.verify.fresh=true -batch "Test/compile" shutdown
 sbt -Dhistmersion.verify.fresh=true -batch "testOnly $filter"
