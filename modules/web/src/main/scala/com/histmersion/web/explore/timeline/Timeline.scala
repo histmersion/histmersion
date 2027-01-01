@@ -338,6 +338,11 @@ final class Timeline(
           aria.expanded <-- folded.signal.map(!_),
           child.text <-- folded.signal.map(on => if on then "Show timeline ▴" else "Fold timeline ▾"),
           onClick --> (_ => folded.update(!_))
+        ),
+        span(
+          Classes.of(Class.TlBadge),
+          role := "status",
+          child.maybe <-- detail.state.combineWith(overview.state).map(Timeline.failure).map(_.map(text => span(text)))
         )
       )
     )
@@ -410,7 +415,16 @@ final class Timeline(
     div(
       Classes.of(Class.TlMarks),
       aria.hidden := true,
-      children <-- shownInterval.map(shown => Timeline.marked(shown).map(year => mark(shown, year)))
+      children <-- shownInterval.map(shown =>
+        Timeline.minorMarks(shown).map(year => minorMark(shown, year)) ++
+          Timeline.marked(shown).map(year => mark(shown, year))
+      )
+    )
+
+  private def minorMark(shown: Interval, year: Astronomical): HtmlElement =
+    span(
+      Classes.of(Class.TlTickMinor),
+      onMountCallback(context => context.thisNode.ref.writeProperty(s"--${Token.BarLeft.name}", shown.place(year)))
     )
 
   private def mark(shown: Interval, year: Astronomical): HtmlElement =
@@ -569,6 +583,20 @@ object Timeline:
     Astronomical
       .marks(first = shown.start, end = shown.end, most = marksMost)
       .filter(year => shown.place(year) <= room)
+
+  def minorMarks(shown: Interval): Vector[Astronomical] =
+    val majors = marked(shown).toSet
+    Astronomical
+      .marks(first = shown.start, end = shown.end, most = marksMost * minorPerMajor)
+      .filter(year => !majors.contains(year) && shown.place(year).share <= 1.0)
+
+  def minorPerMajor: Int = 5
+
+  def failure[A, B](detail: Loaded[A], overview: Loaded[B]): Option[String] =
+    def failed(loaded: Loaded[?]): Boolean = loaded match
+      case Loaded.Failed(_) | Loaded.Garbled | Loaded.Unreachable(_) => true
+      case Loaded.Idle | Loaded.Loading(_) | Loaded.Ready(_)         => false
+    Option.when(failed(detail) || failed(overview))("counts unavailable")
 
   def rampStops: Vector[(String, Class)] = Vector(
     "0%" -> Class.TlRamp0,

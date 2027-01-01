@@ -4922,6 +4922,29 @@ a.chip:hover {
   color: var(--ink-muted);
   border-left: 1px solid var(--line);
 }
+.tl-marks {
+  border-top: 1px solid var(--line);
+}
+.tl-tick-minor {
+  --bar-left: 0;
+  position: absolute;
+  top: 0;
+  left: calc(var(--bar-left) * 100%);
+  height: 3px;
+  border-left: 1px solid var(--line);
+  opacity: 0.6;
+}
+.tl-badge {
+  padding: 1px 8px;
+  border: 1px solid var(--status-failed);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--status-failed) 12%, transparent);
+  color: var(--status-failed);
+  font-size: var(--fs-xs);
+}
+.tl-badge:empty {
+  display: none;
+}
 .tl-hover-dot {
   --bar-left: 0;
   --bar-height: 0;
@@ -4973,13 +4996,97 @@ a.chip:hover {
   position: relative;
 }
 .tl-presets {
+  position: absolute;
   bottom: 100%;
-  top: auto;
-  left: auto;
   right: 0;
+  z-index: 900;
   width: min(380px, 90vw);
   max-height: min(60vh, 460px);
-  overflow: auto;
+  overflow-y: auto;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 28px var(--shadow);
+}
+.tl-presets.is-hidden {
+  display: none;
+}
+.tl-my-periods {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  list-style: none;
+}
+.tl-my-periods:empty {
+  display: none;
+}
+.tl-preset-group[open] > .tl-preset-region {
+  color: var(--accent);
+}
+.tl-preset-region {
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: var(--fs-control);
+  font-weight: var(--fw-strong);
+  cursor: pointer;
+}
+.tl-preset-region:hover {
+  background: var(--hover-bg);
+}
+.tl-preset-region:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.tl-preset-count {
+  color: var(--ink-muted);
+  font-weight: normal;
+}
+.tl-preset-item {
+  display: block;
+  width: 100%;
+  padding: var(--space-2) var(--space-5) var(--space-2) var(--space-6);
+  border: none;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-control);
+  text-align: left;
+  cursor: pointer;
+}
+.tl-preset-item:hover,
+.tl-preset-item:focus-visible {
+  background: var(--hover-bg);
+  outline: none;
+}
+.tl-preset-item:hover .tl-preset-label,
+.tl-preset-item:focus-visible .tl-preset-label {
+  color: var(--accent);
+}
+.tl-preset-line {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.tl-preset-years {
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.tl-preset-meta {
+  display: block;
+  overflow: hidden;
+  color: var(--ink-muted);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.tl-preset-loading {
+  margin: 0;
+  padding: var(--space-4) var(--space-5);
+  color: var(--ink-muted);
+  font-size: var(--fs-control);
 }
 .tl-lock-note {
   display: flex;

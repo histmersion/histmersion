@@ -294,3 +294,17 @@ final class TimelineLawSuite extends FunSuite:
       Timeline.startLine(Loaded.Unreachable(None), Some(bronze)),
       "The start was not saved: the server does not answer."
     )
+
+  test("the detail strip's minor ticks fall between its labelled marks, inside the span"):
+    val shown = Interval.of(from = Some(Year(-1300L)), to = Some(Year(-1100L)), fallback = time, limits = limits)
+    val majors = Timeline.marked(shown)
+    val minors = Timeline.minorMarks(shown)
+    assert(minors.nonEmpty, minors)
+    assert(minors.forall(year => !majors.contains(year)), minors)
+    assert(minors.forall(year => shown.place(year).share >= 0.0 && shown.place(year).share <= 1.0), minors)
+
+  test("the badge says the counts are unavailable once either strip's request fails"):
+    assertEquals(Timeline.failure[Int, Int](Loaded.Ready(1), Loaded.Ready(1)), None)
+    assertEquals(Timeline.failure[Int, Int](Loaded.Loading(None), Loaded.Idle), None)
+    assertEquals(Timeline.failure[Int, Int](Loaded.Unreachable(None), Loaded.Ready(1)), Some("counts unavailable"))
+    assertEquals(Timeline.failure[Int, Int](Loaded.Ready(1), Loaded.Garbled), Some("counts unavailable"))
