@@ -9,7 +9,6 @@ import domain.automation.managers.hints.{HintBook, HintEffect, HintRecorder}
 import domain.automation.models.{
   Admissions,
   Misread,
-  ModelClients,
   ModelControllers,
   ModelPicker,
   ModelWording,
@@ -25,7 +24,6 @@ import operations.registry.Answers
 
 final class AgentsAnswers private (lower: Answers) extends Answers:
   def wire(problem: Problem): WireProblem = problem match
-    case model: ModelClients.Problem           => ModelWording.problem(model)
     case spent: Spending.Problem               => ModelWording.spending(spent)
     case admitted: Admissions.Problem          => ModelWording.spending(admitted)
     case misread: Misread                      => ModelWording.spending(misread)

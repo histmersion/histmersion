@@ -24,6 +24,7 @@ import domain.automation.agents.{
   Toolbox
 }
 import domain.automation.approvals.{ApprovalControllers, ApprovalService}
+import domain.automation.models.{ModelClients, ModelWording}
 import domain.automation.worklists.{QueueControllers, QueueItem}
 import domain.kernel.problem.Problem
 import kernel.boundary.text.Show.shown
@@ -32,6 +33,7 @@ import util.jobs.RunJobs
 
 final class RunsAnswers private (lower: Answers) extends Answers:
   def wire(problem: Problem): WireProblem = problem match
+    case model: ModelClients.Problem          => ModelWording.problem(model)
     case problem: ApprovalControllers.Problem => ApprovalControllers.wire(problem)
     case problem: ActivityControllers.Refused => ActivityControllers.wire(problem)
     case problem: ApprovalService.Refused     =>

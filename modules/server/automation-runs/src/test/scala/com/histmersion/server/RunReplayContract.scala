@@ -182,7 +182,7 @@ abstract class RunReplayContract extends RunStepErrorsContract:
       programs,
       clock,
       SharedMemory(),
-      RunErrors(ServerAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
+      RunErrors(RunsAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
       RunSupervisorFixture.watchdog
     )
 

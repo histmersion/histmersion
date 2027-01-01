@@ -126,7 +126,7 @@ final class RunWatchdogFixture(
     clock,
     memory,
     RunErrors(
-      AgentsAnswers(),
+      RunsAnswers(),
       ids = RunServiceContract.ids(LeaseServiceContract.moving),
       wording = RunErrors.Wording.none
     ),

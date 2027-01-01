@@ -42,7 +42,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
           RunGenerations(graph, programs),
           clock,
           SharedMemory(),
-          RunErrors(AgentsAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
+          RunErrors(RunsAnswers(), RunServiceContract.ids(clock), RunErrors.Wording.none),
           RunSupervisorFixture.watchdog
         )
         val lease = value(leases.takeOver(Lease.Name.agents, Lease.Owner("validation:1"), Lease.Ttl(300L)))
@@ -111,7 +111,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         clock,
         memory,
         RunErrors(
-          AgentsAnswers(),
+          RunsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),
@@ -209,7 +209,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         clock,
         memory,
         RunErrors(
-          AgentsAnswers(),
+          RunsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),
@@ -263,7 +263,7 @@ abstract class RunGenerationContract extends RunSupervisorContract:
         clock,
         memory,
         RunErrors(
-          AgentsAnswers(),
+          RunsAnswers(),
           ids = RunServiceContract.ids(LeaseServiceContract.moving),
           wording = RunErrors.Wording.none
         ),
