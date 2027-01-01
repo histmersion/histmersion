@@ -72,12 +72,16 @@ final case class PointLayers(
         filters
           .get(field)
           .forall(word =>
-            (field == PointLayers.Field.EventKind && Set("natural", "human").contains(word.text)) ||
-              properties.field(field.property).asText.contains(word.text)
+            if field == PointLayers.Field.EventKind then PointLayers.kindAccepts(word, properties.field(field.property))
+            else properties.field(field.property).asText.contains(word.text)
           )
       })
 
 object PointLayers:
+  def kindAccepts(word: Word, kind: JsValue): Boolean =
+    EventKind.Group.values.exists(_.wire == word.text) ||
+      EventKind.read(word.text).fold(kind.asText.contains(word.text))(chosen => EventKind.of(kind.asText) == chosen)
+
   enum Undated derives CanEqual:
     case Shown
     case Hidden
@@ -104,13 +108,27 @@ object PointLayers:
         extends Kind(wire = "media", label = "Pictures", shape = "▬", tile = Some(MapTilesOperations.Layer("media")))
 
   enum Field(val kind: Kind, val wire: String, val property: String, val label: String) derives CanEqual:
-    case SourceKind extends Field(Kind.Findings, "sourceKind", "sourceKind", "Source kind")
     case SiteType extends Field(Kind.Sites, "siteType", "siteType", "Site type")
     case EventKind extends Field(Kind.Events, "eventKind", "kind", "Event kind")
-    case EventTier extends Field(Kind.Events, "eventTier", "tier", "Event tier")
-    case MediaKind extends Field(Kind.Pictures, "mediaKind", "kind", "Picture kind")
-    case Provider extends Field(Kind.Pictures, "provider", "provider", "Picture provider")
-    case License extends Field(Kind.Pictures, "license", "license", "Picture license")
+    case EventTier extends Field(Kind.Events, "eventTier", "tier", "Tier")
+    case Provider extends Field(Kind.Pictures, "provider", "provider", "Provider")
+    case License extends Field(Kind.Pictures, "license", "license", "Licence")
+
+  enum Tier(val label: String, val hint: String) derives CanEqual:
+    case Attested
+        extends Tier(
+          "attested by a source",
+          "Events a source in the corpus attests: its own record, or an attestation linked to it."
+        )
+    case Catalogue
+        extends Tier(
+          "catalogue only",
+          "Events only an external catalogue knows; no source in the corpus attests them yet."
+        )
+
+    def word: Word = this match
+      case Attested  => Word("attested")
+      case Catalogue => Word("catalogue")
 
   enum Overlay(val wire: String, val label: String) derives CanEqual:
     case Boundaries extends Overlay("boundaries", "Boundaries")

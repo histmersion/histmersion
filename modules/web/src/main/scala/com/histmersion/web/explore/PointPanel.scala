@@ -1,14 +1,12 @@
 package com.histmersion
 package web.explore
 
-import api.catalogue.events.{Event, EventsOperations}
+import api.catalogue.events.Event
 import api.catalogue.places.Place
 import api.kernel.operation.Permission
-import api.kernel.problem.Problem
 import api.kernel.style.{Class, Token}
 import api.library.Citekey
 import api.library.search.{Search, SearchOperations, Spot}
-import api.media.assets.Asset
 import api.media.pictures.{Picture, PictureOperations}
 import api.settings.instance.UiConfig
 import kernel.boundary.dom.DomValue
@@ -54,8 +52,6 @@ final class PointPanel(
   private val expanded: Var[Set[MapPoints.Key]] = Var(Set.empty)
   private val popup: Var[Option[MapPoints]] = Var(None)
   private val enlarged: Var[Option[Pictured]] = Var(None)
-  private val events: Request[EventsOperations.ListInput, Event.Geo.List] =
-    Request.of(EventsOperations, EventsOperations.Geo, transport)
   private val layers = hash.current.map(_.layers).distinct
   private val filter = hash.current.map(_.filter.asking).distinct
   private val period = filter.map(_.span(ui.time)).distinct
@@ -125,47 +121,24 @@ final class PointPanel(
       toggle(PointPanel.layerIcon(kind), PointPanel.layerLabel(kind), on, () => hash.update(_.layered(_.toggle(kind)))),
       div(
         Classes.of(Class.LayerOptions),
-        Classes.when(on.map(!_), Class.IsHidden),
+        Classes.when(on.map(shown => !shown || !PointPanel.optioned(kind)), Class.IsHidden),
         PointLayers.Field.values.toVector.filter(_.kind == kind).map { field =>
-          select(
-            Classes.of(Class.Field),
-            aria.label := field.label,
-            option(value := "", s"${field.label.toLowerCase(Locale.ROOT)}: all"),
-            children <-- available.signal.combineWith(layers, mediaFacets.signal).map { (points, chosen, facets) =>
+          val choices = available.signal
+            .combineWith(layers, mediaFacets.signal)
+            .map { (points, chosen, facets) =>
               val seen = points
                 .filter(_.kind == kind)
                 .flatMap(_.properties.field(field.property).asText)
                 .flatMap(PointLayers.Word.read)
-              val offered = field match
-                case PointLayers.Field.Provider =>
-                  facets.toVector
-                    .flatMap(_.providers)
-                    .map(_.key)
-                    .map(summon[DomValue[Picture.Filter]].write)
-                    .flatMap(PointLayers.Word.read)
-                case PointLayers.Field.License =>
-                  facets.toVector
-                    .flatMap(_.licences)
-                    .map(_.key)
-                    .map(summon[DomValue[Picture.Filter]].write)
-                    .flatMap(PointLayers.Word.read)
-                case PointLayers.Field.SourceKind =>
-                  Spot.Kind.values.toVector
-                    .flatMap(kind => PointLayers.Word.read(kind.toString.toLowerCase(Locale.ROOT)))
-                case PointLayers.Field.MediaKind =>
-                  Asset.Kind.values.toVector
-                    .flatMap(kind => PointLayers.Word.read(kind.toString.toLowerCase(Locale.ROOT)))
-                case PointLayers.Field.EventKind => Vector(PointLayers.Word("natural"), PointLayers.Word("human"))
-                case PointLayers.Field.EventTier =>
-                  Vector(PointLayers.Word("attested"), PointLayers.Word("catalogue"))
-                case PointLayers.Field.SiteType => SiteKind.values.toVector.map(_.word)
-              (seen ++ offered ++ chosen.filters.get(field)).distinct
-                .sortBy(_.text)
-                .map(word => option(value := word.text, PointPanel.optionLabel(field, word)))
-            },
-            value <-- layers.map(_.filters.get(field).fold("")(_.text)),
-            onChange.mapToValue --> (text => hash.update(_.layered(_.selecting(field, PointLayers.Word.read(text)))))
-          )
+              LayerChoice.all(field, seen ++ PointPanel.faceted(field, facets) ++ chosen.filters.get(field))
+            }
+            .distinct
+          IconSelect(
+            name = field.label.toLowerCase(Locale.ROOT),
+            choices = choices,
+            chosen = layers.map(_.filters.get(field)).distinct,
+            choose = word => hash.update(_.layered(_.selecting(field, word)))
+          ).element
         },
         if kind.undatable then undatedChoice(kind) else emptyNode
       )
@@ -222,25 +195,6 @@ final class PointPanel(
         pinned.set(None)
         picked.set(None)
         hovered.set(None)
-      },
-      child <-- events.state.map {
-        case Loaded.Ready(value) =>
-          p(
-            Classes.of(Class.Status),
-            s"Events: ${summon[DomValue[Event.Geo.List.Unplaced]].write(value.unplaced)} unplaced · ${summon[DomValue[Event.Geo.List.Imprecise]].write(value.imprecise)} imprecise"
-          )
-        case Loaded.Failed(error) =>
-          p(
-            Classes.of(Class.Status, Class.StatusFailed),
-            summon[DomValue[Problem.Text]].write(error.problems.head.text)
-          )
-        case Loaded.Unreachable(_) => p(Classes.of(Class.Status), "The server does not answer.")
-        case Loaded.Garbled        => p(Classes.of(Class.Status, Class.StatusFailed), "The events could not be read.")
-        case Loaded.Idle | Loaded.Loading(_) => emptyNode
-      },
-      layers.combineWith(period) --> { (chosen, _) =>
-        if chosen.visible(PointLayers.Kind.Events) then
-          events.run(PointTiles.events(span, chosen, Some(PointPanel.countsOnly)))
       },
       surface.flatMapSwitch(
         _.fold(EventStream.empty)(mounted => EventStream.merge(mounted.idle, mounted.moved.mapTo(())))
@@ -535,9 +489,7 @@ final class PointPanel(
           request.run(
             (
               (
-                chosen.filters
-                  .get(PointLayers.Field.MediaKind)
-                  .flatMap(word => Asset.Kind.values.find(_.toString.equalsIgnoreCase(word.text))),
+                None,
                 chosen.filters.get(PointLayers.Field.Provider).map(word => Picture.Filter.lift.rewrapped(word)),
                 chosen.filters.get(PointLayers.Field.License).map(word => Picture.Filter.lift.rewrapped(word)),
                 Some(span.from),
@@ -593,8 +545,6 @@ object PointPanel:
       .filter(_ > 0)
       .map(Viewport.Pixels.of)
 
-  def countsOnly: EventsOperations.Limit = EventsOperations.Limit(1)
-
   def layerLabel(kind: PointLayers.Kind): String = kind match
     case PointLayers.Kind.Findings => "Sources"
     case PointLayers.Kind.Sites    => "Sites"
@@ -609,11 +559,15 @@ object PointPanel:
 
   def periodOnlyDated: String = "A chosen period shows only what is dated within it."
 
-  def optionLabel(field: PointLayers.Field, word: PointLayers.Word): String = field match
-    case PointLayers.Field.SiteType => SiteKind.label(word)
-    case PointLayers.Field.SourceKind | PointLayers.Field.EventKind | PointLayers.Field.EventTier |
-        PointLayers.Field.MediaKind | PointLayers.Field.Provider | PointLayers.Field.License =>
-      word.text
+  def optioned(kind: PointLayers.Kind): Boolean =
+    kind.undatable || PointLayers.Field.values.exists(_.kind == kind)
+
+  def faceted(field: PointLayers.Field, facets: Option[Picture.Facets]): Vector[PointLayers.Word] =
+    val keys = field match
+      case PointLayers.Field.Provider => facets.toVector.flatMap(_.providers)
+      case PointLayers.Field.License  => facets.toVector.flatMap(_.licences)
+      case PointLayers.Field.SiteType | PointLayers.Field.EventKind | PointLayers.Field.EventTier => Vector.empty
+    keys.map(_.key).map(summon[DomValue[Picture.Filter]].write).flatMap(PointLayers.Word.read)
 
   def spotsAsked(shown: Filter, view: Filter.Box, time: UiConfig.Time, most: Search.Count): Spot.Asked =
     val span = shown.span(time)

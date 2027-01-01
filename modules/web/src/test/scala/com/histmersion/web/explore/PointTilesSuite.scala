@@ -43,13 +43,11 @@ final class PointTilesSuite extends FunSuite:
     val properties = JsValue.record("n" -> JsValue.Number(10))
     assert(layers.accepts(PointLayers.Kind.Events, properties))
 
-  test("media tiles use the media kind independently of the event filter"):
+  test("media tiles never carry the event filter's kind"):
     val layers = PointLayers.defaults
-      .selecting(PointLayers.Field.MediaKind, Some(PointLayers.Word("photo")))
       .selecting(PointLayers.Field.EventKind, Some(PointLayers.Word("battle")))
     val template = PointTiles.template(PointLayers.Kind.Pictures, span, layers).getOrElse(fail("no template"))
-    assert(template.contains("kind=photo"), template)
-    assert(!template.contains("kind=battle"), template)
+    assert(!template.contains("kind="), template)
     assertEquals(PointTiles.template(PointLayers.Kind.Findings, span, layers), None)
 
   test("server-selected natural and human event groups pass the client gate"):
@@ -57,3 +55,11 @@ final class PointTilesSuite extends FunSuite:
       .toggle(PointLayers.Kind.Events)
       .selecting(PointLayers.Field.EventKind, Some(PointLayers.Word("natural")))
     assert(layers.accepts(PointLayers.Kind.Events, JsValue.record("kind" -> JsValue.Text("eruption"))))
+
+  test("a chosen kind of event accepts its aliases and refuses another kind"):
+    val layers = PointLayers.defaults
+      .toggle(PointLayers.Kind.Events)
+      .selecting(PointLayers.Field.EventKind, Some(PointLayers.Word("revolt")))
+    assert(layers.accepts(PointLayers.Kind.Events, JsValue.record("kind" -> JsValue.Text("rebellion"))))
+    assert(layers.accepts(PointLayers.Kind.Events, JsValue.record("kind" -> JsValue.Text("revolt"))))
+    assert(!layers.accepts(PointLayers.Kind.Events, JsValue.record("kind" -> JsValue.Text("battle"))))

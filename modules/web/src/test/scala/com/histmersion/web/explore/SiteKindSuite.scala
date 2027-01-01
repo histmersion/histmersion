@@ -14,10 +14,6 @@ final class SiteKindSuite extends FunSuite:
     assertEquals(SiteKind.label(SiteKind.Port.word), "⚓ port, harbour")
     assertEquals(SiteKind.label(PointLayers.Word("nymphaeum")), "nymphaeum")
 
-  test("the site menu labels its types and the other menus keep their words"):
-    assertEquals(PointPanel.optionLabel(PointLayers.Field.SiteType, SiteKind.Burial.word), "△ burial, tomb")
-    assertEquals(PointPanel.optionLabel(PointLayers.Field.EventTier, PointLayers.Word("attested")), "attested")
-
   test("a site's hover card names its type first"):
     val note = MapPoints.hover(JsValue.record("siteType" -> JsValue.Text("port"), "kind" -> JsValue.Text("site")))
     assert(note.startsWith("⚓ port, harbour"), note)

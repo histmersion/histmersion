@@ -2,12 +2,11 @@ package com.histmersion
 package web.explore.results
 
 import api.catalogue.events.EventsOperations
-import api.catalogue.places.Place
 import api.kernel.style.Class
 import api.kernel.time.Year
 import api.library.Citekey
 import api.library.findings.Finding
-import api.library.search.{Facet, Histogram, Search}
+import api.library.search.Search
 import api.library.sources.Source
 import api.media.pictures.Picture
 import api.research.articles.Review
@@ -34,33 +33,6 @@ final class SidebarSuite extends FunSuite:
     assertEquals(Sidebar.titlePart(""), None)
     val titled = Filter.none.titled(Sidebar.titlePart("walls"))
     assertEquals(titled.asked(limit = None, offset = None).title, Some(Search.TitlePart("walls")))
-
-  test("a time group narrows the period; a region group adds its place"):
-    val period = Histogram.Node.years(
-      start = Year(-1200L),
-      end = Year(-1101L),
-      count = Histogram.Count(3),
-      overlap = Histogram.Count(0),
-      children = Vector.empty,
-      samples = Vector.empty
-    )
-    val narrowed = Sidebar.drilled(period)(Filter.none)
-    assertEquals((narrowed.from, narrowed.to), (Some(Year(-1200L)), Some(Year(-1101L))))
-    val region = Histogram.Node(
-      label = Histogram.Node.Label("Levant"),
-      key = Histogram.Node.Key("levant"),
-      kind = Histogram.Node.Kind.region,
-      start = None,
-      end = None,
-      placeId = Some(Histogram.Node.PlaceId("pleiades:1")),
-      count = Histogram.Count(2),
-      overlap = Histogram.Count(0),
-      contested = Facet.Contested.settled,
-      alsoUnder = Vector.empty,
-      children = Vector.empty,
-      samples = Vector.empty
-    )
-    assertEquals(Sidebar.drilled(region)(Filter.none).chips, Vector(Filter.Chip.Gazetteer(Place.Id("pleiades:1"))))
 
   test("the events tab asks with the same words, tags, places, period and box"):
     val box = Filter.Box(

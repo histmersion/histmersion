@@ -171,7 +171,7 @@ object MapKey:
       )
     )
 
-  private def badge(shape: Badge, glyph: Option[MarkerGlyph], extra: Seq[Class]): SvgElement =
+  private[explore] def badge(shape: Badge, glyph: Option[MarkerGlyph], extra: Seq[Class]): SvgElement =
     svg.svg(
       Classes.drawn((Class.MapKeyBadge +: extra)*),
       svg.viewBox := "0 0 24 24",
