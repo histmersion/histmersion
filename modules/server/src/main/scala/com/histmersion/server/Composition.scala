@@ -104,7 +104,6 @@ import config.media.{
   LicenceConfig,
   OpenLibraryConfig
 }
-import config.personal.PersonalConfig
 import config.plugins.{FetchChainConfig, PluginsConfig}
 import config.research.{
   CompileArticleConfig,
@@ -1026,8 +1025,9 @@ final class Composition(
   lazy val resolveControllers: ResolveControllers = ResolveControllers(sources, articles)
   lazy val resolveHandlers: ResolveHandlers = DI.wire[ResolveHandlers]
   lazy val boardTallies: Seen.Tallies = BoardTallies(queues, approvals, goals)
-  lazy val marksControllers: MarksControllers = DI.wire[MarksControllers]
-  lazy val marksHandlers: MarksHandlers = DI.wire[MarksHandlers]
+  lazy val personal: PersonalComposition =
+    PersonalComposition(bookmarks, notes, reading, seen, noteLength, boardTallies, listLimit, authorizer)
+  export personal.{marksControllers, marksHandlers}
   lazy val periodsControllers: PeriodsControllers = PeriodsControllers(periods, periodsSources, periodsBounds)
   lazy val periodsHandlers: PeriodsHandlers = PeriodsHandlers(periodsControllers, authorizer)
   lazy val placesControllers: PlacesControllers = new PlacesControllers(places, placesLimits, refinement)
@@ -2713,25 +2713,6 @@ object Composition:
     graph
       .node[PageTheme](Plan.Name("ui.theme"), Vector.empty, Vector(Plan.Key("histmersion.ui.theme")))(building =>
         Ui.of(building.config.resolved).map(ui => PageTheme.of(ui.theme)).left.map(NonEmptyVector.one(_))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def listLimit(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Paging.Size]] =
-    personal(graph, Plan.Name("personal.list-limit"), Setting.Key("histmersion.personal.list-limit"))(_.listLimit)
-
-  def noteLength(graph: Graph[Layers, Http^{}])(using outbound: Http^): Either[Problems, Live[Note.Length]] =
-    personal(graph, Plan.Name("personal.note-length"), Setting.Key("histmersion.personal.note-length"))(_.noteLength)
-
-  private def personal[A](graph: Graph[Layers, Http^{}], name: Plan.Name, key: Setting.Key)(
-      picked: PersonalConfig -> A
-  )(using outbound: Http^): Either[Problems, Live[A]] =
-    graph
-      .node[A](name, Vector.empty, Vector(Plan.Key.lift.carried(key)))(building =>
-        PersonalConfig
-          .settings(building.config.resolved)
-          .map(picked)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(key)))
       )(using Hot.Release.nothing, outbound)
       .map(hot => Live.of(graph, hot))
 

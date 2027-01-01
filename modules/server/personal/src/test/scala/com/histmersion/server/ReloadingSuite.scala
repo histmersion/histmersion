@@ -53,9 +53,9 @@ final class ReloadingSuite extends FunSuite:
 
   private def reloading(file: SettingsFile): Reloaded^ =
     val layers = Layers.of(reference, Layers.UserFile.none, Map.empty).fold(problem => fail(problem.toString), identity)
-    given Http = TestComposition.offline
-    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
-    val limit = Composition.listLimit(graph).fold(problems => fail(problems.toString), identity)
+    given Http = TestDefaults.offline
+    val graph = Graph[Layers, Http^{}](layers, TestDefaults.clock)
+    val limit = PersonalComposition.listLimit(graph).fold(problems => fail(problems.toString), identity)
     val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, file)
     Reloaded(Reloading(graph, settings, Reload.Drain(0L)), limit, settings)
 

@@ -311,7 +311,7 @@ final class EventReadSuite extends FunSuite:
           given Http = TestComposition.offline
           val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
           val events = EventComponents.live(graph, LibraryEventSources.paging)(factory).getOrElse(fail("events node"))
-          val pageSize = Composition.listLimit(graph).getOrElse(fail("page node"))
+          val pageSize = PersonalComposition.listLimit(graph).getOrElse(fail("page node"))
           val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("network"))
           val composition = TestComposition(
             reference,
