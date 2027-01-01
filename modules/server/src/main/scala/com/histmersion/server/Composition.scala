@@ -58,15 +58,11 @@ import api.research.resolve.ResolveOperations
 import api.settings.SettingsOperations
 import api.settings.instance.{About, InstanceOperations}
 import config.automation.{
-  AutoApprovalsConfig,
-  AutopilotConfig,
-  FocusConfig,
   GoalPlanningConfig,
   ManagersConfig,
   ModelSettingsConfig,
   PlanConfig,
   RunWatchdogConfig,
-  SchedulerConfig,
   SpendingConfig,
   StepConfig
 }
@@ -83,9 +79,7 @@ import config.research.{
   ReviewArticleConfig
 }
 import config.settings.Layers
-import domain.automation.activity.{ActivityControllers, ActivityHandlers, Timeline}
 import domain.automation.agents.{
-  AgentDefinition,
   AgentGateway,
   AgentRole,
   DurableSupervisor,
@@ -107,46 +101,22 @@ import domain.automation.agents.{
   RunSupervisor,
   RunToken,
   StepJournal,
-  StepTokens
+  StepTokens,
+  ToolName
 }
-import domain.automation.agents.generation.{
-  AgentGeneration,
-  AgentHandlers,
-  AgentTreeControllers,
-  BundledTrees,
-  Canonical,
-  CanonicalFiles,
-  TreeGenerator
-}
-import domain.automation.approvals.{
-  ApprovalControllers,
-  ApprovalHandlers,
-  ApprovalOpening,
-  ApprovalRunFacts,
-  ApprovalService,
-  ApprovalSettlement,
-  DecisionState,
-  RunApprovalStore
-}
+import domain.automation.agents.generation.AgentGeneration
+import domain.automation.approvals.ApprovalSettlement
 import domain.automation.autopilot.{
   AutopilotControllers,
   AutopilotDrain,
   AutopilotGoals,
   AutopilotHandlers,
-  AutopilotService,
   AutopilotUpkeep,
   Housekeeper
 }
 import domain.automation.data.MetaMirror
 import domain.automation.focus.FocusService
-import domain.automation.goals.{
-  GoalControllers,
-  GoalHandlers,
-  GoalPlanEffect,
-  GoalPlanning,
-  GoalRecordService,
-  GoalService
-}
+import domain.automation.goals.{GoalControllers, GoalPlanEffect, GoalPlanning, GoalsFile}
 import domain.automation.managers.{
   ManagerControllers,
   ManagerService,
@@ -158,27 +128,23 @@ import domain.automation.managers.{
 }
 import domain.automation.managers.hints.{HintApproval, HintBook, HintPlanner, HintReading, HintRecorder, HintStorage}
 import domain.automation.models.{
-  Admissions,
   Budgets,
   JsonAnswer,
   ModelClients,
   ModelControllers,
   ModelHandlers,
-  ModelPicker,
   ModelSettings,
   ModelStep,
   PlanRefresh,
   PluginModelClients,
-  PluginPlanReader,
   ProviderControllers,
   QuotaGuardControllers,
   ReservingClients,
   Spending
 }
-import domain.automation.scheduler.{Pass, SchedulerControllers, SchedulerHandlers, SchedulerService}
-import domain.automation.subjects.{Approval, Goal, OpenWorkService, SubjectService}
+import domain.automation.subjects.Goal
 import domain.automation.workflows.{ApprovalEffect, Housework, ManagerKindDefinition, ObjectiveProgress}
-import domain.automation.worklists.{QueueControllers, QueueHandlers, QueueService}
+import domain.automation.worklists.{QueueControllers, QueueHandlers}
 import domain.catalogue.checks.CatalogueChecks
 import domain.catalogue.data.CatalogueFigures
 import domain.catalogue.events.{
@@ -217,7 +183,7 @@ import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
 import domain.kernel.principal.Principal
-import domain.kernel.problem.{Outcome, Problem, Problems}
+import domain.kernel.problem.{Problem, Problems}
 import domain.library.SourceProposalEffect
 import domain.library.{LibraryControllers, LibraryHandlers, WritingControllers}
 import domain.library.{QueryControllers, QueryHandlers}
@@ -458,12 +424,10 @@ import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
 final class Composition(
-    val runs: RunsComposition,
+    val agents: AgentsComposition,
     private val clock: Clock,
     val articles: ArticleService,
     val ledgers: LedgerService,
-    val subjects: SubjectService,
-    val openWork: OpenWorkService,
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val reading: ReadingService,
@@ -495,7 +459,6 @@ final class Composition(
     val bundles: BundleWiring^,
     val merges: MergeWiring^,
     val maintenance: MaintenanceWiring^,
-    val activityLimits: Timeline.Limits,
     val noteLength: Live[Note.Length],
     val sources: SourceService,
     val search: SearchService,
@@ -527,9 +490,6 @@ final class Composition(
     val originals: Originals,
     val ingestQueue: Worker,
     val uploadLimit: Upload.Size,
-    val queues: QueueService,
-    val goals: GoalService,
-    val goalRecords: GoalRecordService,
     val articleFollower: Article.Rename.Follower,
     val findings: FindingService,
     val citations: CitationService,
@@ -562,26 +522,10 @@ final class Composition(
     val ocrParallelism: OcrConfig.Parallelism = OcrConfig.Parallelism(1),
     private val collectionCallBudget: Duration = Duration.ofSeconds(60L),
     val liveEvents: Option[Live[EventComponents]] = None,
-    val modelListening: PluginModelClients.Listening = PluginModelClients.Listening.Remote,
-    val modelRuntimes: Option[PluginModelClients.Runtimes^] = None,
-    val modelSpending: Option[ModelSpending] = None,
-    val modelAdmissions: Option[Admissions] = None,
-    val managerStore: Option[ManagerService] = None,
-    val scheduleStore: Option[ScheduleService] = None,
-    val managersSettings: Option[ManagersConfig.Settings] = None,
     val watchSettings: Option[WatchKind.Settings] = None,
     val backlogSettings: Option[IngestBacklog.Settings] = None,
     val seedSettings: Option[Live[Seeding.Settings]] = None,
     val researchManagers: Option[ResearchManagersConfig] = None,
-    val focusStore: Option[FocusService] = None,
-    val schedulerStore: Option[SchedulerService.Store] = None,
-    val schedulerSettings: Option[SchedulerConfig.Read] = None,
-    val schedulerPoolCaps: Option[Map[Pass.Pool, Pass.Places]] = None,
-    val focusSettings: Option[FocusConfig.Settings] = None,
-    val autopilotStore: Option[AutopilotService] = None,
-    val autopilotSettings: Option[AutopilotConfig.Settings] = None,
-    val autoApprovalSettings: Option[AutoApprovalsConfig.Settings] = None,
-    val autopilotUpkeep: Option[AutopilotUpkeep.Settings] = None,
     val currencySettings: Option[Live[CurrencyCheck.Settings]] = None,
     val goalPlanning: Option[GoalPlanningWiring.Inputs] = None,
     val autoEnrichSettings: Option[Live[AutoEnrich.Settings]] = None,
@@ -589,13 +533,8 @@ final class Composition(
     val acquisitionPlan: Option[AcquisitionWiring.Inputs] = None,
     val researchWorkflows: Option[ResearchWorkflowsWiring.Inputs] = None
 ) extends SharedCapability:
-  export runs.{options as _, *}
-  private[server] def options: NettySyncServerOptions = runs.options
-  private lazy val promptSource: Canonical.Source = CanonicalFiles.reader(
-    promptDirectories,
-    AgentDefinition.bundled.flatMap(_.tools).distinct,
-    AgentRole.values.toVector
-  )
+  export agents.{options as _, *}
+  private[server] def options: NettySyncServerOptions = agents.options
   private lazy val remoteCovers: OpenLibrary.Fetch^ =
     val settings = openLibrarySettings
     val policy = new Live[MediaRequests]:
@@ -703,16 +642,6 @@ final class Composition(
   def stopRuns(): Unit = runSupervisor.foreach(
     _.close().left.foreach(problems => Logger.root.error(s"run supervision could not stop: ${problems.toString}"))
   )
-
-  private def generateAgentTrees(): Unit =
-    agentTreeControllers.started(agentsAtStart).foreach {
-      case Right(generated) =>
-        Logger.root.info(
-          s"agent runtimes generated in ${generated.dir.shown}: ${generated.files.shown} file(s), " +
-            s"${generated.written.shown} changed, ${generated.removed.shown} removed"
-        )
-      case Left(problems) => Logger.root.warn(s"agent runtimes not generated: ${problems.toString}")
-    }
 
   @tailrec private def recoverKinds(entries: List[Job.Kinds.Entry]): Either[Problems, Unit] = entries match
     case Nil           => Right(())
@@ -848,12 +777,13 @@ final class Composition(
   )
   lazy val pluginsControllers: PluginsControllers =
     val order: Live[Vector[PluginRegistry.Id]] = fetchOrder
+    val spent: Option[ModelSpending] = modelSpending
     PluginsControllers(
       plugins,
       answers,
       new PluginsControllers.Named:
         def fetchChain: Vector[PluginRegistry.Id] = order.current
-        def modelProviders: Either[Problems, Vector[PluginRegistry.Id]] = modelSpending match
+        def modelProviders: Either[Problems, Vector[PluginRegistry.Id]] = spent match
           case None           => Right(Vector.empty)
           case Some(spending) =>
             spending.saved.saved.map { saved =>
@@ -1184,17 +1114,11 @@ final class Composition(
       MetaMirror(queues, goalControllers)
     )
   )
-  lazy val goalControllers: GoalControllers = GoalControllers(
-    goals,
-    goalRecords,
-    queues,
-    GoalLinkTitles(sources, articles),
-    GoalControllers.Limits(
-      page = GoalControllers.Limits.Size.lift.carried(searchLimits.page),
-      most = GoalControllers.Limits.Size.lift.carried(searchLimits.most)
-    )
+  lazy val goalTitles: GoalsFile.Titles = GoalLinkTitles(sources, articles)
+  lazy val goalLimits: GoalControllers.Limits = GoalControllers.Limits(
+    page = GoalControllers.Limits.Size.lift.carried(searchLimits.page),
+    most = GoalControllers.Limits.Size.lift.carried(searchLimits.most)
   )
-  lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
   lazy val runControllers: Option[RunControllers] =
     (runStorage, runEngine, runSupervisor, modelSpending, runReading) match
       case (Some(storage), Some(engine), Some(supervisor), Some(spending), Some(reading)) =>
@@ -1234,19 +1158,6 @@ final class Composition(
       PlanEffect(approvalProposals),
       GoalPlanEffect(approvalProposals)
     ) ++ hintBook.map(HintApproval(_)).toVector
-  lazy val managerDecisions: Supervisor.Approvals =
-    val recorded: ApprovalService = approvals
-    new Supervisor.Approvals:
-      def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] =
-        recorded
-          .found(id)
-          .map(record =>
-            record.state match
-              case DecisionState.Open     => ManagerKindDefinition.Decided.Open
-              case DecisionState.Approved => ManagerKindDefinition.Decided.Approved
-              case DecisionState.Rejected => ManagerKindDefinition.Decided.Rejected
-              case DecisionState.Failed   => ManagerKindDefinition.Decided.Failed
-          )
   lazy val managerControllers: Option[ManagerControllers] =
     (managerStore, scheduleStore, hintBook, managersSettings) match
       case (Some(store), Some(schedules), Some(book), Some(settings)) =>
@@ -1276,68 +1187,9 @@ final class Composition(
         )
       case _ => None
   lazy val managerHandlers: ManagersHandlers = ManagersHandlers(managerControllers, authorizer)
-  lazy val schedulerControllers: Option[SchedulerControllers] =
-    (scheduler.toOption.flatten, focusStore, focusSettings) match
-      case (Some(passes), Some(focus), Some(settings)) =>
-        Some(
-          SchedulerControllers(
-            passes,
-            focus,
-            FocusFacts(goals, agentRegistry.contributions.objectives),
-            managerKinds.flatMap(_.items).map(_.job).distinctBy(_.wire),
-            SchedulerControllers.Settings(
-              max = settings.max,
-              queueShown = settings.queueShown,
-              stallDays = settings.stallDays,
-              minSources = settings.minSources
-            )
-          )
-        )
-      case _ => None
-  lazy val schedulerHandlers: SchedulerHandlers = SchedulerHandlers(schedulerControllers, authorizer)
   lazy val hintBook: Option[HintBook] = managerStore.map(store =>
     HintBook(store, approvals, managerKinds, ArticleFacets(articles, goals), HintStorage.approvals, mediaTransactions)
   )
-  lazy val runApprovals: RunApprovalStore = RunApprovalStore(
-    approvals,
-    Some(
-      ApprovalOpening(
-        approvals,
-        ApprovalSettlement(approvalProposals, approvalEffects, log.answers(answers)),
-        authorizer,
-        approvalPolicy
-      )
-    )
-  )
-  lazy val approvalControllers: ApprovalControllers =
-    val settings: Live[ApprovalService.Settings] = approvalSettings
-    ApprovalControllers(
-      approvals,
-      approvalProposals,
-      runStorage.fold(ApprovalService.Runs.unavailable)(storage => ApprovalRunFacts(storage.runs)),
-      approvalEffects,
-      approvalPolicy,
-      new Live[ApprovalService.Limits]:
-        def current: ApprovalService.Limits = settings.current.limits
-      ,
-      log.answers(answers),
-      approvalOutlook,
-      clock
-    )
-  private lazy val approvalOutlook: ApprovalControllers.Outlook =
-    (autopilotStore, autoApprovalSettings, focusStore, managerStore, runStorage) match
-      case (Some(autopilot), Some(settings), Some(focus), Some(store), Some(storage)) =>
-        ApprovalOutlook(
-          ApprovalDigestTick.ManagerHolds(store, storage.runs),
-          autopilot,
-          AutopilotGoals(approvalProposals, goals, focus),
-          settings.rules.unfinished
-        )
-      case _ => ApprovalControllers.Outlook.none
-  lazy val approvalHandlers: ApprovalHandlers = ApprovalHandlers(approvalControllers, authorizer)
-  lazy val activityControllers: ActivityControllers =
-    ActivityControllers(jobs, runStorage.map(_.runs), queues, approvals, activityLimits, clock)
-  lazy val activityHandlers: ActivityHandlers = ActivityHandlers(activityControllers, authorizer)
   lazy val queueControllers: QueueControllers =
     QueueControllers(
       queues,
@@ -1377,7 +1229,6 @@ final class Composition(
   lazy val registeredGazetteers: RegisteredGazetteers =
     RegisteredGazetteers(plugins, pluginGuard, pluginHttp, gazetteer, gazetteerSettings.batch)
   lazy val eventCatalogues: EventCataloguesHandlers = EventCataloguesHandlers(eventControllers, authorizer)
-  lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))
   lazy val managerKinds: Vector[ManagerKindDefinition] = libraryManagerKinds ++ researchManagerKinds
   lazy val libraryManagerKinds: Vector[ManagerKindDefinition] =
     val ports = libraryKindPorts(watchBacklog)
@@ -1457,13 +1308,6 @@ final class Composition(
       )
     case _ => Vector.empty
 
-  lazy val housekeeping: Housekeeping = Housekeeping(
-    Live.fixed(
-      autopilotSettings.fold(Housekeeping.Every.never)(settings =>
-        Housekeeping.Every(backup = settings.backupHours, lint = settings.lintHours)
-      )
-    )
-  )
   lazy val housekeepingJobs: Housekeeping.Jobs^ =
     Housekeeping.Jobs(
       backups.jobs,
@@ -1559,7 +1403,7 @@ final class Composition(
             )
           case None => Supervisor.Chores.none
         for
-          passes <- scheduler.flatMap(_.toRight(NonEmptyVector.one(Composition.Unconfigured.Scheduler)))
+          passes <- scheduler.flatMap(_.toRight(NonEmptyVector.one(AgentsComposition.Unconfigured.Scheduler)))
           _ <- storage.leases.fenced(lease)(Supervisor.ensured(store, kinds))
           listed <- store.listed
           _ = modelStandingRefresh.refreshed(listed, kinds)
@@ -1583,47 +1427,6 @@ final class Composition(
         yield report.failures.foreach(failure =>
           Logger.root.warn(s"manager tick: ${failure.manager.toString}: ${failure.problems.toString}")
         )
-
-  lazy val modelStanding: ModelStandingCell = ModelStandingCell()
-
-  lazy val modelStandingRefresh: ModelStandingCell.Refresh = modelChoice match
-    case Some(choice) =>
-      ModelStandingCell.Selected(choice.selection, modelStanding, schedulerPoolCaps.getOrElse(Map.empty))
-    case None => ModelStandingCell.Refresh.unchanged
-
-  lazy val scheduler: Either[Problems, Option[SchedulerService]] =
-    (schedulerStore, schedulerSettings, managerStore) match
-      case (Some(store), Some(read), Some(managers)) =>
-        val kinds = managerKinds
-        read
-          .settings(kinds.flatMap(_.items).map(_.job).distinctBy(_.wire))
-          .map(settings =>
-            Some(
-              store.service(
-                SchedulerSnapshots(
-                  managers,
-                  runStorage.map(_.runs),
-                  focusStore,
-                  goals,
-                  subjects,
-                  agentRegistry.contributions.objectives,
-                  kinds,
-                  clock,
-                  Some(
-                    SchedulerStanding(
-                      admissions,
-                      runStorage.map(_.journal),
-                      managersSettings.flatMap(_.dailyCap),
-                      clock
-                    )
-                  ),
-                  modelStanding
-                ),
-                settings
-              )
-            )
-          )
-      case _ => Right(None)
 
   val runSupervisor: Option[RunSupervisor] =
     (runEngine, runStorage, modelSpending, runSupervision) match
@@ -1674,13 +1477,7 @@ final class Composition(
                     case Right(priced)  =>
                       val fixed = new ReservingClients.Settings:
                         def spending: Either[Problems, Spending] = Right(priced)
-                      val clients: PluginModelClients = PluginModelClients(
-                        Live.fixed(plugins.retained),
-                        pluginGuard,
-                        pluginHttp,
-                        modelListening,
-                        modelRuntimes
-                      )
+                      val clients: PluginModelClients = pinnedModels(plugins.retained)
                       assembledPrograms(
                         clients,
                         fixed,
@@ -1755,13 +1552,6 @@ final class Composition(
       RunOptionsParser
     )
 
-  lazy val pluginModels: PluginModelClients =
-    PluginModelClients(plugins, pluginGuard, pluginHttp, modelListening, modelRuntimes)
-  lazy val models: ReservingClients =
-    modelSpending match
-      case Some(spending) => ReservingClients(pluginModels, admissions, spending.settings, None, clock)
-      case None           =>
-        ReservingClients(pluginModels, admissions, ReservingClients.Settings.unconfigured, None, clock)
   lazy val quotaGuard: Gated[QuotaGuardInfo, QuotaGuardInfo.Reply]^ =
     val controller = modelSpending match
       case Some(spending) =>
@@ -1776,14 +1566,6 @@ final class Composition(
         requestAdmission(QuotaGuardOperations.operation(QuotaGuardOperations.Claude).id)(
           controller.answer(input, authorization, human)
         )
-
-  private lazy val modelChoice: Option[ModelChoiceWiring] = modelSpending match
-    case Some(spending) =>
-      val reader = PluginPlanReader(pluginModels, spending.probe, spending.plans, clock)
-      val plans = PlanRefresh(spending.pools, reader, spending.plans, clock)
-      val picker = ModelPicker(models, spending.settings, admissions, plans, spending.cooldowns, clock)
-      Some(ModelChoiceWiring(plans, picker, RunSelection(spending.saved, spending.defaults, picker, RunOptionsParser)))
-    case None => None
 
   lazy val modelHandlers: Handlers[ModelOperations] = (modelSpending, modelChoice) match
     case (Some(spending), Some(choice)) =>
@@ -2189,6 +1971,8 @@ final class Composition(
       )
     case _ => None
 
+  def objectives: Vector[ObjectiveProgress] = agentRegistry.contributions.objectives
+  def offered: Vector[ToolName] = agentRegistry.offered
   lazy val agentRegistry: AgentRegistry^ = AgentRegistry(
     libraryAgentTools,
     researchAgentTools,
@@ -2217,12 +2001,8 @@ final class Composition(
     ),
     SourceObjectives(goals)
   )
-  lazy val agentTrees: TreeGenerator =
-    BundledTrees(agentGeneration, agentHomes, agentRegistry.offered, clock, promptSource)
   lazy val lentTools: Mcp.Gate =
     LentTools(AgentGateway(runTokens, agentRegistry.contributions))
-  lazy val agentTreeControllers: AgentTreeControllers = AgentTreeControllers(agentTrees)
-  lazy val agentHandlers: AgentHandlers = AgentHandlers(agentTreeControllers, authorizer)
   lazy val acquiring: Acquiring = Acquiring(
     sources,
     discovery,
@@ -2448,10 +2228,6 @@ final class Composition(
     )) ++ articleRoutes.endpoints :+ ApiFallback.route
 
 object Composition:
-  enum Unconfigured extends Problem derives CanEqual:
-    case Scheduler
-
-    def outcome: Outcome = Outcome.Unavailable
 
   def dataRegistry: DataRegistry = Contributions.registered
 

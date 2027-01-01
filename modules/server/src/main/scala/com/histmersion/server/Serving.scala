@@ -73,7 +73,14 @@ import domain.automation.agents.{
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository, StoredProposals}
 import domain.automation.autopilot.{AutopilotService, PostgresAutopilotRepository}
 import domain.automation.focus.{FocusService, PostgresFocusRepository}
-import domain.automation.goals.{GoalRecordService, GoalReferable, GoalService, PostgresGoalRepository}
+import domain.automation.goals.{
+  GoalControllers,
+  GoalRecordService,
+  GoalReferable,
+  GoalService,
+  GoalsFile,
+  PostgresGoalRepository
+}
 import domain.automation.managers.{
   ManagerService,
   PostgresManagerRepository,
@@ -102,7 +109,7 @@ import domain.automation.models.{
 }
 import domain.automation.scheduler.{PostgresSchedulerRepository, SchedulerService}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
-import domain.automation.workflows.Contributions
+import domain.automation.workflows.{ApprovalEffect, Contributions, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
 import domain.catalogue.events.{
@@ -1490,125 +1497,226 @@ object Serving:
                               Files.existing(Location.Install, installHome / Key("bin")) match
                                 case Right(bin) => StoredRelinkRecord(bin)
                                 case Left(_)    => RelinkRecord.InMemory(None)
-                            val composition = Composition(
-                              runs = RunsComposition(
-                                util = UtilComposition(
-                                  settings = settings,
-                                  authentication = ServerAuthentication(
-                                    access,
-                                    SessionKey.random(SecureRandom(), clock, sessionLifetime)
-                                  ),
-                                  roles = roles,
-                                  systemRoles = systemRoles,
-                                  info = Info(Info.Name("Histmersion"), Info.Version("next")),
-                                  build = About.Build(
-                                    version = Info.Version("next"),
-                                    gitCommit = bundled.commit,
-                                    commitDate = bundled.commitDate,
-                                    dirty = About.Build.Dirty(literal = false),
-                                    licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
-                                    sourceUrl = Some(source)
-                                  ),
-                                  schema = schema,
-                                  jobs = jobs,
-                                  credits = Credits(dataConf.credits.map(_.defined)),
-                                  relinkRecord = relinkRecord,
-                                  storageReports = FileStorageReports(
-                                    Composition.dataRegistry,
-                                    InstalledStores.served(
-                                      InstalledStores.Served(
-                                        backups = backupSettings.backups.current.directory,
-                                        originals = runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")),
-                                        spool = ingest.acquire.spoolDir.orElse(fallbackSpool),
-                                        bundles = bundleSettings.current.directory,
-                                        basemap = basemapRoot,
-                                        logs = runtime.fold(dataHome)(_.data) / Key("logs"),
-                                        corpus = ingest.corpus.dir.specified,
-                                        roots = installedRoots,
-                                        gazetteer = gazetteerTargets
-                                      )
+                            lazy val composed: Composition = Composition(
+                              agents = AgentsComposition(
+                                contributed = new AgentsComposition.Contributed:
+                                  def approvalEffects: Vector[ApprovalEffect.Transactional] =
+                                    composed.approvalEffects
+                                  def managerKinds: Vector[ManagerKindDefinition] = composed.managerKinds
+                                  def objectives: Vector[ObjectiveProgress] = composed.objectives
+                                  def offered: Vector[ToolName] = composed.offered
+                                  def goalTitles: GoalsFile.Titles = composed.goalTitles
+                                  def goalLimits: GoalControllers.Limits = composed.goalLimits
+                                ,
+                                runs = RunsComposition(
+                                  util = UtilComposition(
+                                    settings = settings,
+                                    authentication = ServerAuthentication(
+                                      access,
+                                      SessionKey.random(SecureRandom(), clock, sessionLifetime)
                                     ),
-                                    StorageReports.Discovery(caches = Some(cacheRoot), data = Some(dataHome)),
-                                    storageLimits,
-                                    clock,
-                                    context.volumes
-                                  ),
-                                  storageBudgets = storageBudgets,
-                                  physicalStats = opened.maintenance,
-                                  ui = ui,
-                                  webBuild = build,
-                                  basemap = BasemapService(
-                                    basemapStore,
-                                    new HttpBasemapFetch(
-                                      summon[Http^],
-                                      basemapGrants,
-                                      Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
+                                    roles = roles,
+                                    systemRoles = systemRoles,
+                                    info = Info(Info.Name("Histmersion"), Info.Version("next")),
+                                    build = About.Build(
+                                      version = Info.Version("next"),
+                                      gitCommit = bundled.commit,
+                                      commitDate = bundled.commitDate,
+                                      dirty = About.Build.Dirty(literal = false),
+                                      licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
+                                      sourceUrl = Some(source)
+                                    ),
+                                    schema = schema,
+                                    jobs = jobs,
+                                    credits = Credits(dataConf.credits.map(_.defined)),
+                                    relinkRecord = relinkRecord,
+                                    storageReports = FileStorageReports(
+                                      Composition.dataRegistry,
+                                      InstalledStores.served(
+                                        InstalledStores.Served(
+                                          backups = backupSettings.backups.current.directory,
+                                          originals = runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")),
+                                          spool = ingest.acquire.spoolDir.orElse(fallbackSpool),
+                                          bundles = bundleSettings.current.directory,
+                                          basemap = basemapRoot,
+                                          logs = runtime.fold(dataHome)(_.data) / Key("logs"),
+                                          corpus = ingest.corpus.dir.specified,
+                                          roots = installedRoots,
+                                          gazetteer = gazetteerTargets
+                                        )
+                                      ),
+                                      StorageReports.Discovery(caches = Some(cacheRoot), data = Some(dataHome)),
+                                      storageLimits,
                                       clock,
-                                      PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
-                                      minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
-                                      timeout = Some(basemapConf.timeoutSeconds),
-                                      retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
-                                      gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs),
-                                      overfetch = BasemapService.Overfetch.lift.carried(basemapConf.overfetch)
+                                      context.volumes
                                     ),
-                                    basemapSite,
-                                    RasterTerrainSampler(
-                                      TerrainSampler.Limits(
-                                        bytes = TerrainSampler.Bytes.lift.carried(basemapConf.maxRequestMb.bytes),
-                                        pixels = TerrainSampler.Pixels.lift.carried(basemapConf.sampling.maxPixels),
-                                        decoded =
-                                          TerrainSampler.Decoded.lift.carried(basemapConf.sampling.decodedCacheEntries),
-                                        rendered = TerrainSampler.Rendered.lift
-                                          .carried(basemapConf.sampling.renderedCacheEntries),
-                                        maximumDepth =
-                                          TerrainSampler.Depth.lift.carried(basemapConf.sampling.ancestorLevels)
+                                    storageBudgets = storageBudgets,
+                                    physicalStats = opened.maintenance,
+                                    ui = ui,
+                                    webBuild = build,
+                                    basemap = BasemapService(
+                                      basemapStore,
+                                      new HttpBasemapFetch(
+                                        summon[Http^],
+                                        basemapGrants,
+                                        Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
+                                        clock,
+                                        PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
+                                        minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
+                                        timeout = Some(basemapConf.timeoutSeconds),
+                                        retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
+                                        gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs),
+                                        overfetch = BasemapService.Overfetch.lift.carried(basemapConf.overfetch)
+                                      ),
+                                      basemapSite,
+                                      RasterTerrainSampler(
+                                        TerrainSampler.Limits(
+                                          bytes = TerrainSampler.Bytes.lift.carried(basemapConf.maxRequestMb.bytes),
+                                          pixels = TerrainSampler.Pixels.lift.carried(basemapConf.sampling.maxPixels),
+                                          decoded = TerrainSampler.Decoded.lift
+                                            .carried(basemapConf.sampling.decodedCacheEntries),
+                                          rendered = TerrainSampler.Rendered.lift
+                                            .carried(basemapConf.sampling.renderedCacheEntries),
+                                          maximumDepth =
+                                            TerrainSampler.Depth.lift.carried(basemapConf.sampling.ancestorLevels)
+                                        )
                                       )
-                                    )
+                                    ),
+                                    basemapSite = basemapSite,
+                                    clock = clock,
+                                    listLimit = listLimit,
+                                    jobLimits = Job.Limits(standard = jobPage, most = jobMost),
+                                    fetchOrder = new Live[Vector[Registry.Id]]:
+                                      def current: Vector[Registry.Id] = fetchSettings.current.order
+                                    ,
+                                    runGraph = Some(graph),
+                                    mcpLimits = mcpLimits,
+                                    corpus = ingest.corpus.dir.specified,
+                                    agentHomes = agentRuntimes.orElse(dataHome / Key("agents")),
+                                    reloading = Reloading(graph, settings, reload.drain),
+                                    restarter = stop,
+                                    plugins = plugins,
+                                    pluginHttp = summon[Http],
+                                    pluginGuard =
+                                      Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
+                                    upstreamBudgets = budgets,
+                                    ids = Ids(clock, SecureRandom()),
+                                    origin = origin.id,
+                                    log = log,
+                                    answers = ServerAnswers(),
+                                    converterSupervisor = supervisor,
+                                    converterHealth = converterHealth
                                   ),
-                                  basemapSite = basemapSite,
-                                  clock = clock,
-                                  listLimit = listLimit,
-                                  jobLimits = Job.Limits(standard = jobPage, most = jobMost),
-                                  fetchOrder = new Live[Vector[Registry.Id]]:
-                                    def current: Vector[Registry.Id] = fetchSettings.current.order
-                                  ,
-                                  runGraph = Some(graph),
-                                  mcpLimits = mcpLimits,
-                                  corpus = ingest.corpus.dir.specified,
-                                  agentHomes = agentRuntimes.orElse(dataHome / Key("agents")),
-                                  reloading = Reloading(graph, settings, reload.drain),
-                                  restarter = stop,
-                                  plugins = plugins,
-                                  pluginHttp = summon[Http],
-                                  pluginGuard =
-                                    Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
-                                  upstreamBudgets = budgets,
-                                  ids = Ids(clock, SecureRandom()),
-                                  origin = origin.id,
-                                  log = log,
-                                  answers = ServerAnswers(),
-                                  converterSupervisor = supervisor,
-                                  converterHealth = converterHealth
+                                  decisionModes = decisionModes,
+                                  runStorage = Some(
+                                    RunStorage
+                                      .postgres(opened.transactor, clock, Ids(clock, SecureRandom()), runDocuments)
+                                  ),
+                                  runSupervision = Some(runSupervision),
+                                  runWatchdog = Some(runWatchdog),
+                                  runReading = Some(runReading),
+                                  promptDirectories = promptDirectories,
+                                  agentStates = AgentStateService(transactor, PostgresAgentStateRepository(), clock),
+                                  approvals =
+                                    ApprovalService(transactor, transactor, PostgresApprovalRepository(), clock),
+                                  approvalProposals = StoredProposals(),
+                                  approvalSettings = approvalSettings,
+                                  agentStateLimits = agentStateLimits,
+                                  agentGeneration = agentGeneration,
+                                  agentsAtStart = agentsAtStart,
+                                  runTokens = RunTokens(clock, SecureRandom(), SharedState(Vector.empty)),
+                                  toolResultCaps = toolResultCaps
                                 ),
-                                decisionModes = decisionModes,
-                                runStorage = Some(
-                                  RunStorage
-                                    .postgres(opened.transactor, clock, Ids(clock, SecureRandom()), runDocuments)
+                                clock = clock,
+                                openWork = domain.automation.subjects.OpenWorkService(
+                                  opened.transactor,
+                                  domain.automation.subjects.PostgresOpenWorkRepository()
                                 ),
-                                runSupervision = Some(runSupervision),
-                                runWatchdog = Some(runWatchdog),
-                                runReading = Some(runReading),
-                                promptDirectories = promptDirectories,
-                                agentStates = AgentStateService(transactor, PostgresAgentStateRepository(), clock),
-                                approvals =
-                                  ApprovalService(transactor, transactor, PostgresApprovalRepository(), clock),
-                                approvalProposals = StoredProposals(),
-                                approvalSettings = approvalSettings,
-                                agentStateLimits = agentStateLimits,
-                                agentGeneration = agentGeneration,
-                                agentsAtStart = agentsAtStart,
-                                runTokens = RunTokens(clock, SecureRandom(), SharedState(Vector.empty)),
-                                toolResultCaps = toolResultCaps
+                                subjects = SubjectService(opened.transactor, PostgresSubjectRepository()),
+                                activityLimits = Timeline.Limits(standard = activityPage, most = activityMost),
+                                modelListening = Serving.listening(
+                                  layers.resolved.getStringList("histmersion.server.host").asScala.toVector
+                                ),
+                                modelSpending = Some(modelSpending),
+                                modelAdmissions = Some(modelAdmissions),
+                                managerStore = Some(
+                                  ManagerService(
+                                    opened.transactor,
+                                    PostgresManagerRepository(),
+                                    ManagerService.Goals.over(GoalService(opened.transactor, PostgresGoalRepository())),
+                                    clock
+                                  )
+                                ),
+                                scheduleStore = Some(
+                                  ScheduleService(
+                                    opened.transactor,
+                                    opened.transactor,
+                                    PostgresScheduleRepository(),
+                                    ManagerService(
+                                      opened.transactor,
+                                      PostgresManagerRepository(),
+                                      ManagerService.Goals.over(
+                                        GoalService(opened.transactor, PostgresGoalRepository())
+                                      ),
+                                      clock
+                                    ),
+                                    clock
+                                  )
+                                ),
+                                managersSettings = ManagersConfig.settings(layers.resolved).toOption,
+                                focusStore = Some(
+                                  FocusService(
+                                    opened.transactor,
+                                    opened.transactor,
+                                    PostgresFocusRepository(),
+                                    GoalService(opened.transactor, PostgresGoalRepository()),
+                                    QueueService(
+                                      opened.transactor,
+                                      PostgresQueueRepository(),
+                                      Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                                    ),
+                                    clock
+                                  )
+                                ),
+                                schedulerStore = Some(
+                                  SchedulerService.store(opened.transactor, PostgresSchedulerRepository(), clock)
+                                ),
+                                schedulerSettings = SchedulerConfig.read(layers.resolved).toOption,
+                                schedulerPoolCaps = SchedulerConfig.poolCaps(layers.resolved).toOption,
+                                focusSettings = FocusConfig.settings(layers.resolved).toOption,
+                                autopilotStore = Some(
+                                  AutopilotService(opened.transactor, PostgresAutopilotRepository(), clock)
+                                ),
+                                autopilotSettings = AutopilotConfig.settings(layers.resolved).toOption,
+                                autoApprovalSettings = AutoApprovalsConfig.settings(layers.resolved).toOption,
+                                autopilotUpkeep = AutopilotConfig.upkeep(layers.resolved).toOption,
+                                modelRuntimes = pluginHost.runtimes.map(bounds =>
+                                  PluginModelClients.Runtimes(
+                                    launcher = processes,
+                                    trees = agentRuntimes.orElse(dataHome / Key("agents")),
+                                    home = serverHome,
+                                    bounds = GrantedAiRun
+                                      .Bounds(
+                                        bounds.output,
+                                        bounds.diagnostics,
+                                        drain = bounds.drain,
+                                        grace = bounds.grace,
+                                        inherited = bounds.inherit
+                                      ),
+                                    codex = retainedHome
+                                  )
+                                ),
+                                queues = QueueService(
+                                  transactor,
+                                  PostgresQueueRepository(),
+                                  Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                                ),
+                                goals = GoalService(transactor, PostgresGoalRepository()),
+                                goalRecords = GoalRecordService(
+                                  transactor,
+                                  PostgresGoalRepository(),
+                                  Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
+                                )
                               ),
                               clock = clock,
                               findingPlacements = FindingPlacements(
@@ -1774,10 +1882,6 @@ object Serving:
                               ),
                               pictureLimits = PictureControllers.Limits.of(library.maxPage),
                               imageSettings = imageSettings,
-                              openWork = domain.automation.subjects.OpenWorkService(
-                                opened.transactor,
-                                domain.automation.subjects.PostgresOpenWorkRepository()
-                              ),
                               backups = backups,
                               bundles = BundleWiring.live(
                                 bundleSettings,
@@ -1850,7 +1954,6 @@ object Serving:
                               ),
                               articles = articles,
                               ledgers = LedgerService(opened.transactor, PostgresLedgerRepository()),
-                              subjects = SubjectService(opened.transactor, PostgresSubjectRepository()),
                               bookmarks = BookmarkService(
                                 transactor = transactor,
                                 repository = PostgresBookmarkRepository(),
@@ -1948,7 +2051,6 @@ object Serving:
                                 geoMax = PlacesControllers.Limits.GeoMax.lift.carried(placesConf.geoMaxLimit),
                                 maxPage = maxPage
                               ),
-                              activityLimits = Timeline.Limits(standard = activityPage, most = activityMost),
                               placeScope = PlaceScopeService(opened.transactor, PostgresPlaceScopeRepository()),
                               mediaImportTargets = ImportCatalogue(
                                 opened.transactor,
@@ -2006,34 +2108,6 @@ object Serving:
                                 clock = clock
                               ),
                               liveEvents = Some(eventComponents),
-                              modelListening = Serving.listening(
-                                layers.resolved.getStringList("histmersion.server.host").asScala.toVector
-                              ),
-                              modelSpending = Some(modelSpending),
-                              modelAdmissions = Some(modelAdmissions),
-                              managerStore = Some(
-                                ManagerService(
-                                  opened.transactor,
-                                  PostgresManagerRepository(),
-                                  ManagerService.Goals.over(GoalService(opened.transactor, PostgresGoalRepository())),
-                                  clock
-                                )
-                              ),
-                              scheduleStore = Some(
-                                ScheduleService(
-                                  opened.transactor,
-                                  opened.transactor,
-                                  PostgresScheduleRepository(),
-                                  ManagerService(
-                                    opened.transactor,
-                                    PostgresManagerRepository(),
-                                    ManagerService.Goals.over(GoalService(opened.transactor, PostgresGoalRepository())),
-                                    clock
-                                  ),
-                                  clock
-                                )
-                              ),
-                              managersSettings = ManagersConfig.settings(layers.resolved).toOption,
                               watchSettings = WatchManagerConfig.settings(layers.resolved).toOption,
                               backlogSettings = ManagersConfig
                                 .settings(layers.resolved)
@@ -2042,32 +2116,6 @@ object Serving:
                                   WatchManagerConfig.backlog(layers.resolved, managers.supervisor.retries).toOption
                                 ),
                               researchManagers = ResearchManagersConfig.read(layers.resolved).toOption,
-                              focusStore = Some(
-                                FocusService(
-                                  opened.transactor,
-                                  opened.transactor,
-                                  PostgresFocusRepository(),
-                                  GoalService(opened.transactor, PostgresGoalRepository()),
-                                  QueueService(
-                                    opened.transactor,
-                                    PostgresQueueRepository(),
-                                    Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
-                                  ),
-                                  clock
-                                )
-                              ),
-                              schedulerStore = Some(
-                                SchedulerService.store(opened.transactor, PostgresSchedulerRepository(), clock)
-                              ),
-                              schedulerSettings = SchedulerConfig.read(layers.resolved).toOption,
-                              schedulerPoolCaps = SchedulerConfig.poolCaps(layers.resolved).toOption,
-                              focusSettings = FocusConfig.settings(layers.resolved).toOption,
-                              autopilotStore = Some(
-                                AutopilotService(opened.transactor, PostgresAutopilotRepository(), clock)
-                              ),
-                              autopilotSettings = AutopilotConfig.settings(layers.resolved).toOption,
-                              autoApprovalSettings = AutoApprovalsConfig.settings(layers.resolved).toOption,
-                              autopilotUpkeep = AutopilotConfig.upkeep(layers.resolved).toOption,
                               currencySettings = Some(currencySettings),
                               seedSettings = Some(seedSettings),
                               goalPlanning = Some(goalPlanning),
@@ -2075,22 +2123,6 @@ object Serving:
                               enrichment = Some(enrichment),
                               acquisitionPlan = Some(acquisitionPlan),
                               researchWorkflows = Some(researchWorkflows),
-                              modelRuntimes = pluginHost.runtimes.map(bounds =>
-                                PluginModelClients.Runtimes(
-                                  launcher = processes,
-                                  trees = agentRuntimes.orElse(dataHome / Key("agents")),
-                                  home = serverHome,
-                                  bounds = GrantedAiRun
-                                    .Bounds(
-                                      bounds.output,
-                                      bounds.diagnostics,
-                                      drain = bounds.drain,
-                                      grace = bounds.grace,
-                                      inherited = bounds.inherit
-                                    ),
-                                  codex = retainedHome
-                                )
-                              ),
                               noteLength = noteLength,
                               sources = sources,
                               search = SearchService(
@@ -2109,17 +2141,6 @@ object Serving:
                               originals = originals,
                               ingestQueue = worker,
                               uploadLimit = ingest.limits.uploadBytes,
-                              queues = QueueService(
-                                transactor,
-                                PostgresQueueRepository(),
-                                Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
-                              ),
-                              goals = GoalService(transactor, PostgresGoalRepository()),
-                              goalRecords = GoalRecordService(
-                                transactor,
-                                PostgresGoalRepository(),
-                                Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
-                              ),
                               articleFollower = GoalLinkFollower(GoalService.References(PostgresGoalRepository())),
                               findings = FindingService(
                                 transactor = transactor,
@@ -2212,6 +2233,7 @@ object Serving:
                               ocrParallelism = ocr.converter.parallelism,
                               collectionCallBudget = pluginHost.callSeconds.period
                             )
+                            val composition: Composition = composed
                             Scope.supervisedWith(composition, log.periodic) {
                               if pluginHost.runtimes.isDefined then retainedHome.start()
                               try {

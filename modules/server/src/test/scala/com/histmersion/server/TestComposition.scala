@@ -18,11 +18,12 @@ import config.media.{
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf}
 import domain.automation.activity.Timeline
-import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolResultCap}
+import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolName, ToolResultCap}
+import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.approvals.{ApprovalService, StoredProposals}
 import domain.automation.focus.FocusService
-import domain.automation.goals.{GoalRecordService, GoalReferable, GoalService}
+import domain.automation.goals.{GoalControllers, GoalRecordService, GoalReferable, GoalService, GoalsFile}
 import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{SubjectService, SubjectState}
@@ -567,50 +568,96 @@ final case class TestComposition(
     val bundles: BundleWiring^ = bundleWiring match
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
-    Composition(
-      runs = RunsComposition(
-        util = TestUtilComposition.of(
-          layers = layers,
-          settings = settings,
-          jobs = jobs,
-          trusted = trusted,
-          trustedAs = trustedAs,
-          keyed = keyed,
-          mcpLimits = mcpLimits,
-          plugins = plugins,
-          relinkRecord = relinkRecord,
-          storageReports = TestUtilComposition.storageReports(Composition.dataRegistry, layers, dataRoots, discovery),
-          physicalStats = physicalStats,
-          outbound = outbound,
-          livePageSize = livePageSize,
-          runtimeGraph = runtimeGraph,
-          compositionClock = compositionClock,
-          basemap = basemap,
-          basemapSite = basemapSite,
-          corpus = corpus,
-          agentHomes = agentHomes,
-          supervisor = supervisor,
-          log = log,
-          answers = ServerAnswers()
+    lazy val composition: Composition = Composition(
+      agents = AgentsComposition(
+        contributed = new AgentsComposition.Contributed:
+          def approvalEffects: Vector[ApprovalEffect.Transactional] = composition.approvalEffects
+          def managerKinds: Vector[ManagerKindDefinition] = composition.managerKinds
+          def objectives: Vector[ObjectiveProgress] = composition.objectives
+          def offered: Vector[ToolName] = composition.offered
+          def goalTitles: GoalsFile.Titles = composition.goalTitles
+          def goalLimits: GoalControllers.Limits = composition.goalLimits
+        ,
+        runs = RunsComposition(
+          util = TestUtilComposition.of(
+            layers = layers,
+            settings = settings,
+            jobs = jobs,
+            trusted = trusted,
+            trustedAs = trustedAs,
+            keyed = keyed,
+            mcpLimits = mcpLimits,
+            plugins = plugins,
+            relinkRecord = relinkRecord,
+            storageReports = TestUtilComposition.storageReports(Composition.dataRegistry, layers, dataRoots, discovery),
+            physicalStats = physicalStats,
+            outbound = outbound,
+            livePageSize = livePageSize,
+            runtimeGraph = runtimeGraph,
+            compositionClock = compositionClock,
+            basemap = basemap,
+            basemapSite = basemapSite,
+            corpus = corpus,
+            agentHomes = agentHomes,
+            supervisor = supervisor,
+            log = log,
+            answers = ServerAnswers()
+          ),
+          agentStates = agentStates,
+          approvals = ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
+          approvalProposals = StoredProposals(),
+          approvalSettings = Live.fixed(
+            ApprovalConfig
+              .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+              .fold(problem => throw AssertionError(problem.toString), _.settings)
+          ),
+          agentStateLimits = Live.fixed(agentStateLimits),
+          agentGeneration = Live.fixed(agentGeneration),
+          agentsAtStart = agentsAtStart,
+          runTokens = runTokens,
+          toolResultCaps = Live.fixed(toolResultCaps),
+          decisionModes = Live.fixed(
+            config.library.OpenWorkConfig
+              .read(bundledLayers)
+              .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
+          )
         ),
-        agentStates = agentStates,
-        approvals = ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
-        approvalProposals = StoredProposals(),
-        approvalSettings = Live.fixed(
-          ApprovalConfig
-            .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
-            .fold(problem => throw AssertionError(problem.toString), _.settings)
+        clock = compositionClock,
+        openWork = domain.automation.subjects.OpenWorkService
+          .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
+        subjects = subjects,
+        activityLimits = Timeline.Limits(standard = Timeline.Limit(30), most = Timeline.Limit(500)),
+        queues = queues,
+        goals = goals,
+        goalRecords = goalRecords,
+        managerStore = Some(managers),
+        scheduleStore = Some(
+          ScheduleService.InMemory(transactions.cell(Vector.empty), transactions, managers, TestComposition.clock)
         ),
-        agentStateLimits = Live.fixed(agentStateLimits),
-        agentGeneration = Live.fixed(agentGeneration),
-        agentsAtStart = agentsAtStart,
-        runTokens = runTokens,
-        toolResultCaps = Live.fixed(toolResultCaps),
-        decisionModes = Live.fixed(
-          config.library.OpenWorkConfig
-            .read(bundledLayers)
-            .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
-        )
+        managersSettings = ManagersConfig
+          .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+          .toOption,
+        focusStore = Some(
+          FocusService.InMemory(transactions.cell(FocusService.State.empty), goals, queues, TestComposition.clock)
+        ),
+        schedulerStore = Some(
+          SchedulerService.InMemory.store(
+            transactions.cell(Option.empty[SchedulerService.Chosen]),
+            TestComposition.clock
+          )
+        ),
+        schedulerSettings = SchedulerConfig
+          .read(
+            ConfigFactory
+              .parseString("histmersion.agents.scheduler { type-weights = \"\", type-priorities = \"\" }")
+              .withFallback(layers.resolved)
+              .withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled))
+              .resolve()
+          )
+          .toOption,
+        focusSettings = FocusConfig
+          .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+          .toOption
       ),
       clock = compositionClock,
       findingPlacements =
@@ -713,12 +760,9 @@ final case class TestComposition(
       ),
       bundles = bundles,
       merges = TestComposition.merges(bundledLayers, backups),
-      openWork = domain.automation.subjects.OpenWorkService
-        .InMemory(transactions.cell(domain.automation.subjects.OpenWork.Snapshot.empty)),
       maintenance = maintenance,
       articles = articles,
       ledgers = ledgers,
-      subjects = subjects,
       bookmarks = storedBookmarks.getOrElse(
         BookmarkService.InMemory(
           transactions.cell(Map.empty[Id[Bookmark], Bookmark]),
@@ -799,7 +843,6 @@ final case class TestComposition(
       gazetteerLimits = gazetteerLimits,
       gazetteerSettings = gazetteerSettings,
       backups = backups,
-      activityLimits = Timeline.Limits(standard = Timeline.Limit(30), most = Timeline.Limit(500)),
       liveEvents = liveEvents,
       noteLength = Live.fixed(Note.Length(50000)),
       sources = sources,
@@ -813,36 +856,6 @@ final case class TestComposition(
       query = query,
       ingestQueue = queue,
       uploadLimit = ingest.limits.uploadBytes,
-      queues = queues,
-      goals = goals,
-      goalRecords = goalRecords,
-      managerStore = Some(managers),
-      scheduleStore =
-        Some(ScheduleService.InMemory(transactions.cell(Vector.empty), transactions, managers, TestComposition.clock)),
-      managersSettings = ManagersConfig
-        .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
-        .toOption,
-      focusStore = Some(
-        FocusService.InMemory(transactions.cell(FocusService.State.empty), goals, queues, TestComposition.clock)
-      ),
-      schedulerStore = Some(
-        SchedulerService.InMemory.store(
-          transactions.cell(Option.empty[SchedulerService.Chosen]),
-          TestComposition.clock
-        )
-      ),
-      schedulerSettings = SchedulerConfig
-        .read(
-          ConfigFactory
-            .parseString("histmersion.agents.scheduler { type-weights = \"\", type-priorities = \"\" }")
-            .withFallback(layers.resolved)
-            .withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled))
-            .resolve()
-        )
-        .toOption,
-      focusSettings = FocusConfig
-        .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
-        .toOption,
       articleFollower = articleFollower,
       findings = findings,
       citations = citations,
@@ -929,6 +942,7 @@ final case class TestComposition(
         LintConfig.read(bundledLayers).fold(problem => throw AssertionError(problem.toString), identity)
       )
     )
+    composition
 
 object TestComposition extends TestLibraryDefaults:
   export TestUtilComposition.{bundledPlugins, Keyed}
