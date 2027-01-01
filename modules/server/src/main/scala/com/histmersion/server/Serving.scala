@@ -1016,8 +1016,8 @@ object Serving:
               Http.open(client) {
                 val hot =
                   for
-                    listLimit <- Composition.listLimit(graph)
-                    noteLength <- Composition.noteLength(graph)
+                    listLimit <- PersonalComposition.listLimit(graph)
+                    noteLength <- PersonalComposition.noteLength(graph)
                     mcpLimits <- Composition.mcpLimits(graph)
                     agentStateLimits <- Composition.agentStateLimits(graph)
                     approvalSettings <- Composition.approvalSettings(graph)
