@@ -68,6 +68,12 @@ final class MapSurface private (private val gl: GlMap):
   def jump(to: Camera, motion: MapSurface.Motion): Unit =
     val _ = gl.easeTo(MapSurface.easing(to, motion).toJs)
 
+  def fit(bounds: Bounds, padding: Viewport.Pixels, deepest: Zoom, motion: MapSurface.Motion): Unit =
+    val _ = gl.fitBounds(
+      bounds = MapSurface.corners(bounds).toJs,
+      options = MapSurface.fitting(padding, deepest, motion).toJs
+    )
+
   def restyle(style: MapSurface.Look, transform: JsValue -> JsValue): Unit =
     styleReady.set(false)
     val options = new StyleOptions:
@@ -249,6 +255,22 @@ object MapSurface:
         JsValue.Number(to.centre.latitude.inDegrees)
       ),
       "zoom" -> JsValue.Number(to.zoom.inLevels),
+      "duration" -> (motion match
+        case Motion.Animated => JsValue.Absent
+        case Motion.Still    => JsValue.Number(0.0)),
+      "essential" -> JsValue.Flag(flag = true)
+    )
+
+  def corners(bounds: Bounds): JsValue =
+    JsValue.listed(
+      JsValue.listed(JsValue.Number(bounds.west.inDegrees), JsValue.Number(bounds.south.inDegrees)),
+      JsValue.listed(JsValue.Number(bounds.east.inDegrees), JsValue.Number(bounds.north.inDegrees))
+    )
+
+  def fitting(padding: Viewport.Pixels, deepest: Zoom, motion: Motion): JsValue =
+    JsValue.record(
+      "padding" -> JsValue.Number(padding.inPixels),
+      "maxZoom" -> JsValue.Number(deepest.inLevels),
       "duration" -> (motion match
         case Motion.Animated => JsValue.Absent
         case Motion.Still    => JsValue.Number(0.0)),

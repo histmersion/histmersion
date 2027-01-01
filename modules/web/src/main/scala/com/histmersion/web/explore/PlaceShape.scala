@@ -4,7 +4,7 @@ package web.explore
 import api.catalogue.places.Place
 import api.kernel.time.Year
 import kernel.boundary.dom.DomValue
-import web.kernel.map.{JsValue, MapColour, MapSurface}
+import web.kernel.map.{Bounds, JsValue, Latitude, Longitude, MapColour, MapSurface, Position}
 
 final case class PlaceShape(detail: Place.Detail):
   def title: String = PlaceShape.written(detail.place.label)
@@ -52,6 +52,32 @@ object PlaceShape:
   def none: JsValue = collection(Vector.empty)
 
   def chosen(shapes: Vector[PlaceShape]): JsValue = collection(shapes.flatMap(_.features))
+
+  def corners(geometry: JsValue): Vector[(Double, Double)] =
+    val coordinates = geometry.field("coordinates")
+    if coordinates == JsValue.Absent then geometry.field("geometries").elements.flatMap(corners)
+    else points(coordinates)
+
+  private def points(value: JsValue): Vector[(Double, Double)] =
+    val items = value.elements
+    items.lift(0).flatMap(_.asNumber).zip(items.lift(1).flatMap(_.asNumber)) match
+      case Some(position) => Vector(position)
+      case None           => items.flatMap(points)
+
+  def around(shapes: Vector[PlaceShape]): Option[Bounds] =
+    val all = shapes.flatMap(_.features).flatMap(feature => corners(feature.field("geometry")))
+    Option.when(all.nonEmpty)(
+      Bounds(
+        west = Longitude.degrees(all.map(_._1).min),
+        south = Latitude.degrees(all.map(_._2).min),
+        east = Longitude.degrees(all.map(_._1).max),
+        north = Latitude.degrees(all.map(_._2).max)
+      )
+    )
+
+  def shows(view: Bounds, wanted: Bounds): Boolean =
+    view.contains(Position.degrees(latitude = wanted.south.inDegrees, longitude = wanted.west.inDegrees)) &&
+      view.contains(Position.degrees(latitude = wanted.north.inDegrees, longitude = wanted.east.inDegrees))
 
   def pickLayers(accent: MapColour): Vector[JsValue] =
     Vector(
