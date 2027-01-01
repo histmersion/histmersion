@@ -1491,103 +1491,124 @@ object Serving:
                                 case Right(bin) => StoredRelinkRecord(bin)
                                 case Left(_)    => RelinkRecord.InMemory(None)
                             val composition = Composition(
-                              util = UtilComposition(
-                                settings = settings,
-                                authentication = ServerAuthentication(
-                                  access,
-                                  SessionKey.random(SecureRandom(), clock, sessionLifetime)
-                                ),
-                                roles = roles,
-                                systemRoles = systemRoles,
-                                info = Info(Info.Name("Histmersion"), Info.Version("next")),
-                                build = About.Build(
-                                  version = Info.Version("next"),
-                                  gitCommit = bundled.commit,
-                                  commitDate = bundled.commitDate,
-                                  dirty = About.Build.Dirty(literal = false),
-                                  licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
-                                  sourceUrl = Some(source)
-                                ),
-                                schema = schema,
-                                jobs = jobs,
-                                credits = Credits(dataConf.credits.map(_.defined)),
-                                relinkRecord = relinkRecord,
-                                storageReports = FileStorageReports(
-                                  Composition.dataRegistry,
-                                  InstalledStores.served(
-                                    InstalledStores.Served(
-                                      backups = backupSettings.backups.current.directory,
-                                      originals = runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")),
-                                      spool = ingest.acquire.spoolDir.orElse(fallbackSpool),
-                                      bundles = bundleSettings.current.directory,
-                                      basemap = basemapRoot,
-                                      logs = runtime.fold(dataHome)(_.data) / Key("logs"),
-                                      corpus = ingest.corpus.dir.specified,
-                                      roots = installedRoots,
-                                      gazetteer = gazetteerTargets
-                                    )
+                              runs = RunsComposition(
+                                util = UtilComposition(
+                                  settings = settings,
+                                  authentication = ServerAuthentication(
+                                    access,
+                                    SessionKey.random(SecureRandom(), clock, sessionLifetime)
                                   ),
-                                  StorageReports.Discovery(caches = Some(cacheRoot), data = Some(dataHome)),
-                                  storageLimits,
-                                  clock,
-                                  context.volumes
-                                ),
-                                storageBudgets = storageBudgets,
-                                physicalStats = opened.maintenance,
-                                ui = ui,
-                                webBuild = build,
-                                basemap = BasemapService(
-                                  basemapStore,
-                                  new HttpBasemapFetch(
-                                    summon[Http^],
-                                    basemapGrants,
-                                    Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
+                                  roles = roles,
+                                  systemRoles = systemRoles,
+                                  info = Info(Info.Name("Histmersion"), Info.Version("next")),
+                                  build = About.Build(
+                                    version = Info.Version("next"),
+                                    gitCommit = bundled.commit,
+                                    commitDate = bundled.commitDate,
+                                    dirty = About.Build.Dirty(literal = false),
+                                    licence = Some(About.Build.Licence("AGPL-3.0-or-later")),
+                                    sourceUrl = Some(source)
+                                  ),
+                                  schema = schema,
+                                  jobs = jobs,
+                                  credits = Credits(dataConf.credits.map(_.defined)),
+                                  relinkRecord = relinkRecord,
+                                  storageReports = FileStorageReports(
+                                    Composition.dataRegistry,
+                                    InstalledStores.served(
+                                      InstalledStores.Served(
+                                        backups = backupSettings.backups.current.directory,
+                                        originals = runtime.fold(ingest.converter.spoolDir)(_.data / Key("uploads")),
+                                        spool = ingest.acquire.spoolDir.orElse(fallbackSpool),
+                                        bundles = bundleSettings.current.directory,
+                                        basemap = basemapRoot,
+                                        logs = runtime.fold(dataHome)(_.data) / Key("logs"),
+                                        corpus = ingest.corpus.dir.specified,
+                                        roots = installedRoots,
+                                        gazetteer = gazetteerTargets
+                                      )
+                                    ),
+                                    StorageReports.Discovery(caches = Some(cacheRoot), data = Some(dataHome)),
+                                    storageLimits,
                                     clock,
-                                    PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
-                                    minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
-                                    timeout = Some(basemapConf.timeoutSeconds),
-                                    retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
-                                    gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs),
-                                    overfetch = BasemapService.Overfetch.lift.carried(basemapConf.overfetch)
+                                    context.volumes
                                   ),
-                                  basemapSite,
-                                  RasterTerrainSampler(
-                                    TerrainSampler.Limits(
-                                      bytes = TerrainSampler.Bytes.lift.carried(basemapConf.maxRequestMb.bytes),
-                                      pixels = TerrainSampler.Pixels.lift.carried(basemapConf.sampling.maxPixels),
-                                      decoded =
-                                        TerrainSampler.Decoded.lift.carried(basemapConf.sampling.decodedCacheEntries),
-                                      rendered =
-                                        TerrainSampler.Rendered.lift.carried(basemapConf.sampling.renderedCacheEntries),
-                                      maximumDepth =
-                                        TerrainSampler.Depth.lift.carried(basemapConf.sampling.ancestorLevels)
+                                  storageBudgets = storageBudgets,
+                                  physicalStats = opened.maintenance,
+                                  ui = ui,
+                                  webBuild = build,
+                                  basemap = BasemapService(
+                                    basemapStore,
+                                    new HttpBasemapFetch(
+                                      summon[Http^],
+                                      basemapGrants,
+                                      Response.Largest.lift.carried(basemapConf.maxRequestMb.bytes),
+                                      clock,
+                                      PmTiles.ByteCount.lift.carried(client.streaming.chunkBytes),
+                                      minimumFree = BasemapStore.Bytes.lift.carried(basemapConf.minFreeGb.bytes),
+                                      timeout = Some(basemapConf.timeoutSeconds),
+                                      retries = BasemapRetry.Retries.lift.carried(basemapConf.retries),
+                                      gap = HttpBasemapFetch.Gap.lift.carried(basemapConf.requestGapMs),
+                                      overfetch = BasemapService.Overfetch.lift.carried(basemapConf.overfetch)
+                                    ),
+                                    basemapSite,
+                                    RasterTerrainSampler(
+                                      TerrainSampler.Limits(
+                                        bytes = TerrainSampler.Bytes.lift.carried(basemapConf.maxRequestMb.bytes),
+                                        pixels = TerrainSampler.Pixels.lift.carried(basemapConf.sampling.maxPixels),
+                                        decoded =
+                                          TerrainSampler.Decoded.lift.carried(basemapConf.sampling.decodedCacheEntries),
+                                        rendered = TerrainSampler.Rendered.lift
+                                          .carried(basemapConf.sampling.renderedCacheEntries),
+                                        maximumDepth =
+                                          TerrainSampler.Depth.lift.carried(basemapConf.sampling.ancestorLevels)
+                                      )
                                     )
-                                  )
+                                  ),
+                                  basemapSite = basemapSite,
+                                  clock = clock,
+                                  listLimit = listLimit,
+                                  jobLimits = Job.Limits(standard = jobPage, most = jobMost),
+                                  fetchOrder = new Live[Vector[Registry.Id]]:
+                                    def current: Vector[Registry.Id] = fetchSettings.current.order
+                                  ,
+                                  runGraph = Some(graph),
+                                  mcpLimits = mcpLimits,
+                                  corpus = ingest.corpus.dir.specified,
+                                  agentHomes = agentRuntimes.orElse(dataHome / Key("agents")),
+                                  reloading = Reloading(graph, settings, reload.drain),
+                                  restarter = stop,
+                                  plugins = plugins,
+                                  pluginHttp = summon[Http],
+                                  pluginGuard =
+                                    Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
+                                  upstreamBudgets = budgets,
+                                  ids = Ids(clock, SecureRandom()),
+                                  origin = origin.id,
+                                  log = log,
+                                  answers = ServerAnswers(),
+                                  converterSupervisor = supervisor,
+                                  converterHealth = converterHealth
                                 ),
-                                basemapSite = basemapSite,
-                                clock = clock,
-                                listLimit = listLimit,
-                                jobLimits = Job.Limits(standard = jobPage, most = jobMost),
-                                fetchOrder = new Live[Vector[Registry.Id]]:
-                                  def current: Vector[Registry.Id] = fetchSettings.current.order
-                                ,
-                                runGraph = Some(graph),
-                                mcpLimits = mcpLimits,
-                                corpus = ingest.corpus.dir.specified,
-                                agentHomes = agentRuntimes.orElse(dataHome / Key("agents")),
-                                reloading = Reloading(graph, settings, reload.drain),
-                                restarter = stop,
-                                plugins = plugins,
-                                pluginHttp = summon[Http],
-                                pluginGuard =
-                                  Guarded(pluginHost.callSeconds.period, clock, ProviderCalled.Journal.none),
-                                upstreamBudgets = budgets,
-                                ids = Ids(clock, SecureRandom()),
-                                origin = origin.id,
-                                log = log,
-                                answers = ServerAnswers(),
-                                converterSupervisor = supervisor,
-                                converterHealth = converterHealth
+                                decisionModes = decisionModes,
+                                runStorage = Some(
+                                  RunStorage
+                                    .postgres(opened.transactor, clock, Ids(clock, SecureRandom()), runDocuments)
+                                ),
+                                runSupervision = Some(runSupervision),
+                                runWatchdog = Some(runWatchdog),
+                                runReading = Some(runReading),
+                                promptDirectories = promptDirectories,
+                                agentStates = AgentStateService(transactor, PostgresAgentStateRepository(), clock),
+                                approvals =
+                                  ApprovalService(transactor, transactor, PostgresApprovalRepository(), clock),
+                                approvalProposals = StoredProposals(),
+                                approvalSettings = approvalSettings,
+                                agentStateLimits = agentStateLimits,
+                                agentGeneration = agentGeneration,
+                                agentsAtStart = agentsAtStart,
+                                runTokens = RunTokens(clock, SecureRandom(), SharedState(Vector.empty)),
+                                toolResultCaps = toolResultCaps
                               ),
                               clock = clock,
                               findingPlacements = FindingPlacements(
@@ -1757,7 +1778,6 @@ object Serving:
                                 opened.transactor,
                                 domain.automation.subjects.PostgresOpenWorkRepository()
                               ),
-                              decisionModes = decisionModes,
                               backups = backups,
                               bundles = BundleWiring.live(
                                 bundleSettings,
@@ -1991,9 +2011,6 @@ object Serving:
                               ),
                               modelSpending = Some(modelSpending),
                               modelAdmissions = Some(modelAdmissions),
-                              runStorage = Some(
-                                RunStorage.postgres(opened.transactor, clock, Ids(clock, SecureRandom()), runDocuments)
-                              ),
                               managerStore = Some(
                                 ManagerService(
                                   opened.transactor,
@@ -2051,9 +2068,6 @@ object Serving:
                               autopilotSettings = AutopilotConfig.settings(layers.resolved).toOption,
                               autoApprovalSettings = AutoApprovalsConfig.settings(layers.resolved).toOption,
                               autopilotUpkeep = AutopilotConfig.upkeep(layers.resolved).toOption,
-                              runSupervision = Some(runSupervision),
-                              runWatchdog = Some(runWatchdog),
-                              runReading = Some(runReading),
                               currencySettings = Some(currencySettings),
                               seedSettings = Some(seedSettings),
                               goalPlanning = Some(goalPlanning),
@@ -2061,7 +2075,6 @@ object Serving:
                               enrichment = Some(enrichment),
                               acquisitionPlan = Some(acquisitionPlan),
                               researchWorkflows = Some(researchWorkflows),
-                              promptDirectories = promptDirectories,
                               pageTheme = Composition
                                 .pageTheme(graph)
                                 .fold(
@@ -2116,15 +2129,6 @@ object Serving:
                                 PostgresGoalRepository(),
                                 Carried.Site(clock, Ids(clock, SecureRandom()), origin.id)
                               ),
-                              agentStates = AgentStateService(transactor, PostgresAgentStateRepository(), clock),
-                              approvals = ApprovalService(transactor, transactor, PostgresApprovalRepository(), clock),
-                              approvalProposals = StoredProposals(),
-                              approvalSettings = approvalSettings,
-                              agentStateLimits = agentStateLimits,
-                              agentGeneration = agentGeneration,
-                              agentsAtStart = agentsAtStart,
-                              runTokens = RunTokens(clock, SecureRandom(), SharedState(Vector.empty)),
-                              toolResultCaps = toolResultCaps,
                               articleFollower = GoalLinkFollower(GoalService.References(PostgresGoalRepository())),
                               findings = FindingService(
                                 transactor = transactor,

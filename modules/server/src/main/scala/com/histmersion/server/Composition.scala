@@ -88,9 +88,6 @@ import domain.automation.agents.{
   AgentDefinition,
   AgentGateway,
   AgentRole,
-  AgentStateControllers,
-  AgentStateHandlers,
-  AgentStateService,
   DurableSupervisor,
   DurableWorker,
   Engine,
@@ -102,7 +99,6 @@ import domain.automation.agents.{
   RunHandlers,
   RunOptionsParser,
   RunPrograms,
-  RunRead,
   RunRetention,
   RunSelection,
   RunService,
@@ -110,12 +106,8 @@ import domain.automation.agents.{
   RunSteps,
   RunSupervisor,
   RunToken,
-  RunTokens,
-  RunWatchdog,
-  Scratch,
   StepJournal,
-  StepTokens,
-  ToolResultCap
+  StepTokens
 }
 import domain.automation.agents.generation.{
   AgentGeneration,
@@ -133,7 +125,6 @@ import domain.automation.approvals.{
   ApprovalRunFacts,
   ApprovalService,
   ApprovalSettlement,
-  DecisionPolicy,
   DecisionState,
   RunApprovalStore
 }
@@ -467,13 +458,12 @@ import scala.annotation.tailrec
 import scala.caps.SharedCapability
 
 final class Composition(
-    val util: UtilComposition,
+    val runs: RunsComposition,
     private val clock: Clock,
     val articles: ArticleService,
     val ledgers: LedgerService,
     val subjects: SubjectService,
     val openWork: OpenWorkService,
-    val decisionModes: Live[Set[Approval.Kind]],
     val bookmarks: BookmarkService,
     val notes: NoteService,
     val reading: ReadingService,
@@ -540,15 +530,6 @@ final class Composition(
     val queues: QueueService,
     val goals: GoalService,
     val goalRecords: GoalRecordService,
-    val agentStates: AgentStateService,
-    val approvals: ApprovalService,
-    val approvalProposals: ApprovalService.Proposals,
-    val approvalSettings: Live[ApprovalService.Settings],
-    val agentStateLimits: Live[Scratch.Limits],
-    val agentGeneration: Live[AgentGeneration],
-    val agentsAtStart: AgentGeneration.AtStart,
-    val runTokens: RunTokens,
-    val toolResultCaps: Live[ToolResultCap],
     val articleFollower: Article.Rename.Follower,
     val findings: FindingService,
     val citations: CitationService,
@@ -585,7 +566,6 @@ final class Composition(
     val modelRuntimes: Option[PluginModelClients.Runtimes^] = None,
     val modelSpending: Option[ModelSpending] = None,
     val modelAdmissions: Option[Admissions] = None,
-    val runStorage: Option[RunStorage] = None,
     val managerStore: Option[ManagerService] = None,
     val scheduleStore: Option[ScheduleService] = None,
     val managersSettings: Option[ManagersConfig.Settings] = None,
@@ -602,20 +582,16 @@ final class Composition(
     val autopilotSettings: Option[AutopilotConfig.Settings] = None,
     val autoApprovalSettings: Option[AutoApprovalsConfig.Settings] = None,
     val autopilotUpkeep: Option[AutopilotUpkeep.Settings] = None,
-    val runSupervision: Option[Live[RunSupervisor.Settings]] = None,
-    val runWatchdog: Option[Live[RunWatchdog.Settings]] = None,
-    val runReading: Option[Live[RunRead.Settings]] = None,
     val currencySettings: Option[Live[CurrencyCheck.Settings]] = None,
     val goalPlanning: Option[GoalPlanningWiring.Inputs] = None,
     val autoEnrichSettings: Option[Live[AutoEnrich.Settings]] = None,
     val enrichment: Option[EnrichmentWiring.Inputs] = None,
     val acquisitionPlan: Option[AcquisitionWiring.Inputs] = None,
     val researchWorkflows: Option[ResearchWorkflowsWiring.Inputs] = None,
-    val promptDirectories: Live[Canonical.Directory] = Live.fixed(Canonical.Directory("")),
     val pageTheme: Live[PageTheme] = Live.fixed(PageTheme.System)
 ) extends SharedCapability:
-  export util.{options as _, *}
-  private[server] def options: NettySyncServerOptions = util.options
+  export runs.{options as _, *}
+  private[server] def options: NettySyncServerOptions = runs.options
   private lazy val promptSource: Canonical.Source = CanonicalFiles.reader(
     promptDirectories,
     AgentDefinition.bundled.flatMap(_.tools).distinct,
@@ -1055,7 +1031,7 @@ final class Composition(
   lazy val jobKinds: Job.Kinds[?]^ =
     new Job.Kinds(
       Vector(
-        basemapRunner,
+        runs.util.basemapRunner,
         vacuumJobs,
         mergeApplyJobs,
         mediaRunner.control,
@@ -1220,8 +1196,6 @@ final class Composition(
     )
   )
   lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
-  lazy val agentStateControllers: AgentStateControllers = AgentStateControllers(agentStates, agentStateLimits)
-  lazy val agentStateHandlers: AgentStateHandlers = AgentStateHandlers(agentStateControllers, authorizer)
   lazy val runControllers: Option[RunControllers] =
     (runStorage, runEngine, runSupervisor, modelSpending, runReading) match
       case (Some(storage), Some(engine), Some(supervisor), Some(spending), Some(reading)) =>
@@ -1261,17 +1235,19 @@ final class Composition(
       PlanEffect(approvalProposals),
       GoalPlanEffect(approvalProposals)
     ) ++ hintBook.map(HintApproval(_)).toVector
-  lazy val managerDecisions: Supervisor.Approvals = new Supervisor.Approvals:
-    def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] =
-      approvals
-        .found(id)
-        .map(record =>
-          record.state match
-            case DecisionState.Open     => ManagerKindDefinition.Decided.Open
-            case DecisionState.Approved => ManagerKindDefinition.Decided.Approved
-            case DecisionState.Rejected => ManagerKindDefinition.Decided.Rejected
-            case DecisionState.Failed   => ManagerKindDefinition.Decided.Failed
-        )
+  lazy val managerDecisions: Supervisor.Approvals =
+    val recorded: ApprovalService = approvals
+    new Supervisor.Approvals:
+      def decided(id: Approval.Id): Either[Problems, ManagerKindDefinition.Decided] =
+        recorded
+          .found(id)
+          .map(record =>
+            record.state match
+              case DecisionState.Open     => ManagerKindDefinition.Decided.Open
+              case DecisionState.Approved => ManagerKindDefinition.Decided.Approved
+              case DecisionState.Rejected => ManagerKindDefinition.Decided.Rejected
+              case DecisionState.Failed   => ManagerKindDefinition.Decided.Failed
+          )
   lazy val managerControllers: Option[ManagerControllers] =
     (managerStore, scheduleStore, hintBook, managersSettings) match
       case (Some(store), Some(schedules), Some(book), Some(settings)) =>
@@ -1323,13 +1299,6 @@ final class Composition(
   lazy val hintBook: Option[HintBook] = managerStore.map(store =>
     HintBook(store, approvals, managerKinds, ArticleFacets(articles, goals), HintStorage.approvals, mediaTransactions)
   )
-  lazy val approvalPolicy: Live[DecisionPolicy] = new Live[DecisionPolicy]:
-    def current: DecisionPolicy = DecisionPolicy(
-      automatic = decisionModes.current,
-      held = Set.empty,
-      authority = Set.empty,
-      autoWait = approvalSettings.current.autoWait
-    )
   lazy val runApprovals: RunApprovalStore = RunApprovalStore(
     approvals,
     Some(
@@ -1341,19 +1310,21 @@ final class Composition(
       )
     )
   )
-  lazy val approvalControllers: ApprovalControllers = ApprovalControllers(
-    approvals,
-    approvalProposals,
-    runStorage.fold(ApprovalService.Runs.unavailable)(storage => ApprovalRunFacts(storage.runs)),
-    approvalEffects,
-    approvalPolicy,
-    new Live[ApprovalService.Limits]:
-      def current: ApprovalService.Limits = approvalSettings.current.limits
-    ,
-    log.answers(answers),
-    approvalOutlook,
-    clock
-  )
+  lazy val approvalControllers: ApprovalControllers =
+    val settings: Live[ApprovalService.Settings] = approvalSettings
+    ApprovalControllers(
+      approvals,
+      approvalProposals,
+      runStorage.fold(ApprovalService.Runs.unavailable)(storage => ApprovalRunFacts(storage.runs)),
+      approvalEffects,
+      approvalPolicy,
+      new Live[ApprovalService.Limits]:
+        def current: ApprovalService.Limits = settings.current.limits
+      ,
+      log.answers(answers),
+      approvalOutlook,
+      clock
+    )
   private lazy val approvalOutlook: ApprovalControllers.Outlook =
     (autopilotStore, autoApprovalSettings, focusStore, managerStore, runStorage) match
       case (Some(autopilot), Some(settings), Some(focus), Some(store), Some(storage)) =>
@@ -1654,8 +1625,6 @@ final class Composition(
             )
           )
       case _ => Right(None)
-
-  lazy val runOwners: RunOwners = RunOwners(ids)
 
   val runSupervisor: Option[RunSupervisor] =
     (runEngine, runStorage, modelSpending, runSupervision) match

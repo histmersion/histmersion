@@ -568,29 +568,49 @@ final case class TestComposition(
       case Some(found) => found
       case None        => TestComposition.bundles(bundledLayers, backups)
     Composition(
-      util = TestUtilComposition.of(
-        layers = layers,
-        settings = settings,
-        jobs = jobs,
-        trusted = trusted,
-        trustedAs = trustedAs,
-        keyed = keyed,
-        mcpLimits = mcpLimits,
-        plugins = plugins,
-        relinkRecord = relinkRecord,
-        storageReports = TestUtilComposition.storageReports(Composition.dataRegistry, layers, dataRoots, discovery),
-        physicalStats = physicalStats,
-        outbound = outbound,
-        livePageSize = livePageSize,
-        runtimeGraph = runtimeGraph,
-        compositionClock = compositionClock,
-        basemap = basemap,
-        basemapSite = basemapSite,
-        corpus = corpus,
-        agentHomes = agentHomes,
-        supervisor = supervisor,
-        log = log,
-        answers = ServerAnswers()
+      runs = RunsComposition(
+        util = TestUtilComposition.of(
+          layers = layers,
+          settings = settings,
+          jobs = jobs,
+          trusted = trusted,
+          trustedAs = trustedAs,
+          keyed = keyed,
+          mcpLimits = mcpLimits,
+          plugins = plugins,
+          relinkRecord = relinkRecord,
+          storageReports = TestUtilComposition.storageReports(Composition.dataRegistry, layers, dataRoots, discovery),
+          physicalStats = physicalStats,
+          outbound = outbound,
+          livePageSize = livePageSize,
+          runtimeGraph = runtimeGraph,
+          compositionClock = compositionClock,
+          basemap = basemap,
+          basemapSite = basemapSite,
+          corpus = corpus,
+          agentHomes = agentHomes,
+          supervisor = supervisor,
+          log = log,
+          answers = ServerAnswers()
+        ),
+        agentStates = agentStates,
+        approvals = ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
+        approvalProposals = StoredProposals(),
+        approvalSettings = Live.fixed(
+          ApprovalConfig
+            .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
+            .fold(problem => throw AssertionError(problem.toString), _.settings)
+        ),
+        agentStateLimits = Live.fixed(agentStateLimits),
+        agentGeneration = Live.fixed(agentGeneration),
+        agentsAtStart = agentsAtStart,
+        runTokens = runTokens,
+        toolResultCaps = Live.fixed(toolResultCaps),
+        decisionModes = Live.fixed(
+          config.library.OpenWorkConfig
+            .read(bundledLayers)
+            .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
+        )
       ),
       clock = compositionClock,
       findingPlacements =
@@ -796,9 +816,6 @@ final case class TestComposition(
       queues = queues,
       goals = goals,
       goalRecords = goalRecords,
-      agentStates = agentStates,
-      approvals = ApprovalService.InMemory(transactions, transactions.cell(Vector.empty), TestComposition.clock),
-      approvalProposals = StoredProposals(),
       managerStore = Some(managers),
       scheduleStore =
         Some(ScheduleService.InMemory(transactions.cell(Vector.empty), transactions, managers, TestComposition.clock)),
@@ -826,16 +843,6 @@ final case class TestComposition(
       focusSettings = FocusConfig
         .settings(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
         .toOption,
-      approvalSettings = Live.fixed(
-        ApprovalConfig
-          .read(layers.resolved.withFallback(ConfigFactory.parseString(LibraryOracleServer.bundled)).resolve())
-          .fold(problem => throw AssertionError(problem.toString), _.settings)
-      ),
-      agentStateLimits = Live.fixed(agentStateLimits),
-      agentGeneration = Live.fixed(agentGeneration),
-      agentsAtStart = agentsAtStart,
-      runTokens = runTokens,
-      toolResultCaps = Live.fixed(toolResultCaps),
       articleFollower = articleFollower,
       findings = findings,
       citations = citations,
@@ -849,11 +856,6 @@ final case class TestComposition(
         config.library.CoreBudgetConfig
           .settings(bundledLayers)
           .fold(error => throw IllegalArgumentException(error.toString), _.limits)
-      ),
-      decisionModes = Live.fixed(
-        config.library.OpenWorkConfig
-          .read(bundledLayers)
-          .fold(error => throw IllegalArgumentException(error.toString), _.automatic)
       ),
       worklist = worklist,
       candidates = candidateStore.getOrElse(
