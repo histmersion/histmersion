@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from SplitCompositionText import MEMBER, PARAMETER, filtered_imports, opened, split_header, starts_member
+from SplitCompositionText import MEMBER, PARAMETER, filtered_imports, first_code, opened, split_header, starts_member
 
 ROOT = Path("modules/server/src/main/scala/com/histmersion/server/Composition.scala")
 
@@ -104,8 +104,16 @@ def write_part(target, part_class, lower, original, moved_parameters, moved_memb
         + [") extends SharedCapability:"]
         + body
     )
-    header = [line for line in head if line.strip()]
-    out = header[:2] + [""] + filtered_imports(imports, code) + [code, ""]
+    needed = filtered_imports(imports, code)
+    if target.exists():
+        existing = target.read_text().rstrip("\n").split("\n")
+        present = set(existing)
+        start = first_code(existing)
+        additions = [line for line in needed if line and line not in present]
+        out = existing[:start] + additions + ([""] if additions else []) + [code, ""] + existing[start:] + [""]
+    else:
+        header = [line for line in head if line.strip()]
+        out = header[:2] + [""] + needed + [code, ""]
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text("\n".join(out))
 
@@ -197,8 +205,8 @@ def main():
     arguments = parser.parse_args()
     names = [n for n in Path(arguments.names).read_text().split() if n]
     target = Path(f"modules/server/{arguments.part}/src/main/scala/com/histmersion/server/{arguments.class_name}.scala")
-    if target.exists():
-        raise SystemExit(f"{target} exists")
+    if target.exists() and f"final class {arguments.class_name}(" in target.read_text():
+        raise SystemExit(f"{target} already holds {arguments.class_name}")
     original, moved_parameters, moved_members = split_root(
         names, arguments.class_name, arguments.field, arguments.lower
     )
