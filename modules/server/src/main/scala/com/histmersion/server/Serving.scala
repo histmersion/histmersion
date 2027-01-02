@@ -1,23 +1,15 @@
 package com.histmersion
 package server
 
-import api.automation.agents.RunInfo as WireRunInfo
 import api.catalogue.periods.PeriodsOperations
 import api.settings.instance.{About, Info}
 import config.automation.{
-  AgentStateConfig,
   AutoApprovalsConfig,
   AutopilotConfig,
   FocusConfig,
   GenerationConfig,
   ManagersConfig,
-  RunDocumentConfig,
-  RunReadConfig,
-  RunSupervisorConfig,
-  RunTokenConfig,
-  RunWatchdogConfig,
-  SchedulerConfig,
-  StepConfig
+  SchedulerConfig
 }
 import config.basemap.BasemapConfig
 import config.catalogue.{EventsConfig, PeriodsConfig, PlacesConfig}
@@ -48,28 +40,7 @@ import config.settings.{
   Ui
 }
 import domain.automation.activity.Timeline
-import domain.automation.agents.{
-  AgentDefinition,
-  AgentStateService,
-  Checkpoint,
-  Engine,
-  JsonCheckpoint,
-  Lease,
-  PostgresAgentStateRepository,
-  RunControllers,
-  RunDocuments,
-  RunModels,
-  RunSelection,
-  RunService,
-  RunState,
-  RunSteps,
-  RunSupervisor,
-  RunToken,
-  RunTokens,
-  StepState,
-  StepTokens,
-  ToolName
-}
+import domain.automation.agents.{AgentStateService, PostgresAgentStateRepository, RunTokens, ToolName}
 import domain.automation.approvals.{ApprovalService, PostgresApprovalRepository, StoredProposals}
 import domain.automation.autopilot.{AutopilotService, PostgresAutopilotRepository}
 import domain.automation.focus.{FocusService, PostgresFocusRepository}
@@ -88,28 +59,18 @@ import domain.automation.managers.{
   ScheduleService
 }
 import domain.automation.models.{
-  Answer,
-  Budgets,
   CodexHome,
-  JsonAnswer,
-  Message,
-  ModelClients,
   ModelCooldownService,
-  ModelRef,
-  ModelStep,
   PlanPoolService,
   PluginModelClients,
   PostgresModelCooldownRepository,
   PostgresModelSettingsRepository,
   PostgresPlanPoolRepository,
-  PostgresSpendHistory,
-  ReservingClients,
-  ToolLoop,
-  Usage
+  PostgresSpendHistory
 }
 import domain.automation.scheduler.{PostgresSchedulerRepository, SchedulerService}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
-import domain.automation.workflows.{ApprovalEffect, Contributions, ManagerKindDefinition, ObjectiveProgress}
+import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
 import domain.catalogue.events.{
@@ -165,8 +126,7 @@ import domain.catalogue.places.{
 }
 import domain.catalogue.places.{PictureEquivalentsService, PostgresPictureEquivalents}
 import domain.catalogue.places.refinement.{PostgresRepository as RefinementRepository, Service as RefinementService}
-import domain.kernel.creator.Creator
-import domain.kernel.entity.{Id, IdSource}
+import domain.kernel.entity.Id
 import domain.kernel.principal.{Principal, SystemRole}
 import domain.kernel.problem.Problems
 import domain.library.acquisition.{
@@ -285,7 +245,7 @@ import util.data.credits.Credits
 import util.data.exchange.Carried
 import util.data.maintenance.Relocation
 import util.data.storage.{FileStorageReports, StorageReports}
-import util.database.{Database, DatabaseSettings, Instance, Migrator, SharedMemory, SharedState}
+import util.database.{Database, DatabaseSettings, Instance, Migrator, SharedState}
 import util.http.Response
 import util.http.{Header, Http, Request, Url}
 import util.identity.{
@@ -298,9 +258,8 @@ import util.identity.{
   PostgresRecordRepository,
   RecordService
 }
-import util.jobs.{Job, JobService, PostgresJobRepository, RunJobs}
+import util.jobs.{Job, JobService, PostgresJobRepository}
 import util.log.{JournalFiles, LogInbox, LogService, LogWriter, PostgresLogRepository, Trace, TracedTransactor, Tracing}
-import util.nonempty.NonEmptyVector
 import util.ocr.{ConverterRuntime, ConverterSupervisor}
 import util.plugins.Grants
 import util.plugins.PluginSet
@@ -326,7 +285,6 @@ import java.security.SecureRandom
 import java.time.{Clock, Duration}
 import java.util.concurrent.TimeUnit
 
-import scala.caps.CapSet
 import scala.concurrent.duration.Duration as ScalaDuration
 import scala.jdk.CollectionConverters.*
 
@@ -400,8 +358,8 @@ object Serving:
     val catalogue = ReferenceConf.of(bundled.reference).catalogue
     catalogue.setting(Setting.Key("histmersion.db.url")) match
       case Some(url) if url.default.isEmpty && url.variable.isDefined =>
-        RunCheckClients
-          .open(bundled, clock)((clients, spending) => checkedRun(bundled, clock, clients, spending))
+        ScriptedRunCheck
+          .verdict(bundled, clock, ServerAnswers(), EnrichmentWording())
           .fold(
             problems =>
               Logger.root.error(s"scripted run self-check failed: ${problems.toString}")
@@ -421,197 +379,6 @@ object Serving:
       case _ =>
         Logger.root.error("reference.conf must declare histmersion.db.url by its variable alone, with no default")
         ServerExit.Failed
-
-  private def checkedRun(
-      bundled: Bundled,
-      clock: Clock,
-      clients: ModelClients,
-      spending: ReservingClients.Settings
-  ): Either[Problems, ServerExit] =
-    given Creator = Creator.unrecorded
-    val configured = for
-      layers <- Layers.of(bundled.reference, Layers.UserFile.none, Map.empty).left.map(NonEmptyVector.one(_))
-      documents <- RunDocumentConfig
-        .settings(layers.resolved)
-        .left
-        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-documents"))))
-      policy <- RunSupervisorConfig
-        .settings(layers.resolved)
-        .left
-        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents"))))
-      watchdog <- RunWatchdogConfig
-        .settings(layers.resolved)
-        .left
-        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.watchdog"))))
-      limits <- StepConfig
-        .limits(layers.resolved)
-        .left
-        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.step"))))
-      tokenGrace <- RunTokenConfig
-        .settings(layers.resolved)
-        .left
-        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-tokens"))))
-      scratch <- AgentStateConfig
-        .settings(layers.resolved)
-        .left
-        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.state"))))
-      reading <- RunReadConfig
-        .settings(layers.resolved)
-        .left
-        .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.run-facet-values"))))
-    yield (documents, policy, watchdog, limits, tokenGrace, scratch, reading)
-    configured.flatMap { (documents, policy, watchdog, limits, tokenGrace, scratch, reading) =>
-      val ids = IdSource.counting(clock.instant())
-      val memory = SharedMemory()
-      val storage = RunStorage.inMemory(memory, clock, ids, RunDocuments(Live.fixed(documents)))
-      val calls = memory.cell(0)
-      val phase = memory.cell(0)
-      val writes = memory.cell(0)
-      val codec = JsonCheckpoint.of[WireRunInfo.Resume]
-      val question = ToolLoop.Step(
-        ToolLoop.System("Answer with an empty JSON object."),
-        Message.Text("Check the scripted runtime."),
-        Vector.empty,
-        JsonAnswer.of[WireRunInfo.Resume](Answer.Shape(Answer.Schema("{\"type\":\"object\"}"), None)),
-        limits.maxIterations,
-        limits.maxTokens
-      )
-      val tokens = RunTokens(clock, SecureRandom(), memory.cell(Vector.empty))
-      val authorizer = Authorizer(new Authorizer.Policy:
-        def permits(principal: Principal): Set[Grant.Name] = Set(Grant.LibraryRead.name))
-      val contributed =
-        Contributions[CapSet^{}](Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty, Vector.empty)
-      val whole = new RunModels.Whole:
-        def request(
-            definition: AgentDefinition.Name,
-            known: Vector[ToolName],
-            offered: Vector[ToolName],
-            token: Secret[RunToken.Text]
-        ): ModelStep = ModelStep(None, known, Vector.empty, None, None)
-      val workflows = new Engine.Workflows:
-        def pipelines: Set[RunJobs.Pipeline] = Set(RunJobs.Pipeline("self-check"))
-        override def version(pipeline: RunJobs.Pipeline): Option[RunJobs.Version] = Some(RunJobs.Version(1))
-        def run(record: RunService.Record, steps: RunSteps): Either[RunSteps.Halt, Unit] =
-          val models = RunModels(
-            record,
-            steps,
-            Principal.Local,
-            contributed,
-            authorizer,
-            StepTokens(tokens, authorizer, tokenGrace),
-            clients,
-            spending,
-            whole,
-            limits = Live.fixed(limits),
-            selection = RunSelection.single
-          )
-          models
-            .model(
-              AgentDefinition.EnrichFindings,
-              Checkpoint.Name("scripted-model"),
-              ModelRef(ModelRef.Provider("claude-code"), ModelRef.Model("sonnet")),
-              question,
-              codec,
-              StepState.MaxRetries.lift.carried(limits.retries),
-              watchdog.stall,
-              Vector.empty
-            ) { answer =>
-              val _ = calls.updateAndGet(_ + 1)
-              Right(answer)
-            }
-            .flatMap { answer =>
-              if phase.get() == 0 then
-                phase.set(1)
-                Left(RunSteps.Halt.Pause(NonEmptyVector.one(Engine.Refused.Requested)))
-              else
-                steps
-                  .code(Checkpoint.Name("dry-write"), codec) { writing =>
-                    writing.write(Checkpoint.Output("{\"selfCheck\":true}")) {
-                      val _ = writes.updateAndGet(_ + 1)
-                      Right(answer)
-                    }(answer)
-                  }
-                  .map(_ => ())
-            }
-      val engine = Engine(
-        storage.runs,
-        storage.journal,
-        storage.leases,
-        workflows,
-        clock,
-        memory,
-        RunErrors(ServerAnswers(), ids, EnrichmentWording()),
-        Live.fixed(watchdog),
-        Live.fixed(policy.retention)
-      )
-      for
-        caps <- spending.spending
-        lease <- storage.leases.takeOver(Lease.Name.agents, Lease.Owner("self-check"), policy.ttl)
-        _ <- engine.reconcile(lease)
-        controller = RunControllers(
-          storage.runs,
-          storage.journal,
-          engine,
-          CheckSupervisor(lease),
-          new RunControllers.Defaults:
-            def defaults(pipeline: RunJobs.Pipeline): Either[Problems, Budgets.PerRun] =
-              Right(caps.budgets.run)
-          ,
-          Live.fixed(scratch),
-          Live.fixed(reading),
-          clock
-        )
-        queued <- controller.start(
-          WireRunInfo.Start(
-            WireRunInfo.Pipeline("self-check"),
-            WireRunInfo.Target("fixture"),
-            params = None,
-            dryRun = Some(WireRunInfo.Dry(literal = true)),
-            model = None,
-            budgetUsd = None,
-            budgetTokens = None,
-            acquireItem = None,
-            goal = None,
-            parent = None,
-            createdBy = None,
-            via = None,
-            fix = None,
-            rounds = None,
-            title = None,
-            kind = None,
-            query = None,
-            topics = None,
-            tags = None,
-            modelFor = None
-          ),
-          Principal.Local
-        )
-        id = Id.lift[RunJobs.Row].carried(queued.id)
-        paused <- engine.execute(lease, id)
-        _ <- controller.control(
-          queued.id,
-          Engine.Action.Resume,
-          WireRunInfo.Resume(budgetUsd = None, budgetTokens = None)
-        )
-        done <- engine.execute(lease, id)
-        attempts <- storage.journal.attempts(id)
-      yield
-        if paused.state == RunState.Paused && done.state == RunState.Done && done.row.dry == RunJobs.Dry.Yes &&
-          calls.get() == 1 && writes.get() == 0 && attempts.size == 2 &&
-          attempts.forall(_.checkpoint.state == StepState.Done) && attempts.lastOption.exists(_.wouldWrite.isDefined) &&
-          attempts.headOption.exists(attempt =>
-            attempt.actualModel.contains(ModelRef.Wire("scripted-cli")) && attempt.usage.input == Usage.Tokens(10L)
-          )
-        then ServerExit.Stopped
-        else ServerExit.Failed
-    }
-
-  final private class CheckSupervisor(held: Lease) extends RunSupervisor:
-    def lease: Option[Lease] = Some(held)
-    def start()(using Scope): Either[Problems, Unit] = Right(())
-    def awaken(): Unit = ()
-    def quiesced[A](work: => Either[Problems, A]): Either[Problems, A] = work
-    def close(): Either[Problems, Unit] = Right(())
 
   private def owned(directory: Root, access: Access, source: SecureRandom): Either[Problems, OwnerKey] =
     access.ownKey match
