@@ -2,7 +2,7 @@ package com.histmersion
 package server.views
 
 import domain.research.articles.{ArticleService, ResearchState}
-import server.{OracleAnswer, TestComposition}
+import server.{OracleAnswer, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -17,12 +17,14 @@ final class ArticleVersionsSuite extends FunSuite:
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(state)
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(state)
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -47,7 +49,7 @@ final class ArticleVersionsSuite extends FunSuite:
     """{"title":"Tidy","kind":"concept","body":"## Overview\n\nTidy words here.\n","summary":"Tidy."}"""
 
   private def written(state: SharedState[ResearchState]): Unit =
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       assert(send(Method.PATCH, "/api/articles/zr_tidy", """{"body":"Rewritten."}""").startsWith("200 "))
       assert(send(Method.PATCH, "/api/articles/zr_tidy", """{"summary":"Short."}""").startsWith("200 "))
@@ -55,12 +57,12 @@ final class ArticleVersionsSuite extends FunSuite:
 
   test("an article creation saves no version; each later write saves the text it replaced, newest first"):
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       assertNoDiff(send(Method.GET, "/api/articles/zr_tidy/versions", ""), "200 [\n]")
     }
     written(state)
-    served(TestComposition.researcher, state) { send =>
+    served(TestResearchDefaults.researcher, state) { send =>
       val listed = send(Method.GET, "/api/articles/zr_tidy/versions", "")
       assert(listed.startsWith("200 "), listed)
       assertEquals("\"id\"".r.findAllMatchIn(listed).size, 3, listed)
@@ -73,7 +75,7 @@ final class ArticleVersionsSuite extends FunSuite:
   test("an unknown version and an unknown article are both not found, each with its own problem"):
     val state = SharedState(ResearchState.empty)
     written(state)
-    served(TestComposition.researcher, state) { send =>
+    served(TestResearchDefaults.researcher, state) { send =>
       val version = send(Method.GET, "/api/articles/zr_tidy/versions/999999", "")
       assert(version.startsWith("404 ") && version.contains("Unversioned"), version)
       val article = send(Method.GET, "/api/articles/zr_nothing/versions", "")
@@ -85,7 +87,7 @@ final class ArticleVersionsSuite extends FunSuite:
   test("article_versions and article_version over MCP answer master's Markdown"):
     val state = SharedState(ResearchState.empty)
     written(state)
-    served(TestComposition.researcher, state) { send =>
+    served(TestResearchDefaults.researcher, state) { send =>
       val listed = send(
         Method.POST,
         "/mcp",
@@ -105,7 +107,7 @@ final class ArticleVersionsSuite extends FunSuite:
   test("history reads need research.read: a reader is refused"):
     val state = SharedState(ResearchState.empty)
     written(state)
-    served(TestComposition.reader, state) { send =>
+    served(TestResearchDefaults.reader, state) { send =>
       assert(send(Method.GET, "/api/articles/zr_tidy/versions", "").startsWith("403 "))
       assert(send(Method.GET, "/api/articles/zr_tidy/versions/1", "").startsWith("403 "))
     }

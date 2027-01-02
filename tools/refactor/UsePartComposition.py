@@ -16,7 +16,7 @@ BUILT = re.compile(
 )
 
 
-BOOTED = {"library"}
+BOOTED = {"library", "research"}
 
 STORED = {"library", "research", "data"}
 
@@ -29,8 +29,19 @@ def companion(match, defaults):
     return f"{owner}.{member}"
 
 
+def imported(line, name, defaults):
+    if not line.startswith("import server."):
+        return line
+    line = re.sub(r"\bTestComposition\b", f"{defaults}, Test{name}Composition", line)
+    line = re.sub(r"\bLibraryOracleServer\b", f"LibraryStores, {defaults}", line)
+    if "{" not in line and "," in line:
+        line = line.replace("import server.", "import server.{", 1) + "}"
+    return line
+
+
 def rewritten(text, part):
     name, defaults = PARTS[part]
+    text = "\n".join(imported(line, name, defaults) for line in text.split("\n"))
     text = BUILT.sub(
         lambda m: f"Test{name}Composition({defaults}.bundled, {m.group('trusted')}, {defaults}.owner)",
         text,

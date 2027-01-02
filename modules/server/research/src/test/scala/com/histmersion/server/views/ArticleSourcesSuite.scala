@@ -4,7 +4,7 @@ package server.views
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
-import server.{OracleAnswer, TestComposition}
+import server.{OracleAnswer, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.identity.{Origin, Record}
 import util.runtime.Scope
@@ -62,12 +62,14 @@ final class ArticleSourcesSuite extends FunSuite:
 
   private def served[A](role: Roles.Name)(work: ((Method, String, String) => String) -> A): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(SharedState(state))
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(SharedState(state))
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -120,7 +122,7 @@ final class ArticleSourcesSuite extends FunSuite:
     ).mkString("\n")
 
   test("a source's citing articles come by title through the library's existence check"):
-    served(TestComposition.owner) { send =>
+    served(TestResearchDefaults.owner) { send =>
       seeded(send)
       assertNoDiff(
         send(Method.GET, "/api/sources/zralpha1990_walls/articles", ""),
@@ -137,7 +139,7 @@ final class ArticleSourcesSuite extends FunSuite:
     }
 
   test("resolve prefers a source, follows former citekeys and slugs, and otherwise names nothing"):
-    served(TestComposition.owner) { send =>
+    served(TestResearchDefaults.owner) { send =>
       seeded(send)
       assertNoDiff(
         send(Method.GET, "/api/resolve/zralpha1990_walls", ""),
@@ -169,7 +171,7 @@ final class ArticleSourcesSuite extends FunSuite:
     }
 
   test("the library's source view and neighbors name the articles research holds"):
-    served(TestComposition.owner) { send =>
+    served(TestResearchDefaults.owner) { send =>
       seeded(send)
       val view = send(Method.GET, "/api/sources/zralpha1990_walls/view", "")
       assert(
@@ -193,14 +195,14 @@ final class ArticleSourcesSuite extends FunSuite:
     }
 
   test("the source articles and resolve operations require research.read"):
-    served(TestComposition.reader) { send =>
+    served(TestResearchDefaults.reader) { send =>
       assert(send(Method.GET, "/api/sources/zralpha1990_walls/articles", "").startsWith("403 "))
       assert(send(Method.GET, "/api/resolve/zr_walls", "").startsWith("403 "))
       assert(send(Method.GET, "/api/articles/zr_walls/coverage", "").startsWith("403 "))
     }
 
   test("coverage refuses an article that records no filter, an unknown one and a malformed slug, each by outcome"):
-    served(TestComposition.owner) { send =>
+    served(TestResearchDefaults.owner) { send =>
       val unrecorded = send(Method.GET, "/api/articles/zr_walls/coverage", "")
       assert(unrecorded.startsWith("404 ") && unrecorded.contains("\"Unrecorded\""), unrecorded)
       val former = send(Method.GET, "/api/articles/zr_city_walls/coverage", "")

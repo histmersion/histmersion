@@ -4,7 +4,7 @@ package server.views
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
-import server.{OracleAnswer, ResearchOracle, TestComposition}
+import server.{OracleAnswer, ResearchOracle, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.identity.{Origin, Record}
 import util.runtime.Scope
@@ -57,12 +57,14 @@ final class ArticleSlugsSuite extends FunSuite:
         versions = Vector.empty,
         issued = None
       )
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      trusted,
-      role,
-      articles = ArticleService.InMemory(SharedState(state))
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        trusted,
+        role,
+        articles = ArticleService.InMemory(SharedState(state))
+      )
+      .composition
     val served = composition.served.toList
     val options = composition.options
     Scope.supervised {
@@ -82,12 +84,12 @@ final class ArticleSlugsSuite extends FunSuite:
 
   test("the composition's memory-backed slugs answer matches R0's unchanged article-slugs block"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("loopback network"))
-    val (status, body) = answer(TestComposition.owner, Vector(loopback))
+    val (status, body) = answer(TestResearchDefaults.owner, Vector(loopback))
     val expected =
       ResearchOracle.blocks("articles").find(_.heading == "== article slugs").getOrElse(fail("slugs block"))
     assertNoDiff(OracleAnswer(Map.empty).of(status, body), expected.body)
 
   test("slugs requires research.read for an authenticated reader and an anonymous caller"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("loopback network"))
-    assertEquals(answer(TestComposition.reader, Vector(loopback))._1, 403)
-    assertEquals(answer(TestComposition.owner, Vector.empty)._1, 403)
+    assertEquals(answer(TestResearchDefaults.reader, Vector(loopback))._1, 403)
+    assertEquals(answer(TestResearchDefaults.owner, Vector.empty)._1, 403)

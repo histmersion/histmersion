@@ -6,7 +6,7 @@ import domain.kernel.entity.Id
 import domain.library.formatting.{Format, FormatWording, MarkdownParser}
 import domain.research.articles.{Article, ArticleService, FormattingService, ResearchState, Slug}
 import kernel.boundary.text.Show.shown
-import server.{OracleAnswer, ResearchOracle, TestComposition}
+import server.{OracleAnswer, ResearchOracle, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.identity.{Origin, Record}
 import util.runtime.Scope
@@ -59,12 +59,14 @@ final class ArticleFormattingSuite extends FunSuite:
       work: ((Method, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(state)
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(state)
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -96,7 +98,7 @@ final class ArticleFormattingSuite extends FunSuite:
 
   test("the in-memory twin answers master's lint, repair and lint after for the escaped link, and keeps the version"):
     val state = SharedState(research)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.PUT, "/api/sources/zralpha1990_walls").startsWith("200 "))
       assertNoDiff(send(Method.GET, "/api/articles/zr_messy/lint"), answer("== lint messy"))
       assertNoDiff(send(Method.POST, "/api/articles/zr_untidy/lint/fix"), answer("== lint/fix messy"))
@@ -126,18 +128,18 @@ final class ArticleFormattingSuite extends FunSuite:
 
   test("lint needs research.read and the repair research.write; a reader of the research may not repair"):
     val state = SharedState(research)
-    served(TestComposition.reader, state) { send =>
+    served(TestResearchDefaults.reader, state) { send =>
       assert(send(Method.GET, "/api/articles/zr_messy/lint").startsWith("403 "))
       assert(send(Method.POST, "/api/articles/zr_messy/lint/fix").startsWith("403 "))
     }
-    served(TestComposition.researcher, state) { send =>
+    served(TestResearchDefaults.researcher, state) { send =>
       assert(send(Method.GET, "/api/articles/zr_messy/lint").startsWith("200 "))
       assert(send(Method.POST, "/api/articles/zr_messy/lint/fix").startsWith("403 "))
     }
     assertEquals(state.get(), research)
 
   test("an unknown article is not found and a malformed slug is refused, by outcome"):
-    served(TestComposition.owner, SharedState(research)) { send =>
+    served(TestResearchDefaults.owner, SharedState(research)) { send =>
       val missing = send(Method.GET, "/api/articles/zr_nothing/lint")
       assert(missing.startsWith("404 ") && missing.contains("\"Missing\""), missing)
       val unfixed = send(Method.POST, "/api/articles/zr_nothing/lint/fix")
@@ -148,7 +150,8 @@ final class ArticleFormattingSuite extends FunSuite:
 
   test("the strict gate's refusal of a body and its summary reads as master's sentence"):
     val articles = ArticleService.InMemory(SharedState(ResearchState.empty))
-    val composition = TestComposition("histmersion { server { port = 8000 } }", Vector.empty, TestComposition.owner)
+    val composition =
+      TestResearchComposition.Boot("histmersion { server { port = 8000 } }", Vector.empty, TestResearchDefaults.owner)
     val formatting = FormattingService.InMemory(
       FormattingService.Site(articles, composition.composition.sources, MarkdownParser.tables, clock)
     )

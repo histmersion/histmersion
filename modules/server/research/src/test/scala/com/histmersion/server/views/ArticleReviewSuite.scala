@@ -5,7 +5,7 @@ import domain.automation.subjects.{AgentRun, Approval, Goal, Item, Subject, Subj
 import domain.research.articles.{ArticleService, ResearchState, Slug}
 import domain.research.articles.review.{Ledger, LedgerService, Review}
 import kernel.Newtype
-import server.{OracleAnswer, TestComposition}
+import server.{OracleAnswer, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -27,14 +27,16 @@ final class ArticleReviewSuite extends FunSuite:
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(state),
-      ledgers = LedgerService.InMemory(state),
-      subjects = SubjectService.InMemory(SharedState(subjects))
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(state),
+        ledgers = LedgerService.InMemory(state),
+        subjects = SubjectService.InMemory(SharedState(subjects))
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -139,7 +141,7 @@ final class ArticleReviewSuite extends FunSuite:
   )
 
   private def reviewed(state: SharedState[ResearchState]): Unit =
-    served(TestComposition.owner, state, SubjectState.empty) { send =>
+    served(TestResearchDefaults.owner, state, SubjectState.empty) { send =>
       assert(send(Method.PUT, "/api/articles/zz_running", text).startsWith("200 "))
     }
     val _ = state.updateAndGet((kept: ResearchState) => kept.modify(_.ledgers).setTo(Map(Slug("zz_running") -> ledger)))
@@ -147,7 +149,7 @@ final class ArticleReviewSuite extends FunSuite:
   test("a populated review over REST: round 2 in progress, the history by run, the goal and the waiting approval"):
     val state = SharedState(ResearchState.empty)
     reviewed(state)
-    served(TestComposition.researcher, state, subjects) { send =>
+    served(TestResearchDefaults.researcher, state, subjects) { send =>
       val answer = send(Method.GET, "/api/articles/zz_running/review", "")
       Vector(
         "200 ",
@@ -169,7 +171,7 @@ final class ArticleReviewSuite extends FunSuite:
   test("article_review over MCP answers the review's Markdown; an unknown article is refused as missing"):
     val state = SharedState(ResearchState.empty)
     reviewed(state)
-    served(TestComposition.researcher, state, subjects) { send =>
+    served(TestResearchDefaults.researcher, state, subjects) { send =>
       val tool = send(
         Method.POST,
         "/mcp",
@@ -192,7 +194,7 @@ final class ArticleReviewSuite extends FunSuite:
   test("an old slug reviews the renamed article, its ledger moved with it"):
     val state = SharedState(ResearchState.empty)
     reviewed(state)
-    served(TestComposition.owner, state, SubjectState.empty) { send =>
+    served(TestResearchDefaults.owner, state, SubjectState.empty) { send =>
       assert(send(Method.POST, "/api/articles/zz_running/rename", """{"to":"zz_walking"}""").startsWith("200 "))
       val answer = send(Method.GET, "/api/articles/zz_running/review", "")
       Vector("200 ", "\"slug\" : \"zz_walking\"", "\"state\" : \"majors-open\"", "\"run\" : \"zz-run-b\"")
@@ -202,6 +204,6 @@ final class ArticleReviewSuite extends FunSuite:
   test("review reads need research.read: a reader is refused"):
     val state = SharedState(ResearchState.empty)
     reviewed(state)
-    served(TestComposition.reader, state, subjects) { send =>
+    served(TestResearchDefaults.reader, state, subjects) { send =>
       assert(send(Method.GET, "/api/articles/zz_running/review", "").startsWith("403 "))
     }

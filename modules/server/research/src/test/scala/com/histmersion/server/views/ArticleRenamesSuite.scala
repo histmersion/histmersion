@@ -2,7 +2,7 @@ package com.histmersion
 package server.views
 
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
-import server.{OracleAnswer, TestComposition}
+import server.{OracleAnswer, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -17,12 +17,14 @@ final class ArticleRenamesSuite extends FunSuite:
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(state)
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(state)
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -53,7 +55,7 @@ final class ArticleRenamesSuite extends FunSuite:
     """{"title":"Harbour","kind":"concept","body":"## Overview\n\nSee [[zr_walls]].\n","summary":"Harbour."}"""
 
   private def written(state: SharedState[ResearchState]): Unit =
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       Vector("zr_walls" -> walls, "zr_index" -> index, "zr_harbour" -> harbour).foreach { (slug, body) =>
         assert(send(Method.PUT, s"/api/articles/$slug", body).startsWith("200 "), slug)
       }
@@ -62,7 +64,7 @@ final class ArticleRenamesSuite extends FunSuite:
   test("a rename answers master's record; the old slug reads, patches and lists versions of the renamed article"):
     val state = SharedState(ResearchState.empty)
     written(state)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assertNoDiff(
         send(Method.POST, "/api/articles/ZR_WALLS/rename", """{"to":" zr_city_walls "}"""),
         """200 {
@@ -92,7 +94,7 @@ final class ArticleRenamesSuite extends FunSuite:
     val state = SharedState(ResearchState.empty)
     written(state)
     val before = state.get()
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       Vector(
         ("/api/articles/zr_walls/rename", """{"to":"zr_index"}""", "409 ", "Taken"),
         ("/api/articles/zr_walls/rename", """{"to":"zr_walls"}""", "409 ", "Taken"),
@@ -113,7 +115,7 @@ final class ArticleRenamesSuite extends FunSuite:
   test("a delete by an old slug removes the renamed article; again it is not found"):
     val state = SharedState(ResearchState.empty)
     written(state)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.POST, "/api/articles/zr_walls/rename", """{"to":"zr_city_walls"}""").startsWith("200 "))
       assertNoDiff(
         send(Method.DELETE, "/api/articles/zr_walls", ""),
@@ -133,13 +135,13 @@ final class ArticleRenamesSuite extends FunSuite:
   test("rename is on MCP too, delete is REST and CLI only, and both need research.write"):
     val state = SharedState(ResearchState.empty)
     written(state)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       val tools = send(Method.POST, "/mcp", """{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}""")
       assert(tools.contains("\"patch_article\""), tools)
       assert(tools.contains("\"rename_article\""), tools)
       assert(!tools.contains("delete_article"), tools)
     }
-    Vector(TestComposition.reader, TestComposition.researcher).foreach { role =>
+    Vector(TestResearchDefaults.reader, TestResearchDefaults.researcher).foreach { role =>
       served(role, state) { send =>
         assert(
           send(Method.POST, "/api/articles/zr_walls/rename", """{"to":"zr_x"}""").startsWith("403 "),

@@ -453,6 +453,11 @@ As built (2027-01-01), the first compositions:
   stays in the root when it serves an endpoint only the root's registry holds (about, commands, jobs, data storage,
   the personal marks, the mirror), or the events, places and lint catalogues, whose handlers are above the library;
   `testOnly` over several parts' suites takes their full names (a list of `*` patterns ran only the first).
+  127 files, 1 391 KB after the article views and the label and place MCP suites (12 files to server-research over
+  `TestResearchComposition.Boot`, the library's `Boot` with the articles' mentions and titles, and the articles,
+  ledgers and rename follower). The suites that take `Boot`'s other parameters at the research level (plugins,
+  events, `serving`) and the page suites (`ServerPagesSuite` and the two article suites built on it) stay for now;
+  so do the media route suites, whose byte bodies need `ByteFixture` throughout.
 
 ### 5.4 What stays in the root
 

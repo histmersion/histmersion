@@ -3,7 +3,7 @@ package server.views
 
 import domain.automation.subjects.{Goal, Subject, SubjectService, SubjectState}
 import domain.research.articles.{ArticleService, ResearchState}
-import server.{OracleAnswer, TestComposition}
+import server.{OracleAnswer, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -23,13 +23,15 @@ final class ArticleReadsSuite extends FunSuite:
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(state),
-      subjects = SubjectService.InMemory(SharedState(subjects))
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(state),
+        subjects = SubjectService.InMemory(SharedState(subjects))
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -52,7 +54,7 @@ final class ArticleReadsSuite extends FunSuite:
 
   private def written: SharedState[ResearchState] =
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       val walls =
         """{"title":"The walls","kind":"concept","body":"## Walls\n\nThe walls rose. See [[zr_index]].\n",""" +
           """"summary":"When the walls rose.","tags":["zr-art"]}"""
@@ -69,7 +71,7 @@ final class ArticleReadsSuite extends FunSuite:
 
   test("the list counts every article, by kind then title, and narrows by kind, title and text"):
     val state = written
-    served(TestComposition.researcher, state) { send =>
+    served(TestResearchDefaults.researcher, state) { send =>
       val all = send(Method.GET, "/api/articles", "")
       assert(all.startsWith("200 "), all)
       assert(all.contains("\"total\" : 3"), all)
@@ -97,7 +99,7 @@ final class ArticleReadsSuite extends FunSuite:
           Goal.Link(Goal.Slug("zr-focus"), Goal.Link.Kind.Article, Subject("zr_harbour"))
         )
       )
-    served(TestComposition.owner, state, subjects) { send =>
+    served(TestResearchDefaults.owner, state, subjects) { send =>
       val source = """{"title":"The walls source","edges":[]}"""
       assert(send(Method.PUT, "/api/sources/zralpha1990_walls", source).startsWith("200 "))
       val cited = """{"body":"The walls rose [[zralpha1990_walls]]."}"""
@@ -115,7 +117,7 @@ final class ArticleReadsSuite extends FunSuite:
 
   test("one article reads by any case, brief leaves out the formatting and coverage, and an unknown is not found"):
     val state = written
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       val full = send(Method.GET, "/api/articles/ZR_INDEX", "")
       assert(full.startsWith("200 ") && full.contains("wikilink-unresolved"), full)
       val brief = send(Method.GET, "/api/articles/zr_index?brief=true", "")
@@ -133,7 +135,7 @@ final class ArticleReadsSuite extends FunSuite:
 
   test("get_article and list_articles answer Markdown, parts selected and in the article's order"):
     val state = written
-    served(TestComposition.researcher, state) { send =>
+    served(TestResearchDefaults.researcher, state) { send =>
       val whole = send(Method.POST, "/mcp", call(tool = "get_article", arguments = """{"slug":"zr_walls"}"""))
       assert(whole.contains("# The walls") && whole.contains("## Backlinks (2)"), whole)
       val summary =
@@ -150,7 +152,7 @@ final class ArticleReadsSuite extends FunSuite:
 
   test("reads need research.read: a reader is refused"):
     val state = written
-    served(TestComposition.reader, state) { send =>
+    served(TestResearchDefaults.reader, state) { send =>
       assert(send(Method.GET, "/api/articles", "").startsWith("403 "))
       assert(send(Method.GET, "/api/articles/zr_walls", "").startsWith("403 "))
     }
