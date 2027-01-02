@@ -1,59 +1,17 @@
 package com.histmersion
 package server
 
-import api.automation.activity.ActivityOperations
-import api.automation.agents.{AgentOperations, AgentStateOperations, RunOperations}
-import api.automation.approvals.ApprovalOperations
-import api.automation.autopilot.AutopilotOperations
-import api.automation.goals.GoalOperations
+import api.automation.agents.RunOperations
 import api.automation.managers.ManagerOperations
-import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardOperations}
-import api.automation.scheduler.SchedulerOperations
-import api.automation.worklists.QueueOperations
-import api.basemap.BasemapOperations
-import api.catalogue.events.EventCataloguesOperations
-import api.catalogue.events.EventsOperations
-import api.catalogue.evidence.EvidenceOperations
-import api.catalogue.gazetteer.GazetteerOperations
-import api.catalogue.maptiles.MapTilesOperations
-import api.catalogue.periods.PeriodsOperations
-import api.catalogue.places.PlacesOperations
-import api.data.backup.BackupOperations
-import api.data.checks.LintOperations
-import api.data.credits.CreditOperations
+import api.automation.models.{ModelOperations, ProbeInfo}
 import api.data.diagnostics.AboutOperations
-import api.data.exchange.{BundleOperations, MergeOperations}
+import api.data.exchange.BundleOperations
 import api.data.maintenance.MaintenanceOperations
-import api.data.mirror.MirrorOperations
-import api.data.storage.StorageOperations
 import api.jobs.JobsOperations
-import api.kernel.operation.{Catalogue, Command, Operation, Projection}
-import api.library.{LibraryOperations, SourceFiles}
-import api.library.acquisition.DiscoveryOperations
-import api.library.acquisition.{
-  AcquireOperations,
-  AcquisitionOperations,
-  BacklogOperations,
-  RecheckOperations,
-  SweepOperations
-}
-import api.library.collections.CollectionsOperations
+import api.kernel.operation.{Catalogue, Command, Operation}
 import api.library.ingest.IngestOperations
-import api.library.notes.SeedOperations
-import api.library.query.QueryOperations
-import api.library.search.SearchOperations
-import api.log.LogOperations
-import api.media.assets.{AssetOperations, IiifOperations}
-import api.media.covers.CoverOperations
-import api.media.figures.FigureOperations
-import api.media.imports.ImportOperations
-import api.media.links.AssetLinkOperations
-import api.media.pictures.PictureOperations
 import api.personal.PersonalOperations
 import api.plugins.PluginsOperations
-import api.research.articles.ArticleOperations
-import api.research.resolve.ResolveOperations
-import api.settings.SettingsOperations
 import api.settings.instance.{About, InstanceOperations}
 import config.automation.{
   GoalPlanningConfig,
@@ -174,8 +132,24 @@ final class Composition(
     val noteLength: Live[Note.Length],
     private val mediaTransactions: SharedTransactor & Savepoints
 ) extends SharedCapability:
-  export dataPart.{options as _, *}
+  export dataPart.{
+    admitted as _,
+    endpoints as _,
+    listing as _,
+    options as _,
+    references as _,
+    requirements as _,
+    served as _,
+    servedWith as _,
+    tools as _,
+    *
+  }
   private[server] def options: NettySyncServerOptions = dataPart.options
+  private def admitted[Op[_, _]](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^
+  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
+    dataPart.admitted(catalogue, handlers)
 
   def startWorkers()(using Scope): Either[Problems, Unit] =
     for
@@ -239,120 +213,23 @@ final class Composition(
 
   lazy val pageReadings: PageReadings = ServerPageReadings(basemap, runSupervision)
 
-  private def admitted[Op[_, _]](
-      catalogue: Catalogue[Op],
-      handlers: Handlers[Op]^
-  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
-    registry.rest(catalogue, Handlers.admitted(catalogue, handlers, requestAdmission), transport)
   lazy val listing: Command.Listing = Command.Listing(
     registry.commands[InstanceOperations](InstanceOperations) ++
       registry.commands[AboutOperations](AboutOperations) ++
       registry.commands[PluginsOperations](PluginsOperations) ++
-      registry.commands[SettingsOperations](SettingsOperations) ++
+      dataPart.listing.commands ++
       registry.commands[PersonalOperations](PersonalOperations) ++
-      registry.commands[PeriodsOperations](PeriodsOperations) ++
-      registry.commands[PlacesOperations](PlacesOperations) ++
-      registry.commands[EventsOperations](EventsOperations) ++
-      registry.commands[EvidenceOperations](EvidenceOperations) ++
-      registry.commands[GazetteerOperations](GazetteerOperations) ++
-      registry.commands[EventCataloguesOperations](EventCataloguesOperations) ++
       registry.commands[JobsOperations](JobsOperations) ++
-      registry.commands[CreditOperations](CreditOperations) ++
-      registry.commands[BackupOperations](BackupOperations) ++
-      registry.commands[BundleOperations](BundleOperations) ++
-      registry.commands[MergeOperations](MergeOperations) ++
       registry.commands[MaintenanceOperations](MaintenanceOperations) ++
-      registry.commands[StorageOperations](StorageOperations) ++
-      registry.commands[MirrorOperations](MirrorOperations) ++
-      registry.commands[LintOperations](LintOperations) ++
-      registry.commands[SeedOperations](SeedOperations) ++
-      registry.commands[QueueOperations](QueueOperations) ++
-      registry.commands[GoalOperations](GoalOperations) ++
-      registry.commands[AgentStateOperations](AgentStateOperations) ++
       registry.commands[RunOperations](RunOperations) ++
       registry.commands[ManagerOperations](ManagerOperations) ++
-      registry.commands[SchedulerOperations](SchedulerOperations) ++
-      registry.commands[AutopilotOperations](AutopilotOperations) ++
-      registry.commands[ApprovalOperations](ApprovalOperations) ++
-      registry.commands[ActivityOperations](ActivityOperations) ++
-      registry.commands[AgentOperations](AgentOperations) ++
-      registry.commands[ModelOperations](ModelOperations) ++
-      registry.commands[LibraryOperations](
-        SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
-      ) ++
-      registry.commands[IngestOperations](IngestOperations) ++
-      registry.commands[SearchOperations](SearchOperations) ++
-      registry.commands[QueryOperations](QueryOperations) ++
-      registry.commands[PictureOperations](PictureOperations) ++
-      registry.commands[AssetOperations](AssetOperations) ++
-      registry.commands[FigureOperations](FigureOperations) ++
-      registry.commands[CoverOperations](CoverOperations) ++
-      registry.commands[ImportOperations](ImportOperations) ++
-      registry.commands[AssetLinkOperations](AssetLinkOperations) ++
-      registry.commands[ArticleOperations](ArticleOperations) ++
-      registry.commands[ResolveOperations](ResolveOperations) ++
-      registry.commands[AcquisitionOperations](AcquisitionOperations) ++
-      registry.commands[RecheckOperations](RecheckOperations) ++
-      registry.commands[BacklogOperations](BacklogOperations) ++
-      registry.commands[SweepOperations](SweepOperations) ++
-      registry.commands[DiscoveryOperations](DiscoveryOperations) ++
-      registry.commands[AcquireOperations](AcquireOperations) ++
-      registry.commands[CollectionsOperations](CollectionsOperations) ++
-      registry.commands[BasemapOperations](BasemapOperations) ++
-      registry.commands[LogOperations](LogOperations)
+      registry.commands[ModelOperations](ModelOperations)
   )
   lazy val requirements: Operation.Requirements = Operation.Requirements(
-    InstanceOperations.requirements ++ AboutOperations.requirements ++ PluginsOperations.requirements ++ SettingsOperations.requirements ++ PersonalOperations.requirements ++
-      PeriodsOperations.requirements ++
-      PlacesOperations.requirements ++
-      EventsOperations.requirements ++
-      MapTilesOperations.requirements ++
-      EvidenceOperations.requirements ++
-      GazetteerOperations.requirements ++
-      EventCataloguesOperations.requirements ++
-      JobsOperations.requirements ++
-      CreditOperations.requirements ++
-      BackupOperations.requirements ++
-      BundleOperations.requirements ++
-      MergeOperations.requirements ++
-      MaintenanceOperations.requirements ++
-      StorageOperations.requirements ++
-      MirrorOperations.requirements ++
-      LintOperations.requirements ++
-      SeedOperations.requirements ++
-      QueueOperations.requirements ++
-      GoalOperations.requirements ++
-      AgentStateOperations.requirements ++
-      RunOperations.requirements ++
-      ManagerOperations.requirements ++
-      SchedulerOperations.requirements ++
-      AutopilotOperations.requirements ++
-      ApprovalOperations.requirements ++
-      ActivityOperations.requirements ++
-      AgentOperations.requirements ++
-      ModelOperations.requirements ++
-      QuotaGuardOperations.requirements ++
-      LibraryOperations.requirements ++ IngestOperations.requirements ++
-      SearchOperations.requirements ++
-      QueryOperations.requirements ++
-      PictureOperations.requirements ++
-      AssetOperations.requirements ++
-      FigureOperations.requirements ++
-      CoverOperations.requirements ++
-      ImportOperations.requirements ++
-      IiifOperations.requirements ++
-      AssetLinkOperations.requirements ++
-      ArticleOperations.requirements ++
-      ResolveOperations.requirements ++
-      AcquisitionOperations.requirements ++
-      RecheckOperations.requirements ++
-      BacklogOperations.requirements ++
-      SweepOperations.requirements ++
-      DiscoveryOperations.requirements ++
-      AcquireOperations.requirements ++
-      CollectionsOperations.requirements ++
-      BasemapOperations.requirements ++
-      LogOperations.requirements
+    InstanceOperations.requirements ++ AboutOperations.requirements ++ PluginsOperations.requirements ++
+      dataPart.requirements.all ++ PersonalOperations.requirements ++ JobsOperations.requirements ++
+      MaintenanceOperations.requirements ++ RunOperations.requirements ++ ManagerOperations.requirements ++
+      ModelOperations.requirements
   )
   lazy val pluginsControllers: PluginsControllers =
     val order: Live[Vector[PluginRegistry.Id]] = fetchOrder
@@ -824,190 +701,54 @@ final class Composition(
     registry.references(InstanceOperations) ++
       registry.references(AboutOperations) ++
       registry.references(PluginsOperations) ++
-      registry.references(SettingsOperations) ++
+      dataPart.references ++
       registry.references(PersonalOperations) ++
-      registry.references(PeriodsOperations) ++
-      registry.references(PlacesOperations) ++
-      registry.references(EventsOperations) ++
-      registry.references(EvidenceOperations) ++
-      registry.references(GazetteerOperations) ++
-      registry.references(EventCataloguesOperations) ++
       registry.references(JobsOperations) ++
-      registry.references(CreditOperations) ++
-      registry.references(BackupOperations) ++
-      registry.references(BundleOperations) ++
-      registry.references(MergeOperations) ++
       registry.references(MaintenanceOperations) ++
-      registry.references(StorageOperations) ++
-      registry.references(MirrorOperations) ++
-      registry.references(LintOperations) ++
-      registry.references(SeedOperations) ++
-      registry.references(QueueOperations) ++
-      registry.references(GoalOperations) ++
-      registry.references(AgentStateOperations) ++
       registry.references(RunOperations) ++
       registry.references(ManagerOperations) ++
-      registry.references(SchedulerOperations) ++
-      registry.references(AutopilotOperations) ++
-      registry.references(ApprovalOperations) ++
-      registry.references(ActivityOperations) ++
-      registry.references(AgentOperations) ++
-      registry.references(ModelOperations) ++
-      registry.references(QuotaGuardOperations) ++
-      registry.references(LibraryOperations) ++
-      registry.references(SearchOperations) ++
-      registry.references(QueryOperations) ++
-      registry.references(PictureOperations) ++
-      registry.references(AssetOperations) ++
-      registry.references(FigureOperations) ++
-      registry.references(CoverOperations) ++
-      registry.references(ImportOperations) ++
-      registry.references(IiifOperations) ++
-      registry.references(AssetLinkOperations) ++
-      registry.references(IngestOperations) ++
-      registry.references(ArticleOperations) ++
-      registry.references(ResolveOperations) ++
-      registry.references(AcquisitionOperations) ++
-      registry.references(RecheckOperations) ++
-      registry.references(BacklogOperations) ++
-      registry.references(SweepOperations) ++
-      registry.references(DiscoveryOperations) ++
-      registry.references(AcquireOperations) ++
-      registry.references(CollectionsOperations) ++
-      registry.references(BasemapOperations) ++
-      registry.references(MapTilesOperations) ++
-      registry.references(LogOperations)
+      registry.references(ModelOperations)
 
   private[server] def endpoints(using
       transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
   ): Vector[ServerEndpoint[Any, Identity]] =
-    admitted[InstanceOperations](InstanceOperations, instanceHandlers) ++
-      admitted[AboutOperations](AboutOperations, aboutHandlers) ++
-      admitted[PluginsOperations](PluginsOperations, pluginsHandlers) ++
-      admitted[SettingsOperations](SettingsOperations, settingsHandlers) ++
-      admitted[PersonalOperations](PersonalOperations, marksHandlers) ++
-      admitted[PeriodsOperations](PeriodsOperations, periodsHandlers) ++
-      admitted[GazetteerOperations](GazetteerOperations, gazetteerHandlers) ++
-      admitted[EventCataloguesOperations](EventCataloguesOperations, eventCatalogues) ++
-      admitted[PlacesOperations](PlacesOperations, placesHandlers) ++
-      admitted[EvidenceOperations](EvidenceOperations, evidenceHandlers) ++
-      admitted[EventsOperations](EventsOperations, eventsHandlers) ++
-      admitted[JobsOperations](JobsOperations, jobsHandlers) ++
-      admitted[CreditOperations](CreditOperations, creditHandlers) ++
-      admitted[BackupOperations](BackupOperations, backupHandlers) ++
-      admitted[BundleOperations](BundleOperations, bundleHandlers) ++
-      admitted[MergeOperations](MergeOperations, mergeHandlers) ++
-      admitted[MaintenanceOperations](MaintenanceOperations, maintenanceHandlers) ++
-      admitted[StorageOperations](StorageOperations, storageHandlers) ++
-      admitted[MirrorOperations](MirrorOperations, mirrorHandlers) ++
-      admitted[LintOperations](LintOperations, lintHandlers) ++
-      admitted[SeedOperations](SeedOperations, seedHandlers) ++
-      admitted[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
-      admitted[QueueOperations](QueueOperations, queueHandlers) ++
-      admitted[GoalOperations](GoalOperations, goalHandlers) ++
-      admitted[AgentStateOperations](AgentStateOperations, agentStateHandlers) ++
-      admitted[RunOperations](RunOperations, runHandlers) ++
-      admitted[ManagerOperations](ManagerOperations, managerHandlers) ++
-      admitted[SchedulerOperations](SchedulerOperations, schedulerHandlers) ++
-      admitted[AutopilotOperations](AutopilotOperations, autopilotHandlers) ++
-      admitted[ApprovalOperations](ApprovalOperations, approvalHandlers) ++
-      admitted[ActivityOperations](ActivityOperations, activityHandlers) ++
-      admitted[AgentOperations](AgentOperations, agentHandlers) ++
-      admitted[ModelOperations](ModelOperations, modelHandlers) ++
-      Vector(registry.gatedRest(QuotaGuardOperations, QuotaGuardOperations.Claude, quotaGuard)) ++
-      admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
-      admitted[SearchOperations](SearchOperations, searchHandlers) ++
-      admitted[QueryOperations](QueryOperations, queryHandlers) ++
-      admitted[ImportOperations](ImportOperations, importHandlers) ++
-      admitted[PictureOperations](PictureOperations, pictureHandlers) ++
-      admitted[AssetOperations](AssetOperations, figureHandlers) ++
-      admitted[FigureOperations](FigureOperations, licenceHandlers) ++
-      admitted[CoverOperations](CoverOperations, coverHandlers) ++
-      admitted[IiifOperations](IiifOperations, iiifHandlers) ++
-      admitted[AssetLinkOperations](AssetLinkOperations, assetLinkHandlers) ++
-      admitted[IngestOperations](IngestOperations, ingestHandlers).map { endpoint =>
-        val limit: BodyCap.Limit = BodyCap.Limit.lift.carried(uploadLimit)
-        BodyCap.Limit.bounded(limit, endpoint)
-      } ++
-      admitted[ArticleOperations](ArticleOperations, articleHandlers) ++
-      admitted[ResolveOperations](ResolveOperations, resolveHandlers) ++
-      admitted[RecheckOperations](RecheckOperations, recheckHandlers) ++
-      admitted[BacklogOperations](BacklogOperations, backlogHandlers) ++
-      admitted[SweepOperations](SweepOperations, sweepHandlers) ++
-      admitted[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
-      admitted[AcquireOperations](AcquireOperations, acquireHandlers) ++
-      admitted[CollectionsOperations](CollectionsOperations, collectionsHandlers) ++
-      admitted[BasemapOperations](BasemapOperations, basemapHandlers) ++
-      admitted[MapTilesOperations](MapTilesOperations, mapTilesHandlers) ++
-      admitted[LogOperations](LogOperations, logHandlers)
+    RouteShape.specificFirst(
+      admitted[InstanceOperations](InstanceOperations, instanceHandlers) ++
+        admitted[AboutOperations](AboutOperations, aboutHandlers) ++
+        admitted[PluginsOperations](PluginsOperations, pluginsHandlers) ++
+        dataPart.endpoints ++
+        admitted[PersonalOperations](PersonalOperations, marksHandlers) ++
+        admitted[JobsOperations](JobsOperations, jobsHandlers) ++
+        admitted[MaintenanceOperations](MaintenanceOperations, maintenanceHandlers) ++
+        admitted[RunOperations](RunOperations, runHandlers) ++
+        admitted[ManagerOperations](ManagerOperations, managerHandlers) ++
+        admitted[ModelOperations](ModelOperations, modelHandlers)
+    )
 
   private[server] def tools: Vector[Tool] =
     registry.tools[InstanceOperations](InstanceOperations, Tool.Rendering.of(InstanceOperations)) ++
       registry.tools[AboutOperations](AboutOperations, Tool.Rendering.of(AboutOperations)) ++
       registry.tools[PluginsOperations](PluginsOperations, Tool.Rendering.of(PluginsOperations)) ++
-      registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
+      dataPart.tools ++
       registry.tools[PersonalOperations](PersonalOperations, Tool.Rendering.of(PersonalOperations)) ++
-      registry.tools[PeriodsOperations](PeriodsOperations, Tool.Rendering.of(PeriodsOperations)) ++
-      registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
-      registry.tools[EventsOperations](EventsOperations, eventRendering) ++
-      registry.tools[EvidenceOperations](EvidenceOperations, Tool.Rendering.of(EvidenceOperations)) ++
-      registry.tools[GazetteerOperations](GazetteerOperations, Tool.Rendering.of(GazetteerOperations)) ++
-      registry
-        .tools[EventCataloguesOperations](EventCataloguesOperations, Tool.Rendering.of(EventCataloguesOperations)) ++
       registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)) ++
-      registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
-      registry.tools[BackupOperations](BackupOperations, Tool.Rendering.of(BackupOperations)) ++
-      registry.tools[BundleOperations](BundleOperations, Tool.Rendering.of(BundleOperations)) ++
-      registry.tools[MergeOperations](MergeOperations, Tool.Rendering.of(MergeOperations)) ++
       registry.tools[MaintenanceOperations](MaintenanceOperations, Tool.Rendering.of(MaintenanceOperations)) ++
-      registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
-      registry.tools[MirrorOperations](MirrorOperations, Tool.Rendering.of(MirrorOperations)) ++
-      registry.tools[LintOperations](LintOperations, Tool.Rendering.of(LintOperations)) ++
-      registry.tools[SeedOperations](SeedOperations, Tool.Rendering.of(SeedOperations)) ++
-      registry.tools[QueueOperations](QueueOperations, Tool.Rendering.of(QueueOperations)) ++
-      registry.tools[GoalOperations](GoalOperations, Tool.Rendering.of(GoalOperations)) ++
-      registry.tools[AgentStateOperations](AgentStateOperations, Tool.Rendering.of(AgentStateOperations)) ++
       registry.tools[RunOperations](RunOperations, Tool.Rendering.of(RunOperations)) ++
       registry.tools[ManagerOperations](ManagerOperations, Tool.Rendering.of(ManagerOperations)) ++
-      registry.tools[SchedulerOperations](SchedulerOperations, Tool.Rendering.of(SchedulerOperations)) ++
-      registry.tools[AutopilotOperations](AutopilotOperations, Tool.Rendering.of(AutopilotOperations)) ++
-      registry.tools[ApprovalOperations](ApprovalOperations, Tool.Rendering.of(ApprovalOperations)) ++
-      registry.tools[ActivityOperations](ActivityOperations, Tool.Rendering.of(ActivityOperations)) ++
-      registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations)) ++
-      registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations)) ++
-      registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
-      registry.tools[IngestOperations](IngestOperations, Tool.Rendering.of(IngestOperations)) ++
-      registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
-      registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
-      registry.tools[PictureOperations](PictureOperations, Tool.Rendering.of(PictureOperations)) ++
-      registry.tools[AssetOperations](AssetOperations, Tool.Rendering.of(AssetOperations)) ++
-      registry.tools[CoverOperations](CoverOperations, Tool.Rendering.of(CoverOperations)) ++
-      registry.tools[ImportOperations](ImportOperations, Tool.Rendering.of(ImportOperations)) ++
-      registry.tools[AssetLinkOperations](AssetLinkOperations, Tool.Rendering.of(AssetLinkOperations)) ++
-      registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
-      registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++
-      registry.tools[RecheckOperations](RecheckOperations, Tool.Rendering.of(RecheckOperations)) ++
-      registry.tools[BacklogOperations](BacklogOperations, Tool.Rendering.of(BacklogOperations)) ++
-      registry.tools[SweepOperations](SweepOperations, Tool.Rendering.of(SweepOperations)) ++
-      registry.tools[DiscoveryOperations](DiscoveryOperations, Tool.Rendering.of(DiscoveryOperations)) ++
-      registry.tools[AcquireOperations](AcquireOperations, Tool.Rendering.of(AcquireOperations)) ++
-      registry.tools[CollectionsOperations](CollectionsOperations, Tool.Rendering.of(CollectionsOperations)) ++
-      registry.tools[LogOperations](LogOperations, Tool.Rendering.of(LogOperations))
+      registry.tools[ModelOperations](ModelOperations, Tool.Rendering.of(ModelOperations))
 
   private[server] def served(using
       transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
   ): Vector[ServerEndpoint[Any, Identity]] =
-    val rest = endpoints
-    (rest :+ registry.mcp(
-      tools,
-      rest,
-      Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp")),
-      () => mcpLimits.current
-    ) :+ registry.gatedMcp(
-      lentTools,
-      Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp", "agent")),
-      () => mcpLimits.current
-    )) ++ articleRoutes.endpoints :+ ApiFallback.route
+    dataPart.servedWith(
+      rest = endpoints,
+      offered = tools,
+      pages = registry.gatedMcp(
+        lentTools,
+        Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp", "agent")),
+        () => mcpLimits.current
+      ) +: articleRoutes.endpoints.toVector
+    )
 
 object Composition:
 

@@ -98,7 +98,17 @@ import domain.research.workflows.{
 }
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
-import operations.registry.Tool
+import operations.registry.{Handlers, OperationReference, Tool}
+import util.runtime.Response as StreamResponse
+import api.automation.autopilot.AutopilotOperations
+import api.catalogue.events.EventCataloguesOperations
+import api.catalogue.evidence.EvidenceOperations
+import api.catalogue.maptiles.MapTilesOperations
+import api.catalogue.places.PlacesOperations
+import api.kernel.operation.{Catalogue, Command, Operation}
+import api.library.acquisition.{BacklogOperations, SweepOperations}
+import api.research.articles.ArticleOperations
+import api.research.resolve.ResolveOperations
 import server.views.{
   ArticleFilters,
   ArticleFormatWording,
@@ -113,6 +123,8 @@ import util.runtime.Live
 
 import hearth.kindlings.di.DI
 import scribe.Logger
+import sttp.shared.Identity
+import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
 import java.time.Clock
@@ -132,8 +144,89 @@ final class ResearchComposition(
     val researchWorkflows: Option[ResearchWorkflowsWiring.Inputs] = None,
     private val acquisitionClock: Clock
 ) extends SharedCapability:
-  export library.{options as _, *}
+  export library.{
+    admitted as _,
+    endpoints as _,
+    listing as _,
+    options as _,
+    references as _,
+    requirements as _,
+    served as _,
+    servedWith as _,
+    tools as _,
+    *
+  }
   private[server] def options: NettySyncServerOptions = library.options
+  private[server] def admitted[Op[_, _]](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^
+  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
+    library.admitted(catalogue, handlers)
+  private[server] def servedWith(
+      rest: Vector[ServerEndpoint[Any, Identity]],
+      offered: Vector[Tool],
+      pages: Vector[ServerEndpoint[Any, Identity]]
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    library.servedWith(rest = rest, offered = offered, pages = pages)
+  private[server] def endpoints(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    library.endpoints ++
+      admitted[EventCataloguesOperations](EventCataloguesOperations, eventCatalogues) ++
+      admitted[PlacesOperations](PlacesOperations, placesHandlers) ++
+      admitted[EvidenceOperations](EvidenceOperations, evidenceHandlers) ++
+      admitted[EventsOperations](EventsOperations, eventsHandlers) ++
+      admitted[AutopilotOperations](AutopilotOperations, autopilotHandlers) ++
+      admitted[ArticleOperations](ArticleOperations, articleHandlers) ++
+      admitted[ResolveOperations](ResolveOperations, resolveHandlers) ++
+      admitted[BacklogOperations](BacklogOperations, backlogHandlers) ++
+      admitted[SweepOperations](SweepOperations, sweepHandlers) ++
+      admitted[MapTilesOperations](MapTilesOperations, mapTilesHandlers)
+  private[server] def tools: Vector[Tool] =
+    library.tools ++
+      registry.tools[PlacesOperations](PlacesOperations, Tool.Rendering.of(PlacesOperations)) ++
+      registry.tools[EventsOperations](EventsOperations, eventRendering) ++
+      registry.tools[EvidenceOperations](EvidenceOperations, Tool.Rendering.of(EvidenceOperations)) ++
+      registry
+        .tools[EventCataloguesOperations](EventCataloguesOperations, Tool.Rendering.of(EventCataloguesOperations)) ++
+      registry.tools[AutopilotOperations](AutopilotOperations, Tool.Rendering.of(AutopilotOperations)) ++
+      registry.tools[ArticleOperations](ArticleOperations, Tool.Rendering.of(ArticleOperations)) ++
+      registry.tools[BacklogOperations](BacklogOperations, Tool.Rendering.of(BacklogOperations)) ++
+      registry.tools[SweepOperations](SweepOperations, Tool.Rendering.of(SweepOperations))
+  private[server] def references: Vector[OperationReference] =
+    library.references ++
+      registry.references(PlacesOperations) ++
+      registry.references(EventsOperations) ++
+      registry.references(EvidenceOperations) ++
+      registry.references(EventCataloguesOperations) ++
+      registry.references(AutopilotOperations) ++
+      registry.references(ArticleOperations) ++
+      registry.references(ResolveOperations) ++
+      registry.references(BacklogOperations) ++
+      registry.references(SweepOperations) ++
+      registry.references(MapTilesOperations)
+  lazy val listing: Command.Listing = Command.Listing(
+    library.listing.commands ++
+      registry.commands[PlacesOperations](PlacesOperations) ++
+      registry.commands[EventsOperations](EventsOperations) ++
+      registry.commands[EvidenceOperations](EvidenceOperations) ++
+      registry.commands[EventCataloguesOperations](EventCataloguesOperations) ++
+      registry.commands[AutopilotOperations](AutopilotOperations) ++
+      registry.commands[ArticleOperations](ArticleOperations) ++
+      registry.commands[ResolveOperations](ResolveOperations) ++
+      registry.commands[BacklogOperations](BacklogOperations) ++
+      registry.commands[SweepOperations](SweepOperations)
+  )
+  lazy val requirements: Operation.Requirements = Operation.Requirements(
+    library.requirements.all ++ PlacesOperations.requirements ++ EventsOperations.requirements ++
+      MapTilesOperations.requirements ++ EvidenceOperations.requirements ++ EventCataloguesOperations.requirements ++
+      AutopilotOperations.requirements ++ ArticleOperations.requirements ++ ResolveOperations.requirements ++
+      BacklogOperations.requirements ++ SweepOperations.requirements
+  )
+  private[server] def served(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    servedWith(rest = endpoints, offered = tools, pages = articleRoutes.endpoints.toVector)
   def acquireCover(
       source: Asset.Source,
       isbns: Vector[CoverChoice.Isbn],

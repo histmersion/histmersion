@@ -193,18 +193,19 @@ object OpenApiContractSuite:
     s"schema $master (next: $next).title: master $master, next ${next.stripSuffix("1")}"
 
   def library: Vector[String] =
-    val row = "ContradictionRow (next: Row1)"
+    val row = "ContradictionRow (next: Row)"
     val node = "GraphNode (next: Node)"
     val neighbor = "NeighborRow (next: Neighbor)"
-    val link = "GraphLink (next: Link1)"
-    val edgeKind = "Kind3"
+    val link = "GraphLink (next: Link)"
+    val edgeKind = "Kind4"
+    val status = "Status2"
     Vector(
       s"""/api/neighbors/{citekey}.get.parameters[1].schema.items: master states {"type":"string"}, next refers to $edgeKind""",
       """/api/neighbors/{citekey}.get.responses: only next has 400 = {"description":"Invalid value for: query """ +
         """parameter kind","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}}""",
       referred(schema = "Agent", property = "kind", stated = """{"type":"string"}""", ref = "Runner"),
-      referred(schema = "Creation", property = "kind", stated = """{"type":"string"}""", ref = "Kind2"),
-      referred(schema = row, property = "status", stated = s"""{"type":"string","enum":$statuses}""", ref = "Status1"),
+      referred(schema = "Creation", property = "kind", stated = """{"type":"string"}""", ref = "Kind1"),
+      referred(schema = row, property = "status", stated = s"""{"type":"string","enum":$statuses}""", ref = status),
       referred(schema = link, property = "kind", stated = s"""{"type":"string","enum":$edgeKinds}""", ref = edgeKind),
       referred(schema = neighbor, property = "direction", stated = """{"type":"string"}""", ref = "Direction"),
       referred(
@@ -222,25 +223,25 @@ object OpenApiContractSuite:
       s"schema $neighbor.properties.createdAt: only next has format = date-time",
       s"schema $neighbor.required: only next lists target",
       s"schema $node.required: only next lists depth",
-      retitled(master = "ContradictionRow", next = "Row1"),
+      retitled(master = "ContradictionRow", next = "Row"),
       retitled(master = "ContradictionsResult", next = "Contradictions"),
-      retitled(master = "GraphLink", next = "Link1"),
+      retitled(master = "GraphLink", next = "Link"),
       retitled(master = "GraphNode", next = "Node"),
       retitled(master = "MatchSpan", next = "Span1"),
       retitled(master = "NeighborRow", next = "Neighbor"),
-      retitled(master = "PassageHit", next = "Hit1"),
+      retitled(master = "PassageHit", next = "Hit"),
       retitled(master = "PassageResult", next = "Passages")
     ) ++
       optionalReferred(schema = "Creation", property = "surface", values = None, ref = "Surface") ++
       optionalReferred(schema = row, property = "direction", values = None, ref = "Direction") ++
       optionalReferred(schema = row, property = "kind", values = Some(edgeKinds), ref = edgeKind) ++
-      optionalReferred(schema = row, property = "otherStatus", values = Some(statuses), ref = "Status1") ++
-      optionalReferred(schema = node, property = "status", values = Some(statuses), ref = "Status1") ++
-      optionalReferred(schema = neighbor, property = "status", values = Some(statuses), ref = "Status1")
+      optionalReferred(schema = row, property = "otherStatus", values = Some(statuses), ref = status) ++
+      optionalReferred(schema = node, property = "status", values = Some(statuses), ref = status) ++
+      optionalReferred(schema = neighbor, property = "status", values = Some(statuses), ref = status)
 
   private def kindStated(schema: String): String =
     s"""schema $schema.properties.kind: master states {"type":"string","enum":["source","article","event",""" +
-      """"place","picture","goal","view","point","period"]}, next refers to Kind1"""
+      """"place","picture","goal","view","point","period"]}, next refers to Kind8"""
 
   private def wordReferred(path: String, index: Int, schema: String): Vector[String] =
     Vector(
@@ -250,9 +251,9 @@ object OpenApiContractSuite:
     )
 
   def reading: Vector[String] =
-    wordReferred(path = "/api/reading", index = 0, schema = "Kind1") ++
-      wordReferred(path = "/api/reading", index = 1, schema = "Show") ++
-      wordReferred(path = "/api/reading/unread", index = 0, schema = "Kind1") ++
+    wordReferred(path = "/api/reading", index = 0, schema = "Kind8") ++
+      wordReferred(path = "/api/reading", index = 1, schema = "Show1") ++
+      wordReferred(path = "/api/reading/unread", index = 0, schema = "Kind8") ++
       Vector(
         "/api/reading.get.responses.400.description: master Invalid value for: query parameter limit, " +
           "next Invalid value for: query parameter kind, Invalid value for: query parameter show, " +
@@ -263,13 +264,13 @@ object OpenApiContractSuite:
         kindStated("ReadMark"),
         kindStated("ReadOpened"),
         kindStated("Set"),
-        kindStated("UnreadRow (next: Row)"),
+        kindStated("UnreadRow (next: Row4)"),
         "schema ReadMark.properties.openedAt: only next has format = date-time",
         "schema ReadMark.properties.readAt: only next has format = date-time",
         "schema ReadMark.required: only next lists read",
         "schema UnreadPage.required: only next lists offset",
-        "schema UnreadRow (next: Row).required: only next lists authors",
-        "schema UnreadRow (next: Row).title: master UnreadRow, next Row"
+        "schema UnreadRow (next: Row4).required: only next lists authors",
+        "schema UnreadRow (next: Row4).title: master UnreadRow, next Row"
       )
   def basemap: Vector[String] = Vector(
     "/api/basemap/{layer}/{z}/{x}/{y}.get.parameters: master has 6 items, next 7",
@@ -283,8 +284,8 @@ object OpenApiContractSuite:
     "schema LayerInfo.properties.error: only master has anyOf = [{\"$ref\":\"#/components/schemas/Problem\"},{\"type\":\"null\"}]",
     "schema LayerInfo.properties.error: only next has type = [\"string\",\"null\"]",
     "schema LayerInfo.required: only next lists bytes, attribution, focus, dropped",
-    "schema SkippedPeriod (next: SkippedPeriod1).properties.reason: only master has enum = [\"no_span\",\"ends_before_start\",\"out_of_range\",\"implausible_span\"]",
-    "schema Status2.required: only next lists mapMaxZoom, freeBytes, hints, styles, regions",
+    "schema SkippedPeriod.properties.reason: only master has enum = [\"no_span\",\"ends_before_start\",\"out_of_range\",\"implausible_span\"]",
+    "schema Status2 (next: Status1).required: only next lists mapMaxZoom, freeBytes, hints, styles, regions",
     "schema StyleState.required: only next lists missing"
   )
 
@@ -309,28 +310,28 @@ object OpenApiContractSuite:
     "schema Creation (next: Creator).properties.agent: only master has anyOf = [{\"$ref\":\"#/components/schemas/Agent\"},{\"type\":\"null\"}]",
     "schema Creation (next: Creator).properties.agent: only next has type = [\"string\",\"null\"]",
     "schema Creation (next: Creator).title: master Creation, next Creator",
-    "schema Hit1 (next: Hit).properties.dating: master states {\"type\":\"string\",\"enum\":[\"stated\",\"end-only\",\"unknown\"]}, next refers to Dating",
-    "schema Hit1 (next: Hit).required: only next lists contested, dating",
+    "schema Hit1 (next: Hit2).properties.dating: master states {\"type\":\"string\",\"enum\":[\"stated\",\"end-only\",\"unknown\"]}, next refers to Dating",
+    "schema Hit1 (next: Hit2).required: only next lists contested, dating",
     "schema ManualPlaceName (next: ManualName).title: master ManualPlaceName, next ManualName",
     "schema MediaThumb (next: CardPicture).properties.role: master states {\"type\":\"string\"}, next refers to Role1",
     "schema MediaThumb (next: CardPicture).properties.uid: only next has format = uuid",
     "schema MediaThumb (next: CardPicture).title: master MediaThumb, next CardPicture",
-    "schema PlaceDetail (next: Detail1).properties.locationPrecision: master states {\"type\":\"string\",\"enum\":[\"stated\",\"grid-cell\"]}, next refers to LocationPrecision",
-    "schema PlaceDetail (next: Detail1).properties.timeBasis: master states {\"type\":\"string\",\"enum\":[\"dated\",\"timeless\",\"modern\",\"grouping\",\"findings\"]}, next refers to TimeBasis",
-    "schema PlaceDetail (next: Detail1).required: only next lists contested, footprints, links, types, hasBoundary, descriptions, timeBasis, locationPrecision, media, record",
-    "schema PlaceDetail (next: Detail1).title: master PlaceDetail, next Detail",
-    "schema Record: only next has required = [\"designations\",\"periods\",\"registers\"]",
+    "schema PlaceDetail (next: Detail2).properties.locationPrecision: master states {\"type\":\"string\",\"enum\":[\"stated\",\"grid-cell\"]}, next refers to LocationPrecision",
+    "schema PlaceDetail (next: Detail2).properties.timeBasis: master states {\"type\":\"string\",\"enum\":[\"dated\",\"timeless\",\"modern\",\"grouping\",\"findings\"]}, next refers to TimeBasis",
+    "schema PlaceDetail (next: Detail2).required: only next lists contested, footprints, links, types, hasBoundary, descriptions, timeBasis, locationPrecision, media, record",
+    "schema PlaceDetail (next: Detail2).title: master PlaceDetail, next Detail",
+    "schema Record (next: Record1): only next has required = [\"designations\",\"periods\",\"registers\"]",
     "schema Summary1 (next: Summary).properties.dating: master states {\"type\":\"string\",\"enum\":[\"stated\",\"end-only\",\"unknown\"]}, next refers to Dating",
     "schema Summary1 (next: Summary).required: only next lists contested, dating",
     "schema Description.required: only next lists lang, source",
     "schema Footprint.properties.accuracyM.format: master float, next double",
     "schema Footprint.properties.period: master states {\"anyOf\":[{\"$ref\":\"#/components/schemas/Period\"},{\"type\":\"null\"}]}, next refers to Period",
     "schema Footprint.required: only next lists role, period",
-    "schema Link.required: only next lists relation",
+    "schema Link (next: Link2).required: only next lists relation",
     "schema Period.properties.end.type: master integer, next [\"integer\",\"null\"]",
     "schema Period.properties.start.type: master integer, next [\"integer\",\"null\"]",
     "schema Period: only master has required = [\"start\",\"end\"]",
-    "schema Record.properties.periods.items: master states {\"type\":\"string\"}, next refers to RecordPeriod",
+    "schema Record (next: Record1).properties.periods.items: master states {\"type\":\"string\"}, next refers to RecordPeriod",
     "schema TreeRow.required: only next lists contested"
   )
 
@@ -347,9 +348,9 @@ object OpenApiContractSuite:
     """schema Add (next: AddBody).properties: only master has via = {"type":["string","null"]}""",
     "schema Add (next: AddBody).title: master Add, next AddBody",
     "schema LabelRename (next: RenameBody).title: master LabelRename, next RenameBody",
-    """schema LabelRenamed (next: Renamed).properties.entity: only master has enum = ["source","finding","article","article-version","asset","asset-link","attestation","event","goal","queue-item","place","period"]""",
-    "schema LabelRenamed (next: Renamed).required: only next lists rewritten",
-    "schema LabelRenamed (next: Renamed).title: master LabelRenamed, next Renamed",
+    """schema LabelRenamed (next: Renamed1).properties.entity: only master has enum = ["source","finding","article","article-version","asset","asset-link","attestation","event","goal","queue-item","place","period"]""",
+    "schema LabelRenamed (next: Renamed1).required: only next lists rewritten",
+    "schema LabelRenamed (next: Renamed1).title: master LabelRenamed, next Renamed",
     "schema MergeIn (next: MergeBody).properties.into: only master has description = the id of the place it is the same as",
     "schema MergeIn (next: MergeBody).title: master MergeIn, next MergeBody",
     "schema NameAdd (next: NameBody).title: master NameAdd, next NameBody",
@@ -398,7 +399,7 @@ object OpenApiContractSuite:
     """schema HistoricalPeriod.properties.preset: only next has anyOf = [{"$ref":"#/components/schemas/PresetRegion"},{"type":"null"}]""",
     """schema ImportResult2 (next: ImportResult).required: only next lists roots, presets, skipped, skippedCount, removed""",
     """schema Period (next: Span).title: master Period, next Span""",
-    """schema SkippedPeriod.properties.reason: master states {"type":"string","enum":["no_span","ends_before_start","out_of_range","implausible_span"]}, next refers to Skip"""
+    """schema SkippedPeriod (next: SkippedPeriod1).properties.reason: master states {"type":"string","enum":["no_span","ends_before_start","out_of_range","implausible_span"]}, next refers to Skip"""
   )
 
   private def noteById(method: String): Vector[String] =
@@ -410,14 +411,14 @@ object OpenApiContractSuite:
 
   def notes: Vector[String] = noteById("get") ++ noteById("delete") ++ Vector(
     """/api/notes.get.parameters[0].schema: only master has type = ["string","null"]""",
-    """/api/notes.get.parameters[0].schema: only next has anyOf = [{"$ref":"#/components/schemas/Kind1"},""" +
+    """/api/notes.get.parameters[0].schema: only next has anyOf = [{"$ref":"#/components/schemas/Kind8"},""" +
       """{"type":"null"}]""",
     "/api/notes.get.responses.400.description: master Invalid value for: query parameter limit, " +
       "next Invalid value for: query parameter kind, Invalid value for: query parameter limit",
     "/api/notes/{id}.patch.parameters[0].schema: only next has format = uuid",
     "/api/notes/{id}.patch.responses.400.description: master Invalid value for: body, " +
       "next Invalid value for: path parameter id, Invalid value for: body",
-    "schema Edit1.properties.ifUpdatedAt: only next has format = date-time",
+    "schema Edit1 (next: Edit2).properties.ifUpdatedAt: only next has format = date-time",
     "schema Note.properties.createdAt: only next has format = date-time",
     "schema Note.properties.id: only next has format = uuid",
     "schema Note.properties.updatedAt: only next has format = date-time",
@@ -426,7 +427,7 @@ object OpenApiContractSuite:
 
   def bookmarks: Vector[String] = Vector(
     """/api/bookmarks.get.parameters[0].schema: only master has type = ["string","null"]""",
-    """/api/bookmarks.get.parameters[0].schema: only next has anyOf = [{"$ref":"#/components/schemas/Kind1"},""" +
+    """/api/bookmarks.get.parameters[0].schema: only next has anyOf = [{"$ref":"#/components/schemas/Kind8"},""" +
       """{"type":"null"}]""",
     "/api/bookmarks.get.responses.400.description: master Invalid value for: query parameter limit, " +
       "next Invalid value for: query parameter kind, Invalid value for: query parameter limit",
@@ -440,8 +441,8 @@ object OpenApiContractSuite:
     "schema Bookmark.properties.id: only next has format = uuid",
     "schema Bookmark.properties.updatedAt: only next has format = date-time",
     "schema Bookmark.required: only next lists createdAt, updatedAt",
-    """schema Target.properties.kind: master states {"type":"string","enum":["source","article","event",""" +
-      """"place","picture","goal","view","point","period"]}, next refers to Kind1"""
+    """schema Target (next: Target2).properties.kind: master states {"type":"string","enum":["source","article",""" +
+      """"event","place","picture","goal","view","point","period"]}, next refers to Kind8"""
   )
 
   def notYet: Vector[String] = problemData ++ aboutParts ++ uiConfigParts

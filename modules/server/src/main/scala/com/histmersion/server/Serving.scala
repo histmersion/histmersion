@@ -1629,6 +1629,7 @@ object Serving:
                                               origin = origin.id,
                                               log = log,
                                               answers = ServerAnswers(),
+                                              requestAdmission = RequestAdmission(opened.workers),
                                               converterSupervisor = supervisor,
                                               converterHealth = converterHealth
                                             ),

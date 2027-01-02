@@ -1,14 +1,20 @@
 package com.histmersion
 package server
 
+import api.basemap.BasemapOperations
+import api.data.credits.CreditOperations
 import api.kernel.BuildId
+import api.kernel.operation.{Catalogue, Command, Operation}
+import api.log.LogOperations
+import api.settings.SettingsOperations
 import api.settings.instance.{About, Info, UiConfig}
 import config.settings.Ui
 import domain.kernel.contribution.PluginContribution
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.paging.Paging
 import operations.grant.Authorizer
-import operations.registry.{Answers, Registry}
+import operations.registry.{Admission, Answers, Handlers, OperationReference, Registry, Tool}
+import kernel.boundary.text.Show.shown
 import plugin.api.{Registry as PluginRegistry, UpstreamBudget}
 import util.basemap.{BasemapControllers, BasemapJobs, BasemapService}
 import util.basemap.handlers.BasemapHandlers
@@ -24,6 +30,7 @@ import util.log.{LogControllers, LogHandlers}
 import util.ocr.ConverterSupervisor
 import util.plugins.{FetchChain, KnownContributions, PluginSet, RelinkRecord}
 import util.plugins.guard.{Guarded, HostDownload, PluginLog}
+import util.runtime.Response as StreamResponse
 import util.settings.{
   Restarter,
   Roles,
@@ -40,6 +47,7 @@ import io.scalaland.chimney.dsl.*
 import sttp.model.Header
 import sttp.shared.Identity
 import sttp.tapir.model.ServerRequest
+import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.interceptor.{RequestInterceptor, RequestResult}
 import sttp.tapir.server.interceptor.RequestInterceptor.RequestResultTransform
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
@@ -93,6 +101,7 @@ final class UtilComposition(
     val origin: Id[Origin],
     val log: ServerLog,
     val answers: Answers,
+    val requestAdmission: Admission,
     val converterSupervisor: ConverterSupervisor = ConverterSupervisor.none,
     val converterHealth: ConverterSupervisor.Latest = ConverterSupervisor.Latest(),
     val fetchOrder: Live[Vector[PluginRegistry.Id]] = Live.fixed(Vector.empty),
@@ -136,6 +145,61 @@ final class UtilComposition(
   lazy val basemapHandlers: BasemapHandlers = new BasemapHandlers(basemapControllers, authorizer)
   lazy val logControllers: LogControllers = LogControllers(log.service, clock, log.pages)
   lazy val logHandlers: LogHandlers = LogHandlers(logControllers, authorizer)
+
+  private[server] def admitted[Op[_, _]](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^
+  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
+    registry.rest(catalogue, Handlers.admitted(catalogue, handlers, requestAdmission), transport)
+
+  private[server] def servedWith(
+      rest: Vector[ServerEndpoint[Any, Identity]],
+      offered: Vector[Tool],
+      pages: Vector[ServerEndpoint[Any, Identity]]
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    val routed: Vector[ServerEndpoint[Any, Identity]] = RouteShape.specificFirst(rest)
+    (routed :+ registry.mcp(
+      offered,
+      routed,
+      Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp")),
+      () => mcpLimits.current
+    )) ++ pages :+ ApiFallback.route
+
+  private[server] def endpoints(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    admitted[SettingsOperations](SettingsOperations, settingsHandlers) ++
+      admitted[CreditOperations](CreditOperations, creditHandlers) ++
+      admitted[BasemapOperations](BasemapOperations, basemapHandlers) ++
+      admitted[LogOperations](LogOperations, logHandlers)
+
+  private[server] def tools: Vector[Tool] =
+    registry.tools[SettingsOperations](SettingsOperations, Tool.Rendering.of(SettingsOperations)) ++
+      registry.tools[CreditOperations](CreditOperations, Tool.Rendering.of(CreditOperations)) ++
+      registry.tools[LogOperations](LogOperations, Tool.Rendering.of(LogOperations))
+
+  private[server] def references: Vector[OperationReference] =
+    registry.references(SettingsOperations) ++
+      registry.references(CreditOperations) ++
+      registry.references(BasemapOperations) ++
+      registry.references(LogOperations)
+
+  lazy val listing: Command.Listing = Command.Listing(
+    registry.commands[SettingsOperations](SettingsOperations) ++
+      registry.commands[CreditOperations](CreditOperations) ++
+      registry.commands[BasemapOperations](BasemapOperations) ++
+      registry.commands[LogOperations](LogOperations)
+  )
+
+  lazy val requirements: Operation.Requirements = Operation.Requirements(
+    SettingsOperations.requirements ++ CreditOperations.requirements ++ BasemapOperations.requirements ++
+      LogOperations.requirements
+  )
+
+  private[server] def served(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    servedWith(rest = endpoints, offered = tools, pages = Vector.empty)
 
   private[server] def options: NettySyncServerOptions =
     NettySyncServerOptions.customiseInterceptors

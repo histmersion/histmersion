@@ -44,6 +44,15 @@ def simplified(line):
     return line
 
 
+def emptied(lines, deleted):
+    for index, line in enumerate(lines):
+        if index in deleted or not re.match(r"^\s*import \S+\.\{\s*$", line):
+            continue
+        following = next((later for later in range(index + 1, len(lines)) if later not in deleted), None)
+        if following is not None and lines[following].strip() == "}":
+            deleted.update({index, following})
+
+
 def prune(path, sites):
     lines = Path(path).read_text().split("\n")
     deleted = set()
@@ -69,6 +78,7 @@ def prune(path, sites):
                 deleted.add(index)
             else:
                 lines[index] = replacement
+    emptied(lines, deleted)
     Path(path).write_text("\n".join(line for i, line in enumerate(lines) if i not in deleted))
     print(path)
 
