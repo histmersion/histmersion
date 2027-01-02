@@ -3,6 +3,7 @@ import sys
 from pathlib import Path
 
 PARTS = {
+    "util": ("Util", "TestDefaults"),
     "automation-agents": ("Agents", "TestAgentDefaults"),
     "catalogue": ("Catalogue", "TestCatalogueDefaults"),
     "media": ("Media", "TestMediaDefaults"),
@@ -16,9 +17,32 @@ BUILT = re.compile(
 )
 
 
-BOOTED = {"library", "research"}
+BOOTED = {"library", "research", "data"}
 
 STORED = {"library", "research", "data"}
+
+DIRECT = {"util"}
+
+REGISTERED = {"research", "data"}
+
+
+def direct(text, name):
+    result = []
+    at = 0
+    for match in re.finditer(r"(?<![A-Za-z0-9_.])TestComposition\(", text):
+        if match.start() < at:
+            continue
+        depth = 1
+        end = match.end()
+        while depth:
+            depth += {"(": 1, ")": -1}.get(text[end], 0)
+            end += 1
+        result.append(text[at:match.start()] + f"Test{name}Composition(" + text[match.end():end])
+        at = end
+        following = re.match(r"\s*\.composition\b", text[at:])
+        if following:
+            at += following.end()
+    return "".join(result) + text[at:]
 
 UTIL_MEMBERS = {"Keyed", "bundledPlugins"}
 
@@ -48,6 +72,11 @@ def rewritten(text, part):
     )
     if part in BOOTED:
         text = re.sub(r"(?<![A-Za-z0-9_.])TestComposition\(", f"Test{name}Composition.Boot(", text)
+        text = re.sub(r"(?<=[:(,] )TestComposition(?=[\s,)=])", f"Test{name}Composition.Boot", text)
+    if part in DIRECT:
+        text = direct(text, name)
+    if part in REGISTERED:
+        text = re.sub(r"\.agentRegistry\.", ".agentRegistryWith(None).", text)
     text = re.sub(r"(?<![A-Za-z0-9_])TestComposition\.([A-Za-z_][A-Za-z0-9_]*)", lambda m: companion(m, defaults), text)
     text = re.sub(r"(?<![A-Za-z0-9_])LibraryOracleServer\.bundled\b", f"{defaults}.bundled", text)
     if part in STORED:

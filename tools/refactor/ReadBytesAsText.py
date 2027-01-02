@@ -2,7 +2,11 @@ import sys
 from pathlib import Path
 
 OPENING = "String("
-CLOSING = ".toArray, UTF_8)"
+CLOSINGS = (".toArray, UTF_8)", '.toArray, "UTF-8")')
+
+
+def closing_at(text, cursor):
+    return next((closing for closing in CLOSINGS if text.startswith(closing, cursor)), None)
 
 
 def rewritten(text):
@@ -28,8 +32,9 @@ def rewritten(text):
                 if depth == 0:
                     break
                 depth -= 1
-            elif depth == 0 and text.startswith(CLOSING, cursor):
+            elif depth == 0 and closing_at(text, cursor):
                 end = cursor
+                closing = closing_at(text, cursor)
                 break
             cursor += 1
         if end < 0:
@@ -39,7 +44,7 @@ def rewritten(text):
         inner = text[start + len(OPENING) : end]
         out.append(text[index:start])
         out.append(f"ByteFixture.text({inner})")
-        index = end + len(CLOSING)
+        index = end + len(closing)
 
 
 def main(paths):
