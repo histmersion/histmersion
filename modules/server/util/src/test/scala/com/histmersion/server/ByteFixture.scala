@@ -7,6 +7,7 @@ import java.io.InputStream
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.GZIPInputStream
 
@@ -28,6 +29,13 @@ object ByteFixture:
     buffer.flip()
 
   def buffer(bytes: Vector[Byte]): ByteBuf = Unpooled.wrappedBuffer(owned(bytes))
+
+  def streamed[A](bytes: Vector[Byte])(read: InputStream => A): A =
+    val input = Streamed(bytes)
+    try read(input)
+    finally input.close()
+
+  def base64(bytes: Vector[Byte]): String = UTF_8.decode(Base64.getEncoder.encode(owned(bytes))).toString
 
   def gunzipped[A](bytes: Vector[Byte])(read: InputStream => A): A =
     val input = GZIPInputStream(Streamed(bytes))

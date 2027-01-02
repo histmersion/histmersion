@@ -136,6 +136,7 @@ object TestLibraryComposition:
       relinkRecord: RelinkRecord = RelinkRecord.InMemory(None),
       jobService: Option[JobService] = None,
       dataRoots: Vector[StorageReports.Target] = Vector.empty,
+      storageRegistry: Option[DataRegistry] = None,
       physicalStats: PhysicalStats = PhysicalStats.Fixed(
         Right(PhysicalStats.Database(PhysicalStats.Name("histmersion_memory"), Schema.Bytes(0L))),
         Right(Vector.empty)
@@ -465,8 +466,9 @@ object TestLibraryComposition:
       val assessed: AssessmentService = assessments.fold(
         AssessmentService.InMemory(transactions.cell(AssessmentService.State.empty), sources, clock)
       )(identity)
-      val registry: DataRegistry =
+      val registry: DataRegistry = storageRegistry.getOrElse(
         DataRegistry.from(Vector.empty).fold(conflict => throw AssertionError(conflict.toString), identity)
+      )
       val util: UtilComposition = TestUtilComposition.of(
         layers = layers,
         settings = settings,

@@ -2,7 +2,7 @@ package com.histmersion
 package server
 
 import config.automation.{ApprovalConfig, FocusConfig, ManagersConfig, SchedulerConfig}
-import config.data.{BundlesConfig, HistoryConfig, LintConfig, MergeConfig}
+import config.data.LintConfig
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.media.{
   CardConfig,
@@ -16,8 +16,7 @@ import config.media.{
 import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf}
 import domain.automation.activity.Timeline
-import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolName, ToolResultCap}
-import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition, ObjectiveProgress}
+import domain.automation.agents.{AgentStateService, RunTokens, Scratch, ToolName, ToolResultCap}
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.approvals.{ApprovalService, StoredProposals}
 import domain.automation.focus.FocusService
@@ -25,6 +24,7 @@ import domain.automation.goals.{GoalControllers, GoalRecordService, GoalReferabl
 import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{SubjectService, SubjectState}
+import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.QueueService
 import domain.catalogue.events.{Event, EventJobs, EventsControllers, EventService, GeometryCodec}
 import domain.catalogue.evidence.{Attestation, AttestationService, EventLinkService}
@@ -52,10 +52,7 @@ import domain.catalogue.places.{
 }
 import domain.catalogue.places.refinement.Service as RefinementService
 import domain.catalogue.places.stored.SiteTypeDecoder
-import domain.kernel.creator.Creator
-import domain.kernel.database.WriteTx
 import domain.kernel.entity.Id
-import domain.kernel.grant.Granted
 import domain.kernel.paging.Paging
 import domain.kernel.problem.Problems
 import domain.library.LibraryState
@@ -78,7 +75,7 @@ import domain.library.acquisition.{
   Verdict,
   WorklistService
 }
-import domain.library.checks.{Check, CheckService as SourceChecks}
+import domain.library.checks.CheckService as SourceChecks
 import domain.library.citations.{Articles, CitationService, Cited}
 import domain.library.findings.FindingService
 import domain.library.formatting.MarkdownParser
@@ -129,42 +126,21 @@ import kernel.Like
 import operations.registry.Mcp
 import server.views.{ArticleMentioning, ArticleReadable, ArticleReferable, ArticleTitles, PictureReferable}
 import util.basemap.BasemapService
-import util.data.backup.Restore
-import util.data.backup.{Backup, BackupJobs, BackupService, StoredArchives}
-import util.data.exchange.{
-  BundleEncoding,
-  BundleService,
-  Carried,
-  History,
-  ImportedBundles,
-  ImportHistory,
-  ManifestEncoding,
-  MergeApply,
-  MergeHistory,
-  MergePlanner,
-  MergePlans,
-  MergeRule,
-  PlanRelabels,
-  Report,
-  Session,
-  StoredBundles,
-  StoredImports
-}
-import util.data.maintenance.{Maintenance, MaintenanceService, Permit}
+import util.data.exchange.Carried
 import util.data.storage.StorageReports
-import util.database.{PhysicalStats, Savepoints, Schema, SharedMemory, SharedState, SharedTransactor, Writes}
+import util.database.{PhysicalStats, Savepoints, Schema, SharedMemory, SharedState, SharedTransactor}
 import util.http.Http
-import util.identity.{Alias, IdentityExchange, Ids, Origin, OriginService, Record, RecordService, Referables, Reference}
-import util.jobs.{Job, JobService, MergeApplyRuns}
+import util.identity.{IdentityExchange, Ids, Record, RecordService, Reference}
+import util.jobs.{Job, JobService}
 import util.nonempty.NonEmptyVector
 import util.ocr.ConverterSupervisor
 import util.plugins.PluginSet
 import util.plugins.RelinkRecord
-import util.runtime.{Graph, Live, Response as StreamResponse}
+import util.runtime.{Graph, Live}
 import util.settings.{Access, Roles, SettingsFile}
-import util.storage.{Content, Files, Location, Root}
+import util.storage.{Files, Location, Root}
 
-import org.ekrich.config.{Config, ConfigFactory}
+import org.ekrich.config.ConfigFactory
 
 import java.time.{Clock, Duration}
 import java.util.Random
@@ -225,88 +201,6 @@ final case class TestComposition(
   )
 
   def composition: Composition^ = memory(TestComposition.noConverter)
-  def composition(basemap: BasemapService, basemapSite: BasemapService.Site): Composition^ =
-    memory(TestComposition.noConverter, basemap = basemap, basemapSite = basemapSite)
-
-  def composition(periods: PeriodService, periodsSources: PeriodsSources): Composition^ =
-    memory(TestComposition.noConverter, periods = periods, periodsSources = periodsSources)
-
-  def composition(
-      places: PlaceService,
-      placesLimits: PlacesControllers.Limits,
-      periods: PeriodService,
-      periodsSources: PeriodsSources,
-      basemap: BasemapService,
-      basemapSite: BasemapService.Site
-  ): Composition^ =
-    composition(
-      places,
-      placesLimits,
-      periods,
-      periodsSources,
-      TestComposition.gazetteer,
-      TestComposition.gazetteerFiles,
-      TestComposition.gazetteerLimits,
-      TestComposition.gazetteerSettings,
-      basemap,
-      basemapSite
-    )
-
-  def composition(
-      places: PlaceService,
-      placesLimits: PlacesControllers.Limits,
-      periods: PeriodService,
-      periodsSources: PeriodsSources
-  ): Composition^ =
-    memory(
-      TestComposition.noConverter,
-      places = places,
-      placesLimits = placesLimits,
-      periods = periods,
-      periodsSources = periodsSources
-    )
-
-  def composition(
-      places: PlaceService,
-      placesLimits: PlacesControllers.Limits,
-      periods: PeriodService,
-      periodsSources: PeriodsSources,
-      gazetteer: GazetteerService,
-      gazetteerFiles: Gazetteer.Files^,
-      gazetteerLimits: GazetteerControllers.Limits,
-      gazetteerSettings: CatalogueJobs.Settings,
-      basemap: BasemapService = TestComposition.basemap,
-      basemapSite: BasemapService.Site = TestComposition.basemapSite,
-      events: EventService = TestComposition.events(catalogue),
-      placeScope: PlaceScopeService = TestComposition.placeScope(catalogue),
-      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
-      attestations: AttestationService = TestComposition.attestations(catalogue),
-      eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventJobs: EventJobs^ = TestComposition.eventJobs(catalogue),
-      sourcesOverride: Option[SourceService] = None,
-      searchOverride: Option[SearchService] = None
-  ): Composition^ =
-    memory(
-      TestComposition.noConverter,
-      places = places,
-      placesLimits = placesLimits,
-      periods = periods,
-      periodsSources = periodsSources,
-      gazetteer = gazetteer,
-      gazetteerFiles = gazetteerFiles,
-      gazetteerLimits = gazetteerLimits,
-      gazetteerSettings = gazetteerSettings,
-      basemap = basemap,
-      basemapSite = basemapSite,
-      events = events,
-      placeScope = placeScope,
-      eventsLimits = eventsLimits,
-      attestations = attestations,
-      eventLinks = eventLinks,
-      eventJobs = eventJobs,
-      sourcesOverride = sourcesOverride,
-      searchOverride = searchOverride
-    )
 
   def converting(converter: Converter): Composition^ = memory(converter)
 
@@ -315,27 +209,6 @@ final case class TestComposition(
   private def memory(
       converter: Converter,
       supervisor: ConverterSupervisor = ConverterSupervisor.none,
-      places: PlaceService = PlaceService.InMemory(
-        catalogue,
-        GeometryCodec(),
-        GazetteerService.ToleranceKm(10.0),
-        candidates = Place.Search.Candidates(200)
-      ),
-      placesLimits: PlacesControllers.Limits = TestComposition.placesLimits,
-      periods: PeriodService = PeriodService.InMemory(transactions.cell(PeriodService.State(Vector.empty, Map.empty))),
-      periodsSources: PeriodsSources = TestComposition.noPeriodsSources,
-      gazetteer: GazetteerService = TestComposition.gazetteer,
-      gazetteerFiles: Gazetteer.Files^ = TestComposition.gazetteerFiles,
-      gazetteerLimits: GazetteerControllers.Limits = TestComposition.gazetteerLimits,
-      gazetteerSettings: CatalogueJobs.Settings = TestComposition.gazetteerSettings,
-      basemap: BasemapService = TestComposition.basemap,
-      basemapSite: BasemapService.Site = TestComposition.basemapSite,
-      events: EventService = TestComposition.events(catalogue),
-      placeScope: PlaceScopeService = TestComposition.placeScope(catalogue),
-      eventsLimits: EventsControllers.Limits = TestComposition.eventsLimits,
-      attestations: AttestationService = TestComposition.attestations(catalogue),
-      eventLinks: EventLinkService = TestComposition.eventLinks(catalogue),
-      eventJobs: EventJobs^ = TestComposition.eventJobs(catalogue),
       sourcesOverride: Option[SourceService] = None,
       searchOverride: Option[SearchService] = None
   ): Composition^ =
@@ -401,23 +274,7 @@ final case class TestComposition(
       originals = originals,
       items = ingestItems,
       converter = converter,
-      supervisor = supervisor,
-      places = places,
-      placesLimits = placesLimits,
-      periods = periods,
-      periodsSources = periodsSources,
-      gazetteer = gazetteer,
-      gazetteerFiles = gazetteerFiles,
-      gazetteerLimits = gazetteerLimits,
-      gazetteerSettings = gazetteerSettings,
-      basemap = basemap,
-      basemapSite = basemapSite,
-      events = events,
-      placeScope = placeScope,
-      eventsLimits = eventsLimits,
-      attestations = attestations,
-      eventLinks = eventLinks,
-      eventJobs = eventJobs
+      supervisor = supervisor
     )
 
   def serving(
@@ -557,13 +414,13 @@ final case class TestComposition(
     )
     val backups: BackupWiring^ = backupWiring match
       case Some(found) => found
-      case None        => TestComposition.backups
+      case None        => TestDataDefaults.backups
     val maintenance: MaintenanceWiring^ = maintenanceWiring match
       case Some(found) => found
-      case None        => TestComposition.maintenance(sources, backups)
+      case None        => TestDataDefaults.maintenance(sources, backups)
     val bundles: BundleWiring^ = bundleWiring match
       case Some(found) => found
-      case None        => TestComposition.bundles(bundledLayers, backups)
+      case None        => TestDataDefaults.bundles(bundledLayers, backups)
     lazy val composition: Composition = Composition(
       dataPart = DataComposition(
         researching = ResearchComposition(
@@ -932,7 +789,7 @@ final case class TestComposition(
         clock = compositionClock,
         mediaTransactions = storedMediaTransactions.getOrElse(transactions),
         bundles = bundles,
-        merges = TestComposition.merges(bundledLayers, backups),
+        merges = TestDataDefaults.merges(bundledLayers, backups),
         maintenance = maintenance,
         backups = backups,
         lintLimit = Live.fixed(
@@ -979,175 +836,5 @@ final case class TestComposition(
     )
     composition
 
-object TestComposition extends TestLibraryDefaults:
+object TestComposition extends TestResearchDefaults:
   export TestUtilComposition.{bundledPlugins, Keyed}
-
-  def merges(config: Config, backups: BackupWiring^): MergeWiring =
-    val settings = HistoryConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
-    val memory = SharedMemory()
-    val labels = new History.Labels:
-      def target(reference: History.Reference): Either[Problems, Option[Id[Record]]] =
-        val _ = reference
-        Right(None)
-      def names(
-          records: Set[History.Key]
-      ): Either[Problems, Map[History.Key, PlanRelabels.Label]] =
-        val _ = records
-        Right(Map.empty)
-      def redirects(record: Id[Record]): Either[Problems, Vector[Alias]] =
-        val _ = record
-        Right(Vector.empty)
-      def counts(
-          merges: Set[Id[History.Merge]]
-      ): Either[Problems, Map[Id[History.Merge], Report.Count]] =
-        val _ = merges
-        Right(Map.empty)
-    MergeWiring(
-      Session.Service.InMemory(memory.cell(Map.empty), clock, backups.permit),
-      History.InMemory(memory.cell(History.State.empty), labels),
-      Live.fixed(settings),
-      MergeApplyRuns.InMemory(
-        JobService.InMemory(memory.cell(Map.empty[Id[Job], Job]), clock, Ids(clock, Random(87))),
-        memory.cell(())
-      ),
-      Live.fixed(MergeConfig.waitForRequest(config).fold(error => throw AssertionError(error.toString), identity))
-    )
-
-  def bundles(config: Config, backups: BackupWiring^): BundleWiring^ =
-    val settings = BundlesConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
-    val archives = StoredBundles(
-      Files.inMemory(Location.Bundles),
-      BundleWiring.unbound(DataComposition.dataRegistry),
-      settings,
-      Schema.Version("116"),
-      BundleEncoding.withManifests(ManifestEncoding()),
-      clock
-    )
-    val origins = OriginService.InMemory(Some(Origin(origin, None, Record.Time.lift.carried(Source.Time.of(clock)))))
-    val memory = SharedMemory()
-    val previous = memory.cell(MergeHistory.State.empty)
-    val foundation = MergeRule.Set.Foundation(
-      origins,
-      IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty)),
-      MergeHistory.InMemory(previous),
-      memory
-    )
-    val snapshots = MergeRule.Set
-      .of(DataComposition.dataRegistry, Vector.empty, foundation)
-      .fold(problems => throw AssertionError(problems.toString), identity)
-    val plans = MergePlans.InMemory(MergePlanner.InMemory(memory.cell(()), snapshots), snapshots, archives)
-    val mergeSettings = MergeConfig.read(config).fold(error => throw AssertionError(error.toString), identity)
-    BundleWiring(
-      BundleService.InMemory(archives, backups.permit),
-      origins,
-      Live.fixed(settings),
-      backups.permit,
-      BundleWiring.Planning(plans, Live.fixed(mergeSettings)),
-      ImportedBundles.InMemory(
-        memory.cell(()),
-        snapshots,
-        archives,
-        StoredImports(Vector.empty, Files.inMemory(Location.Scratch), settings.chunk, DataComposition.dataRegistry),
-        Vector.empty,
-        ImportHistory
-          .InMemory(memory.cell(History.State.empty), previous, Carried.Site(clock, Ids(clock, Random(83)), origin)),
-        backups.permit
-      ),
-      new BundleWiring.Applying:
-        def service(backup: MergeApply.Backups): MergeApply^ =
-          MergeApply.InMemory(
-            memory.cell(()),
-            snapshots,
-            archives,
-            StoredImports(Vector.empty, Files.inMemory(Location.Scratch), settings.chunk, DataComposition.dataRegistry),
-            Vector.empty,
-            backup,
-            MergeApply.Journal.InMemory(
-              memory.cell(History.State.empty),
-              previous,
-              memory.cell(Map.empty),
-              Carried.Site(clock, Ids(clock, Random(89)), origin)
-            ),
-            new MergeApply.FollowUps:
-              def record(plan: MergePlanner.Result, merge: Id[History.Merge], backup: Backup.File, creator: Creator)(
-                  using
-                  WriteTx,
-                  Granted.SettingsWrite
-              ): Either[Problems, MergeApply.Followed] =
-                val _ = (plan, merge, backup, creator)
-                Right(MergeApply.Followed(Vector.empty, Report.LogEntry(1)))
-            ,
-            backups.permit
-          )
-    )
-
-  def backups: BackupWiring^ =
-    val archives = StoredArchives(
-      Files.inMemory(Location.Backups),
-      new StoredArchives.Dump:
-        def write(reservation: Files.Reservation^): Either[Problems, Unit] =
-          reservation.write(Content.utf8("PGDMP test archive"))
-      ,
-      clock,
-      Files.Count(1024L)
-    )
-    val permit = Permit()
-    val service = BackupService.InMemory(archives, permit)
-    BackupWiring(
-      service,
-      BackupJobs(service, clock),
-      Live.fixed(
-        Backup.Settings(
-          directory = Root("temporary-backups"),
-          tools = Root("tools"),
-          timeout = Duration.ofSeconds(30),
-          waitForRequest = Duration.ZERO,
-          keep = Backup.Keep(2),
-          drain = Duration.ofSeconds(1),
-          restore = Restore.Settings(timeout = Duration.ofSeconds(30), jobs = Restore.Jobs(1))
-        )
-      ),
-      Live.fixed(StreamResponse.ChunkSize(1024)),
-      Live.fixed(Files.Count(1024L)),
-      permit,
-      new MergeApply.Backups:
-        def create(creator: Creator)(using granted: Granted.SettingsWrite): Either[Problems, Backup.File] =
-          val _ = (creator, granted)
-          archives.create(Backup.Time.now(clock), Backup.Keep(2)).map(_.file)
-    )
-  def maintenance(sources: SourceService, backups: BackupWiring^): MaintenanceWiring^ =
-    val registered = DataComposition.dataRegistry.tables.map(_._2.name).toSet
-    val budget = Check.Budget(100000)
-    val site = new Maintenance.Site:
-      def prepare(file: Backup.File): Either[Problems, Restore.Prepared^] =
-        Left(NonEmptyVector.one(Backup.Refused.Missing(file)))
-      def guarded(): Either[Problems, Maintenance.Rows] = sources.citekeys.map(Maintenance.Rows.counted(_))
-      def exclusive[A](prepared: Restore.Prepared^, patience: Duration, creator: Creator)(
-          work: (Maintenance.Quiet^, Restore.Prepared^) -> Either[Problems, A]
-      )(using Granted.SettingsWrite): Either[Problems, A] = Left(NonEmptyVector.one(Maintenance.Refused.Stopped))
-      def tables(): Either[Problems, Set[Schema.Table]] = Right(registered)
-      def vacuum(table: Schema.Table, analyze: Schema.Analyze): Either[Problems, Maintenance.Vacuumed] =
-        val _ = analyze
-        val stats = Schema.Statistics(Schema.DeadRows(0L), Schema.Bytes(0L))
-        Right(Maintenance.Vacuumed(table, stats, stats, Backup.Elapsed(0L)))
-      def reindex(slice: Maintenance.Slice, creator: Creator)(using
-          Granted.SettingsWrite
-      ): Either[Problems, Maintenance.Reindexed] =
-        sources.reindexed(slice, budget, creator)
-    MaintenanceWiring(
-      Live.fixed(Maintenance.Settings(Vector(Schema.Table("sources")))),
-      Live.fixed(budget),
-      Writes.open,
-      new MaintenanceWiring.Factory:
-        def apply(
-            owners: Maintenance.Owners,
-            recovery: Maintenance.Recovery,
-            supervisor: Option[RunSupervisor]
-        ): MaintenanceService =
-          val _ = owners
-          val _ = recovery
-          val _ = supervisor
-          MaintenanceService.InMemory(site, backups.permit, registered)
-    )
-  def site: BookmarkService.Site =
-    BookmarkService.Site(clock = clock, ids = Ids(clock, Random(17)), origin = origin, referables = Referables.none)

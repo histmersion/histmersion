@@ -2,6 +2,7 @@ package com.histmersion
 package server
 
 import api.kernel.BuildId
+import config.settings.Layers
 import domain.kernel.entity.Id
 import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
@@ -25,11 +26,16 @@ import util.settings.{Access, Roles}
 import util.storage.{Files, Location, Root}
 import util.storage.inspection.{Inspector, Measurement}
 
+import munit.Assertions
 import sttp.tapir.model.ServerRequest
+import sttp.tapir.server.netty.NettyConfig
 
 import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.Random
+import java.util.concurrent.TimeUnit
+
+import scala.concurrent.duration.FiniteDuration
 
 trait TestDefaults:
   def bundled: String =
@@ -86,6 +92,23 @@ trait TestDefaults:
   def researcher: Roles.Name = Roles.Name("researcher")
 
   def build: BuildId = BuildId("0123456789abcdef0123456789abcdef")
+
+  def tiles: WebPage.TileOrigins = WebPage.TileOrigins.of("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png")
+
+  def netty: NettyConfig =
+    Layers
+      .of(bundled, Layers.UserFile.none, Map.empty)
+      .map { layers =>
+        val requestTimeout = FiniteDuration(
+          layers.resolved.getLong("histmersion.server.request-timeout-seconds"),
+          TimeUnit.SECONDS
+        )
+        NettyConfig.default
+          .eventLoopConfig(NettyConfig.EventLoopConfig.nio)
+          .requestTimeout(requestTimeout)
+          .idleTimeout(requestTimeout)
+      }
+      .fold(problems => Assertions.fail(problems.toString), identity)
 
   def sessions: SessionKey =
     new SessionKey(
