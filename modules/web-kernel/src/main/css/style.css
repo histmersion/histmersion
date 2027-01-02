@@ -441,6 +441,18 @@
   color: var(--status-current);
 }
 
+.upload-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.upload-progress progress {
+  flex: 1;
+  accent-color: var(--accent);
+}
+
 .upload-actions {
   display: flex;
   gap: 8px;

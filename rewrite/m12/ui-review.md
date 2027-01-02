@@ -649,3 +649,67 @@ review, the source editor, the top bar, the themes' tokens and, on #823, Setting
 Explore is ported in its frame but **re-made in its interactions**: clicks, hovers, the detail card and playback. The
 **still re-made** views are the jobs list (absent), Activity's rows, the link previews, the job page, the runs and
 managers lists, and the goal and work-list forms.
+
+### 17.1 State of each row on `explore-polish` + `ui-diffs` (2027-01-02)
+
+Checked against the tree, not only the commit subjects. "Closed" names the commit that made next match master (or the
+agreed change); the evidence is the commit and the file it touched.
+
+| # | state | evidence |
+|---|---|---|
+| 1 | closed | e806a0a85c: Background jobs is the merged feed narrowed to jobs, Every background job is master's jobs view (activity/JobList.scala) |
+| 2 | closed | #823 landed: ac41c97ba9 (Settings screens), f32912d639 (setup page) |
+| 3 | closed | 6e5bb2d3c8: Re-check all, Re-check now, Upload…, Link existing source… (research/Lists.scala:347-430) |
+| 4 | closed | d5a75acb99: event and place rows show their detail in the results, a picture row opens its popup; browser proof c9389a952d (test/explore-clicks.test.mjs) |
+| 5 | closed | 7eee80bd71: a site toggles its place and shows it, an event pins its card, a bubble lists its points in the results; c9389a952d |
+| 6 | closed | e095088456: each site type, event kind and picture with master's icon, and the legend with them |
+| 7 | closed | 62983c59f6 (link hover and detail cards), 4ca100514f (marker hover cards) |
+| 8 | closed | 62983c59f6: the detail card carries the picture with its credit and the place's record |
+| 9 | closed | 4f52dfcc96: Play/Pause/Resume, year readout, Stop shows the whole span again (timeline/Timeline.scala:284-320) |
+| 10 | closed | 457f4c1837: presets grouped by region, with where and who |
+| 11 | closed | 6a3aaae6ee (outline, `text:` fallback, "(contested)", narrow-layout chips as on master), ad95a70851 (zoom to the chosen places) |
+| 12 | closed | 854881cb58: event kinds by group with icons, tier hints |
+| 13 | closed | 854881cb58: providers and licences under their titles |
+| 14 | closed | 4ca100514f named events during playback; 0707dd5133: a regional event fades over `ui.events.regional-fade-seconds` (was the local fade) and its name is set apart (capitals, spaced, centred) as master's `.hd-event--regional` name was |
+| 15 | closed | bf66f739e9: "— not downloaded" / "— needs the full download", online maps hidden in local-only mode |
+| 16 | closed | bf66f739e9: terrain notice with Why?, missing and trimmed map notices in the map foot |
+| 17 | closed | 490456b81d: "showing 1–20 of N sources", "show 20 more (n left)" |
+| 18 | closed | 490456b81d: review badge, tags, clipped summary, no Open button |
+| 19 | closed | 35177ddedd (row words, error line, run controls), a111c36574 (job controls in rows) |
+| 20 | closed | a111c36574: six chips with counts, "In detail:" line |
+| 21 | closed | b6a70a33d3: the job page is its jobs-list row under the kind in words; 5a8c45a3d0 "In the lists" |
+| 22 | closed | 89fe51ae5e: master's New research area form over CreateArea |
+| 23 | closed | 399efabb5e (plan button), 959d93bfad (waiting-plan block) |
+| 24 | closed | 3959935b1d: "n sources" with "on the map" (research/Research.scala:479) |
+| 25 | closed | 17499e4de2: labels and topic suggestions |
+| 26 | closed | 220d968651: counts on Decisions, Backlog and To acquire, the news dot on Goals and Activity |
+| 27 | closed | 3a69f4be77 |
+| 28 | closed | 3a69f4be77 |
+| 29 | closed | 3a69f4be77 |
+| 30 | closed | 3a69f4be77: a due setup opens once |
+| 31 | closed | 0d996fcae9: scheduler panel mounted, focus cap and pin/unpin |
+| 32 | closed | 0362867d65 (started-how, manager, provider, model, state tooltips), 0ad46df260 (goal, target, dates) |
+| 33 | closed | 0362867d65: the manager page's Sweeps |
+| 34 | closed | c09cd88bbc: the server writes `data-theme` into index.html |
+| 35 | closed | c09cd88bbc: `/source` and `/article` carry the chosen theme |
+| 36 | closed | 3a69f4be77 |
+| 37 | closed | 05cd6b5a09: master's upload progress bar ("uploading n%"), from the request's upload progress (web-kernel Fetcher.sendWatched over XMLHttpRequest, Request.sent) |
+| 38 | closed | 1ca10333e6: one Remove button |
+| 39 | closed | 0d9747e0d7: the two-handled slider over a configured range |
+| 40 | closed | 457f4c1837: axis, minor ticks, "counts unavailable" badge |
+| 41 | closed | 854881cb58: toolbar removed |
+| 42 | closed | 854881cb58: extra kinds removed |
+| 43 | closed | 854881cb58: extra line removed |
+| 44 | open, proposed as agreed | the note's Delete uses next's in-page Confirmation (the one confirm look, no browser dialog) with master's question; the upload and DOI forms' class names differ but nothing shows it |
+| 45 | closed | 1ca10333e6 |
+| 46 | closed | 3a69f4be77 |
+| 47 | closed | 3a69f4be77 |
+| 48 | closed | 3a69f4be77 |
+| 49 | closed | 3a69f4be77 |
+| 50 | closed | b1b235009b |
+| 51 | closed | 1ca10333e6 |
+| 52 | closed | the setup's classes come from the stylesheet (the `Class` vocabulary is generated from it), so no class can be unstyled; the Calibre and summary steps use `setup-text`, `setup-field`, `setup-summary` |
+| 53 | closed | 3a69f4be77 |
+| 54 | closed | 6e31e760f2 |
+
+Left: #44 only, a wording-level choice for the owner.

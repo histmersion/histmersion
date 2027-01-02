@@ -150,6 +150,15 @@ final class UploadForm(
         case UploadForm.State.Failed  => "The file could not be read. Choose it again."
       }
     ),
+    child.maybe <-- request.sent.map(
+      _.map(share =>
+        div(
+          Classes.of(Class.UploadProgress),
+          progressTag(maxAttr := "1", value := share.fraction.toString),
+          span(Classes.of(Class.Muted), UploadForm.uploading(share))
+        )
+      )
+    ),
     request.state --> {
       case Loaded.Ready(_) =>
         file.set(None)
@@ -318,6 +327,8 @@ final class UploadForm(
 object UploadForm:
   enum State derives CanEqual:
     case Ready, Reading, Failed
+
+  def uploading(share: Fetcher.Share): String = s"uploading ${share.percent}%"
 
   def waiting(listed: Worklist): Boolean = LibraryPage.written(listed.status) == "open"
 

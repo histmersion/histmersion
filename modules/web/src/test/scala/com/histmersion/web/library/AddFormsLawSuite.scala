@@ -1,6 +1,8 @@
 package com.histmersion
 package web.library
 
+import web.kernel.request.Fetcher
+
 import munit.FunSuite
 import org.scalacheck.{Gen, Prop, Test}
 
@@ -60,6 +62,10 @@ final class AddFormsLawSuite extends FunSuite:
     assertEquals(DoiForm.identifier("doi: 10.1/x"), "10.1/x")
     assertEquals(DoiForm.identifier("https://dx.doi.org/10.1/x"), "10.1/x")
     assertEquals(DoiForm.identifier("arxiv:2101.01234"), "arxiv:2101.01234")
+
+  test("an upload under way reads as the share sent, in whole percent"):
+    assertEquals(UploadForm.uploading(Fetcher.Share.of(sent = 2, total = 3)), "uploading 67%")
+    assertEquals(UploadForm.uploading(Fetcher.Share.of(sent = 0, total = 3)), "uploading 0%")
 
   test("a file size reads in kB or MB"):
     assertEquals(UploadForm.size(1_400_000), "1.4 MB")
