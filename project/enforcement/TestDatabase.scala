@@ -15,7 +15,8 @@ object TestDatabase {
     }
 
   def sharedWith(owner: String): Seq[Setting[?]] = Seq(
-    Test / internalDependencyClasspath ++= (LocalProject(owner) / Test / exportedProducts).value
+    Test / internalDependencyClasspath ++= (LocalProject(owner) / Test / exportedProducts).value,
+    Test / internalDependencyAsJars ++= (LocalProject(owner) / Test / exportedProductJars).value
   )
 
   val settings: Seq[Setting[?]] = Seq(
