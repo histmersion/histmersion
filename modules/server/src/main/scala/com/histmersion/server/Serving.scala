@@ -10,6 +10,7 @@ import config.automation.{
   AutopilotConfig,
   FocusConfig,
   GenerationConfig,
+  GoalBoardConfig,
   ManagersConfig,
   RunDocumentConfig,
   RunReadConfig,
@@ -1723,6 +1724,7 @@ object Serving:
                                           schedulerSettings = SchedulerConfig.read(layers.resolved).toOption,
                                           schedulerPoolCaps = SchedulerConfig.poolCaps(layers.resolved).toOption,
                                           focusSettings = FocusConfig.settings(layers.resolved).toOption,
+                                          goalBoardSettings = GoalBoardConfig.settings(layers.resolved).toOption,
                                           autopilotStore = Some(
                                             AutopilotService(opened.transactor, PostgresAutopilotRepository(), clock)
                                           ),

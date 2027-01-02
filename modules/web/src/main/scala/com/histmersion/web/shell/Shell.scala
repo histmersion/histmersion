@@ -337,6 +337,7 @@ final class Shell(
         WindowKey.UploadFor(_) | WindowKey.Merge =>
       div(child <-- entitlements.map(held => library.window(key, held)))
     case WindowKey.Goals          => div(child <-- entitlements.map(research.goals))
+    case WindowKey.GoalBoard      => div(child <-- entitlements.map(research.board))
     case WindowKey.GoalPage(slug) => div(child <-- entitlements.map(held => research.goal(slug, held)))
     case WindowKey.Tasks          =>
       div(child <-- entitlements.map(held => research.lists(ListState.Kind.Tasks, held)))

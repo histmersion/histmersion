@@ -6,8 +6,10 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problems
 import operations.grant.{Authorizer, Grant}
 import operations.registry.{Caller, Handlers}
+import util.nonempty.NonEmptyVector
 
-final class GoalHandlers(controllers: GoalControllers, authorizer: Authorizer) extends Handlers[GoalOperations]:
+final class GoalHandlers(controllers: GoalControllers, board: Option[GoalBoardControllers], authorizer: Authorizer)
+    extends Handlers[GoalOperations]:
   def answer[I, O](operation: GoalOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     answerFrom(operation, input, Caller.direct(principal))
 
@@ -19,6 +21,12 @@ final class GoalHandlers(controllers: GoalControllers, authorizer: Authorizer) e
       case GoalOperations.ListGoals =>
         authorizer
           .lend(Grant.ResearchRead, principal)(controllers.list(input._1, limit = input._2, offset = input._3))
+          .flatten
+      case GoalOperations.Board =>
+        authorizer
+          .lend(Grant.ResearchRead, principal)(
+            board.toRight(NonEmptyVector.one(GoalBoardControllers.Refused.Unavailable)).flatMap(_.board)
+          )
           .flatten
       case GoalOperations.GetGoal =>
         authorizer.lend(Grant.ResearchRead, principal)(controllers.get(input)).flatten

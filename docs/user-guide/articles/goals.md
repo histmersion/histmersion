@@ -46,7 +46,34 @@ histmersion goals link bronze-age-collapse --source cline2014
 histmersion goals link bronze-age-collapse --article sea-peoples
 histmersion goals link bronze-age-collapse --query "Late Bronze Age collapse drought"
 histmersion goals unlink bronze-age-collapse <kind> <ref>
+histmersion goals board                                    # every goal on one board, as Markdown
 ```
+
+## The goal board
+
+**Research › Goals › Board** opens every goal on one board. It has a column for each status
+(`planned`, `seeding`, `compiled`, `reviewed`, `done`) and a lane for each top-level goal that has
+sub-goals. The lane holds the goal and all its sub-goals, each in the column of its own status and
+indented by its depth. Goals without sub-goals share the last lane, **Other goals**.
+
+Each card shows:
+
+- a bar of the articles linked to the goal that passed review. With sub-goals, it counts them too
+  ("1 of 2 articles reviewed · with sub-goals 3/6");
+- how many sub-goals are at each status;
+- whether the goal is pinned or active in the agents' focus;
+- **⚙ n**: agent runs working on the goal, or on one of its sub-goals, now. Click it to see those
+  runs;
+- **✦ n**: articles linked to the goal or its sub-goals since you last opened the goal. Nothing
+  older than `histmersion.ui.goals-board.recent-days` (7 days) counts as new. Click it to list them.
+
+Sub-goals deeper than `histmersion.ui.goals-board.depth-shown` levels (3) are folded into a
+"+n deeper sub-goals" button on their parent's card. The ▾ button folds a whole lane down to its
+top-level goal. The address keeps folded lanes, so a reload keeps them folded.
+
+If you may change goals, each card has a **Move to…** menu, and you can drag a card to another
+column. Both change the goal's status. Before moving a goal to `done` while some of its sub-goals
+are not done, and before taking a goal out of `done`, the board asks you to confirm.
 
 ## Planning (needs the agents)
 

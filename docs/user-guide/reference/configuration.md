@@ -1048,6 +1048,8 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.ui.events.outline-tolerance-deg</code> | Number | <code>HISTMERSION&#95;UI&#95;EVENTS&#95;OUTLINE&#95;TOLERANCE&#95;DEG</code> | <code>0.02</code> | Rebuilt | a regional event's area outline is simplified to this (degrees) |
 | <code>histmersion.ui.events.regional-fade-seconds</code> | Number | <code>HISTMERSION&#95;UI&#95;EVENTS&#95;REGIONAL&#95;FADE&#95;SECONDS</code> | <code>1</code> | Rebuilt | a REGIONAL one (an era, a migration): label and outline, the same |
 | <code>histmersion.ui.facet-suggestions</code> | Number |  | <code>12</code> | Rebuilt | max rows in a chip autocomplete menu |
+| <code>histmersion.ui.goals-board.depth-shown</code> | Number | <code>HISTMERSION&#95;UI&#95;GOALS&#95;BOARD&#95;DEPTH&#95;SHOWN</code> | <code>3</code> | Rebuilt | sub-goal levels shown open below a top-level goal; deeper ones fold |
+| <code>histmersion.ui.goals-board.recent-days</code> | Number | <code>HISTMERSION&#95;UI&#95;GOALS&#95;BOARD&#95;RECENT&#95;DAYS</code> | <code>7</code> | Rebuilt | an article linked to a goal this many days ago or later counts as new |
 | <code>histmersion.ui.job-poll-ms</code> | Number | <code>HISTMERSION&#95;UI&#95;JOB&#95;POLL&#95;MS</code> | <code>1000</code> | Rebuilt | a window following a job (a base-map download) asks for its progress this often |
 | <code>histmersion.ui.map-start.label</code> | Text |  | <code>"Anatolia"</code> | Rebuilt | what the place is called, as Settings shows it |
 | <code>histmersion.ui.map-start.lat</code> | Number |  | <code>37</code> | Rebuilt | the centre's latitude, degrees north |

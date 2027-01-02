@@ -324,6 +324,119 @@ object AutomationSamples:
 
   def goals: Goal.List = Goal.List(total = Goal.Count(1), goals = Vector(goal), offset = Goal.Count(0), next = None)
 
+  private def progress(done: Goal.Count, total: Goal.Count): Goal.Board.Progress =
+    Goal.Board.Progress(done = done, total = total)
+
+  private def spread(planned: Goal.Count, compiled: Goal.Count): Vector[Goal.Board.Spread] = Vector(
+    Goal.Board.Spread(Goal.Status("planned"), planned),
+    Goal.Board.Spread(Goal.Status("seeding"), Goal.Count(0)),
+    Goal.Board.Spread(Goal.Status("compiled"), compiled),
+    Goal.Board.Spread(Goal.Status("reviewed"), Goal.Count(0)),
+    Goal.Board.Spread(Goal.Status("done"), Goal.Count(0))
+  )
+
+  private def unfocused: Goal.Board.Focus =
+    Goal.Board.Focus(
+      pinned = Goal.Board.Flag(literal = false),
+      active = Goal.Board.Flag(literal = false),
+      priority = Goal.Board.Priority(0)
+    )
+
+  private def boardGoal(slug: Goal.Slug, title: Goal.Title, status: Goal.Status, parent: Option[Goal.Slug]): Goal =
+    goal
+      .modify(_.slug)
+      .setTo(slug)
+      .modify(_.title)
+      .setTo(title)
+      .modify(_.status)
+      .setTo(status)
+      .modify(_.parentSlug)
+      .setTo(parent)
+
+  def boardArticle: Goal.Board.Article =
+    Goal.Board.Article(
+      slug = Goal.Link.Ref("bronze_age_trade"),
+      title = Some(Goal.Link.Title("Trade in the Bronze Age")),
+      linkedAt = decoded[Goal.At]("\"2026-12-19T09:00:00Z\"")
+    )
+
+  def board: Goal.Board =
+    Goal.Board(
+      columns = Goal.Status.known,
+      lanes = Vector(
+        Goal.Board.Lane(
+          root = Some(Goal.Slug("bronze-age")),
+          cards = Vector(
+            Goal.Board.Card(
+              goal = goal,
+              depth = Goal.Board.Depth(0),
+              own = progress(done = Goal.Count(1), total = Goal.Count(2)),
+              rollup = progress(done = Goal.Count(3), total = Goal.Count(6)),
+              sources = Goal.Count(3),
+              spread = spread(planned = Goal.Count(1), compiled = Goal.Count(1)),
+              focus = Goal.Board.Focus(
+                pinned = Goal.Board.Flag(literal = true),
+                active = Goal.Board.Flag(literal = true),
+                priority = Goal.Board.Priority(2)
+              ),
+              working = Goal.Board.Working(own = Goal.Count(1), within = Goal.Count(1)),
+              recent = Goal.Board.Recent(own = Vector.empty, within = Goal.Count(1))
+            ),
+            Goal.Board.Card(
+              goal = boardGoal(
+                Goal.Slug("bronze-age-trade"),
+                Goal.Title("Bronze Age trade"),
+                Goal.Status("planned"),
+                Some(Goal.Slug("bronze-age"))
+              ),
+              depth = Goal.Board.Depth(1),
+              own = progress(done = Goal.Count(0), total = Goal.Count(1)),
+              rollup = progress(done = Goal.Count(2), total = Goal.Count(4)),
+              sources = Goal.Count(0),
+              spread = spread(planned = Goal.Count(0), compiled = Goal.Count(1)),
+              focus = unfocused,
+              working = Goal.Board.Working(own = Goal.Count(0), within = Goal.Count(0)),
+              recent = Goal.Board.Recent(own = Vector(boardArticle), within = Goal.Count(1))
+            ),
+            Goal.Board.Card(
+              goal = boardGoal(
+                Goal.Slug("tin-routes"),
+                Goal.Title("Tin routes"),
+                Goal.Status("compiled"),
+                Some(Goal.Slug("bronze-age-trade"))
+              ),
+              depth = Goal.Board.Depth(2),
+              own = progress(done = Goal.Count(2), total = Goal.Count(3)),
+              rollup = progress(done = Goal.Count(2), total = Goal.Count(3)),
+              sources = Goal.Count(5),
+              spread = spread(planned = Goal.Count(0), compiled = Goal.Count(0)),
+              focus = unfocused,
+              working = Goal.Board.Working(own = Goal.Count(0), within = Goal.Count(0)),
+              recent = Goal.Board.Recent(own = Vector.empty, within = Goal.Count(0))
+            )
+          )
+        ),
+        Goal.Board.Lane(
+          root = None,
+          cards = Vector(
+            Goal.Board.Card(
+              goal = boardGoal(Goal.Slug("iron-age"), Goal.Title("The Iron Age"), Goal.Status("done"), None),
+              depth = Goal.Board.Depth(0),
+              own = progress(done = Goal.Count(0), total = Goal.Count(0)),
+              rollup = progress(done = Goal.Count(0), total = Goal.Count(0)),
+              sources = Goal.Count(0),
+              spread = spread(planned = Goal.Count(0), compiled = Goal.Count(0)),
+              focus = unfocused,
+              working = Goal.Board.Working(own = Goal.Count(0), within = Goal.Count(0)),
+              recent = Goal.Board.Recent(own = Vector.empty, within = Goal.Count(0))
+            )
+          )
+        )
+      ),
+      since = decoded[Goal.At]("\"2026-12-13T12:00:00Z\""),
+      depthShown = Goal.Board.Depth(3)
+    )
+
   def chainEntry: ModelsInfo.ChainEntry =
     ModelsInfo.ChainEntry(
       model = ModelsInfo.Model("claude-x"),
@@ -380,5 +493,6 @@ object AutomationSamples:
     WireSample.of(WireSample.File("automation/managers"), managers),
     WireSample.of(WireSample.File("automation/scheduler"), scheduler),
     WireSample.of(WireSample.File("automation/focus"), focus),
-    WireSample.of(WireSample.File("automation/goals"), goals)
+    WireSample.of(WireSample.File("automation/goals"), goals),
+    WireSample.of(WireSample.File("automation/goal-board"), board)
   )

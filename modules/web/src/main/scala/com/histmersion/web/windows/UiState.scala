@@ -10,7 +10,7 @@ import web.explore.results.Sidebar
 import web.kernel.route.Hashed
 import web.layout.Sheet
 import web.library.LibraryPage
-import web.research.ListState
+import web.research.{BoardState, ListState}
 import web.shell.Preview
 
 import hearth.kindlings.optics.syntax.*
@@ -28,9 +28,12 @@ final case class UiState(
     runs: RunSelection = RunSelection.none,
     jobs: JobSelection = JobSelection.none,
     detail: Option[Preview.Item] = None,
-    bundle: Option[Bundle.Digest] = None
+    bundle: Option[Bundle.Digest] = None,
+    board: BoardState = BoardState.none
 ) derives CanEqual:
   def merging(chosen: Option[Bundle.Digest]): UiState = this.modify(_.bundle).setTo(chosen)
+
+  def boarding(change: BoardState => BoardState): UiState = this.modify(_.board).using(change)
 
   def presenting(item: Preview.Item): UiState =
     this
@@ -76,6 +79,7 @@ object UiState:
         summon[Hashed[LogSelection]].entries(state.log) ++
         summon[Hashed[RunSelection]].entries(state.runs) ++
         summon[Hashed[JobSelection]].entries(state.jobs) ++
+        summon[Hashed[BoardState]].entries(state.board) ++
         Option.when(state.tab != Sidebar.Tab.Sources)(Hashed.Entry(key = "tab", text = state.tab.key)).toVector ++
         Option.when(state.sheet != Sheet.Peek)(Hashed.Entry(key = "sheet", text = state.sheet.key)).toVector ++
         state.open.distinct.map(key => Hashed.Entry(key = "open", text = key.wire)) ++
@@ -101,6 +105,7 @@ object UiState:
           entries.filter(_.key == "sheet").flatMap(entry => Sheet.keyed(entry.text)).lastOption.getOrElse(Sheet.Peek),
         runs = summon[Hashed[RunSelection]].state(entries),
         jobs = summon[Hashed[JobSelection]].state(entries),
+        board = summon[Hashed[BoardState]].state(entries),
         detail = entries.filter(_.key == "detail").flatMap(entry => Preview.Item.of(entry.text)).lastOption,
         bundle = entries
           .filter(entry => entry.key == "bundle" && entry.text.trim.nonEmpty)

@@ -1,0 +1,323 @@
+{
+  "columns": [
+    "planned",
+    "seeding",
+    "compiled",
+    "reviewed",
+    "done"
+  ],
+  "lanes": [
+    {
+      "root": "bronze-age",
+      "cards": [
+        {
+          "goal": {
+            "slug": "bronze-age",
+            "title": "The Bronze Age",
+            "status": "seeding",
+            "notes": null,
+            "tags": [
+              
+            ],
+            "regions": [
+              
+            ],
+            "periodStart": null,
+            "periodEnd": null,
+            "parentSlug": null,
+            "updatedAt": "2026-12-20T12:00:00Z",
+            "creator": {
+              "kind": "manual",
+              "surface": null,
+              "plugin": null,
+              "workflow": null,
+              "agent": null,
+              "job": null
+            },
+            "createdAt": "2026-12-20T12:00:00Z"
+          },
+          "depth": 0,
+          "own": {
+            "done": 1,
+            "total": 2
+          },
+          "rollup": {
+            "done": 3,
+            "total": 6
+          },
+          "sources": 3,
+          "spread": [
+            {
+              "status": "planned",
+              "count": 1
+            },
+            {
+              "status": "seeding",
+              "count": 0
+            },
+            {
+              "status": "compiled",
+              "count": 1
+            },
+            {
+              "status": "reviewed",
+              "count": 0
+            },
+            {
+              "status": "done",
+              "count": 0
+            }
+          ],
+          "focus": {
+            "pinned": true,
+            "active": true,
+            "priority": 2
+          },
+          "working": {
+            "own": 1,
+            "within": 1
+          },
+          "recent": {
+            "own": [
+              
+            ],
+            "within": 1
+          }
+        },
+        {
+          "goal": {
+            "slug": "bronze-age-trade",
+            "title": "Bronze Age trade",
+            "status": "planned",
+            "notes": null,
+            "tags": [
+              
+            ],
+            "regions": [
+              
+            ],
+            "periodStart": null,
+            "periodEnd": null,
+            "parentSlug": "bronze-age",
+            "updatedAt": "2026-12-20T12:00:00Z",
+            "creator": {
+              "kind": "manual",
+              "surface": null,
+              "plugin": null,
+              "workflow": null,
+              "agent": null,
+              "job": null
+            },
+            "createdAt": "2026-12-20T12:00:00Z"
+          },
+          "depth": 1,
+          "own": {
+            "done": 0,
+            "total": 1
+          },
+          "rollup": {
+            "done": 2,
+            "total": 4
+          },
+          "sources": 0,
+          "spread": [
+            {
+              "status": "planned",
+              "count": 0
+            },
+            {
+              "status": "seeding",
+              "count": 0
+            },
+            {
+              "status": "compiled",
+              "count": 1
+            },
+            {
+              "status": "reviewed",
+              "count": 0
+            },
+            {
+              "status": "done",
+              "count": 0
+            }
+          ],
+          "focus": {
+            "pinned": false,
+            "active": false,
+            "priority": 0
+          },
+          "working": {
+            "own": 0,
+            "within": 0
+          },
+          "recent": {
+            "own": [
+              {
+                "slug": "bronze_age_trade",
+                "title": "Trade in the Bronze Age",
+                "linkedAt": "2026-12-19T09:00:00Z"
+              }
+            ],
+            "within": 1
+          }
+        },
+        {
+          "goal": {
+            "slug": "tin-routes",
+            "title": "Tin routes",
+            "status": "compiled",
+            "notes": null,
+            "tags": [
+              
+            ],
+            "regions": [
+              
+            ],
+            "periodStart": null,
+            "periodEnd": null,
+            "parentSlug": "bronze-age-trade",
+            "updatedAt": "2026-12-20T12:00:00Z",
+            "creator": {
+              "kind": "manual",
+              "surface": null,
+              "plugin": null,
+              "workflow": null,
+              "agent": null,
+              "job": null
+            },
+            "createdAt": "2026-12-20T12:00:00Z"
+          },
+          "depth": 2,
+          "own": {
+            "done": 2,
+            "total": 3
+          },
+          "rollup": {
+            "done": 2,
+            "total": 3
+          },
+          "sources": 5,
+          "spread": [
+            {
+              "status": "planned",
+              "count": 0
+            },
+            {
+              "status": "seeding",
+              "count": 0
+            },
+            {
+              "status": "compiled",
+              "count": 0
+            },
+            {
+              "status": "reviewed",
+              "count": 0
+            },
+            {
+              "status": "done",
+              "count": 0
+            }
+          ],
+          "focus": {
+            "pinned": false,
+            "active": false,
+            "priority": 0
+          },
+          "working": {
+            "own": 0,
+            "within": 0
+          },
+          "recent": {
+            "own": [
+              
+            ],
+            "within": 0
+          }
+        }
+      ]
+    },
+    {
+      "root": null,
+      "cards": [
+        {
+          "goal": {
+            "slug": "iron-age",
+            "title": "The Iron Age",
+            "status": "done",
+            "notes": null,
+            "tags": [
+              
+            ],
+            "regions": [
+              
+            ],
+            "periodStart": null,
+            "periodEnd": null,
+            "parentSlug": null,
+            "updatedAt": "2026-12-20T12:00:00Z",
+            "creator": {
+              "kind": "manual",
+              "surface": null,
+              "plugin": null,
+              "workflow": null,
+              "agent": null,
+              "job": null
+            },
+            "createdAt": "2026-12-20T12:00:00Z"
+          },
+          "depth": 0,
+          "own": {
+            "done": 0,
+            "total": 0
+          },
+          "rollup": {
+            "done": 0,
+            "total": 0
+          },
+          "sources": 0,
+          "spread": [
+            {
+              "status": "planned",
+              "count": 0
+            },
+            {
+              "status": "seeding",
+              "count": 0
+            },
+            {
+              "status": "compiled",
+              "count": 0
+            },
+            {
+              "status": "reviewed",
+              "count": 0
+            },
+            {
+              "status": "done",
+              "count": 0
+            }
+          ],
+          "focus": {
+            "pinned": false,
+            "active": false,
+            "priority": 0
+          },
+          "working": {
+            "own": 0,
+            "within": 0
+          },
+          "recent": {
+            "own": [
+              
+            ],
+            "within": 0
+          }
+        }
+      ]
+    }
+  ],
+  "since": "2026-12-13T12:00:00Z",
+  "depthShown": 3
+}

@@ -56,6 +56,7 @@ final class WireSampleSuite extends FunSuite:
     roundTrips[SchedulerInfo](AutomationSamples.scheduler)
     roundTrips[SchedulerInfo.Focus](AutomationSamples.focus)
     roundTrips[Goal.List](AutomationSamples.goals)
+    roundTrips[Goal.Board](AutomationSamples.board)
 
   test("the settings, basemap, library, catalogue and media samples read back as written"):
     roundTrips[UiConfig](SettingsSamples.uiConfig)

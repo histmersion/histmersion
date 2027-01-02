@@ -21,7 +21,15 @@ import domain.automation.approvals.{
 }
 import domain.automation.autopilot.{AutopilotGoals, AutopilotService, AutopilotUpkeep}
 import domain.automation.focus.FocusService
-import domain.automation.goals.{GoalControllers, GoalHandlers, GoalRecordService, GoalService, GoalsFile}
+import domain.automation.goals.{
+  GoalBoard,
+  GoalBoardControllers,
+  GoalControllers,
+  GoalHandlers,
+  GoalRecordService,
+  GoalService,
+  GoalsFile
+}
 import domain.automation.managers.{ManagerService, ScheduleService, Supervisor}
 import domain.automation.models.{
   Admissions,
@@ -69,6 +77,7 @@ final class AgentsComposition(
     val schedulerSettings: Option[SchedulerConfig.Read] = None,
     val schedulerPoolCaps: Option[Map[Pass.Pool, Pass.Places]] = None,
     val focusSettings: Option[FocusConfig.Settings] = None,
+    val goalBoardSettings: Option[GoalBoard.Settings] = None,
     val autopilotStore: Option[AutopilotService] = None,
     val autopilotSettings: Option[AutopilotConfig.Settings] = None,
     val autoApprovalSettings: Option[AutoApprovalsConfig.Settings] = None,
@@ -223,7 +232,18 @@ final class AgentsComposition(
   lazy val activityHandlers: ActivityHandlers = ActivityHandlers(activityControllers, authorizer)
   lazy val goalControllers: GoalControllers =
     GoalControllers(goals, goalRecords, queues, contributed.goalTitles, contributed.goalLimits)
-  lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
+  lazy val goalBoardControllers: Option[GoalBoardControllers] = goalBoardSettings.map(board =>
+    GoalBoardControllers(
+      goals,
+      contributed.objectives,
+      focusStore,
+      runStorage.map(_.runs),
+      contributed.goalTitles,
+      board,
+      clock
+    )
+  )
+  lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, goalBoardControllers, authorizer)
 
 object AgentsComposition:
   enum Unconfigured extends Problem derives CanEqual:

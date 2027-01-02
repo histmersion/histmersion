@@ -14,6 +14,7 @@ import api.kernel.time.Year
 import api.library.Citekey
 import api.library.acquisition.{AcquisitionOperations, Worklist}
 import api.library.search.Search
+import api.personal.{PersonalOperations, ReadOpened, Target}
 import api.research.articles.Slug
 import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.{DomText, DomValue}
@@ -74,7 +75,8 @@ final class Research(
         h1(Classes.of(Class.PageTitle), "Goals"),
         div(
           Classes.of(Class.Toolbar),
-          Research.button("Refresh", () => load())
+          Research.button("Refresh", () => load()),
+          Research.button("Board", () => open(WindowKey.GoalBoard))
         ),
         held.allowed[Permission.ResearchWrite].fold(emptyNode)(write => createGoal(write, () => load())),
         Research.legend,
@@ -102,6 +104,17 @@ final class Research(
       )
     }
   }
+
+  def board(held: Entitlements): HtmlElement = BoardView(hash, open, transport).element(held)
+
+  private def opened(slug: Goal.Slug, allowed: Allowed[Permission.PersonalWrite]): HtmlElement =
+    given Allowed[Permission.PersonalWrite] = allowed
+    val mark = Request.of(PersonalOperations, PersonalOperations.MarkOpened, transport)
+    div(
+      Classes.of(Class.IsHidden),
+      mark.state --> (_ => ()),
+      onMountCallback(_ => mark.run(ReadOpened(Target.Kind.Goal, Target.Key.lift.rewrapped(slug), None)))
+    )
 
   def goal(slug: Goal.Slug, held: Entitlements): HtmlElement = configured { settings =>
     held.allowed[Permission.ResearchRead].fold(Research.refused) { allowed =>
@@ -131,6 +144,7 @@ final class Research(
       sectionTag(
         Classes.of(Class.ResearchPane),
         backlog.state.map(Research.waiting) --> backlogCount.writer,
+        held.allowed[Permission.PersonalWrite].fold(emptyNode)(write => opened(slug, write)),
         held.allowed[Permission.LibraryRead].fold(emptyNode)(library => acquireCounter(slug, acquireCount, library)),
         Research.status(request, (_: Goal.View) => ""),
         child <-- request.state.map(_.shown).distinct.map {
