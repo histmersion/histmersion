@@ -509,30 +509,33 @@ final class DiscoveryRoutesSuite extends FunSuite:
   private def served[A](database: Database)(
       use: (SyncBackend, Int, DiscoveryUpstream, () => Unit) -> A
   ): A =
-    val library = LibraryOracleServer.settings
-    val sources = LibraryOracleServer.stored(database)
+    val library = LibraryStores.settings
+    val sources = LibraryStores.stored(database)
     val upstream = DiscoveryUpstream()
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      LibraryOracleServer.bundled + DiscoveryUpstream.overrides,
-      Vector(loopback),
-      TestComposition.owner,
-      upstreams = upstream.http,
-      assessments = Some(AssessmentService(database.transactor, PostgresAssessmentRepository(), TestComposition.clock))
-    ).serving(
-      sources = sources,
-      findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
-      citations = CitationService(
-        transactor = database.transactor,
-        repository = PostgresEdgeRepository(),
-        site = CitationService.Site(
-          sources = sources,
-          articles = Articles.none,
-          depth = library.graph.depth,
-          deepest = library.graph.maxDepth
+    val composition = TestLibraryComposition
+      .Boot(
+        TestLibraryDefaults.bundled + DiscoveryUpstream.overrides,
+        Vector(loopback),
+        TestLibraryDefaults.owner,
+        upstreams = upstream.http,
+        assessments =
+          Some(AssessmentService(database.transactor, PostgresAssessmentRepository(), TestLibraryDefaults.clock))
+      )
+      .serving(
+        sources = sources,
+        findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
+        citations = CitationService(
+          transactor = database.transactor,
+          repository = PostgresEdgeRepository(),
+          site = CitationService.Site(
+            sources = sources,
+            articles = Articles.none,
+            depth = library.graph.depth,
+            deepest = library.graph.maxDepth
+          )
         )
       )
-    )
     val drain = () =>
       val _ = composition.retractions.drain()(using Granted.LibraryWrite(Principal.Local))
     Scope.supervisedWith(composition) {

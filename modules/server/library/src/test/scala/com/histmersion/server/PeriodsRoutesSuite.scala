@@ -79,7 +79,7 @@ final class PeriodsRoutesSuite extends FunSuite:
       TestDatabase.opened(settings, Instance.Holder("periods-oracle-suite")) { database =>
         val _ = database.migrate().getOrElse(fail("the migration chain did not apply"))
         val periods =
-          PeriodService(database.transactor, PostgresPeriodRepository(), PeriodService.Site(TestComposition.clock))
+          PeriodService(database.transactor, PostgresPeriodRepository(), PeriodService.Site(TestLibraryDefaults.clock))
         val sources = PeriodsSources(
           seedDocument = () =>
             summon[Codec[String, PeriodsOperations.DatasetBody, CodecFormat.TextPlain]]
@@ -90,7 +90,9 @@ final class PeriodsRoutesSuite extends FunSuite:
           collections = Vector.empty
         )
         val composition =
-          TestComposition(reference, Vector(loopback), TestComposition.owner).composition(periods, sources)
+          TestLibraryComposition
+            .Boot(reference, Vector(loopback), TestLibraryDefaults.owner)
+            .composition(periods, sources)
         val options = composition.options
         val served = composition.served.toList
         Scope.supervised {
@@ -200,7 +202,7 @@ final class PeriodsRoutesSuite extends FunSuite:
         case DecodeResult.Value(found) => found
         case _: DecodeResult.Failure   => fail("the bundled seed did not decode")
     val dataset =
-      PeriodoDataset.parse(body, TestComposition.periodsBounds).fold(problems => fail(problems.toString), identity)
+      PeriodoDataset.parse(body, TestLibraryDefaults.periodsBounds).fold(problems => fail(problems.toString), identity)
     assertEquals(
       dataset.skipped.map(skipped => skipped.id.shown -> skipped.reason),
       Vector(

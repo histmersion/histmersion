@@ -12,7 +12,7 @@ import munit.FunSuite
 
 final class MediaCompositionSuite extends FunSuite:
   test("source and provider writers allocate distinct identities in the same composition"):
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val composition = TestLibraryComposition(TestLibraryDefaults.bundled, Vector.empty, TestLibraryDefaults.owner)
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
     val creator = Creator.Unattributed(Creator.Surface.Rest)

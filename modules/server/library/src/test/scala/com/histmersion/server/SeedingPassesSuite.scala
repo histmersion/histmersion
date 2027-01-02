@@ -18,7 +18,7 @@ final class SeedingPassesSuite extends FunSuite:
 
   private def facts(switch: AutopilotService.Switch, drainage: AutoDecisions.Drainage): Housework.Facts =
     Housework.Facts(
-      now = AutopilotService.At.now(TestComposition.clock),
+      now = AutopilotService.At.now(TestLibraryDefaults.clock),
       last = None,
       switch = switch,
       drainage = drainage,
@@ -28,11 +28,11 @@ final class SeedingPassesSuite extends FunSuite:
   private def working: Housework.Facts = facts(AutopilotService.Switch.On, AutoDecisions.Drainage.Working)
 
   test("the shipped scheduler block seeds two goals a tick, each at most daily, five works a goal"):
-    given Http = TestComposition.offline
+    given Http = TestLibraryDefaults.offline
     val layers = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestLibraryDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(problem => fail(problem.toString), identity)
-    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
+    val graph = Graph[Layers, Http^{}](layers, TestLibraryDefaults.clock)
     assertEquals(
       ok(LibraryComposition.seedSettings(graph)).current,
       Seeding.Settings(
@@ -43,12 +43,12 @@ final class SeedingPassesSuite extends FunSuite:
     )
 
   test("a user file with a negative seeding count is refused at the config boundary"):
-    given Http = TestComposition.offline
+    given Http = TestLibraryDefaults.offline
     val layers = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestLibraryDefaults.bundled, Layers.UserFile.none, Map.empty)
       .flatMap(_.withUserText("histmersion.agents.scheduler.seed-goals-per-tick = -2"))
       .fold(problem => fail(problem.toString), identity)
-    assert(LibraryComposition.seedSettings(Graph[Layers, Http^{}](layers, TestComposition.clock)).isLeft)
+    assert(LibraryComposition.seedSettings(Graph[Layers, Http^{}](layers, TestLibraryDefaults.clock)).isLeft)
 
   test("seeding is due only with the autopilot on and not draining"):
     val passes = SeedingPasses()

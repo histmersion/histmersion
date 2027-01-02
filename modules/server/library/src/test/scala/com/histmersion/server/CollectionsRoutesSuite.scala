@@ -31,8 +31,7 @@ import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.net.URI
-import java.security.MessageDigest
-import java.util.{HexFormat, UUID}
+import java.util.UUID
 
 final class CollectionsRoutesSuite extends FunSuite:
   import CollectionsRoutesSuite.*
@@ -52,7 +51,7 @@ final class CollectionsRoutesSuite extends FunSuite:
     list(json, path*).map(_.asString.getOrElse(fail("not text")))
   private def citekeys(json: Json, path: String*): Vector[String] = list(json, path*).map(text(_, "citekey"))
 
-  private def seed(composition: Composition^): Unit =
+  private def seed(composition: LibraryComposition): Unit =
     given Granted.LibraryWrite = writer
     seeded.foreach { source =>
       val wireKey = readFromString[WireCitekey](s"\"${source.citekey}\"")
@@ -79,35 +78,37 @@ final class CollectionsRoutesSuite extends FunSuite:
         )
     }
 
-  private def served[A](database: Database)(use: (Client, Composition, CollectionsFixture) -> A): A =
+  private def served[A](database: Database)(use: (Client, LibraryComposition, CollectionsFixture) -> A): A =
     value(Files.temporary(Location.Scratch) {
       val files = summon[Files^]
       val _ = value(files.write(Key("metadata.db"), Content.utf8("fixture")))
       val fixture = CollectionsFixture(files.path(Key.Root))
-      val sources = LibraryOracleServer.stored(database)
+      val sources = LibraryStores.stored(database)
       val converter = new Converter:
         def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
           Right(Converter.Document(Body.Text("Converted archive fixture"), Converter.Pages(2), Converter.Images(1)))
-      val composition = TestComposition(
-        fixture.reference,
-        Vector(Access.Written("127.0.0.0/8").network.getOrElse(fail("no loopback"))),
-        TestComposition.owner,
-        plugins = Live.fixed(fixture.plugins)
-      ).serving(
-        sources = sources,
-        findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
-        citations = CitationService(
-          database.transactor,
-          PostgresEdgeRepository(),
-          CitationService.Site(
-            sources,
-            Articles.none,
-            LibraryOracleServer.settings.graph.depth,
-            LibraryOracleServer.settings.graph.maxDepth
-          )
-        ),
-        converter = converter
-      )
+      val composition = TestLibraryComposition
+        .Boot(
+          fixture.reference,
+          Vector(Access.Written("127.0.0.0/8").network.getOrElse(fail("no loopback"))),
+          TestLibraryDefaults.owner,
+          plugins = Live.fixed(fixture.plugins)
+        )
+        .serving(
+          sources = sources,
+          findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
+          citations = CitationService(
+            database.transactor,
+            PostgresEdgeRepository(),
+            CitationService.Site(
+              sources,
+              Articles.none,
+              LibraryStores.settings.graph.depth,
+              LibraryStores.settings.graph.maxDepth
+            )
+          ),
+          converter = converter
+        )
       seed(composition)
       Scope.supervisedWith(composition) {
         val binding = summon[Scope].lendingWith(composition)(
@@ -119,7 +120,7 @@ final class CollectionsRoutesSuite extends FunSuite:
       }
     })
 
-  private def scenario(use: (Client, Composition, CollectionsFixture) -> Unit): Unit =
+  private def scenario(use: (Client, LibraryComposition, CollectionsFixture) -> Unit): Unit =
     TestDatabase.scratch("collectionsroutes", collation = TestDatabase.Collation.Linguistic) { settings =>
       TestDatabase.opened(settings, Instance.Holder("collections-routes")) { database =>
         val _ = value(database.migrate())
@@ -271,7 +272,7 @@ final class CollectionsRoutesSuite extends FunSuite:
     )
   }
 
-  private def imported(client: Client, composition: Composition, fixture: CollectionsFixture): Unit = {
+  private def imported(client: Client, composition: LibraryComposition, fixture: CollectionsFixture): Unit = {
     val imported = ok(client.post("/api/acquire/archive/import")("""{"id":"zqbook"}"""))
     assertEquals(text(imported, "citekey"), "zqbook1911_book")
     assertEquals(at(imported, "created"), Json.fromBoolean(true))
@@ -289,7 +290,7 @@ final class CollectionsRoutesSuite extends FunSuite:
       .getOrElse(fail("no queued job"))
     val id = Id.of[Job](UUID.fromString(jobText))
     val pending = composition.ingestQueue.pending(id).getOrElse(fail("no queued original"))
-    assertEquals(pending.original.sha256.shown, sha256(IArray.genericWrapArray(CollectionsFixture.pdf.toBytes).toArray))
+    assertEquals(pending.original.sha256.shown, ByteFixture.digest(CollectionsFixture.pdf.toBytes.toVector))
     val done = value(composition.ingestQueue.process(id)(using writer))
     assertEquals(done.kind.shown, "ingest")
     assertEquals(done.progress.map(_.shown), Some("2 page(s)"))
@@ -347,9 +348,6 @@ object CollectionsRoutesSuite:
       original = true
     )
   )
-
-  def sha256(bytes: Array[Byte]): String =
-    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
   final class Client(backend: SyncBackend, port: Int):
     private def sent(method: Method, path: String)(body: String): (Int, String) =

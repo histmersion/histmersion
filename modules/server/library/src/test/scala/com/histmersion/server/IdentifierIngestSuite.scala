@@ -32,6 +32,7 @@ import util.database.{Database, Instance, TestDatabase}
 import util.jobs.Job
 import util.runtime.{Live, Scope, Serial}
 import util.settings.Access
+import util.storage.Content
 
 import com.github.plokhotnyuk.jsoniter_scala.core.{readFromString, writeToString}
 import hearth.kindlings.jsoniterjson.Json
@@ -58,10 +59,10 @@ final class IdentifierIngestSuite extends FunSuite:
     (response.code.code, response.body.merge)
 
   private def served[A](database: Database)(
-      use: (SyncBackend, Int, Composition, AcquireReplayFixture, UpstreamQuotaService) -> A
+      use: (SyncBackend, Int, LibraryComposition, AcquireReplayFixture, UpstreamQuotaService) -> A
   ): A =
     val fixture = AcquireReplayFixture()
-    val quotas = UpstreamQuotaService(database.transactor, PostgresUpstreamQuotaRepository(), TestComposition.clock)
+    val quotas = UpstreamQuotaService(database.transactor, PostgresUpstreamQuotaRepository(), TestLibraryDefaults.clock)
     val limits = CoreQuota.Limits(
       CoreQuota.Count(1000L),
       CoreQuota.Count(6L),
@@ -74,12 +75,12 @@ final class IdentifierIngestSuite extends FunSuite:
     val budgets = CoreBudget.Lender(
       quotas,
       Live.fixed(limits),
-      TestComposition.clock,
+      TestLibraryDefaults.clock,
       new Serial.Pause:
         def await(duration: Duration): Unit = assertEquals(duration, Duration.ZERO)
     )
-    val sources = LibraryOracleServer.stored(database)
-    val worklist = WorklistService(database.transactor, PostgresWorklistRepository(), TestComposition.clock)
+    val sources = LibraryStores.stored(database)
+    val worklist = WorklistService(database.transactor, PostgresWorklistRepository(), TestLibraryDefaults.clock)
     val attempts = AttemptService(database.transactor, PostgresAttemptRepository(), worklist)
     val converter = new Converter:
       def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
@@ -96,30 +97,33 @@ final class IdentifierIngestSuite extends FunSuite:
             Converter.Images(1)
           )
         )
-    val composition = TestComposition(
-      fixture.reference,
-      Vector(Access.Written("127.0.0.0/8").network.getOrElse(fail("no loopback"))),
-      TestComposition.owner,
-      upstreams = fixture.http,
-      fetching = fixture.fetching(budgets),
-      acquireItems = Some(worklist),
-      acquireAttempts = Some(attempts),
-      assessments = Some(AssessmentService(database.transactor, PostgresAssessmentRepository(), TestComposition.clock))
-    ).serving(
-      sources = sources,
-      findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
-      citations = CitationService(
-        database.transactor,
-        PostgresEdgeRepository(),
-        CitationService.Site(
-          sources,
-          Articles.none,
-          LibraryOracleServer.settings.graph.depth,
-          LibraryOracleServer.settings.graph.maxDepth
-        )
-      ),
-      converter = converter
-    )
+    val composition = TestLibraryComposition
+      .Boot(
+        fixture.reference,
+        Vector(Access.Written("127.0.0.0/8").network.getOrElse(fail("no loopback"))),
+        TestLibraryDefaults.owner,
+        upstreams = fixture.http,
+        fetching = fixture.fetching(budgets),
+        acquireItems = Some(worklist),
+        acquireAttempts = Some(attempts),
+        assessments =
+          Some(AssessmentService(database.transactor, PostgresAssessmentRepository(), TestLibraryDefaults.clock))
+      )
+      .serving(
+        sources = sources,
+        findings = FindingService(database.transactor, PostgresFindingRepository(), sources),
+        citations = CitationService(
+          database.transactor,
+          PostgresEdgeRepository(),
+          CitationService.Site(
+            sources,
+            Articles.none,
+            LibraryStores.settings.graph.depth,
+            LibraryStores.settings.graph.maxDepth
+          )
+        ),
+        converter = converter
+      )
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(
         NettySyncServer(composition.options)
@@ -141,9 +145,9 @@ final class IdentifierIngestSuite extends FunSuite:
       steps: Vector[String]
   )
 
-  private val found = Vector("metadata", "fetch", "references", "store", "assess")
-  private val licensed = Vector("metadata", "fetch", "references", "store", "licence", "assess")
-  private val missed = Vector("metadata", "fetch", "chain", "references", "store", "assess")
+  private val found: Vector[String] = Vector("metadata", "fetch", "references", "store", "assess")
+  private val licensed: Vector[String] = Vector("metadata", "fetch", "references", "store", "licence", "assess")
+  private val missed: Vector[String] = Vector("metadata", "fetch", "chain", "references", "store", "assess")
 
   test("ingesting by DOI, arXiv id or citekey writes sources, originals, edges, licences and queued OCR on Postgres"):
     TestDatabase.scratch("a2identifier", collation = TestDatabase.Collation.Linguistic) { settings =>
@@ -209,7 +213,7 @@ final class IdentifierIngestSuite extends FunSuite:
                 .send(client)
               assertEquals(original.code.code, 200)
               assertEquals(
-                Some(Upload.Bytes.copied(IArray.from(original.body))),
+                Some(Upload.Bytes.copied(Content.ofVector(original.body.toVector).toBytes)),
                 composition.originals
                   .read(pending.original.sha256)
                   .toOption
@@ -349,7 +353,8 @@ final class IdentifierIngestSuite extends FunSuite:
           assertEquals(field(refused, "isError").flatMap(_.asBoolean), Some(true))
           assertEquals(fixture.unauthorised.get(), 0)
           assertEquals(fixture.requests.get().count(_.startsWith("https://api.core.ac.uk/")), 6)
-          val items = composition.worklist.list(Worklist.Scope.Open)(using writer).getOrElse(fail("no browser item"))
+          val items =
+            composition.worklist.list(Worklist.Scope.Open)(using writer).fold(_ => fail("no browser item"), identity)
           assertEquals(items.map(_.topic), Vector(Some(Worklist.Topic("browser download"))))
           val recorded: Map[Worklist.Id, Vector[Attempt]] =
             composition.attempts.of(items.map(_.id))(using writer).fold(problem => fail(problem.toString), identity)

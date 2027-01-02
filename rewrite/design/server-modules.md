@@ -448,7 +448,11 @@ As built (2027-01-01), the first compositions:
   as `fold`; explicit field types and no tuple lambdas are fixed by hand.
 - The root's test sources, after each batch: 177 files, 1 911 KB before; 156 files, 1 595 KB after the asset, card,
   cover-candidate and recheck suites (20 files to server-library, `MediaCarriedContractSuite` to server-data, which
-  has the merge oracle fixture).
+  has the merge oracle fixture); 139 files, 1 468 KB after the library's route and ingest suites (17 files to
+  server-library: collections, discovery, identifier ingest, figures, periods, imports, format, OCR, seeding). A suite
+  stays in the root when it serves an endpoint only the root's registry holds (about, commands, jobs, data storage,
+  the personal marks, the mirror), or the events, places and lint catalogues, whose handlers are above the library;
+  `testOnly` over several parts' suites takes their full names (a list of `*` patterns ran only the first).
 
 ### 5.4 What stays in the root
 

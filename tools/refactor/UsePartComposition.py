@@ -43,7 +43,7 @@ def rewritten(text, part):
         text = re.sub(r"(?<![A-Za-z0-9_])LibraryOracleServer(\s*)\.(settings|checks|stored)\b", r"LibraryStores\1.\2", text
         )
     text = re.sub(r"(?<![A-Za-z0-9_.])Composition\^", f"{name}Composition", text)
-    return re.sub(r"(?<=: )Composition(?=[\s,)=])", f"{name}Composition", text)
+    return re.sub(r"(?<=[:(,] )Composition(?=[\s,)=])", f"{name}Composition", text)
 
 
 def main(listing):

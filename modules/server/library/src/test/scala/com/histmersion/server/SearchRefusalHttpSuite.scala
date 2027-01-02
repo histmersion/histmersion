@@ -12,7 +12,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 final class SearchRefusalHttpSuite extends FunSuite:
   private def answered(paths: Vector[String]): Vector[(Int, String)] =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner).composition
+    val composition = TestLibraryComposition(TestLibraryDefaults.bundled, Vector(loopback), TestLibraryDefaults.owner)
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)

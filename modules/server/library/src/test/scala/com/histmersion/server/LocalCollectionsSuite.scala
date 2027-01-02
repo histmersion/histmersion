@@ -26,7 +26,7 @@ final class LocalCollectionsSuite extends FunSuite:
   )
 
   test("local metadata imports and audits work with no server collection registered"):
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val composition = TestLibraryComposition(TestLibraryDefaults.bundled, Vector.empty, TestLibraryDefaults.owner)
     val routes = composition.collectionsHandlers
     assertEquals(composition.collections.list, Right(Vector.empty))
     val received = routes
@@ -47,7 +47,7 @@ final class LocalCollectionsSuite extends FunSuite:
     )
 
   test("local helper permissions and lending refusals precede source writes"):
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val composition = TestLibraryComposition(TestLibraryDefaults.bundled, Vector.empty, TestLibraryDefaults.owner)
     val routes = composition.collectionsHandlers
     val asked = Collection.Receive(item, Some(Citekey("zq_local")))
     assertEquals(
