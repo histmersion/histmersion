@@ -3,15 +3,22 @@ package server
 
 import hearth.kindlings.jsoniterjson.{Json, JsonObject}
 
-import java.lang.Long
+import java.lang.Long as JavaLong
 import java.nio.charset.StandardCharsets.UTF_8
 import java.util.Locale
 
 import scala.annotation.tailrec
 
 object BundleListing:
-  final case class Entry(path: String, data: Vector[Byte]):
+  final case class Entry(path: String, data: Vector[Byte], declared: Long, padding: Int):
     def text: String = ByteFixture.text(data)
+
+    def framed: Boolean =
+      declared >= 0L && declared <= largest && data.size.toLong == declared && padding.toLong == padded(declared)
+
+  def largest: Long = 1048576L
+
+  def padded(size: Long): Long = (512L - size % 512L) % 512L
 
   def entries(bundle: Vector[Byte]): Vector[Entry] =
     ByteFixture.gunzipped(bundle) { input =>
@@ -21,10 +28,10 @@ object BundleListing:
         else
           val name = String(header, 0, 100, UTF_8).takeWhile(_ != 0)
           val prefix = String(header, 345, 155, UTF_8).takeWhile(_ != 0)
-          val size = Long.parseLong(String(header, 124, 12, UTF_8).trim.takeWhile(_ != 0), 8)
+          val size = JavaLong.parseLong(String(header, 124, 12, UTF_8).trim.takeWhile(_ != 0), 8)
           val data = input.readNBytes(size.toInt).toVector
-          val _ = input.skip((512 - size % 512) % 512)
-          loop(found :+ Entry(if prefix.isEmpty then name else s"$prefix/$name", data))
+          val padding = input.readNBytes(padded(size).toInt).length
+          loop(found :+ Entry(if prefix.isEmpty then name else s"$prefix/$name", data, size, padding))
       loop(Vector.empty)
     }
 
