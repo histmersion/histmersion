@@ -82,6 +82,7 @@ nav:
       - "Compiling and reviewing with agents": "articles/compile-and-review.md"
       - "Approvals": "articles/approvals.md"
       - "Process managers and the autopilot": "articles/autopilot.md"
+      - "How scheduling works": "articles/scheduling.md"
   - "Using your AI assistant": "ai-assistant.md"
   - "How-to guides":
       - "Who can reach your server": "how-to/access.md"

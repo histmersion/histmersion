@@ -18825,6 +18825,161 @@
         "title": "Sample",
         "type": "object"
       },
+      "Schedule": {
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleRow"
+            },
+            "type": "array"
+          },
+          "lastPass": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastPassSeconds": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "mode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "mode",
+          "goals"
+        ],
+        "title": "Schedule",
+        "type": "object"
+      },
+      "ScheduleFiring": {
+        "properties": {
+          "cron": {
+            "type": "string"
+          },
+          "manager": {
+            "type": "string"
+          },
+          "next": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "manager",
+          "cron",
+          "state"
+        ],
+        "title": "ScheduleFiring",
+        "type": "object"
+      },
+      "ScheduleHold": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "why"
+        ],
+        "title": "ScheduleHold",
+        "type": "object"
+      },
+      "ScheduleRow": {
+        "properties": {
+          "due": {
+            "type": "boolean"
+          },
+          "firings": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleFiring"
+            },
+            "type": "array"
+          },
+          "goal": {
+            "type": "string"
+          },
+          "holds": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleHold"
+            },
+            "type": "array"
+          },
+          "next": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "notDueUntil": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "started": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "waiting": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleWait"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "due",
+          "firings",
+          "started",
+          "waiting",
+          "holds"
+        ],
+        "title": "ScheduleRow",
+        "type": "object"
+      },
+      "ScheduleWait": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "item": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "manager": {
+            "type": "string"
+          },
+          "position": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "item",
+          "manager",
+          "target",
+          "code",
+          "why",
+          "position"
+        ],
+        "title": "ScheduleWait",
+        "type": "object"
+      },
       "SchedulerJob": {
         "properties": {
           "job": {
@@ -19031,6 +19186,14 @@
           },
           "from": {
             "type": "string"
+          },
+          "lastPass": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastPassSeconds": {
+            "format": "int64",
+            "type": "integer"
           },
           "maxRuns": {
             "format": "int32",
@@ -26219,6 +26382,33 @@
               }
             },
             "description": "Invalid value for: path parameter id"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/schedule": {
+      "get": {
+        "operationId": "getApiAgentsSchedule",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Schedule"
+                }
+              }
+            },
+            "description": ""
           },
           "default": {
             "content": {

@@ -377,6 +377,7 @@ object McpContractSuite:
     "stalls: only next offers it" -> "master's scheduler tool with action stalls (M9 S12)",
     "focus: only next offers it" -> "master's manager tool with action focus (M9 S12)",
     "focus_set: only next offers it" -> "master's manager tool with action focus and a pin, priority or max (M9 S12)",
+    "schedule: only next offers it" -> "#129: what runs next per goal, with the crons' next firings and the last pass",
     "autopilot: only next offers it" -> "master's manager tool with action autopilot, its status (M9 S13)",
     "autopilot_mode: only next offers it" -> "master's manager tool with actions mode and drain (M9 S13)",
     "repair_acquire: only next offers it" -> "master's manager tool with action repair-acquire (M9 S13)",

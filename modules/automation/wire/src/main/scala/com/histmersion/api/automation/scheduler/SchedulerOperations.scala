@@ -40,6 +40,7 @@ object SchedulerOperations extends Catalogue[SchedulerOperations], Rendered[Sche
   case object SetFocus
       extends SchedulerOperations[SchedulerInfo.FocusSet, SchedulerInfo.Focus]
       with Requires[Permission.ResearchWrite]
+  case object ShowSchedule extends SchedulerOperations[Unit, ScheduleInfo] with Requires[Permission.ResearchRead]
 
   def operations: Vector[Catalogue.Declared[SchedulerOperations, ?, ?]] =
     val shown: Catalogue.Declared[SchedulerOperations, ?, ?] = declare(ShowScheduler)
@@ -48,7 +49,8 @@ object SchedulerOperations extends Catalogue[SchedulerOperations], Rendered[Sche
     val stalls: Catalogue.Declared[SchedulerOperations, ?, ?] = declare(ShowStalls)
     val focus: Catalogue.Declared[SchedulerOperations, ?, ?] = declare(ShowFocus)
     val focused: Catalogue.Declared[SchedulerOperations, ?, ?] = declare(SetFocus)
-    Vector(shown, set, why, stalls, focus, focused)
+    val schedule: Catalogue.Declared[SchedulerOperations, ?, ?] = declare(ShowSchedule)
+    Vector(shown, set, why, stalls, focus, focused, schedule)
 
   override def words[I, O](declared: SchedulerOperations[I, O]): Vector[Command.Word] = declared match
     case ShowScheduler => Vector(Command.Word("agent"), Command.Word("scheduler"))
@@ -57,6 +59,7 @@ object SchedulerOperations extends Catalogue[SchedulerOperations], Rendered[Sche
     case ShowStalls    => Vector(Command.Word("agent"), Command.Word("stalls"))
     case ShowFocus     => Vector(Command.Word("agent"), Command.Word("focus"))
     case SetFocus      => Vector(Command.Word("agent"), Command.Word("focus"), Command.Word("set"))
+    case ShowSchedule  => Vector(Command.Word("agent"), Command.Word("schedule"))
 
   private type ProjectionText = ProjectionText.T
   private object ProjectionText extends Newtype[String, Pure]:
@@ -87,7 +90,7 @@ object SchedulerOperations extends Catalogue[SchedulerOperations], Rendered[Sche
           job = None
         )
       )
-    case ShowScheduler | WhyItem | ShowStalls | ShowFocus => None
+    case ShowScheduler | WhyItem | ShowStalls | ShowFocus | ShowSchedule => None
 
   def markdown[I, O](declared: SchedulerOperations[I, O], asked: I, answer: O): Markdown = declared match
     case ShowScheduler => SchedulerInfo.markdown(answer)
@@ -96,6 +99,7 @@ object SchedulerOperations extends Catalogue[SchedulerOperations], Rendered[Sche
     case ShowStalls    => SchedulerInfo.Stalls.markdown(answer)
     case ShowFocus     => SchedulerInfo.Focus.markdown(answer)
     case SetFocus      => SchedulerInfo.Focus.markdown(answer)
+    case ShowSchedule  => ScheduleInfo.markdown(answer)
 
   private def focus: Input[Unit] = Input.empty.at("api", "agents", "autopilot", "focus")
 
@@ -178,5 +182,19 @@ object SchedulerOperations extends Catalogue[SchedulerOperations], Rendered[Sche
         exchange = Exchange.post(
           Input.body(Operation.json[SchedulerInfo.FocusSet]).at("api", "agents", "autopilot", "focus"),
           Output.body(Operation.json[SchedulerInfo.Focus])
+        )
+      )
+    case ShowSchedule =>
+      Operation(
+        id = Operation.Id("schedule"),
+        summary = Operation.Summary(
+          "what runs next, per goal: the next firing of each of its managers' crons (UTC), what the last pass " +
+            "started, the items waiting with their place and the limit each waits on, and when the last real " +
+            "scheduler pass ran"
+        ),
+        surfaces = Surfaces.All,
+        exchange = Exchange.get(
+          Input.empty.at("api", "agents", "schedule"),
+          Output.body(Operation.json[ScheduleInfo])
         )
       )

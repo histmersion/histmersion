@@ -29,3 +29,4 @@ final class SchedulerHandlers(controllers: Option[SchedulerControllers], authori
       case SchedulerOperations.ShowStalls    => read(_.stalls(input))
       case SchedulerOperations.ShowFocus     => read(_.shown)
       case SchedulerOperations.SetFocus      => write(_.focused(input, caller))
+      case SchedulerOperations.ShowSchedule  => read(_.schedule)

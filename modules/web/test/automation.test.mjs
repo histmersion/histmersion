@@ -27,6 +27,7 @@ const answers = {
   "/api/agents/approvals/digest": sample("automation/approvals-digest"),
   "/api/agents/managers": sample("automation/managers"),
   "/api/agents/scheduler": sample("automation/scheduler"),
+  "/api/agents/schedule": sample("automation/schedule"),
   "/api/goals": sample("automation/goals"),
 };
 
@@ -64,6 +65,11 @@ test("Research › Overview shows the agents' state, the oldest decisions, the g
     assert.equal(await page.locator(".goal-progress .meter").getAttribute("aria-label"), "The Bronze Age: 25% of its steps done");
     await page.getByText("today 1.25 USD, 70.8M tokens").first().waitFor();
     await page.getByText("3 legal open-access works in the ingest backlog (~2 more days at the current allowance)").first().waitFor();
+    await page.getByRole("heading", { name: "What runs next" }).waitFor();
+    await page.getByText("last pass 12 s ago (live, at 2026-12-20T11:59:48Z)").first().waitFor();
+    const upcoming = page.locator("tr", { hasText: "watch-bronze-age: 0 6 * * * · at 2026-12-21T06:00:00Z" });
+    await upcoming.waitFor();
+    assert.match(await upcoming.innerText(), /bronze-age[\s\S]*2026-12-21T06:00:00Z[\s\S]*no-place/);
     await page.locator(".pill", { hasText: "2 need your decision" }).waitFor();
     await page.locator(".pill", { hasText: "Agents working · 1 running" }).waitFor();
     await page.locator(".pill", { hasText: "2 need your decision" }).click();

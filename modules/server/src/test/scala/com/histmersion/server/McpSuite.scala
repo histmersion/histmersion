@@ -165,6 +165,7 @@ final class McpSuite extends FunSuite:
         "stalls",
         "focus",
         "focus_set",
+        "schedule",
         "autopilot",
         "autopilot_mode",
         "list_approvals",

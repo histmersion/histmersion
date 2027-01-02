@@ -68,6 +68,23 @@ final class AutomationLawSuite extends FunSuite:
       .setTo(read[SchedulerInfo.Count]("0"))
     assert(!SchedulerView.headline(bare).contains("person"), SchedulerView.headline(bare))
 
+  test("#129: the headline and the schedule name the last pass and its age; a goal's row its next firing"):
+    assert(
+      SchedulerView
+        .headline(AutomationSamples.scheduler)
+        .startsWith("last pass 12 s ago (live, at 2026-12-20T11:59:48Z)"),
+      SchedulerView.headline(AutomationSamples.scheduler)
+    )
+    val dry = AutomationSamples.schedule.modify(_.lastPass).setTo(None).modify(_.lastPassSeconds).setTo(None)
+    assertEquals(SchedulerView.scheduleLine(dry), "no pass since the restart: dry pass, nothing was started")
+    val row = AutomationSamples.schedule.goals.head
+    assertEquals(SchedulerView.nextLine(row), "2026-12-21T06:00:00Z")
+    assertEquals(SchedulerView.nextLine(row.modify(_.due).setTo(read[SchedulerInfo.Flag]("true"))), "due now")
+    assertEquals(
+      SchedulerView.firingLine(row.firings.head),
+      "watch-bronze-age: 0 6 * * * · at 2026-12-21T06:00:00Z"
+    )
+
   test("run filters round-trip in the shared hash beside the open windows and the log filters"):
     val hashed = summon[Hashed[UiState]]
     holds(Prop.forAll(selection, uuid) { (chosen, id) =>

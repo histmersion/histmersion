@@ -1,0 +1,39 @@
+{
+  "at": "2026-12-20T12:00:00Z",
+  "mode": "live",
+  "lastPass": "2026-12-20T11:59:48Z",
+  "lastPassSeconds": 12,
+  "goals": [
+    {
+      "goal": "bronze-age",
+      "next": "2026-12-21T06:00:00Z",
+      "due": false,
+      "firings": [
+        {
+          "manager": "watch-bronze-age",
+          "cron": "0 6 * * *",
+          "state": "at",
+          "next": "2026-12-21T06:00:00Z"
+        }
+      ],
+      "started": 1,
+      "waiting": [
+        {
+          "item": 41,
+          "manager": "enrich",
+          "target": "smith2020",
+          "code": "no-place",
+          "why": "no place is free (agents.max-concurrent-runs)",
+          "position": 1
+        }
+      ],
+      "holds": [
+        {
+          "code": "no-place",
+          "why": "no place is free (agents.max-concurrent-runs)"
+        }
+      ],
+      "notDueUntil": null
+    }
+  ]
+}
