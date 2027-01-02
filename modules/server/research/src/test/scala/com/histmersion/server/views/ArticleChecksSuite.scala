@@ -2,7 +2,7 @@ package com.histmersion
 package server.views
 
 import domain.research.articles.{ArticleService, ResearchState}
-import server.{OracleAnswer, TestComposition}
+import server.{OracleAnswer, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -17,12 +17,14 @@ final class ArticleChecksSuite extends FunSuite:
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(state)
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(state)
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -48,7 +50,7 @@ final class ArticleChecksSuite extends FunSuite:
 
   private def stored: SharedState[ResearchState] =
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
     }
     state
@@ -56,7 +58,7 @@ final class ArticleChecksSuite extends FunSuite:
   test("edits are checked against the stored body and nothing is written, even when one fails"):
     val state = stored
     val before = state.get()
-    served(TestComposition.researcher, state) { send =>
+    served(TestResearchDefaults.researcher, state) { send =>
       val checked = send(
         Method.POST,
         "/api/articles/zr_tidy/check",
@@ -79,7 +81,7 @@ final class ArticleChecksSuite extends FunSuite:
 
   test("exactly one of edits and body; edits need a stored article, a whole draft does not"):
     val state = stored
-    served(TestComposition.researcher, state) { send =>
+    served(TestResearchDefaults.researcher, state) { send =>
       val neither = send(Method.POST, "/api/articles/zr_tidy/check", "{}")
       assert(neither.startsWith("400 ") && neither.contains("Undrafted"), neither)
       assert(neither.contains("give exactly one of edits, body"), neither)
@@ -100,7 +102,7 @@ final class ArticleChecksSuite extends FunSuite:
 
   test("check_edits over MCP answers master's Markdown"):
     val state = stored
-    served(TestComposition.researcher, state) { send =>
+    served(TestResearchDefaults.researcher, state) { send =>
       val checked = send(
         Method.POST,
         "/mcp",
@@ -113,6 +115,6 @@ final class ArticleChecksSuite extends FunSuite:
 
   test("a check needs research.read: a reader is refused"):
     val state = stored
-    served(TestComposition.reader, state) { send =>
+    served(TestResearchDefaults.reader, state) { send =>
       assert(send(Method.POST, "/api/articles/zr_tidy/check", """{"body":"x"}""").startsWith("403 "))
     }

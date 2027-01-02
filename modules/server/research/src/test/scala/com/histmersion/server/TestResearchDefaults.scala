@@ -1,0 +1,6 @@
+package com.histmersion
+package server
+
+trait TestResearchDefaults extends TestLibraryDefaults
+
+object TestResearchDefaults extends TestResearchDefaults

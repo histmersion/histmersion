@@ -13,7 +13,9 @@ final class PlaceCurationMcpSuite extends FunSuite:
   private def served[A](work: ((Method, String, String) => (Int, String)) -> A): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val composition =
-      TestComposition("histmersion { server { port = 8000 } }", Vector(loopback), TestComposition.owner).composition
+      TestResearchComposition
+        .Boot("histmersion { server { port = 8000 } }", Vector(loopback), TestResearchDefaults.owner)
+        .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)

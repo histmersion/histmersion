@@ -2,7 +2,7 @@ package com.histmersion
 package server.views
 
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
-import server.{OracleAnswer, TestComposition}
+import server.{OracleAnswer, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -17,12 +17,14 @@ final class ArticlePatchSuite extends FunSuite:
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(state)
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(state)
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -50,7 +52,7 @@ final class ArticlePatchSuite extends FunSuite:
 
   test("a patch changes only the named parts and keeps the replaced body as a version"):
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       val patched = send(
         Method.PATCH,
@@ -73,7 +75,7 @@ final class ArticlePatchSuite extends FunSuite:
 
   test("patch_article over MCP takes the patch as its body and answers the article's Markdown"):
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       val answered = send(
         Method.POST,
@@ -87,7 +89,7 @@ final class ArticlePatchSuite extends FunSuite:
 
   test("each refused patch answers its status and writes nothing"):
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
       val before = state.get()
       Vector(
@@ -111,11 +113,11 @@ final class ArticlePatchSuite extends FunSuite:
 
   test("a patch needs research.write: a reader and a reader of the research are refused and nothing is written"):
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.PUT, "/api/articles/zr_tidy", tidy).startsWith("200 "))
     }
     val before = state.get()
-    Vector(TestComposition.reader, TestComposition.researcher).foreach { role =>
+    Vector(TestResearchDefaults.reader, TestResearchDefaults.researcher).foreach { role =>
       served(role, state) { send =>
         assert(send(Method.PATCH, "/api/articles/zr_tidy", """{"title":"x"}""").startsWith("403 "), role.toString)
       }

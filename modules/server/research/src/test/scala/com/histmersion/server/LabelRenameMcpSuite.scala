@@ -14,12 +14,14 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 final class LabelRenameMcpSuite extends FunSuite:
   private def served[A](state: SharedState[ResearchState])(work: ((Method, String, String) => (Int, String)) -> A): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      TestComposition.owner,
-      articles = ArticleService.InMemory(state)
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        TestResearchDefaults.owner,
+        articles = ArticleService.InMemory(state)
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)

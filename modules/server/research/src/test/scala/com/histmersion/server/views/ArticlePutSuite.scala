@@ -3,7 +3,7 @@ package server.views
 
 import domain.kernel.creator.Creator
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug}
-import server.{OracleAnswer, ResearchOracle, TestComposition}
+import server.{OracleAnswer, ResearchOracle, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -24,12 +24,14 @@ final class ArticlePutSuite extends FunSuite:
       work: ((Method, String, String) => String) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(state)
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(state)
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -89,7 +91,7 @@ final class ArticlePutSuite extends FunSuite:
 
   test("put messy answers master's view, its attribution included, but for the uid; the article, its links stored"):
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       assert(send(Method.PUT, "/api/sources/zralpha1990_walls", alpha).startsWith("200 "))
       val put = step("put messy (formatting to repair)")
       val written = send(Method.PUT, put.path, put.body)
@@ -109,7 +111,7 @@ final class ArticlePutSuite extends FunSuite:
 
   test("put again replaces the article and keeps the replaced body as a version"):
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       val put = step("put messy (formatting to repair)")
       assert(send(Method.PUT, put.path, put.body).startsWith("200 "))
       val uid = state.get().articles.get(Slug("zr_messy")).map(_.uid)
@@ -121,7 +123,7 @@ final class ArticlePutSuite extends FunSuite:
     assertEquals(state.get().links, Set.empty[Article.Link])
 
   test("put_article over MCP answers master's Markdown, its unnamed MCP attribution line included"):
-    served(TestComposition.owner, SharedState(ResearchState.empty)) { send =>
+    served(TestResearchDefaults.owner, SharedState(ResearchState.empty)) { send =>
       assert(send(Method.PUT, "/api/sources/zralpha1990_walls", alpha).startsWith("200 "))
       val call = step("tool put_article (a culture)")
       val answered = send(Method.POST, "/mcp", call.body.replace("\"article\":", "\"body\":"))
@@ -133,7 +135,7 @@ final class ArticlePutSuite extends FunSuite:
 
   test("each refused put answers master's status and writes nothing"):
     val state = SharedState(ResearchState.empty)
-    served(TestComposition.owner, state) { send =>
+    served(TestResearchDefaults.owner, state) { send =>
       Vector(
         "put refused: a bad slug",
         "put refused: a bad kind",
@@ -156,7 +158,7 @@ final class ArticlePutSuite extends FunSuite:
   test("a put needs research.write: a reader and a reader of the research are refused and nothing is written"):
     val state = SharedState(ResearchState.empty)
     val put = step("put messy (formatting to repair)")
-    Vector(TestComposition.reader, TestComposition.researcher).foreach { role =>
+    Vector(TestResearchDefaults.reader, TestResearchDefaults.researcher).foreach { role =>
       served(role, state) { send =>
         assert(send(Method.PUT, put.path, put.body).startsWith("403 "), role.toString)
       }
