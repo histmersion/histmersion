@@ -31,6 +31,7 @@ enum WindowKey derives CanEqual:
   case Models
   case Approvals
   case Goals
+  case GoalBoard
   case GoalPage(slug: Goal.Slug)
   case Merge
   case Managers
@@ -41,7 +42,7 @@ enum WindowKey derives CanEqual:
     case Source(citekey) => Some(Preview.Item.Source(citekey).address)
     case Article(slug)   => Some(Preview.Item.Article(slug).address)
     case Graph(_) | EditSource(_) | Jobs | Upload | UploadFor(_) | Acquire | Tasks | Log | ApiKey | About | Runs |
-        Models | Approvals | Goals | GoalPage(_) | Merge | Managers | Run(_) | Manager(_) =>
+        Models | Approvals | Goals | GoalBoard | GoalPage(_) | Merge | Managers | Run(_) | Manager(_) =>
       None
 
   def wire: String = this match
@@ -64,6 +65,7 @@ enum WindowKey derives CanEqual:
     case Models              => "models"
     case Approvals           => "approvals"
     case Goals               => "goals"
+    case GoalBoard           => "goal-board"
     case Merge               => "merge"
     case Managers            => "managers"
 
@@ -84,6 +86,7 @@ enum WindowKey derives CanEqual:
     case Models        => "AI models and limits"
     case Approvals     => "Approvals"
     case Goals         => "Research goals"
+    case GoalBoard     => "Goal board"
     case GoalPage(_)   => "Goal"
     case Merge         => "Merge another collection"
     case Managers      => "Agent managers"
@@ -122,6 +125,7 @@ object WindowKey:
       case Vector("models")          => Some(Models)
       case Vector("approvals")       => Some(Approvals)
       case Vector("goals")           => Some(Goals)
+      case Vector("goal-board")      => Some(GoalBoard)
       case Vector("merge")           => Some(Merge)
       case Vector("managers")        => Some(Managers)
       case Vector("run", id)         => subject[RunInfo.Id](id).map(Run(_))

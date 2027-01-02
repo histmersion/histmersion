@@ -90,8 +90,8 @@ object Notices:
     case WindowKey.Log       => Some(log)
     case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs |
         WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
-        WindowKey.Models | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) |
-        WindowKey.Manager(_) =>
+        WindowKey.Models | WindowKey.GoalBoard | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
+        WindowKey.Run(_) | WindowKey.Manager(_) =>
       None
 
   def boardOf(route: Route): Option[Seen.Board] = route match

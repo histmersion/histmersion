@@ -28,6 +28,7 @@ final class WindowKeySuite extends FunSuite:
     WindowKey.Models,
     WindowKey.Approvals,
     WindowKey.Goals,
+    WindowKey.GoalBoard,
     WindowKey.Merge,
     WindowKey.Managers
   )
@@ -75,6 +76,7 @@ final class WindowKeySuite extends FunSuite:
         "models",
         "approvals",
         "goals",
+        "goal-board",
         "merge",
         "managers"
       )

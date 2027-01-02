@@ -112,8 +112,8 @@ object PageWindow:
     case WindowKey.Article(slug)   => Some(page(Vector("article", LibraryPage.written(slug)), query))
     case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Merge |
         WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About |
-        WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) |
-        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+        WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalBoard |
+        WindowKey.GoalPage(_) | WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
       None
 
   def page(segments: Vector[String], query: Query): Call =

@@ -55,8 +55,8 @@ final class ReadingPane(
       held.allowed[Permission.ResearchRead].fold(Sidebar.refused)(article(slug, held, _, ReadingPane.Place.Pane, row))
     case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) |
         WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
-        WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
-        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+        WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalBoard | WindowKey.GoalPage(_) |
+        WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
       div()
 
   def element(key: WindowKey, held: Entitlements): HtmlElement = key match
@@ -69,8 +69,8 @@ final class ReadingPane(
       held.allowed[Permission.LibraryRead].fold(Sidebar.refused)(editing(citekey, held, _))
     case WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Acquire | WindowKey.Tasks |
         WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals |
-        WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) |
-        WindowKey.Manager(_) =>
+        WindowKey.Goals | WindowKey.GoalBoard | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
+        WindowKey.Run(_) | WindowKey.Manager(_) =>
       div()
 
   private def actions(
@@ -88,8 +88,8 @@ final class ReadingPane(
       case WindowKey.Source(citekey) => Some(Preview.Item.Source(citekey))
       case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) |
           WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
-          WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
-          WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+          WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalBoard | WindowKey.GoalPage(_) |
+          WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
         None
     val more: Vector[HtmlElement] = key match
       case WindowKey.Source(citekey) if place == ReadingPane.Place.Window =>
@@ -109,8 +109,8 @@ final class ReadingPane(
       case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs |
           WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log |
           WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals |
-          WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) |
-          WindowKey.Manager(_) =>
+          WindowKey.Goals | WindowKey.GoalBoard | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers |
+          WindowKey.Run(_) | WindowKey.Manager(_) =>
         Vector.empty
     div(
       Classes.of(Class.ReadingActions),
