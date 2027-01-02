@@ -21,9 +21,9 @@ import sttp.model.Uri
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 final class CoversRoutesSuite extends FunSuite:
-  private def served[A](role: Roles.Name)(use: (Composition^, SyncBackend, Int) -> A): A =
+  private def served[A](role: Roles.Name)(use: (DataComposition, SyncBackend, Int) -> A): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role).composition
+    val composition = TestDataComposition.Boot(TestDataDefaults.bundled, Vector(loopback), role).composition
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
     val creator = Creator.unrecorded
@@ -58,7 +58,7 @@ final class CoversRoutesSuite extends FunSuite:
     (response.code.code, response.body.merge)
 
   test("the production covers route previews without writes, refuses bulk applies, and starts a queued 202 job"):
-    served(TestComposition.owner) { (composition, client, port) =>
+    served(TestDataDefaults.owner) { (composition, client, port) =>
       val preview = send(client, port, path = "/api/media/covers", body = """{"covers":false}""")
       assertEquals(preview._1, 200)
       val report = readFromString[MediaCovers.Report](preview._2)
@@ -97,7 +97,7 @@ final class CoversRoutesSuite extends FunSuite:
     }
 
   test("the production MCP projection starts the same retained covers worker with MCP provenance"):
-    served(TestComposition.owner) { (composition, client, port) =>
+    served(TestDataDefaults.owner) { (composition, client, port) =>
       val response = send(
         client,
         port,
@@ -107,7 +107,7 @@ final class CoversRoutesSuite extends FunSuite:
       )
       assertEquals(response._1, 200)
       assert(!response._2.contains("\"isError\":true"), response._2)
-      val queued = composition.jobs.pending(MediaJobRunner.covers.kind).getOrElse(fail("no job"))
+      val queued = composition.jobs.pending(MediaJobRunner.covers.kind).fold(_ => fail("no job"), identity)
       assertEquals(queued.size, 1)
       assertEquals(queued.head.creator, Creator.Unattributed(Creator.Surface.Mcp))
       val _ = composition.mediaRunner.drain().getOrElse(fail("worker failed"))
@@ -115,7 +115,7 @@ final class CoversRoutesSuite extends FunSuite:
     }
 
   test("read-only callers cannot preview or enqueue source picture writes on HTTP or MCP"):
-    served(TestComposition.reader) { (composition, client, port) =>
+    served(TestDataDefaults.reader) { (composition, client, port) =>
       assertEquals(send(client, port, path = "/api/media/covers", body = "{}")._1, 403)
       assertEquals(send(client, port, path = "/api/media/covers/job", body = """{"dryRun":false}""")._1, 403)
       val response = send(

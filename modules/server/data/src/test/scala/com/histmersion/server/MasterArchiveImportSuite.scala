@@ -36,12 +36,9 @@ import sttp.client4.{basicRequest, DefaultSyncBackend}
 import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.io.ByteArrayInputStream
-import java.nio.charset.StandardCharsets.UTF_8
 import java.time.{Duration, LocalDate}
-import java.util.{Base64, Locale, Random}
+import java.util.{Locale, Random}
 import java.util.concurrent.atomic.AtomicReference
-import java.util.zip.GZIPInputStream
 
 import scala.annotation.tailrec
 import scala.concurrent.duration.FiniteDuration
@@ -53,7 +50,7 @@ final class MasterArchiveImportSuite extends FunSuite:
 
   private def fixture[A](database: Database, schema: Schema.Version)(use: BundleWiring^ => A): A =
     val config = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestDataDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(error => fail(error.toString), identity)
       .resolved
     val settings = BundlesConfig.read(config).fold(error => fail(error.toString), identity)
@@ -61,11 +58,11 @@ final class MasterArchiveImportSuite extends FunSuite:
     val places = PlacesConfig.settings(config).fold(error => fail(error.toString), identity)
     val origins = OriginService(database.transactor, PostgresOriginRepository())
     val here = accepted(origins.here())
-    val sources = LibraryOracleServer.stored(database, origin = here.id)
+    val sources = LibraryStores.stored(database, origin = here.id)
     val articles = ArticleService(database.transactor, PostgresArticleRepository())
-    val assessments = AssessmentService(database.transactor, PostgresAssessmentRepository(), TestComposition.clock)
+    val assessments = AssessmentService(database.transactor, PostgresAssessmentRepository(), TestDataDefaults.clock)
     val originals = Files.inMemory(Location.IngestOriginals)
-    val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(79)), here.id)
+    val site = Carried.Site(TestDataDefaults.clock, Ids(TestDataDefaults.clock, Random(79)), here.id)
     accepted(Files.temporary(Location.Bundles) {
       use(
         BundleWiring.live(
@@ -92,7 +89,7 @@ final class MasterArchiveImportSuite extends FunSuite:
           database.transactor,
           schema,
           Permit(),
-          TestComposition.clock,
+          TestDataDefaults.clock,
           sources,
           assessments,
           originals,
@@ -107,12 +104,15 @@ final class MasterArchiveImportSuite extends FunSuite:
   private def importing[A](wiring: BundleWiring^)(
       use: (Merge.Imported.Request => Either[Problems, Merge.Imported]) => A
   ): A =
-    val handlers = TestComposition(
-      LibraryOracleServer.bundled,
-      Vector.empty,
-      TestComposition.owner,
-      bundleWiring = Some(wiring)
-    ).composition.mergeHandlers
+    val handlers = TestDataComposition
+      .Boot(
+        TestDataDefaults.bundled,
+        Vector.empty,
+        TestDataDefaults.owner,
+        bundleWiring = Some(wiring)
+      )
+      .composition
+      .mergeHandlers
     use(request => handlers.answer(MergeOperations.Import, request, Principal.Local))
 
   private def captured: Vector[Byte] =
@@ -157,7 +157,9 @@ final class MasterArchiveImportSuite extends FunSuite:
       }
     }
 
-  MasterArchiveImportSuite.owners.foreach { (suite, imports) =>
+  MasterArchiveImportSuite.owners.foreach { owner =>
+    val suite: String = owner._1
+    val imports: Vector[Int] = owner._2
     test(
       s"master's ${suite.stripSuffix("OracleSuite").toLowerCase(Locale.ROOT)} archives import whole and since without losing a row"
     ):
@@ -171,7 +173,7 @@ final class MasterArchiveImportSuite extends FunSuite:
                 imports.filter(index => requests(index).database == name).zipWithIndex.foreach { (index, order) =>
                   val bytes =
                     DataReplay.expected(requests(requests(index).bodyFrom.getOrElse(fail("no captured archive")))).body
-                  val archive = Base64.getEncoder.encodeToString(bytes.toArray)
+                  val archive = ByteFixture.base64(bytes)
                   val request = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
                   val result = accepted(importer(request))
                   assertEquals(result.applied.shown, "true", writeToString(result))
@@ -193,7 +195,7 @@ final class MasterArchiveImportSuite extends FunSuite:
   }
 
   test("master's frozen mixed archive imports every row it carries; a dry run and a repeat change nothing"):
-    val archive = Base64.getEncoder.encodeToString(captured.toArray)
+    val archive = ByteFixture.base64(captured)
     TestDatabase.scratch("m8_import_replay") { settings =>
       TestDatabase.opened(settings, Instance.Holder("bundle-import-replay")) { database =>
         val schema = accepted(database.migrate())
@@ -237,7 +239,7 @@ final class MasterArchiveImportSuite extends FunSuite:
 
   test("a whole bundle next writes carries every owner row of an instance into an empty one"):
     given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
-    val archive = Base64.getEncoder.encodeToString(captured.toArray)
+    val archive = ByteFixture.base64(captured)
     val whole = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
     val (written, source) = TestDatabase.scratch("bundle_round_from") { settings =>
       TestDatabase.opened(settings, Instance.Holder("round-from")) { database =>
@@ -258,7 +260,7 @@ final class MasterArchiveImportSuite extends FunSuite:
       TestDatabase.opened(settings, Instance.Holder("round-to")) { database =>
         fixture(database, accepted(database.migrate())) { wiring =>
           accepted(database.transactor.write(Right(MasterArchiveImportSuite.gazetteer())))
-          val encoded = Base64.getEncoder.encodeToString(written.toArray)
+          val encoded = ByteFixture.base64(written)
           val result = importing(wiring)(importer =>
             accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
           )
@@ -289,7 +291,7 @@ final class MasterArchiveImportSuite extends FunSuite:
 
   test("a since bundle whose event candidates name an event the receiver already holds imports"):
     given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
-    val archive = Base64.getEncoder.encodeToString(captured.toArray)
+    val archive = ByteFixture.base64(captured)
     val whole = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
     val since = TestDatabase.scratch("m8_candidates_from") { settings =>
       TestDatabase.opened(settings, Instance.Holder("candidates-from")) { database =>
@@ -322,7 +324,7 @@ final class MasterArchiveImportSuite extends FunSuite:
         fixture(database, accepted(database.migrate())) { wiring =>
           val result = importing(wiring) { importer =>
             assertEquals(accepted(importer(whole)).applied.shown, "true")
-            val encoded = Base64.getEncoder.encodeToString(since.toArray)
+            val encoded = ByteFixture.base64(since)
             accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
           }
           assertEquals(result.applied.shown, "true", writeToString(result))
@@ -336,7 +338,7 @@ final class MasterArchiveImportSuite extends FunSuite:
 
   test("an imported place override re-places the findings already here at that place, and only those"):
     given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
-    val archive = Base64.getEncoder.encodeToString(captured.toArray)
+    val archive = ByteFixture.base64(captured)
     val whole = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
     val since = TestDatabase.scratch("override_placed_from") { settings =>
       TestDatabase.opened(settings, Instance.Holder("override-placed-from")) { database =>
@@ -372,7 +374,7 @@ final class MasterArchiveImportSuite extends FunSuite:
           accepted(database.transactor.write(Right(MasterArchiveImportSuite.found())))
           val before = placements()
           assert(!before.exists(_.endsWith(" zz_gazetteer")), before.toString)
-          val encoded = Base64.getEncoder.encodeToString(since.toArray)
+          val encoded = ByteFixture.base64(since)
           val result = importing(wiring)(importer =>
             accepted(importer(readFromString[Merge.Imported.Request](s"""{"archive":"$encoded"}""")))
           )
@@ -412,7 +414,7 @@ final class MasterArchiveImportSuite extends FunSuite:
             ),
             settings,
             PostgresFixture.searchPath,
-            TestComposition.clock
+            TestDataDefaults.clock
           )
           fixture(database, schema) { wiring =>
             val uploaded = accepted(wiring.service.upload(Input(captured)))
@@ -459,13 +461,15 @@ final class MasterArchiveImportSuite extends FunSuite:
   ): Unit =
     val asked = readFromString[Merge.Apply.Request](s"""{"bundle":"${digest.shown}","planHash":"${expected.shown}"}""")
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("loopback"))
-    val composition = TestComposition(
-      LibraryOracleServer.bundled,
-      Vector(loopback),
-      TestComposition.owner,
-      backupWiring = Some(backups),
-      bundleWiring = Some(wiring)
-    ).composition
+    val composition = TestDataComposition
+      .Boot(
+        TestDataDefaults.bundled,
+        Vector(loopback),
+        TestDataDefaults.owner,
+        backupWiring = Some(backups),
+        bundleWiring = Some(wiring)
+      )
+      .composition
     val served = composition.served.toList
     val options = composition.options
     val applyJobs = composition.mergeApplyJobs
@@ -512,11 +516,11 @@ final class MasterArchiveImportSuite extends FunSuite:
         assert(mcp._2.contains("done"), mcp._2)
       finally backend.close()
     }
-    val reader = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.reader).composition
+    val reader = TestDataComposition.Boot(TestDataDefaults.bundled, Vector.empty, TestDataDefaults.reader).composition
     assert(reader.mergeHandlers.answer(MergeOperations.Apply, asked, Principal.Local).isLeft)
 
   final private class Input(bytes: Vector[Byte]) extends Bundle.Input:
-    private val pending = AtomicReference(bytes)
+    private val pending: AtomicReference[Vector[Byte]] = AtomicReference(bytes)
     def next(): Either[Problems, Option[Bundle.Part]] =
       val before = pending.getAndSet(Vector.empty)
       Right(Option.when(before.nonEmpty)(Bundle.Part.from(before)))
@@ -629,7 +633,7 @@ object MasterArchiveImportSuite:
                     encode(sha256(decode('0304', 'hex')), 'hex'), 'CC BY 4.0', 'https://example.org/plate',
                     'https://example.org/plate.png', 'B. Author', 'B. Credit',
                     'https://creativecommons.org/licenses/by/4.0/', '2030-01-05T00:00:00Z', $creator::jsonb,
-                    '2030-01-05T00:00:00Z', ${TestComposition.clock.instant().toString}::timestamptz
+                    '2030-01-05T00:00:00Z', ${TestDataDefaults.clock.instant().toString}::timestamptz
                   FROM sources""".update.written
     val _ = sql"""UPDATE queue_items SET goal_slug = (SELECT min(slug) FROM goals), actor = 'agents'
                   WHERE id = (SELECT min(id) FROM queue_items)""".update.written
@@ -676,15 +680,15 @@ object MasterArchiveImportSuite:
     )
 
   def entries(archive: Vector[Byte]): Map[String, String] =
-    val input = GZIPInputStream(ByteArrayInputStream(archive.toArray))
-    @tailrec def read(found: Map[String, String]): Map[String, String] =
-      val header = input.readNBytes(512)
-      if header.length < 512 || header.forall(_ == 0.toByte) then found
-      else
-        val name = String(header.take(100).takeWhile(_ != 0.toByte), UTF_8)
-        val size = Integer.parseInt(String(header.slice(124, 136).takeWhile(_ != 0.toByte), UTF_8).trim, 8)
-        val bytes = input.readNBytes(size)
-        val _ = input.readNBytes((512 - size % 512) % 512)
-        read(found.updated(name, String(bytes, UTF_8)))
-    try read(Map.empty)
-    finally input.close()
+    ByteFixture.gunzipped(archive) { input =>
+      @tailrec def read(found: Map[String, String]): Map[String, String] =
+        val header = input.readNBytes(512).toVector
+        if header.length < 512 || header.forall(_ == 0.toByte) then found
+        else
+          val name = ByteFixture.text(header.take(100).takeWhile(_ != 0.toByte))
+          val size = Integer.parseInt(ByteFixture.text(header.slice(124, 136).takeWhile(_ != 0.toByte)).trim, 8)
+          val bytes = input.readNBytes(size).toVector
+          val _ = input.readNBytes((512 - size % 512) % 512)
+          read(found.updated(name, ByteFixture.text(bytes)))
+      read(Map.empty)
+    }

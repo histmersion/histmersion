@@ -127,8 +127,8 @@ final class MediaMergeApplySuite extends FunSuite:
     given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
     given Creator = Creator.Unattributed(Creator.Surface.Rest)
     val requests = DataReplay.requests("MediaOracleSuite")
-    def response(index: Int): Json = DataOracle.json(String(DataReplay.expected(requests(index)).body.toArray, UTF_8))
-    def input(index: Int): String = String(requests(index).input.toArray, UTF_8)
+    def response(index: Int): Json = DataOracle.json(ByteFixture.text(DataReplay.expected(requests(index)).body))
+    def input(index: Int): String = ByteFixture.text(requests(index).input)
     def shared(entry: String): Vector[Json] =
       DataReplay.entries(DataReplay.expected(requests(34)).body, entry)
     def later(entry: String): Vector[Json] =
@@ -353,20 +353,20 @@ final class MediaMergeApplySuite extends FunSuite:
       val runner = CatalogueJobs(
         jobs,
         world.gazetteer,
-        TestComposition.gazetteerFiles,
+        TestDataDefaults.gazetteerFiles,
         world.periods,
         periodSources,
-        TestComposition.periodsBounds,
+        TestDataDefaults.periodsBounds,
         clock,
-        TestComposition.gazetteerSettings
+        TestDataDefaults.gazetteerSettings
       )
       val gazetteer =
         GazetteerControllers(
           world.gazetteer,
-          TestComposition.gazetteerFiles,
+          TestDataDefaults.gazetteerFiles,
           jobs,
           runner,
-          TestComposition.gazetteerLimits
+          TestDataDefaults.gazetteerLimits
         )
       offer(shared("entities/places.ndjson"))
       val _ = accepted(
@@ -386,9 +386,9 @@ final class MediaMergeApplySuite extends FunSuite:
         EventsControllers(
           writers.events,
           world.scope,
-          TestComposition.eventsLimits,
+          TestDataDefaults.eventsLimits,
           GeometryCodec(),
-          TestComposition.catalogueStanding,
+          TestDataDefaults.catalogueStanding,
           Event.ArticleRef.Citing.none
         ).put(
           WireEvent.Id.lift.carried(MediaMergeApplySuite.Text.of("zq_siege")) -> readFromString[WireEvent.Put](
@@ -520,7 +520,7 @@ final class MediaMergeApplySuite extends FunSuite:
           Session.Service.InMemory(SharedMemory().cell(Map.empty), clock, permit),
           YamlResolution(),
           Live.fixed(decisions),
-          ServerAnswers()
+          ResearchAnswers()
         )
         val first = accepted(
           plans.planFile(LibraryMergeApplySuite.Input(whole), MergePlans.Resolutions(Vector.empty, None), decisions)
@@ -528,7 +528,7 @@ final class MediaMergeApplySuite extends FunSuite:
         val answers = first.issues.issues.map(value =>
           PlanQuestions.Answer(value.issue.id, PlanQuestions.Choice(PlanQuestions.Alternative.KeepRight, None), None)
         )
-        val resolution = MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))
+        val resolution = MergeEncoding(ResearchAnswers()).resolution(Resolution(answers, None, None))
         val core = accepted(
           plans.planFile(LibraryMergeApplySuite.Input(whole), MergePlans.Resolutions(answers, None), decisions)
         )
@@ -570,7 +570,7 @@ final class MediaMergeApplySuite extends FunSuite:
           Authorizer(new Authorizer.Policy:
             def permits(principal: Principal): Set[Grant.Name] = Grant.all.map(_.name).toSet),
           Writes.open,
-          ServerAnswers(),
+          ResearchAnswers(),
           clock,
           JobsControllers.info
         )

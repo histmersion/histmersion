@@ -18,12 +18,14 @@ final class LintTextHttpSuite extends FunSuite:
   private def served[A](work: ((Method, String, String) => (Int, String)) -> A): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
     val state = SharedState(ResearchState.empty)
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      TestComposition.owner,
-      articles = ArticleService.InMemory(state)
-    ).composition
+    val composition = TestDataComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        TestDataDefaults.owner,
+        articles = ArticleService.InMemory(state)
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)

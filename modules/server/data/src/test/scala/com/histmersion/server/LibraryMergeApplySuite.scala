@@ -95,7 +95,7 @@ final class LibraryMergeApplySuite extends FunSuite:
     given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
     given Creator = Creator.Unattributed(Creator.Surface.Rest)
     val requests = DataReplay.requests("LibraryOracleSuite")
-    def response(index: Int): Json = DataOracle.json(String(DataReplay.expected(requests(index)).body.toArray, UTF_8))
+    def response(index: Int): Json = DataOracle.json(ByteFixture.text(DataReplay.expected(requests(index)).body))
     val moment = AtomicReference(Instant.parse("2026-01-02T03:04:05Z"))
     val clock = new Clock:
       def instant(): Instant = moment.get()
@@ -230,7 +230,7 @@ final class LibraryMergeApplySuite extends FunSuite:
               readFromString[WireCitekey]("\"" + request.path.stripPrefix("/api/sources/").takeWhile(_ != '/') + "\"")
             )
             .fold(problem => fail(problem.toString), identity)
-          val body = String(request.input.toArray, UTF_8)
+          val body = ByteFixture.text(request.input)
           val _ = moment.updateAndGet(_.plusSeconds(1L))
           if request.method == "PUT" then
             val row = DataOracle.field(response(index), "source")
@@ -373,7 +373,7 @@ final class LibraryMergeApplySuite extends FunSuite:
         assertEquals(uploaded.problems, Vector.empty)
         val sessions = Session.Service.InMemory(SharedMemory().cell(Map.empty), clock, permit)
         val controller =
-          MergeControllers(kept, plans, sessions, YamlResolution(), Live.fixed(decisions), ServerAnswers())
+          MergeControllers(kept, plans, sessions, YamlResolution(), Live.fixed(decisions), ResearchAnswers())
         def publicPlan(resolution: Option[Merge.Resolution]): Merge.Plan = accepted(
           controller.plan(
             Merge.Plan.Request(WireBundle.Digest.lift.carried(uploaded.sha256), resolution, None, None, None, None)
@@ -394,7 +394,7 @@ final class LibraryMergeApplySuite extends FunSuite:
             else PlanQuestions.Choice(PlanQuestions.Alternative.KeepRight, None)
             PlanQuestions.Answer(value.issue.id, choice, None)
           )
-        val resolution = MergeEncoding(ServerAnswers()).resolution(Resolution(answers, None, None))
+        val resolution = MergeEncoding(ResearchAnswers()).resolution(Resolution(answers, None, None))
         val firstPlan = publicPlan(None)
         val answeredPlan = DataOracle.json(writeToString(publicPlan(Some(resolution))))
         assert(
@@ -443,7 +443,7 @@ final class LibraryMergeApplySuite extends FunSuite:
           Authorizer(new Authorizer.Policy:
             def permits(principal: Principal): Set[Grant.Name] = Grant.all.map(_.name).toSet),
           Writes.open,
-          ServerAnswers(),
+          ResearchAnswers(),
           clock,
           JobsControllers.info
         )
@@ -637,7 +637,7 @@ final class LibraryMergeApplySuite extends FunSuite:
             History
               .Settings(listLimit = Bundle.PageSize(100), ledgerLimit = Bundle.PageSize(1000), History.Characters(80))
           ),
-          ServerAnswers()
+          ResearchAnswers()
         )
         val mergeId = writeToString(applied.mergeId.getOrElse(fail("merge id")))
         assert(
@@ -657,7 +657,7 @@ final class LibraryMergeApplySuite extends FunSuite:
 
 object LibraryMergeApplySuite:
   final private[server] class Input(bytes: Vector[Byte]) extends Bundle.Input:
-    private val pending = AtomicReference(bytes)
+    private val pending: AtomicReference[Vector[Byte]] = AtomicReference(bytes)
     def next(): Either[Problems, Option[Bundle.Part]] =
       val before = pending.get()
       if before.isEmpty then Right(None)

@@ -83,7 +83,7 @@ final class BundlePlanningVolumeSuite extends FunSuite:
       TestDatabase.opened(database, Instance.Holder("bundle-planning-volume")) { opened =>
         val schema = accepted(opened.migrate())
         val config = Layers
-          .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+          .of(TestDataDefaults.bundled, Layers.UserFile.none, Map.empty)
           .fold(error => fail(error.toString), identity)
           .resolved
         val bundles = BundlesConfig.read(config).fold(error => fail(error.toString), identity)
@@ -91,11 +91,11 @@ final class BundlePlanningVolumeSuite extends FunSuite:
         val places = PlacesConfig.settings(config).fold(error => fail(error.toString), identity)
         val origins = OriginService(opened.transactor, PostgresOriginRepository())
         val here = accepted(origins.here())
-        val sources = LibraryOracleServer.stored(opened, origin = here.id)
+        val sources = LibraryStores.stored(opened, origin = here.id)
         val articles = ArticleService(opened.transactor, PostgresArticleRepository())
-        val assessments = AssessmentService(opened.transactor, PostgresAssessmentRepository(), TestComposition.clock)
+        val assessments = AssessmentService(opened.transactor, PostgresAssessmentRepository(), TestDataDefaults.clock)
         val originals = Files.inMemory(Location.IngestOriginals)
-        val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(89)), here.id)
+        val site = Carried.Site(TestDataDefaults.clock, Ids(TestDataDefaults.clock, Random(89)), here.id)
         Files
           .temporary(Location.Bundles) {
             val files = summon[Files]
@@ -124,7 +124,7 @@ final class BundlePlanningVolumeSuite extends FunSuite:
               opened.transactor,
               schema,
               Permit(),
-              TestComposition.clock,
+              TestDataDefaults.clock,
               sources,
               assessments,
               originals,
@@ -139,7 +139,7 @@ final class BundlePlanningVolumeSuite extends FunSuite:
               settings,
               schema,
               BundleEncoding.withManifests(ManifestEncoding()),
-              TestComposition.clock
+              TestDataDefaults.clock
             )
             val exported = accepted(exporter.create(Bundle.Scope(None)))
             val pools =

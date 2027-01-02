@@ -9,9 +9,6 @@ import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
 import hearth.kindlings.jsoniterderivation.KindlingsJsonValueCodec
 import munit.FunSuite
 
-import java.nio.charset.StandardCharsets.UTF_8
-import java.util.Base64
-
 final class MediaWriteRoutesSuite extends FunSuite:
   import MediaReadRoutesSuite.{scenario, Answer, Server}
 
@@ -37,7 +34,7 @@ final class MediaWriteRoutesSuite extends FunSuite:
           method = "POST",
           path = "/api/sources/zqfig2001_tell/assets",
           contentType = "application/json",
-          body = """[{"name":"bad.png","mime":"image/png","base64":"%%%"}]""".getBytes(UTF_8)
+          body = ByteFixture.of("""[{"name":"bad.png","mime":"image/png","base64":"%%%"}]""")
         ),
         400,
         "asset 'bad.png': not valid base64"
@@ -47,7 +44,7 @@ final class MediaWriteRoutesSuite extends FunSuite:
           method = "POST",
           path = "/api/sources/zqfig2001_tell/assets",
           contentType = "application/json",
-          body = """[{"name":"none.png","mime":"image/png","base64":""}]""".getBytes(UTF_8)
+          body = ByteFixture.of("""[{"name":"none.png","mime":"image/png","base64":""}]""")
         ),
         400,
         "asset 'none.png': empty"
@@ -65,15 +62,15 @@ final class MediaWriteRoutesSuite extends FunSuite:
         method = "POST",
         path = "/api/media/fill-licences?apply=invalid",
         contentType = "application/json",
-        body = Array.emptyByteArray
+        body = Vector.empty[Byte]
       )
       assertEquals(unreadable.status, 400, unreadable.text)
       assertEquals(server.get("/api/media?limit=100").text, before)
     }
-    MediaReadRoutesSuite.empty(TestComposition.reader) { server =>
+    MediaReadRoutesSuite.empty(TestResearchDefaults.reader) { server =>
       Vector("/api/media/fill-licences", "/api/media/fill-licences?apply=true").foreach { path =>
         val answer =
-          server.send(method = "POST", path = path, contentType = "application/json", body = Array.emptyByteArray)
+          server.send(method = "POST", path = path, contentType = "application/json", body = Vector.empty[Byte])
         assertEquals(answer.status, 403, path)
       }
     }
@@ -93,24 +90,24 @@ final class MediaWriteRoutesSuite extends FunSuite:
         Vector(("zqbook1999_ships", "Cover", Some("calibre")))
       )
       val before = server.get("/api/media?limit=100").text
-      val jpeg = server.get(cover.fileUrl.shown).bytes.toArray
-      Vector(
+      val jpeg = server.get(cover.fileUrl.shown).bytes
+      Vector[(String, Vector[Byte], Int, String)](
         ("/api/media/sources/zqbook1999_ships/cover?key=5&provider=open-library", jpeg, 400, "calibre only"),
         (
           "/api/media/sources/zqbook1999_ships/cover?key=5",
-          "text".getBytes(UTF_8),
+          ByteFixture.of("text"),
           400,
           "not a JPEG, PNG, GIF or WebP"
         ),
         ("/api/media/sources/zqnone1900_x/cover?key=5", jpeg, 404, "No source 'zqnone1900_x'"),
-        ("/api/media/sources/zqbook1999_ships/cover?key=5", Array.emptyByteArray, 400, "the cover is empty")
-      ).foreach { (path, body, status, text) =>
+        ("/api/media/sources/zqbook1999_ships/cover?key=5", Vector.empty[Byte], 400, "the cover is empty")
+      ).foreach { attempt =>
         refused(
-          server.send(method = "PUT", path = path, contentType = "application/octet-stream", body = body),
-          status,
-          text
+          server.send(method = "PUT", path = attempt._1, contentType = "application/octet-stream", body = attempt._2),
+          attempt._3,
+          attempt._4
         )
-        assertEquals(server.get("/api/media?limit=100").text, before, path)
+        assertEquals(server.get("/api/media?limit=100").text, before, attempt._1)
       }
     }
 
@@ -131,26 +128,26 @@ final class MediaWriteRoutesSuite extends FunSuite:
           method = "POST",
           path = "/api/media/covers",
           contentType = "application/json",
-          body = """{"dryRun":false}""".getBytes(UTF_8)
+          body = ByteFixture.of("""{"dryRun":false}""")
         ),
         400,
         "a run over every source is a job"
       )
       assertEquals(server.get("/api/media?limit=100").text, before)
     }
-    MediaReadRoutesSuite.empty(TestComposition.reader) { server =>
+    MediaReadRoutesSuite.empty(TestResearchDefaults.reader) { server =>
       val covers = server.send(
         method = "POST",
         path = "/api/media/covers",
         contentType = "application/json",
-        body = """{"dryRun":true}""".getBytes(UTF_8)
+        body = ByteFixture.of("""{"dryRun":true}""")
       )
       assertEquals(covers.status, 403, covers.text)
       val upload = server.send(
         method = "PUT",
         path = "/api/media/sources/zqbook1999_ships/cover?key=5",
         contentType = "application/octet-stream",
-        body = "x".getBytes(UTF_8)
+        body = ByteFixture.of("x")
       )
       assertEquals(upload.status, 403, upload.text)
     }
@@ -158,9 +155,9 @@ final class MediaWriteRoutesSuite extends FunSuite:
   test("an additive upload under a stored name keeps the stored bytes, and the upload is idempotent"):
     scenario { server =>
       val before = figures(server)
-      val other = server.get("/source/zqfig2001_tell/assets/fig-c.jpg").bytes.toArray
+      val other = server.get("/source/zqfig2001_tell/assets/fig-c.jpg").bytes
       val upload =
-        s"""[{"name":"fig-a.png","mime":"image/png","base64":"${Base64.getEncoder.encodeToString(other)}"}]"""
+        s"""[{"name":"fig-a.png","mime":"image/png","base64":"${ByteFixture.base64(other)}"}]"""
       val _ = server.written(method = "POST", path = "/api/sources/zqfig2001_tell/assets", body = upload)
       val once = figures(server)
       assertEquals(once.find(_.name.shown == "fig-a.png"), before.find(_.name.shown == "fig-a.png"))
@@ -180,7 +177,7 @@ final class MediaWriteRoutesSuite extends FunSuite:
           method = "PATCH",
           path = path,
           contentType = "application/json",
-          body = s"""{"revision":${cove.revision.shown},"periodEnd":-1500}""".getBytes(UTF_8)
+          body = ByteFixture.of(s"""{"revision":${cove.revision.shown},"periodEnd":-1500}""")
         ),
         400,
         "problems"
@@ -202,7 +199,7 @@ final class MediaWriteRoutesSuite extends FunSuite:
         method = "PATCH",
         path = path,
         contentType = "application/json",
-        body = s"""{"revision":${cove.revision.shown},"caption":"stale"}""".getBytes(UTF_8)
+        body = ByteFixture.of(s"""{"revision":${cove.revision.shown},"caption":"stale"}""")
       )
       assert(stale.status >= 400, stale.text)
       assertEquals(detail(server, "fig-c.jpg"), after)
@@ -211,7 +208,7 @@ final class MediaWriteRoutesSuite extends FunSuite:
           method = "PATCH",
           path = "/api/sources/zqfig2001_tell/assets/nope.png",
           contentType = "application/json",
-          body = """{"revision":1,"caption":"x"}""".getBytes(UTF_8)
+          body = ByteFixture.of("""{"revision":1,"caption":"x"}""")
         ),
         404,
         "No asset 'zqfig2001_tell/nope.png'"

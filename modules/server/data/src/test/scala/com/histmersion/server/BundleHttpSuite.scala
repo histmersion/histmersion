@@ -25,7 +25,7 @@ import java.time.Duration
 import scala.caps.SharedCapability
 
 final class BundleHttpSuite extends FunSuite:
-  final private class Site(val composition: Composition^, val files: Files) extends SharedCapability
+  final private class Site(val composition: DataComposition, val files: Files) extends SharedCapability
   private def source: Bundle.Source = new Bundle.Source:
     def entries: Vector[(Contribution.Owner, Entry)] = DataComposition.dataRegistry.carried
     def metadata(scope: Bundle.Scope): Either[Problems, Bundle.Metadata] =
@@ -33,7 +33,7 @@ final class BundleHttpSuite extends FunSuite:
       Right(
         Bundle.Metadata(
           Schema.Version("116"),
-          Bundle.Instance(TestComposition.origin, None),
+          Bundle.Instance(TestDataDefaults.origin, None),
           None,
           Bundle.Reference(
             places = Bundle.Reference.Count(0),
@@ -63,11 +63,11 @@ final class BundleHttpSuite extends FunSuite:
 
   test("bundle imports share dry runs across streamed HTTP, kept requests and MCP"):
     val layers = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestDataDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(problem => fail(problem.toString), identity)
     val settings = BundlesConfig.read(layers.resolved).fold(problem => fail(problem.toString), identity)
-    val backups = TestComposition.backups
-    val defaults = TestComposition.bundles(layers.resolved, backups)
+    val backups = TestDataDefaults.backups
+    val defaults = TestDataDefaults.bundles(layers.resolved, backups)
     val files = Files.inMemory(Location.Bundles)
     val archives =
       StoredBundles(
@@ -76,7 +76,7 @@ final class BundleHttpSuite extends FunSuite:
         settings,
         Schema.Version("116"),
         BundleEncoding.withManifests(ManifestEncoding()),
-        TestComposition.clock
+        TestDataDefaults.clock
       )
     val wiring = BundleWiring(
       BundleService.InMemory(archives, backups.permit),
@@ -88,13 +88,15 @@ final class BundleHttpSuite extends FunSuite:
       defaults.applying
     )
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("loopback"))
-    val composition = TestComposition(
-      LibraryOracleServer.bundled,
-      Vector(loopback),
-      TestComposition.owner,
-      backupWiring = Some(backups),
-      bundleWiring = Some(wiring)
-    ).composition
+    val composition = TestDataComposition
+      .Boot(
+        TestDataDefaults.bundled,
+        Vector(loopback),
+        TestDataDefaults.owner,
+        backupWiring = Some(backups),
+        bundleWiring = Some(wiring)
+      )
+      .composition
     assertEquals(
       composition.tools.filter(_.name.shown.startsWith("bundle_")).map(_.name.shown),
       Vector("bundle_import")
@@ -172,7 +174,7 @@ final class BundleHttpSuite extends FunSuite:
         val refused =
           basicRequest
             .post(uri"http://127.0.0.1:${binding.port}/api/bundle/upload")
-            .body(Array(1.toByte, 2.toByte, 3.toByte))
+            .body(ByteFixture.owned(Vector[Byte](1, 2, 3)))
             .contentType("application/octet-stream")
             .send(client)
         assertEquals(refused.code.code, 403, refused.body.merge)
@@ -209,11 +211,11 @@ final class BundleHttpSuite extends FunSuite:
     }
 
   test("bundle limits rebuild from live settings and reject a zero stream chunk"):
-    given Http = TestComposition.offline
+    given Http = TestDataDefaults.offline
     val before = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestDataDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(problem => fail(problem.toString), identity)
-    val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
+    val graph = Graph[Layers, Http^{}](before, TestDataDefaults.clock)
     val settings = BundleWiring.nodes(graph).fold(problems => fail(problems.toString), identity)
     val after = before
       .withUserText("histmersion.bundles { chunk-bytes = 31, record-bytes = 127, page-size = 1 }")

@@ -20,10 +20,7 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 
 import java.awt.Color
 import java.awt.image.BufferedImage
-import java.io.{ByteArrayInputStream, ByteArrayOutputStream}
-import java.nio.charset.StandardCharsets.UTF_8
-import java.security.MessageDigest
-import java.util.{Base64, HexFormat}
+import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
 
 final class MediaReadRoutesSuite extends FunSuite:
@@ -105,7 +102,7 @@ final class MediaReadRoutesSuite extends FunSuite:
         all
           .groupBy(key)
           .toVector
-          .map((key, items) => (key, items.size))
+          .map(group => (group._1, group._2.size))
           .sortBy((key, n) => (-n, key))
           .map((key, n) => (key, n.toString))
       val facets = json[Picture.Facets](server.get("/api/media/facets"))
@@ -163,11 +160,11 @@ final class MediaReadRoutesSuite extends FunSuite:
         )
         assertEquals(geo.fileUrl, Some(listed.fileUrl))
       }
-      geoWindows.foreach { (query, expected) =>
+      geoWindows.foreach { window =>
         assertEquals(
-          json[Vector[Picture.Geo]](server.get(s"/api/media-geo?$query")).map(_.assetName.shown).sorted,
-          expected,
-          query
+          json[Vector[Picture.Geo]](server.get(s"/api/media-geo?${window._1}")).map(_.assetName.shown).sorted,
+          window._2,
+          window._1
         )
       }
     }
@@ -277,7 +274,7 @@ final class MediaReadRoutesSuite extends FunSuite:
       val scaled = server.get("/iiif/zqfig2001_tell/fig-c.jpg/full/60,/0/default.jpg")
       assertEquals(scaled.status, 200)
       assertEquals(scaled.header("Content-Type"), Some("image/jpeg"))
-      val decoded = ImageIO.read(ByteArrayInputStream(scaled.bytes.toArray))
+      val decoded = ByteFixture.streamed(scaled.bytes)(ImageIO.read)
       assertEquals((decoded.getWidth, decoded.getHeight), (60, 45))
     }
 
@@ -337,28 +334,19 @@ final class MediaReadRoutesSuite extends FunSuite:
       }
     }
 
-  test("a picture bookmark reads back with the picture's caption as its title"):
-    scenario { server =>
-      val bookmarks = server.get("/api/bookmarks")
-      assertEquals(bookmarks.status, 200)
-      val cove = everything(server).items.find(_.name.shown == "fig-c.jpg").getOrElse(fail("no cove"))
-      assert(bookmarks.text.contains(s""""kind":"picture","id":"${cove.uid.shown}""""), bookmarks.text)
-      assert(bookmarks.text.contains(""""title":"The cove""""), bookmarks.text)
-    }
-
 object MediaReadRoutesSuite:
   final case class Answer(status: Int, headers: Vector[(String, String)], bytes: Vector[Byte]):
-    def text: String = String(bytes.toArray, UTF_8)
+    def text: String = ByteFixture.text(bytes)
     def header(name: String): Option[String] = headers.collectFirst {
       case (key, value) if key.equalsIgnoreCase(name) => value
     }
 
   final class Server(client: SyncBackend, port: Int):
-    def send(method: String, path: String, contentType: String, body: Array[Byte]): Answer =
+    def send(method: String, path: String, contentType: String, body: Vector[Byte]): Answer =
       val response = basicRequest
         .method(Method.unsafeApply(method), Uri.unsafeParse(s"http://127.0.0.1:$port$path"))
         .contentType(contentType)
-        .body(body)
+        .body(ByteFixture.owned(body))
         .response(asByteArrayAlways)
         .send(client)
       Answer(
@@ -381,9 +369,9 @@ object MediaReadRoutesSuite:
         response.body.toVector
       )
     def get(path: String): Answer =
-      send(method = "GET", path = path, contentType = "application/json", body = Array.emptyByteArray)
+      send(method = "GET", path = path, contentType = "application/json", body = Vector.empty[Byte])
     def written(method: String, path: String, body: String, contentType: String = "application/json"): Answer =
-      val answer = send(method = method, path = path, contentType = contentType, body = body.getBytes(UTF_8))
+      val answer = send(method = method, path = path, contentType = contentType, body = ByteFixture.of(body))
       assert(answer.status == 200, s"$method $path answered ${answer.status}: ${answer.text}")
       answer
 
@@ -402,12 +390,12 @@ object MediaReadRoutesSuite:
   )
 
   def sha256(bytes: Vector[Byte]): String =
-    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes.toArray))
+    ByteFixture.digest(bytes)
 
   def tileUids(bytes: Vector[Byte]): Vector[String] =
     VectorTileFeature.decoded(bytes).flatMap(_.text.get("uid"))
 
-  private def picture(width: Int, height: Int, format: String, colour: Color): Array[Byte] =
+  private def picture(width: Int, height: Int, format: String, colour: Color): Vector[Byte] =
     val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
     val drawing = image.createGraphics()
     drawing.setColor(colour)
@@ -415,14 +403,14 @@ object MediaReadRoutesSuite:
     drawing.dispose()
     val encoded = ByteArrayOutputStream()
     assert(ImageIO.write(image, format, encoded), s"no $format writer")
-    encoded.toByteArray
+    encoded.toByteArray.toVector
 
-  private def base64(bytes: Array[Byte]): String = Base64.getEncoder.encodeToString(bytes)
+  private def base64(bytes: Vector[Byte]): String = ByteFixture.base64(bytes)
 
-  private def plan: Array[Byte] = picture(width = 64, height = 48, format = "png", colour = Color.RED)
-  private def small: Array[Byte] = picture(width = 8, height = 8, format = "png", colour = Color.BLUE)
-  private def cove: Array[Byte] = picture(width = 120, height = 90, format = "jpg", colour = Color.GREEN)
-  private def cover: Array[Byte] = picture(width = 40, height = 60, format = "jpg", colour = Color.ORANGE)
+  private def plan: Vector[Byte] = picture(width = 64, height = 48, format = "png", colour = Color.RED)
+  private def small: Vector[Byte] = picture(width = 8, height = 8, format = "png", colour = Color.BLUE)
+  private def cove: Vector[Byte] = picture(width = 120, height = 90, format = "jpg", colour = Color.GREEN)
+  private def cover: Vector[Byte] = picture(width = 40, height = 60, format = "jpg", colour = Color.ORANGE)
 
   private def places: String =
     """{"type":"FeatureCollection","features":[
@@ -443,12 +431,12 @@ object MediaReadRoutesSuite:
       """{"claim":"the cove","region":"Zqland","lon":35.5,"lat":39.2,"periodStart":-1400,"periodEnd":-1300,"confidence":"high"}]}"""
 
   private def upload: String =
-    Vector(
+    Vector[(String, String, Vector[Byte])](
       ("fig-a.png", "image/png", plan),
       ("fig-b.png", "image/png", small),
       ("fig-c.jpg", "image/jpeg", cove),
       ("fig-a-again.png", "image/png", plan)
-    ).map((name, mime, bytes) => s"""{"name":"$name","mime":"$mime","base64":"${base64(bytes)}"}""")
+    ).map(file => s"""{"name":"${file._1}","mime":"${file._2}","base64":"${base64(file._3)}"}""")
       .mkString("[", ",", "]")
 
   private def links: Vector[String] = Vector(
@@ -463,7 +451,7 @@ object MediaReadRoutesSuite:
     val revision = readFromString[WireAsset](server.get(s"$path/detail").text).revision.shown
     val _ = server.written(method = "PATCH", path = path, body = s"""{"revision":$revision,$fields}""")
 
-  private def seeded(server: Server): Unit =
+  def seeded(server: Server): Unit =
     val _ = server.written(
       method = "POST",
       path = "/api/places/import?kind=site",
@@ -500,22 +488,15 @@ object MediaReadRoutesSuite:
       body = cover
     )
     assert(covered.status == 200, covered.text)
-    val all = readFromString[Picture.Page](server.get("/api/media?limit=100").text)
-    val uid = all.items.find(_.name.shown == "fig-c.jpg").map(_.uid.shown).getOrElse(throw AssertionError("no cove"))
-    val _ = server.written(
-      method = "POST",
-      path = "/api/bookmarks",
-      body = s"""{"target":{"kind":"picture","id":"$uid"}}"""
-    )
 
-  def scenario[A](use: Server -> A): A = empty(TestComposition.owner) { server =>
+  def scenario[A](use: Server -> A): A = empty(TestResearchDefaults.owner) { server =>
     seeded(server)
     use(server)
   }
 
   def empty[A](role: Roles.Name)(use: Server -> A): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(throw AssertionError("no network"))
-    val composition = TestComposition(TestComposition.bundled, Vector(loopback), role).composition
+    val composition = TestDataComposition.Boot(TestDataDefaults.bundled, Vector(loopback), role).composition
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(
         NettySyncServer(composition.options, NettyConfig.default.eventLoopConfig(NettyConfig.EventLoopConfig.nio))

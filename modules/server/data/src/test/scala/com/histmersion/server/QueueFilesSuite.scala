@@ -69,7 +69,7 @@ final class QueueFilesSuite extends FunSuite:
 
   test("the queue files are served, read back and mirrored under meta/"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner).composition
+    val composition = TestDataComposition(TestDataDefaults.bundled, Vector(loopback), TestDataDefaults.owner)
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)

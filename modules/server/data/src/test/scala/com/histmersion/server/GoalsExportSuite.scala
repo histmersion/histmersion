@@ -154,7 +154,7 @@ final class GoalsExportSuite extends FunSuite:
 
   test("GOALS.md is served at /api/export/goals and mirrored as meta/GOALS.md"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner).composition
+    val composition = TestDataComposition(TestDataDefaults.bundled, Vector(loopback), TestDataDefaults.owner)
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)

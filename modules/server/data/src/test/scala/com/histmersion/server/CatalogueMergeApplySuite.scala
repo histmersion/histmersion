@@ -49,6 +49,9 @@ import util.identity.{Origin, OriginService, PostgresOriginRepository, Record}
 import util.runtime.Live
 import util.storage.{Files, Location, Root}
 
+import com.github.plokhotnyuk.jsoniter_scala.core.readFromString
+import hearth.kindlings.jsoniterjson.Json
+import hearth.kindlings.jsoniterjson.codec.JsonCodec.jsonValueCodec
 import hearth.kindlings.optics.syntax.*
 import io.scalaland.chimney.dsl.*
 import munit.FunSuite
@@ -223,7 +226,10 @@ final class CatalogueMergeApplySuite extends FunSuite:
       AssessmentService(transactor(world), PostgresAssessmentRepository(), clock)
     def rows(world: World^, statement: String): Vector[Vector[String]] =
       BundleImportRows.query(settings(world), statement).map { row =>
-        DataMergeLawSuite.json(row).asArray.getOrElse(fail(row)).map(_.asString.getOrElse(fail(row))).toVector
+        readFromString[Json](row)(using jsonValueCodec).asArray
+          .getOrElse(fail(row))
+          .map(_.asString.getOrElse(fail(row)))
+          .toVector
       }
     def attestations(world: World^): Map[String, Evidence] = rows(
       world,

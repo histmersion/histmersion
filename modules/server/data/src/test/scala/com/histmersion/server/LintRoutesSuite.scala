@@ -13,9 +13,9 @@ import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 final class LintRoutesSuite extends FunSuite:
-  private def served[A](role: Roles.Name = TestComposition.owner)(work: ((Method, String) => (Int, String)) -> A): A =
+  private def served[A](role: Roles.Name = TestDataDefaults.owner)(work: ((Method, String) => (Int, String)) -> A): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role).composition
+    val composition = TestDataComposition.Boot(TestDataDefaults.bundled, Vector(loopback), role).composition
     val server = NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoints(composition.served.toList)
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(server.start())
@@ -126,11 +126,11 @@ final class LintRoutesSuite extends FunSuite:
     assertEquals(status, 200, body)
     body
 
-  private def posting[A](role: Roles.Name = TestComposition.owner)(
+  private def posting[A](role: Roles.Name = TestDataDefaults.owner)(
       work: ((Method, String, String) => (Int, String)) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role).composition
+    val composition = TestDataComposition.Boot(TestDataDefaults.bundled, Vector(loopback), role).composition
     val server = NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoints(composition.served.toList)
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(server.start())
@@ -181,7 +181,7 @@ final class LintRoutesSuite extends FunSuite:
     }
 
   test("a reader may not run the safe fixes, and one without research read may not read the corpus report"):
-    served(TestComposition.reader) { send =>
+    served(TestDataDefaults.reader) { send =>
       val (fix, refused) = send(Method.POST, "/api/lint/fix")
       assertEquals(fix, 403, refused)
       val (report, denied) = send(Method.GET, "/api/lint")

@@ -113,9 +113,9 @@ final class RunRestoreSuite extends FunSuite:
             val staleReservation = value(admissions.reserve(Vector(claim), Spend.At.now(clock)))
             value(Files.temporary(Location.Backups) {
               val files = summon[Files]
-              given Http = TestComposition.offline
+              given Http = TestDataDefaults.offline
               val layers = Layers
-                .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+                .of(TestDataDefaults.bundled, Layers.UserFile.none, Map.empty)
                 .flatMap(
                   _.withUserText(
                     s"histmersion.backups.dir = ${writeToString(files.path(Key.Root).shown)}\nhistmersion.backups.pg-bin-dir = \"\""
@@ -265,19 +265,19 @@ final class RunRestoreSuite extends FunSuite:
   test("production spending recovery reads restored settings through the quiet transactor"):
     TestDatabase.scratch("run_spending_quiet") { settings =>
       TestDatabase.opened(settings, Instance.Holder("run-spending-quiet")) { database =>
-        given Http = TestComposition.offline
+        given Http = TestDataDefaults.offline
         val clock = LeaseServiceContract.moving
         val layers = value(
-          Layers.of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty).left.map(NonEmptyVector.one)
+          Layers.of(TestDataDefaults.bundled, Layers.UserFile.none, Map.empty).left.map(NonEmptyVector.one)
         )
         val graph = Graph[Layers, Http^{}](layers, clock)
         try
           val spending = ModelSpending(
-            value(Composition.spendingSettings(graph)),
-            value(Composition.modelDefaults(graph)),
-            value(Composition.planSettings(graph)),
-            value(Composition.planProbe(graph)),
-            value(Composition.stepLimits(graph)),
+            value(AgentsComposition.spendingSettings(graph)),
+            value(AgentsComposition.modelDefaults(graph)),
+            value(AgentsComposition.planSettings(graph)),
+            value(AgentsComposition.planProbe(graph)),
+            value(AgentsComposition.stepLimits(graph)),
             PostgresModelSettingsRepository(),
             PlanPoolService(database.transactor, PostgresPlanPoolRepository()),
             ModelCooldownService(database.transactor, PostgresModelCooldownRepository()),

@@ -35,14 +35,14 @@ final class BasemapStorageSuite extends FunSuite:
   private def readAt(
       root: Root,
       registry: Registry = DataComposition.dataRegistry,
-      volumes: Inspector.Volumes = TestComposition.volumes
+      volumes: Inspector.Volumes = TestDataDefaults.volumes
   ): WireReport =
     val reports = FileStorageReports(
       registry,
       Vector(StorageReports.Target(Location.Basemap, root)),
       StorageReports.Discovery.none,
       Live.fixed(Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))),
-      TestComposition.clock,
+      TestDataDefaults.clock,
       volumes
     )
     controlled(reports).read()(using Granted.SettingsRead(Principal.Local))
@@ -51,7 +51,7 @@ final class BasemapStorageSuite extends FunSuite:
     reports,
     StorageCache(
       Live.fixed(StorageCache.Settings(ttl = Duration.ofSeconds(60), waiting = Duration.ZERO)),
-      TestComposition.clock
+      TestDataDefaults.clock
     ),
     Live.fixed(
       StorageBudgets(
@@ -124,8 +124,8 @@ final class BasemapStorageSuite extends FunSuite:
         Vector(StorageReports.Target(Location.Basemap, root)),
         StorageReports.Discovery.none,
         Live.fixed(Measurement.Limits(Measurement.Entries(1000L), Measurement.Millis(60000L))),
-        TestComposition.clock,
-        TestComposition.volumes
+        TestDataDefaults.clock,
+        TestDataDefaults.volumes
       )
       val controllers = controlled(reports)
       val report = controllers.read()(using Granted.SettingsRead(Principal.Local))
@@ -172,16 +172,16 @@ final class BasemapStorageSuite extends FunSuite:
           Map.empty
         )
         .fold(problem => fail(problem.toString), identity)
-      given Http = TestComposition.offline
-      val graph = Graph[Layers, Http^{}](initial, TestComposition.clock)
+      given Http = TestDataDefaults.offline
+      val graph = Graph[Layers, Http^{}](initial, TestDataDefaults.clock)
       val limits = UtilComposition.storageLimits(graph).fold(problems => fail(problems.toString), identity)
       val reports = FileStorageReports(
         DataComposition.dataRegistry,
         Vector(StorageReports.Target(Location.Basemap, files.path(Key.Root))),
         StorageReports.Discovery.none,
         limits,
-        TestComposition.clock,
-        TestComposition.volumes
+        TestDataDefaults.clock,
+        TestDataDefaults.volumes
       )
       val controllers = controlled(reports)
       given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
@@ -264,20 +264,25 @@ final class BasemapStorageSuite extends FunSuite:
       written(files, Key("vector-cache/payload"), Content.utf8("m".repeat(3000)))
       val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no loopback network"))
       val targets = Vector(StorageReports.Target(Location.Basemap, files.path(Key.Root)))
-      val composition = TestComposition(
-        LibraryOracleServer.bundled,
-        Vector(loopback),
-        TestComposition.owner,
-        dataRoots = targets
-      ).composition
-      val restricted = TestComposition(
-        LibraryOracleServer.bundled,
-        Vector(loopback),
-        Roles.Name("anonymous"),
-        dataRoots = targets
-      ).composition
+      val composition = TestDataComposition
+        .Boot(
+          TestDataDefaults.bundled,
+          Vector(loopback),
+          TestDataDefaults.owner,
+          dataRoots = targets
+        )
+        .composition
+      val restricted = TestDataComposition
+        .Boot(
+          TestDataDefaults.bundled,
+          Vector(loopback),
+          Roles.Name("anonymous"),
+          dataRoots = targets
+        )
+        .composition
       val options = composition.options
       val endpoints = composition.served.toList
+      val listing: Command.Listing = composition.listing
       val restrictedOptions = restricted.options
       val restrictedEndpoints = restricted.served.toList
       Scope.supervised {
@@ -305,9 +310,6 @@ final class BasemapStorageSuite extends FunSuite:
           assertEquals(basemap.flatMap(_.detail), Some(WireReport.Entry.Detail("map cache 3.0 kB")))
           assert(report.problems.isEmpty)
           assert(report.volumes.nonEmpty)
-          val commands = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/commands").send(backend)
-          assertEquals(commands.code.code, 200)
-          val listing = readFromString[Command.Listing](commands.body.fold(identity, identity))
           val command = listing.commands
             .find(_.words.map(_.shown) == Vector("data", "storage"))
             .getOrElse(fail("no storage CLI command"))

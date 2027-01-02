@@ -100,7 +100,7 @@ final class BundleImportVolumeSuite extends FunSuite:
     assertEquals(landed.sources, Vector("0"))
     assertEquals(landed.events, Vector("0"))
     assertEquals(landed.originals, 0)
-    val answered = ServerAnswers().wire(refusal)
+    val answered = ResearchAnswers().wire(refusal)
     assertEquals(answered.`case`, WireProblem.Case("MissingReference"))
     assert(answered.text.toString.contains("1 places"), answered.text.toString)
 
@@ -111,7 +111,7 @@ final class BundleImportVolumeSuite extends FunSuite:
       TestDatabase.opened(database, holder) { opened =>
         val schema = accepted(opened.migrate())
         val config = Layers
-          .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+          .of(TestDataDefaults.bundled, Layers.UserFile.none, Map.empty)
           .fold(error => fail(error.toString), identity)
           .resolved
         val bundles = BundlesConfig.read(config).fold(error => fail(error.toString), identity)
@@ -119,11 +119,11 @@ final class BundleImportVolumeSuite extends FunSuite:
         val places = PlacesConfig.settings(config).fold(error => fail(error.toString), identity)
         val origins = OriginService(opened.transactor, PostgresOriginRepository())
         val here = accepted(origins.here())
-        val sources = LibraryOracleServer.stored(opened, origin = here.id)
+        val sources = LibraryStores.stored(opened, origin = here.id)
         val articles = ArticleService(opened.transactor, PostgresArticleRepository())
-        val assessments = AssessmentService(opened.transactor, PostgresAssessmentRepository(), TestComposition.clock)
+        val assessments = AssessmentService(opened.transactor, PostgresAssessmentRepository(), TestDataDefaults.clock)
         val originals = Files.inMemory(Location.IngestOriginals)
-        val site = Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(83)), here.id)
+        val site = Carried.Site(TestDataDefaults.clock, Ids(TestDataDefaults.clock, Random(83)), here.id)
         val result =
           Files
             .temporary(Location.Bundles) {
@@ -153,7 +153,7 @@ final class BundleImportVolumeSuite extends FunSuite:
                 opened.transactor,
                 schema,
                 Permit(),
-                TestComposition.clock,
+                TestDataDefaults.clock,
                 sources,
                 assessments,
                 originals,
@@ -168,7 +168,7 @@ final class BundleImportVolumeSuite extends FunSuite:
                 settings,
                 schema,
                 BundleEncoding.withManifests(ManifestEncoding()),
-                TestComposition.clock
+                TestDataDefaults.clock
               )
               exporter
                 .create(Bundle.Scope(None))
@@ -233,11 +233,12 @@ object BundleImportVolumeSuite:
 
   final class Generated(val pictures: Int, val sources: Int, val strays: Int):
     private val origin = UUID(0x01a27049be1f7496L, 0xaac4440754c795dbL)
-    private val pictureContent =
+    private val pictureContent: Vector[Content] =
       Vector.tabulate(pictures)(index => Content(1000000L + index, pictureSize, text = false))
-    private val originalContent =
+    private val originalContent: Vector[Content] =
       Vector.tabulate(sources)(index => Content(2000000L + index, originalSize, text = false))
-    private val bodyContent = Vector.tabulate(sources)(index => Content(3000000L + index, 8192, text = true))
+    private val bodyContent: Vector[Content] =
+      Vector.tabulate(sources)(index => Content(3000000L + index, 8192, text = true))
     private val blobs: Map[Bundle.Digest, Content] =
       (pictureContent ++ originalContent ++ bodyContent).map(content => content.digest -> content).toMap
     private val digests: Map[Content, Bundle.Digest] = blobs.map((digest, content) => content -> digest)

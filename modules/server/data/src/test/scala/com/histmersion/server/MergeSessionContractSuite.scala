@@ -38,9 +38,9 @@ final class MergeSessionContractSuite extends FunSuite:
 
   private def controllers(service: Session.Service)(work: (MergeControllers^ -> Unit)^): Unit =
     val layers = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestDataDefaults.bundled, Layers.UserFile.none, Map.empty)
       .fold(error => fail(error.toString), identity)
-    val defaults = TestComposition.bundles(layers.resolved, TestComposition.backups)
+    val defaults = TestDataDefaults.bundles(layers.resolved, TestDataDefaults.backups)
     work(
       MergeControllers(
         defaults.service,
@@ -48,7 +48,7 @@ final class MergeSessionContractSuite extends FunSuite:
         service,
         YamlResolution(),
         defaults.planning.settings,
-        ServerAnswers()
+        ResearchAnswers()
       )
     )
 
@@ -57,14 +57,14 @@ final class MergeSessionContractSuite extends FunSuite:
     twin match
       case Twin.Memory =>
         val memory = SharedMemory()
-        val service = Session.Service.InMemory(memory.cell(Map.empty), TestComposition.clock, permit)
+        val service = Session.Service.InMemory(memory.cell(Map.empty), TestDataDefaults.clock, permit)
         controllers(service)(controller => work(World(controller, memory, permit)))
       case Twin.Database =>
         TestDatabase.scratch("merge-session-surface") { settings =>
           TestDatabase.opened(settings, Instance.Holder("merge-session-surface")) { database =>
             val _ = accepted(database.migrate())
             val service =
-              Session.Service(database.transactor, PostgresSessionRepository(), TestComposition.clock, permit)
+              Session.Service(database.transactor, PostgresSessionRepository(), TestDataDefaults.clock, permit)
             controllers(service)(controller => work(World(controller, database.transactor, permit)))
           }
         }

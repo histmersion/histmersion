@@ -41,9 +41,9 @@ final class BackupWiringSuite extends FunSuite:
       def status()(using granted: Granted.SettingsRead): Option[Backup.Status] =
         val _ = granted
         Some(Backup.Status.Done(result))
-    val wiring = TestComposition.backups
+    val wiring = TestDataDefaults.backups
     val controllers =
-      BackupControllers(wiring.service, activity, wiring.settings, TestComposition.clock, ServerAnswers())
+      BackupControllers(wiring.service, activity, wiring.settings, TestDataDefaults.clock, ResearchAnswers())
     val found = controllers
       .status()(using Granted.SettingsRead(Principal.Local))
       .fold(problems => fail(problems.toString), identity)
@@ -55,15 +55,15 @@ final class BackupWiringSuite extends FunSuite:
 
   test("the production settings graph publishes all backup settings and chunk bounds atomically"):
     TestDatabase.scratch("m8_backup_wiring") { database =>
-      given Http = TestComposition.offline
+      given Http = TestDataDefaults.offline
       val before = Layers
-        .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+        .of(TestDataDefaults.bundled, Layers.UserFile.none, Map.empty)
         .fold(problem => fail(problem.toString), identity)
-      val graph = Graph[Layers, Http^{}](before, TestComposition.clock)
+      val graph = Graph[Layers, Http^{}](before, TestDataDefaults.clock)
       val configured = BackupWiring
         .nodes(graph)
         .fold(problems => fail(problems.toString), identity)
-      val wiring = BackupWiring.live(configured, database, None, TestComposition.clock)
+      val wiring = BackupWiring.live(configured, database, None, TestDataDefaults.clock)
       val after = before
         .withUserText("""histmersion.backups {
           dir = "changed-backups"
@@ -93,7 +93,7 @@ final class BackupWiringSuite extends FunSuite:
       assertEquals(wiring.chunks.current, Response.ChunkSize(2048))
       assertEquals(
         wiring.service
-          .prepare(Backup.Time.now(TestComposition.clock), Backup.Keep(1))(using Granted.DataBackup(Principal.Local))
+          .prepare(Backup.Time.now(TestDataDefaults.clock), Backup.Keep(1))(using Granted.DataBackup(Principal.Local))
           .left
           .toOption
           .map(_.head),
@@ -102,14 +102,16 @@ final class BackupWiringSuite extends FunSuite:
     }
 
   test("the composed REST, MCP and CLI catalogue executes a backup and streams its exact binary bytes"):
-    val wiring = TestComposition.backups
+    val wiring = TestDataDefaults.backups
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("loopback"))
-    val composition = TestComposition(
-      LibraryOracleServer.bundled,
-      Vector(loopback),
-      TestComposition.owner,
-      backupWiring = Some(wiring)
-    ).composition
+    val composition = TestDataComposition
+      .Boot(
+        TestDataDefaults.bundled,
+        Vector(loopback),
+        TestDataDefaults.owner,
+        backupWiring = Some(wiring)
+      )
+      .composition
     assertEquals(composition.listing.commands.count(_.words.headOption.exists(_.shown == "backup")), 2)
     assert(composition.tools.exists(_.name.shown == "backup"))
     assert(!composition.tools.exists(_.name.shown == "backup_download"))
@@ -129,8 +131,12 @@ final class BackupWiringSuite extends FunSuite:
         assertEquals(created.code.code, 200)
         val current = readFromString[WireBackup.Status](created.body.merge)
         val done =
-          composition.backups.jobs.start(Backup.Time.now(TestComposition.clock), Backup.Keep(2), Duration.ofSeconds(5))(
-            using Granted.DataBackup(Principal.Local)
+          composition.backups.jobs.start(
+            Backup.Time.now(TestDataDefaults.clock),
+            Backup.Keep(2),
+            Duration.ofSeconds(5)
+          )(using
+            Granted.DataBackup(Principal.Local)
           )
         assert(done.isRight)
         val status = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/backup/status").send(backend)
