@@ -14,6 +14,7 @@ import domain.automation.models.{
   ModelWording,
   PlanRefresh,
   ProviderControllers,
+  ProviderSwitchControllers,
   Spending,
   ToolLoop
 }
@@ -24,29 +25,30 @@ import operations.registry.Answers
 
 final class AgentsAnswers private (lower: Answers) extends Answers:
   def wire(problem: Problem): WireProblem = problem match
-    case spent: Spending.Problem                  => ModelWording.spending(spent)
-    case admitted: Admissions.Problem             => ModelWording.spending(admitted)
-    case misread: Misread                         => ModelWording.spending(misread)
-    case picked: ModelPicker.Problem              => ModelWording.spending(picked)
-    case refreshed: PlanRefresh.Problem           => ModelWording.refresh(refreshed)
-    case asked: ModelControllers.Problem          => ModelWording.controllers(asked)
-    case probed: ProviderControllers.Problem      => ModelWording.providers(probed)
-    case answer: ToolLoop.Problem                 => ModelWording.undecoded(answer)
-    case refused: ManagerService.Refused          => ManagerAnswers.manager(refused)
-    case refused: Steering.Refused                => ManagerAnswers.steering(refused)
-    case refused: ManagerControllers.Refused      => ManagerAnswers.controllers(refused)
-    case refused: Manager.Config.Refused          => ManagerAnswers.settings(refused)
-    case refused: Cron.Refused                    => ManagerAnswers.cron(refused)
-    case refused: HintEffect.Refused              => ManagerAnswers.hint(refused)
-    case refused: HintBook.Refused                => ManagerAnswers.book(refused)
-    case refused: HintRecorder.Refused            => ManagerAnswers.recorder(refused)
-    case refused: SchedulerService.Refused        => SchedulerAnswers.service(refused)
-    case refused: SchedulerControllers.Refused    => SchedulerAnswers.controllers(refused)
-    case refused: AutopilotControllers.Refused    => AutopilotAnswers.controllers(refused)
-    case refused: GoalRecordService.Refused       => AgentsAnswers.goal(refused)
-    case asked: GoalControllers.Problem           => AgentsAnswers.goal(asked)
-    case refused: GoalService.Refused             => AgentsAnswers.goal(refused)
-    case AgentsComposition.Unconfigured.Scheduler =>
+    case spent: Spending.Problem                     => ModelWording.spending(spent)
+    case admitted: Admissions.Problem                => ModelWording.spending(admitted)
+    case misread: Misread                            => ModelWording.spending(misread)
+    case picked: ModelPicker.Problem                 => ModelWording.spending(picked)
+    case refreshed: PlanRefresh.Problem              => ModelWording.refresh(refreshed)
+    case asked: ModelControllers.Problem             => ModelWording.controllers(asked)
+    case probed: ProviderControllers.Problem         => ModelWording.providers(probed)
+    case switched: ProviderSwitchControllers.Refused => ModelWording.switches(switched)
+    case answer: ToolLoop.Problem                    => ModelWording.undecoded(answer)
+    case refused: ManagerService.Refused             => ManagerAnswers.manager(refused)
+    case refused: Steering.Refused                   => ManagerAnswers.steering(refused)
+    case refused: ManagerControllers.Refused         => ManagerAnswers.controllers(refused)
+    case refused: Manager.Config.Refused             => ManagerAnswers.settings(refused)
+    case refused: Cron.Refused                       => ManagerAnswers.cron(refused)
+    case refused: HintEffect.Refused                 => ManagerAnswers.hint(refused)
+    case refused: HintBook.Refused                   => ManagerAnswers.book(refused)
+    case refused: HintRecorder.Refused               => ManagerAnswers.recorder(refused)
+    case refused: SchedulerService.Refused           => SchedulerAnswers.service(refused)
+    case refused: SchedulerControllers.Refused       => SchedulerAnswers.controllers(refused)
+    case refused: AutopilotControllers.Refused       => AutopilotAnswers.controllers(refused)
+    case refused: GoalRecordService.Refused          => AgentsAnswers.goal(refused)
+    case asked: GoalControllers.Problem              => AgentsAnswers.goal(asked)
+    case refused: GoalService.Refused                => AgentsAnswers.goal(refused)
+    case AgentsComposition.Unconfigured.Scheduler    =>
       UtilAnswers.entry(
         WireProblem.Group("scheduler"),
         WireProblem.Case("Unconfigured"),

@@ -558,6 +558,149 @@
         "title": "AgentStatePut",
         "type": "object"
       },
+      "AiNotReady": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/AiNotReadyReason"
+          }
+        },
+        "required": [
+          "model",
+          "reason",
+          "detail"
+        ],
+        "title": "AiNotReady",
+        "type": "object"
+      },
+      "AiNotReadyReason": {
+        "enum": [
+          "Off",
+          "NotSignedIn",
+          "NotReady",
+          "Exhausted",
+          "PlanOnly"
+        ],
+        "title": "AiNotReadyReason",
+        "type": "string"
+      },
+      "AiProvider": {
+        "properties": {
+          "plugin": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AiProviderState"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "plugin",
+          "title",
+          "state"
+        ],
+        "title": "AiProvider",
+        "type": "object"
+      },
+      "AiProviderState": {
+        "enum": [
+          "On",
+          "Off"
+        ],
+        "title": "AiProviderState",
+        "type": "string"
+      },
+      "AiProviderSwitch": {
+        "properties": {
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "AiProviderSwitch",
+        "type": "object"
+      },
+      "AiProviders": {
+        "properties": {
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "noneUsable": {
+            "type": "boolean"
+          },
+          "providers": {
+            "items": {
+              "$ref": "#/components/schemas/AiProvider"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "items": {
+              "$ref": "#/components/schemas/AiRoleStanding"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "noneUsable",
+          "providers",
+          "roles",
+          "changes"
+        ],
+        "title": "AiProviders",
+        "type": "object"
+      },
+      "AiRoleRuns": {
+        "enum": [
+          "Runs",
+          "Waits",
+          "Unusable"
+        ],
+        "title": "AiRoleRuns",
+        "type": "string"
+      },
+      "AiRoleStanding": {
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "notReady": {
+            "items": {
+              "$ref": "#/components/schemas/AiNotReady"
+            },
+            "type": "array"
+          },
+          "role": {
+            "type": "string"
+          },
+          "standing": {
+            "$ref": "#/components/schemas/AiRoleRuns"
+          }
+        },
+        "required": [
+          "role",
+          "standing",
+          "notReady"
+        ],
+        "title": "AiRoleStanding",
+        "type": "object"
+      },
       "Alias": {
         "properties": {
           "alias": {
@@ -25582,6 +25725,91 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProbeInfo"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/providers": {
+      "get": {
+        "operationId": "getApiAgentsProviders",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProviders"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/providers/{provider}": {
+      "put": {
+        "operationId": "putApiAgentsProvidersProvider",
+        "parameters": [
+          {
+            "description": "a provider: anthropic, codex, …",
+            "in": "path",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiProviderSwitch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiProviders"
                 }
               }
             },

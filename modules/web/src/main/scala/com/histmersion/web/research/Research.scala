@@ -19,6 +19,7 @@ import api.settings.instance.{InstanceOperations, UiConfig}
 import kernel.boundary.dom.{DomText, DomValue}
 import kernel.boundary.dom.DomValue.writeProperty
 import web.activity.{Activity, Feed}
+import web.automation.ProviderBanner
 import web.explore.{Explore, Filter}
 import web.explore.results.{Paged, Sidebar}
 import web.kernel.entitlement.{Allowed, Entitlements}
@@ -72,6 +73,7 @@ final class Research(
       sectionTag(
         Classes.of(Class.ResearchPane),
         h1(Classes.of(Class.PageTitle), "Goals"),
+        ProviderBanner(router, transport, EventStream.empty).element(held),
         div(
           Classes.of(Class.Toolbar),
           Research.button("Refresh", () => load())

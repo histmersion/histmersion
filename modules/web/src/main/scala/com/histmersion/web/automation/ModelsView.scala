@@ -1,7 +1,7 @@
 package com.histmersion
 package web.automation
 
-import api.automation.models.{DoctorInfo, ModelOperations, ModelsInfo, QuotaInfo}
+import api.automation.models.{DoctorInfo, ModelOperations, ModelsInfo, ProvidersInfo, QuotaInfo}
 import api.kernel.operation.Permission
 import api.kernel.style.{Class, Token}
 import kernel.boundary.dom.{DomText, DomValue}
@@ -25,9 +25,11 @@ final class ModelsView(transport: Fetcher, clock: Clock):
       val models = Request.of(ModelOperations, ModelOperations.Models, transport)
       val quota = Request.of(ModelOperations, ModelOperations.Quota, transport)
       val doctor = Request.of(ModelOperations, ModelOperations.Doctor, transport)
+      val providers = Request.of(ModelOperations, ModelOperations.Providers, transport)
       def load(): Unit =
         models.run(())
         quota.run(())
+        providers.run(())
       val writer = held.allowed[Permission.SettingsWrite]
       sectionTag(
         Classes.of(Class.ResearchPane, Class.ModelsPane),
@@ -54,6 +56,13 @@ final class ModelsView(transport: Fetcher, clock: Clock):
           child.text <-- doctor.state.map(Sidebar.line[DoctorInfo](_ => ""))
         ),
         child <-- doctor.state.map(_.shown).distinct.map(_.fold(emptyNode)(ModelsView.doctorBlock)),
+        switching(
+          providers,
+          held,
+          () =>
+            models.run(())
+            quota.run(())
+        ),
         p(
           Classes.bound(quota.state.map(Sidebar.statusClasses)),
           child.text <-- quota.state.map(Sidebar.line[QuotaInfo](_ => ""))
@@ -63,6 +72,67 @@ final class ModelsView(transport: Fetcher, clock: Clock):
         onMountCallback(_ => load())
       )
     }
+
+  private def switching(
+      providers: Request[Unit, ProvidersInfo],
+      held: Entitlements,
+      changed: () => Unit
+  ): HtmlElement =
+    val shown = Var(Option.empty[ProvidersInfo])
+    val admin = held.allowed[Permission.SettingsAdmin]
+    val switch = admin.map { allowed =>
+      given Allowed[Permission.SettingsAdmin] = allowed
+      Request.of(ModelOperations, ModelOperations.SwitchProvider, transport)
+    }
+    div(
+      providers.state.map(_.shown).changes --> (found => if found.isDefined then shown.set(found)),
+      switch.fold(emptyMod)(request =>
+        request.state.map(_.shown).changes --> { found =>
+          if found.isDefined then
+            shown.set(found)
+            changed()
+        }
+      ),
+      h4("AI providers"),
+      child <-- shown.signal.distinct.map(_.fold(emptyNode) { info =>
+        div(
+          info.changes.map(change => p(Classes.of(Class.Muted), ModelsView.written(change))),
+          table(
+            Classes.of(Class.DataTable),
+            thead(tr(th("provider"), th("state"), th(""))),
+            tbody(
+              info.providers.map(provider =>
+                tr(
+                  td(s"${ModelsView.written(provider.title)} (${ModelsView.written(provider.provider)})"),
+                  td(ModelsView.providerState(provider)),
+                  td(switch.fold(emptyNode)(request => ModelsView.toggle(info, provider, request)))
+                )
+              )
+            )
+          ),
+          h4("Who runs each role"),
+          table(
+            Classes.of(Class.DataTable),
+            thead(tr(th("role"), th("runs"), th("not ready"))),
+            tbody(
+              info.roles.map(role =>
+                tr(
+                  td(ModelsView.written(role.role)),
+                  td(ModelsView.roleStanding(role)),
+                  td(role.notReady.map(found => div(ModelsView.notReadyLine(found))))
+                )
+              )
+            )
+          )
+        )
+      }),
+      switch.fold(emptyNode)(request =>
+        child <-- request.state
+          .map(RunControls.refused)
+          .distinct
+          .map(_.fold(emptyNode)(reason => p(Classes.of(Class.Status, Class.StatusFailed), reason)))
+      )
+    )
 
   private def body(
       info: ModelsInfo,
@@ -455,6 +525,47 @@ final class ModelsView(transport: Fetcher, clock: Clock):
 
 object ModelsView:
   def written[A](value: A)(using dom: DomValue[A]): String = dom.write(value)
+
+  def providerState(provider: ProvidersInfo.Provider): String = provider.state match
+    case ProvidersInfo.State.On  => "on"
+    case ProvidersInfo.State.Off => "off"
+
+  def lastOn(info: ProvidersInfo, provider: ProvidersInfo.Provider): Boolean =
+    provider.state == ProvidersInfo.State.On &&
+      info.providers.count(_.state == ProvidersInfo.State.On) == 1
+
+  def switched(provider: ProvidersInfo.Provider): (ProvidersInfo.Name, ProvidersInfo.Switch) =
+    provider.provider -> ProvidersInfo.Switch(
+      if provider.state == ProvidersInfo.State.On then ProvidersInfo.On(literal = false)
+      else ProvidersInfo.On(literal = true)
+    )
+
+  def toggle(
+      info: ProvidersInfo,
+      provider: ProvidersInfo.Provider,
+      request: Request[(ProvidersInfo.Name, ProvidersInfo.Switch), ProvidersInfo]
+  ): HtmlElement =
+    val name = written(provider.provider)
+    if lastOn(info, provider) then
+      Confirmation(
+        action = s"Switch $name off",
+        question = "This is the last provider that is on: with it off no agent runs. Switch it off?",
+        act = () => request.run(switched(provider))
+      ).element
+    else
+      buttonTag(
+        typ := "button",
+        Classes.of(Class.Btn, Class.BtnSm),
+        if provider.state == ProvidersInfo.State.On then s"Switch $name off" else s"Switch $name on",
+        onClick --> (_ => request.run(switched(provider)))
+      )
+
+  def roleStanding(role: ProvidersInfo.Role): String = role.standing match
+    case ProvidersInfo.Standing.Runs     => role.model.fold("a model")(written(_))
+    case ProvidersInfo.Standing.Waits    => "waits: every model's allowance is spent for now"
+    case ProvidersInfo.Standing.Unusable => "no usable model"
+
+  def notReadyLine(found: ProvidersInfo.NotReady): String = s"${written(found.model)}: ${written(found.detail)}"
 
   def refused: HtmlElement =
     p(Classes.of(Class.Status, Class.StatusFailed), "Reading the AI models is not permitted.")

@@ -36,8 +36,14 @@ final class Automation(
     val decisions = DecisionsView(router, transport, settings)
     val managers = ManagersView(router, open, transport, counters(settings))
     val scheduler = SchedulerView(router, transport, settings, counters(settings))
-    OverviewView(router, transport, decisions, managers, scheduler).element(held)
+    div(
+      banner(settings, held),
+      OverviewView(router, transport, decisions, managers, scheduler).element(held)
+    )
   }
+
+  private def banner(settings: UiConfig, held: Entitlements): HtmlElement =
+    ProviderBanner(router, transport, counters(settings)).element(held)
 
   def decisions(held: Entitlements): HtmlElement = configured { settings =>
     sectionTag(
@@ -50,7 +56,7 @@ final class Automation(
   def models(held: Entitlements): HtmlElement = ModelsView(transport, clock).element(held)
 
   def runs(scope: RunsView.Scope, held: Entitlements): HtmlElement = configured { settings =>
-    RunsView(hash, router, open, transport, settings, polls(settings)).element(scope, held)
+    div(banner(settings, held), RunsView(hash, router, open, transport, settings, polls(settings)).element(scope, held))
   }
 
   def run(id: RunInfo.Id, held: Entitlements): HtmlElement = configured { settings =>
@@ -62,7 +68,7 @@ final class Automation(
   }
 
   def managers(held: Entitlements): HtmlElement = configured { settings =>
-    ManagersView(router, open, transport, counters(settings)).element(held)
+    div(banner(settings, held), ManagersView(router, open, transport, counters(settings)).element(held))
   }
 
   def manager(id: ManagerInfo.Id, held: Entitlements): HtmlElement = configured { settings =>

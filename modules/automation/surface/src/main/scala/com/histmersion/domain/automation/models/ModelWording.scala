@@ -114,6 +114,13 @@ object ModelWording:
         Line.of(s"no plan pool '${pool.shown}' (one of: ${PlanPool.values.map(_.pool.shown).mkString(", ")})")
       )
 
+  def switches(problem: ProviderSwitchControllers.Refused): WireProblem = problem match
+    case ProviderSwitchControllers.Refused.UnknownProvider(asked) =>
+      entry(
+        WireProblem.Case("UnknownProvider"),
+        Line.of(s"no AI provider '${asked.shown}': histmersion agent providers lists them")
+      )
+
   def providers(problem: ProviderControllers.Problem): WireProblem = problem match
     case ProviderControllers.Problem.Missing(field) =>
       entry(WireProblem.Case("Missing"), Line.of(s"${ProviderControllers.Field.text(field)} is required"))

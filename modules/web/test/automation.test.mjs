@@ -102,3 +102,69 @@ test("the runs window filters by state at once, keeps the filter in the hash and
     assert.equal(await page.locator("a[href='/manager/enrich']").count(), 1);
   });
 });
+
+const providerAnswers = () => {
+  let on = true;
+  const standing = (changes) => ({
+    noneUsable: !on,
+    providers: [{ provider: "local", plugin: "ai-local", title: "Local models", state: on ? "On" : "Off" }],
+    roles: [on
+      ? { role: "reviewer", standing: "Runs", model: "local:zzModel", notReady: [] }
+      : { role: "reviewer", standing: "Unusable", model: null,
+        notReady: [{ model: "local:zzModel", reason: "Off", detail: "its provider's plugin ai-local is switched off" }] }],
+    changes,
+  });
+  return {
+    ...answers,
+    "/api/agents/providers": () => standing([]),
+    "/api/agents/providers/local": () => {
+      on = !on;
+      return standing([`local switched ${on ? "on" : "off"}`]);
+    },
+  };
+};
+
+const providersAsked = (page) => page.waitForFunction(() =>
+  performance.getEntriesByType("resource").some((entry) => entry.name.endsWith("/api/agents/providers")));
+
+test("#116: a provider is switched off and on from the models page; with none usable the goals page says so", { timeout: 60000 }, async () => {
+  const linked = process.env.HISTMERSION_WEB_LINKED;
+  assert.ok(linked, "HISTMERSION_WEB_LINKED names the linked web directory");
+  const server = await servePoints(linked, {
+    permissions: ["research.read", "research.write", "settings.read", "settings.write", "settings.admin"],
+    answers: providerAnswers(),
+  });
+  const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    const thrown = [];
+    page.on("pageerror", (error) => thrown.push(error.message));
+    await page.goto(`${server.origin}/research/goals`);
+    await page.getByRole("heading", { name: "Goals", exact: true }).waitFor();
+    await providersAsked(page);
+    assert.equal(await page.locator(".ai-banner").count(), 0);
+    await page.goto(`${server.origin}/research/models`);
+    await page.getByRole("heading", { name: "AI providers" }).waitFor();
+    await page.locator("tr", { hasText: "local:zzModel" }).waitFor();
+    await page.getByRole("button", { name: "Switch local off" }).click();
+    await page.getByRole("group", { name: /last provider that is on/ }).getByRole("button", { name: "Switch local off" }).click();
+    await page.getByText("local switched off").waitFor();
+    await page.locator("tr", { hasText: "its provider's plugin ai-local is switched off" }).waitFor();
+    assert.ok(server.requests.includes("/api/agents/providers/local"));
+    await page.goto(`${server.origin}/research/goals`);
+    const banner = page.locator(".ai-banner[role=alert]");
+    await banner.waitFor();
+    assert.match(await banner.innerText(), /AI: none usable/);
+    await page.goto(`${server.origin}/research/models`);
+    await page.getByRole("button", { name: "Switch local on" }).click();
+    await page.getByText("local switched on").waitFor();
+    await page.goto(`${server.origin}/research/goals`);
+    await page.getByRole("heading", { name: "Goals", exact: true }).waitFor();
+    await providersAsked(page);
+    assert.equal(await page.locator(".ai-banner").count(), 0);
+    assert.deepEqual(thrown, [], "application JavaScript errors");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+});

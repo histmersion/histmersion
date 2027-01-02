@@ -389,6 +389,8 @@ object McpContractSuite:
       "M9 S6 serves master's doctor (agent_models doctor: true, GET /api/agents/doctor) as its own tool",
     "agent_probe: only next offers it" ->
       "M9 S6 serves master's probe (POST /api/agents/probe) on MCP too, by the owner's decision of 2026-12-20",
+    "agent_providers: only next offers it" -> "#116: which AI providers are on and which model each role would run",
+    "agent_provider_switch: only next offers it" -> "#116: switch an AI provider on or off without a restart",
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
       ("master's one tool with an action is four operations: settings (get), settings_write (set, unset), " +

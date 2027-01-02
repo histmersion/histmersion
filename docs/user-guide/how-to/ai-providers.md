@@ -67,6 +67,28 @@ plan's terms before you enable them. They are **refused while the server listens
 computer** (unless you state, with `allow-non-loopback`, that every client is you), so that no one
 else can spend your plan. `plugins.ai-<name>.enabled = false` takes a provider out of every chain.
 
+### Switching a provider on or off
+
+In the web page, open **Research › AI models and limits**. The **AI providers** table lists every
+provider with a button that switches it on or off. The change is written to your settings file
+(`plugins.<plugin>.enabled`) and applies at once, without a restart. Switching providers needs the
+administrator's permission (`settings.admin`). When you switch off the last provider that is on, the
+page asks you to confirm.
+
+Below it, **Who runs each role** shows the model each kind of agent work would use now, or why no
+model is ready: its provider is switched off, its command-line tool is not signed in, it is not
+set up, or its allowance is spent for now.
+
+When no role has a model that can run, the goals, runs and research pages show a banner:
+"AI: none usable". Agent work waits until you switch a provider on.
+
+On the command line and for your AI assistant (MCP tools `agent_providers` and `agent_provider_switch`):
+
+```bash
+histmersion agent providers                           # which providers are on, and who runs each role
+histmersion agent providers switch codex --on true    # switch one on (false switches it off)
+```
+
 ```bash
 histmersion agent doctor                 # keys, model listings, prices, the CLI tools and their logins — spends nothing
 histmersion agent probe cline2014        # ONE real model call with one read-only tool, checked against the record

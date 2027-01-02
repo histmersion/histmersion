@@ -62,7 +62,8 @@ final class InstanceControllers(
       health = health,
       jobs = InstanceControllers.jobs(counted.getOrElse(Job.Counts.none)),
       problems = counted.left.toOption.map(_ => About.Problem("the jobs could not be counted")).toVector ++
-        inspected.left.toOption.map(_ => About.Problem("the acquisition status could not be read")).toVector,
+        inspected.left.toOption.map(_ => About.Problem("the acquisition status could not be read")).toVector ++
+        inspections.notices,
       configFile = InstanceControllers.configFile(settings.file),
       acquireRecheck = acquisition.recheck,
       upstreams = acquisition.upstreams

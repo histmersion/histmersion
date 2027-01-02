@@ -5392,6 +5392,18 @@ a.chip:hover {
   border-radius: var(--radius-sm);
   background: var(--sunk);
 }
+.ai-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid var(--attn);
+  border-radius: var(--radius-sm);
+  background: var(--attn-soft);
+  font-weight: var(--fw-strong);
+}
 .settings-saved p {
   margin: 0 0 var(--space-3);
 }

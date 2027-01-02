@@ -319,7 +319,9 @@ package cli {
           "agent quota fallthrough",
           "agent quota refresh",
           "agent doctor",
-          "agent probe"
+          "agent probe",
+          "agent providers",
+          "agent providers switch"
         )
       )
       val console = Recorded()
@@ -353,7 +355,9 @@ package cli {
           "agent quota fallthrough <role> [--body <json>]",
           "agent quota refresh [--body <json>]",
           "agent doctor [--offline <value>]",
-          "agent probe [--citekey <value>] [--model <value>] [--json] [--body <json>]"
+          "agent probe [--citekey <value>] [--model <value>] [--json] [--body <json>]",
+          "agent providers",
+          "agent providers switch <provider> [--on <value>] [--json] [--body <json>]"
         )
       )
 

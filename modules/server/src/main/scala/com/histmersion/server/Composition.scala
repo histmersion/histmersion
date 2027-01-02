@@ -384,6 +384,7 @@ final class Composition(
       converterHealth.health.map(
         _.fold(_ => InstanceInspections.Converter.Unreachable, _ => InstanceInspections.Converter.Reachable)
       )
+    override def notices: Vector[About.Problem] = providerNotices
   lazy val instanceControllers: InstanceControllers = InstanceControllers(
     info,
     build,
@@ -719,8 +720,8 @@ final class Composition(
     admission = runAdmission
   )
 
-  lazy val modelHandlers: Handlers[ModelOperations] = (modelSpending, modelChoice) match
-    case (Some(spending), Some(choice)) =>
+  lazy val modelHandlers: Handlers[ModelOperations] = (modelSpending, modelChoice, providerSwitches) match
+    case (Some(spending), Some(choice), Some(switches)) =>
       ModelHandlers(
         ModelControllers(
           spending.saved,
@@ -748,6 +749,7 @@ final class Composition(
           spending.steps,
           clock
         ),
+        switches,
         authorizer
       )
     case _ =>
