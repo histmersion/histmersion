@@ -11,6 +11,16 @@ import util.log.LogService.Event
 import util.runtime.Periodic
 
 import io.github.iltotore.iron.constraint.any.Pure
+import io.netty.channel.ChannelPromise
+import io.netty.channel.{ChannelDuplexHandler, ChannelFutureListener, ChannelHandlerContext, ChannelPipeline}
+import io.netty.handler.codec.http.{
+  HttpRequest,
+  HttpResponse,
+  HttpServerCodec,
+  HttpStatusClass,
+  LastHttpContent,
+  QueryStringDecoder
+}
 import scribe.Logger
 import sttp.model.{Header, StatusCode}
 import sttp.monad.MonadError
@@ -23,6 +33,7 @@ import sttp.tapir.server.interpreter.BodyListener
 import sttp.tapir.server.model.ServerResponse
 
 import java.time.Clock
+import java.util.concurrent.atomic.AtomicReference
 
 import scala.caps.SharedCapability
 
@@ -50,6 +61,17 @@ final class ServerLog(
   private[server] def requests: RequestInterceptor[Identity] = ServerLog.Requests(inbox, tracing, recording, clock)
 
   def answers(underlying: Answers): Answers = ServerLog.Answered(underlying, inbox, tracing)
+
+  private[server] def departures(endpoints: Vector[AnyEndpoint]): ChannelPipeline => Unit =
+    val routes = endpoints.map(ServerLog.Departures.Route.of)
+    pipeline =>
+      Option(pipeline.context(classOf[HttpServerCodec])).foreach { codec =>
+        val _ = pipeline.addAfter(
+          codec.name,
+          "departures",
+          ServerLog.Departures(routes = routes, inbox = inbox, tracing = tracing, recording = recording, clock = clock)
+        )
+      }
 
 object ServerLog:
   def traceHeader: String = "Histmersion-Trace"
@@ -159,8 +181,95 @@ object ServerLog:
               RequestResult.Response[B](response.addHeaders(Seq(Header(traceHeader, span.trace.id.shown))), source)
             case failure: RequestResult.Failure => failure
 
-    private def operationOf(endpoint: AnyEndpoint): Event.Operation =
-      Event.Operation.lift.carried(Text.lifted(endpoint.showPathTemplate(showQueryParam = None)))
+  private def operationOf(endpoint: AnyEndpoint): Event.Operation =
+    Event.Operation.lift.carried(Text.lifted(endpoint.showPathTemplate(showQueryParam = None)))
+
+  final class Departures(
+      routes: Vector[Departures.Route],
+      inbox: LogInbox,
+      tracing: Tracing,
+      recording: Recording,
+      clock: Clock
+  ) extends ChannelDuplexHandler:
+    private val open = AtomicReference[Option[Departures.Open]](None)
+
+    override def channelRead(context: ChannelHandlerContext, message: Object): Unit =
+      message match
+        case request: HttpRequest =>
+          open.set(
+            Some(
+              Departures.Open(
+                method = request.method.name,
+                path = QueryStringDecoder(request.uri).rawPath,
+                started = Event.At.of(clock)
+              )
+            )
+          )
+        case _ => ()
+      val _ = context.fireChannelRead(message)
+
+    override def write(context: ChannelHandlerContext, message: Object, promise: ChannelPromise): Unit =
+      message match
+        case response: HttpResponse if HttpStatusClass.INFORMATIONAL.contains(response.status.code) =>
+          val _ = context.write(message, promise)
+        case _: LastHttpContent =>
+          val answering = open.get
+          val tracked = promise.unvoid()
+          val answered: ChannelFutureListener = written =>
+            if written.isSuccess then
+              val _ = open.compareAndSet(answering, None)
+          val _ = tracked.addListener(answered)
+          val _ = context.write(message, tracked)
+        case _ => val _ = context.write(message, promise)
+
+    override def channelInactive(context: ChannelHandlerContext): Unit =
+      open.getAndSet(None).foreach(abandoned)
+      val _ = context.fireChannelInactive()
+
+    private def abandoned(request: Departures.Open): Unit =
+      val method = Event.Method.lift.carried(Text.lifted(request.method))
+      val path = Recording.Path.lift.carried(Text.lifted(request.path))
+      recording.treatment(method, path) match
+        case Recording.Treatment.Counted  => ()
+        case Recording.Treatment.Recorded =>
+          val span = tracing.opened(None, Event.Actor.Client)
+          span.record(
+            inbox,
+            Vector.empty,
+            Event.What.RequestAbandoned(
+              operation = Departures.Route.operation(routes = routes, method = request.method, path = request.path),
+              method = method,
+              ms = Event.Millis.between(started = request.started, ended = Event.At.of(clock))
+            )
+          )
+
+  object Departures:
+    final case class Open(method: String, path: String, started: Event.At)
+
+    final case class Route(method: Option[String], path: Vector[BodyCap.Segment], operation: Event.Operation)
+
+    object Route:
+      def of(endpoint: AnyEndpoint): Route =
+        val template = endpoint.showPathTemplate(
+          showPathParam = (_, _) => BodyCap.Segment.capturedOne,
+          showQueryParam = None,
+          showNoPathAs = "",
+          showPathsAs = Some(BodyCap.Segment.capturedRest),
+          showQueryParamsAs = None
+        )
+        Route(
+          method = endpoint.method.map(_.method),
+          path = BodyCap.Route.segments(template).map(BodyCap.Segment.of),
+          operation = operationOf(endpoint)
+        )
+
+      def operation(routes: Vector[Route], method: String, path: String): Event.Operation =
+        val segments = BodyCap.Route.segments(path).toList
+        routes
+          .find(route =>
+            route.method.forall(_.equalsIgnoreCase(method)) && BodyCap.Segment.matches(route.path.toList, segments)
+          )
+          .fold(unmatched)(_.operation)
 
   private type Text = Text.T
   private object Text extends Newtype[String, Pure]:

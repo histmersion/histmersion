@@ -64,5 +64,10 @@ object Events:
       Event.What.Lost(count = Event.Count(3L), loss = Event.Loss.QueueFull),
       Event.What.ToolCalled(Event.Tool("search")),
       Event.What
-        .WritesCounted(table = Event.Table("agent_leases"), change = Event.Change.Update, count = Event.Count(12L))
+        .WritesCounted(table = Event.Table("agent_leases"), change = Event.Change.Update, count = Event.Count(12L)),
+      Event.What.RequestAbandoned(
+        operation = Event.Operation("/api/histogram"),
+        method = Event.Method("GET"),
+        ms = Event.Millis(840L)
+      )
     )

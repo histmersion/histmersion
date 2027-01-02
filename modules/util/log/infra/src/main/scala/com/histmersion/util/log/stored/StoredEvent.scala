@@ -95,6 +95,9 @@ object StoredEvent:
       search: Option[Event.Search]
   ) derives KindlingsJsonValueCodec
 
+  final case class Abandoned(operation: Event.Operation, method: Event.Method, ms: Event.Millis)
+      derives KindlingsJsonValueCodec
+
   final case class Counted(operation: Event.Operation, count: Event.Count, failed: Event.Count)
       derives KindlingsJsonValueCodec
 
@@ -164,6 +167,8 @@ object StoredEvent:
   private def whatJson(what: Event.What): Json = what match
     case Event.What.RequestAnswered(operation, method, status, ms, client, search) =>
       tagged("RequestAnswered", Answered(operation, method, status, ms, client, search))
+    case Event.What.RequestAbandoned(operation, method, ms) =>
+      tagged("RequestAbandoned", Abandoned(operation = operation, method = method, ms = ms))
     case Event.What.RequestsCounted(operation, count, failed) =>
       tagged("RequestsCounted", Counted(operation = operation, count = count, failed = failed))
     case Event.What.ProviderCalled(upstream, host, status, ms) =>
@@ -183,6 +188,10 @@ object StoredEvent:
           untagged[Answered](body).map(found =>
             Event.What
               .RequestAnswered(found.operation, found.method, found.status, found.ms, found.client, found.search)
+          )
+        case "RequestAbandoned" =>
+          untagged[Abandoned](body).map(found =>
+            Event.What.RequestAbandoned(operation = found.operation, method = found.method, ms = found.ms)
           )
         case "RequestsCounted" =>
           untagged[Counted](body).map(found =>

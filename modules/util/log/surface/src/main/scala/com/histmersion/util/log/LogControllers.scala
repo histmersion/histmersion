@@ -153,6 +153,12 @@ object LogControllers:
         client = client.map(address => LogEvent.Client.lift.carried(address)),
         search = search.map(text => LogEvent.Search.lift.carried(text))
       )
+    case Event.What.RequestAbandoned(operation, method, ms) =>
+      LogEvent.What.RequestAbandoned(
+        operation = LogEvent.Operation.lift.carried(operation),
+        method = LogEvent.Method.lift.carried(method),
+        ms = LogEvent.Millis.lift.carried(ms)
+      )
     case Event.What.RequestsCounted(operation, count, failed) =>
       LogEvent.What.RequestsCounted(
         operation = LogEvent.Operation.lift.carried(operation),

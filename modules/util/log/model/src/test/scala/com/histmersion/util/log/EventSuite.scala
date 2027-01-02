@@ -10,7 +10,7 @@ import java.time.Instant
 final class EventSuite extends FunSuite:
   private val events = Events(Instant.parse("2026-11-20T09:15:02.123456789Z"), seed = 1L)
 
-  test("every case names its own kind, and the kinds are the eight the filter knows"):
+  test("every case names its own kind, and the kinds are the nine the filter knows"):
     assertEquals(Events.every.map(_.kind), Event.Kind.values.toVector)
 
   test("failures are kept as long as problems: a 5xx answer, an unreachable provider, a problem, a loss"):
@@ -23,6 +23,7 @@ final class EventSuite extends FunSuite:
         Event.Keeping.Ordinary,
         Event.Keeping.Problem,
         Event.Keeping.Problem,
+        Event.Keeping.Ordinary,
         Event.Keeping.Ordinary,
         Event.Keeping.Ordinary
       )

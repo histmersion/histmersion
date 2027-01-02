@@ -138,7 +138,8 @@ object LogService:
       case Ordinary, Problem
 
     enum Kind derives CanEqual:
-      case RequestAnswered, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted
+      case RequestAnswered, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted,
+        RequestAbandoned
 
     enum Change derives CanEqual:
       case Insert, Update, Delete, Truncate
@@ -173,6 +174,7 @@ object LogService:
           client: Option[Client],
           search: Option[Search]
       )
+      case RequestAbandoned(operation: Operation, method: Method, ms: Millis)
       case RequestsCounted(operation: Operation, count: Count, failed: Count)
       case ProviderCalled(upstream: Upstream, host: Host, status: Option[Status], ms: Millis)
       case Written(table: Table, change: Change, rows: Option[Count], keys: Vector[Key])
@@ -183,6 +185,7 @@ object LogService:
 
       def kind: Kind = this match
         case RequestAnswered(_, _, _, _, _, _) => Kind.RequestAnswered
+        case RequestAbandoned(_, _, _)         => Kind.RequestAbandoned
         case RequestsCounted(_, _, _)          => Kind.RequestsCounted
         case ProviderCalled(_, _, _, _)        => Kind.ProviderCalled
         case Written(_, _, _, _)               => Kind.Written
@@ -196,6 +199,7 @@ object LogService:
         case ProviderCalled(_, _, status, _)        => status.fold(Keeping.Problem)(_.keeping)
         case ProblemRaised(_, _)                    => Keeping.Problem
         case Lost(_, _)                             => Keeping.Problem
+        case RequestAbandoned(_, _, _)              => Keeping.Ordinary
         case RequestsCounted(_, _, _)               => Keeping.Ordinary
         case Written(_, _, _, _)                    => Keeping.Ordinary
         case ToolCalled(_)                          => Keeping.Ordinary

@@ -32,6 +32,8 @@ object LogMarkdown:
       val from = client.fold("")(address => s" from ${address.shown}")
       val searching = search.fold("")(text => s" searching “${text.shown}”")
       s"${method.shown} ${operation.shown} → ${status.shown} in ${ms.shown} ms$from$searching"
+    case LogEvent.What.RequestAbandoned(operation, method, ms) =>
+      s"${method.shown} ${operation.shown}: the client went away after ${ms.shown} ms, before the whole answer was sent"
     case LogEvent.What.RequestsCounted(operation, count, failed) =>
       s"${operation.shown}: ${count.shown} request(s), ${failed.shown} failed"
     case LogEvent.What.ProviderCalled(upstream, host, status, ms) =>

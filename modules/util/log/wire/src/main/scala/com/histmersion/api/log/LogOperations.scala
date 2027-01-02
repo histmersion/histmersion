@@ -40,11 +40,12 @@ object LogOperations extends Catalogue[LogOperations], Rendered[LogOperations]:
     case Events =>
       Some(
         Operation.Guidance(
-          "The structured log: what happened, step by step — answered requests, MCP tool calls, provider calls, " +
+          "The structured log: what happened, step by step — answered requests and those a client abandoned, MCP tool calls, provider calls, " +
             "problems and every database write statement — each with the trace that links the steps of one " +
             "request or job. Filters: `trace` (an answer's Histmersion-Trace), `job`, `run` (an agent run's id), " +
             "`source` (citekey), `problem` (an id an answer named; alone: every step of the trace it was raised " +
-            "in), `label` (a client's Histmersion-Trace-Label), `kind` (one of RequestAnswered, RequestsCounted, " +
+            "in), `label` (a client's Histmersion-Trace-Label), `kind` (one of RequestAnswered, RequestAbandoned, " +
+            "RequestsCounted, " +
             "ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted), " +
             "`since` / `until` (a date, an ISO instant, or 7d / 12h / 30m ago), `limit` (default 100, at most " +
             "1000), `before` (the cursor for the next older page), `from` (database, the default, falling back " +
@@ -84,6 +85,7 @@ object LogOperations extends Catalogue[LogOperations], Rendered[LogOperations]:
   private def kinds: Vector[String] =
     Vector(
       "RequestAnswered",
+      "RequestAbandoned",
       "RequestsCounted",
       "ProviderCalled",
       "Written",

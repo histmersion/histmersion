@@ -896,7 +896,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>log</code> | <code>--before</code> | Optional | the next older page: the cursor the last page gave |
 | <code>log</code> | <code>--from</code> | Optional | database (the default; the file when the database cannot answer) or file |
 | <code>log</code> | <code>--job</code> | Optional | steps concerning this job |
-| <code>log</code> | <code>--kind</code> | Optional | one of: RequestAnswered, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted |
+| <code>log</code> | <code>--kind</code> | Optional | one of: RequestAnswered, RequestAbandoned, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted |
 | <code>log</code> | <code>--label</code> | Optional | the label a client gave its calls (Histmersion-Trace-Label) |
 | <code>log</code> | <code>--limit</code> | Optional | events per page (default 100, at most 1000) |
 | <code>log</code> | <code>--problem</code> | Optional | steps concerning this problem (its id) |

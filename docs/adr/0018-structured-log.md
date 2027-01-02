@@ -16,7 +16,8 @@ or fail the step it describes, and must not become a second copy of research dat
 **Events.**
 
 - An event (`api.log.LogEvent`) is one typed case (`RequestAnswered`, `RequestsCounted`, `ProviderCalled`, `Written`,
-  `ProblemRaised`, `Lost`, `ToolCalled`, `WritesCounted`): no free text, no request or answer body, no secret. `trace`
+  `ProblemRaised`, `Lost`, `ToolCalled`, `WritesCounted`, `RequestAbandoned` — a client that went away before the whole
+  answer was written, #78): no free text, no request or answer body, no secret. `trace`
   links the steps of one request or job across threads, jobs, provider calls and agent steps; `label` is the caller's own
   name for its calls (`Histmersion-Trace-Label`), kept beside the trace and never used as one; `subjects`
   (`<kind>:<key>`: job, run, source, problem, request) are what the step concerned, so "everything about job X" is found

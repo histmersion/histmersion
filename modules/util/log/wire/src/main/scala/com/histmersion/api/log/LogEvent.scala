@@ -101,6 +101,7 @@ object LogEvent:
         client: Option[Client],
         search: Option[Search]
     )
+    case RequestAbandoned(operation: Operation, method: Method, ms: Millis)
     case RequestsCounted(operation: Operation, count: Count, failed: Count)
     case ProviderCalled(upstream: Upstream, host: Host, status: Option[Status], ms: Millis)
     case Written(table: Table, change: Change, rows: Option[Count], keys: Vector[Key])
