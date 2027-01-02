@@ -432,6 +432,7 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>bundle&#95;import&#95;file</code> | bundle files and instance labels are human operations; master exposes no bundle MCP tool |
 | <code>bundle&#95;instance</code> | bundle files and instance labels are human operations; master exposes no bundle MCP tool |
 | <code>bundle&#95;instance&#95;label</code> | bundle files and instance labels are human operations; master exposes no bundle MCP tool |
+| <code>bundle&#95;stage</code> | bundle files and instance labels are human operations; master exposes no bundle MCP tool |
 | <code>bundle&#95;upload</code> | bundle files and instance labels are human operations; master exposes no bundle MCP tool |
 | <code>bundle&#95;verify</code> | bundle files and instance labels are human operations; master exposes no bundle MCP tool |
 | <code>calibre&#95;audit&#95;local</code> | the CLI supplies its local provider's metadata over HTTP; file bytes use the existing ingest endpoint |

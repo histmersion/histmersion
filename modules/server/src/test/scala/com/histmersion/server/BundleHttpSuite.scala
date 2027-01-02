@@ -110,7 +110,23 @@ final class BundleHttpSuite extends FunSuite:
       )
       val client = DefaultSyncBackend()
       try
-        val created = basicRequest.post(uri"http://127.0.0.1:${binding.port}/api/bundle").send(client)
+        val keptBeforeStreaming = files.list(Key.Root)
+        val streamed = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/bundle")
+          .response(asByteArrayAlways)
+          .send(client)
+        assertEquals(streamed.code.code, 200)
+        assert(streamed.contentType.exists(_.contains("application/gzip")))
+        assert(streamed.header("Content-Disposition").exists(_.contains(".hmx")))
+        val streamedVerified = basicRequest
+          .post(uri"http://127.0.0.1:${binding.port}/api/bundle/verify")
+          .contentType("application/octet-stream")
+          .body(streamed.body)
+          .send(client)
+        assertEquals(streamedVerified.code.code, 200, streamedVerified.body.merge)
+        assertEquals(DataOracle.field(DataOracle.json(streamedVerified.body.merge), "ok").asBoolean, Some(true))
+        assertEquals(files.list(Key.Root), keptBeforeStreaming)
+        val created = basicRequest.post(uri"http://127.0.0.1:${binding.port}/api/bundle/stage").send(client)
         assertEquals(created.code.code, 200, created.body.merge)
         val digest = DataOracle.text(DataOracle.json(created.body.merge), "sha256")
         val download = basicRequest

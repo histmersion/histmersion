@@ -141,7 +141,7 @@ object BackupOperations extends Catalogue[BackupOperations], Rendered[BackupOper
               Output.Download(
                 contentType = "application/octet-stream",
                 disposition = s"attachment; filename=\"${info.file.shown}\"",
-                Output.Download.Bytes.lift.carried(info.bytes)
+                Some(Output.Download.Bytes.lift.carried(info.bytes))
               )
             )
         )

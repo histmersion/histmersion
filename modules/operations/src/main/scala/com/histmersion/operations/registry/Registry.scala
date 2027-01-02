@@ -140,10 +140,14 @@ final class Registry(
             .attempt(handlers.answer(declared, input, principal))
             .flatMap { answer =>
               val download = metadata(answer)
-              Response.Size.lift
-                .parsed(download.bytes)
-                .left
-                .map(_ => NonEmptyVector.one(Response.Refused.SizeMismatch))
+              download.bytes
+                .fold[Either[Problems, Option[Response.Size]]](Right(None))(bytes =>
+                  Response.Size.lift
+                    .parsed(bytes)
+                    .left
+                    .map(_ => NonEmptyVector.one(Response.Refused.SizeMismatch))
+                    .map(Some(_))
+                )
                 .map { size =>
                   val producer = new Response.Producer:
                     def produce(response: Response^): Either[Problems, Unit] =
@@ -154,7 +158,7 @@ final class Registry(
                       Header("Content-Disposition", download.disposition),
                       Header("Transfer-Encoding", "chunked")
                     ),
-                    InputStreamRange(() => transport.input(producer, handlers.streamChunkSize, Some(size)))
+                    InputStreamRange(() => transport.input(producer, handlers.streamChunkSize, size))
                   )
                 }
             }

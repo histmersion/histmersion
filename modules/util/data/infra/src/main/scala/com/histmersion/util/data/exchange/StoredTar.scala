@@ -46,17 +46,37 @@ private[exchange] object StoredTar:
       finally gzip.close()
     }
 
+  trait Packing extends SharedCapability:
+    def beat(): Either[Problems, Unit]
+    def pack(headers: Vector[Header], source: Sources): Either[Problems, Unit]
+
   def write(
       headers: Vector[Header],
       source: Sources,
       output: Bundle.Output^,
       chunk: Bundle.Chunk
   ): Either[Problems, Unit] =
+    packing(output, chunk)(_.pack(headers, source))
+
+  def packing[A](output: Bundle.Output^, chunk: Bundle.Chunk)(
+      work: (Packing^ -> Either[Problems, A])^
+  ): Either[Problems, A] =
     reached {
-      val gzip = GZIPOutputStream(Sending(output), Bundle.Chunk.count(chunk))
+      val gzip = GZIPOutputStream(Sending(output), Bundle.Chunk.count(chunk), true)
       val packed = BufferedOutputStream(gzip, Bundle.Chunk.count(chunk))
-      val channel = Channels.newChannel(packed)
-      try
+      try work(Packed(gzip, packed))
+      finally packed.close()
+    }
+
+  final private class Packed(gzip: GZIPOutputStream, packed: BufferedOutputStream) extends Packing:
+    def beat(): Either[Problems, Unit] = reached {
+      packed.flush()
+      Right(())
+    }
+
+    def pack(headers: Vector[Header], source: Sources): Either[Problems, Unit] =
+      reached {
+        val channel = Channels.newChannel(packed)
         headers.foreach { item =>
           val encoded = header(item).fold(problems => throw Problem.Raised(problems), identity)
           encoded.foreach(byte => packed.write(byte & 255))
@@ -87,8 +107,7 @@ private[exchange] object StoredTar:
         packed.flush()
         gzip.finish()
         Right(())
-      finally packed.close()
-    }
+      }
 
   def read(input: Bundle.Input^, chunk: Bundle.Chunk, limit: Bundle.Bytes)(
       entry: (Header, Bundle.Input^) => Either[Problems, Unit]

@@ -782,8 +782,8 @@ final class DataMergeLawSuite extends FunSuite:
               val workAt = DataWorkHarness.Served(Key("work"), layout = layout, system = layout)
               val exported = served(directory, work, workAt)(
                 Vector(
-                  DataWorkHarness.Call.plain(Method.POST, "/api/bundle"),
-                  DataWorkHarness.Call.plain(Method.POST, s"/api/bundle?since=${shared.toString}")
+                  DataWorkHarness.Call.plain(Method.POST, "/api/bundle/stage"),
+                  DataWorkHarness.Call.plain(Method.POST, s"/api/bundle/stage?since=${shared.toString}")
                 )
               )
               val digests =

@@ -35,7 +35,7 @@ final class Output[O] private (
     )
 
 object Output:
-  final case class Download(contentType: String, disposition: String, bytes: Download.Bytes)
+  final case class Download(contentType: String, disposition: String, bytes: Option[Download.Bytes])
 
   object Download:
     type Bytes = Bytes.T

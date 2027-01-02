@@ -768,7 +768,7 @@
           "key" : "histmersion.bundles.dir",
           "section" : "bundles",
           "kind" : "text",
-          "doc" : "SERVER-side scratch for `bundle export` (built here, then downloaded) and for an uploaded bundle while `verify`/`import` read it",
+          "doc" : "SERVER-side scratch for `bundle stage` (built here, then downloaded) and for an uploaded bundle while `verify`/`import` read it",
           "default" : "\"bundles\"",
           "value" : null,
           "effective" : "\"bundles\"",

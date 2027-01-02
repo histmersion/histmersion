@@ -522,7 +522,8 @@ object OpenApiContractSuite:
 
   def problemData: Vector[String] = Vector(
     "schema Problem.required: only master lists data",
-    "schema Problem.properties: only master has data = {}"
+    "schema Problem.properties: only master has data = {}",
+    """schema Problem.properties: only next has at = {"type":"array","items":{"type":"string"}}"""
   )
 
   def formatting: Vector[String] = Vector(

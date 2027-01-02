@@ -798,8 +798,9 @@ Regenerate it with `bash tools/gen-reference-docs.sh`; `--check` rejects stale p
 | <code>bookmark&#95;add</code> | <code>POST</code> | <code>/api/bookmarks</code> | <code>personal.write</code> | bookmark an item, a place on the map, a map view or a period |
 | <code>bookmark&#95;remove</code> | <code>DELETE</code> | <code>/api/bookmarks/{id}</code> | <code>personal.write</code> | remove a bookmark; it is answered as it was |
 | <code>bookmark&#95;edit</code> | <code>PATCH</code> | <code>/api/bookmarks/{id}</code> | <code>personal.write</code> | change a bookmark's label |
-| <code>bundle&#95;export</code> | <code>POST</code> | <code>/api/bundle</code> | <code>settings.write</code> | stage a consistent streamed bundle export |
+| <code>bundle&#95;export</code> | <code>POST</code> | <code>/api/bundle</code> | <code>settings.write</code> | stream a consistent bundle export as it is written, from the first byte |
 | <code>bundle&#95;import&#95;file</code> | <code>POST</code> | <code>/api/bundle/import</code> | <code>settings.write</code> | import a streamed bundle, or preview it with dryRun |
+| <code>bundle&#95;stage</code> | <code>POST</code> | <code>/api/bundle/stage</code> | <code>settings.write</code> | stage a consistent bundle export on the server, kept by its digest for a download |
 | <code>bundle&#95;upload</code> | <code>POST</code> | <code>/api/bundle/upload</code> | <code>settings.write</code> | verify and keep a content-addressed bundle |
 | <code>bundle&#95;verify</code> | <code>POST</code> | <code>/api/bundle/verify</code> | <code>settings.read</code> | verify a bundle without keeping it |
 | <code>bundle&#95;download</code> | <code>GET</code> | <code>/api/bundles/{sha256}</code> | <code>settings.read</code> | download a staged bundle |

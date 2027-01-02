@@ -184,9 +184,6 @@ final class ImportCompositionSuite extends FunSuite:
 object ImportCompositionSuite:
   def exported(send: DataWorkHarness.Call => DataWorkHarness.Exchange, since: Option[Instant]): Vector[Byte] =
     val path = since.fold("/api/bundle")(time => s"/api/bundle?since=${time.toString}")
-    val offered = send(DataWorkHarness.Call.plain(Method.POST, path))
-    Assertions.assertEquals(offered.status, 200, offered.text)
-    val digest = DataOracle.text(DataOracle.json(offered.text), "sha256")
-    val downloaded = send(DataWorkHarness.Call.plain(Method.GET, s"/api/bundles/$digest"))
-    Assertions.assertEquals(downloaded.status, 200, downloaded.text)
-    downloaded.body
+    val streamed = send(DataWorkHarness.Call.plain(Method.POST, path))
+    Assertions.assertEquals(streamed.status, 200, streamed.text)
+    streamed.body

@@ -67,6 +67,13 @@ final class BundleControllers(
         .map(manifests.info)
     )
 
+  def streamed(since: Option[WireBundle.Time], response: Response^)(using
+      Granted.SettingsWrite
+  ): Either[Problems, Unit] =
+    val output = new Bundle.Output:
+      def write(bytes: Bundle.Part): Either[Problems, Unit] = response.write(Bundle.Part.vector(bytes))
+    service.write(Bundle.Scope(since.map(Bundle.Time.lift.carried(_))), output).map(_ => ())
+
   def stream(digest: WireBundle.Digest, response: Response^)(using Granted.SettingsRead): Either[Problems, Unit] =
     parsed(digest).flatMap { parsed =>
       service.download(parsed) { input =>

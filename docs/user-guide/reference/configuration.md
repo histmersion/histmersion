@@ -642,7 +642,7 @@ with the reason shown in parentheses. Credential defaults are withheld by the ca
 | <code>histmersion.basemap.vector.on-demand.retry-after-seconds</code> | Number |  | <code>30</code> | Rebuilt |  |
 | <code>histmersion.basemap.vector.url</code> | Text | <code>HISTMERSION&#95;BASEMAP&#95;VECTOR&#95;URL</code> | <code>"https://build.protomaps.com/{build}"</code> | Rebuilt | {build} = a key of builds-url ("20261019.pmtiles") |
 | <code>histmersion.bundles.chunk-bytes</code> | Number | <code>HISTMERSION&#95;BUNDLES&#95;CHUNK&#95;BYTES</code> | <code>65536</code> | Rebuilt | bytes per archive and blob stream chunk |
-| <code>histmersion.bundles.dir</code> | Text | <code>HISTMERSION&#95;BUNDLES&#95;DIR</code> | <code>"bundles"</code> | Rebuilt | SERVER-side scratch for &#96;bundle export&#96; (built here, then downloaded) and for an uploaded bundle while &#96;verify&#96;/&#96;import&#96; read it |
+| <code>histmersion.bundles.dir</code> | Text | <code>HISTMERSION&#95;BUNDLES&#95;DIR</code> | <code>"bundles"</code> | Rebuilt | SERVER-side scratch for &#96;bundle stage&#96; (built here, then downloaded) and for an uploaded bundle while &#96;verify&#96;/&#96;import&#96; read it |
 | <code>histmersion.bundles.manifest-bytes</code> | Number | <code>HISTMERSION&#95;BUNDLES&#95;MANIFEST&#95;BYTES</code> | <code>1048576</code> | Rebuilt | maximum bytes in the bundle manifest |
 | <code>histmersion.bundles.max-bytes</code> | Number | <code>HISTMERSION&#95;BUNDLES&#95;MAX&#95;BYTES</code> | <code>17179869184</code> | Rebuilt | maximum uploaded archive size in bytes |
 | <code>histmersion.bundles.page-size</code> | Number | <code>HISTMERSION&#95;BUNDLES&#95;PAGE&#95;SIZE</code> | <code>256</code> | Rebuilt | owner records read per bounded export page |

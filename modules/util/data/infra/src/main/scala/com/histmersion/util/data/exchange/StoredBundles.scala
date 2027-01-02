@@ -37,60 +37,74 @@ final class StoredBundles(
   def write(scope: Bundle.Scope, output: Bundle.Output^): Either[Problems, Bundle.Manifest] =
     temporary {
       val staged = summon[Files]
-      for
-        metadata <- source.metadata(scope)
-        prepared <- stage(staged, scope)
-        listed = prepared.map(_._1)
-        blobs = prepared.flatMap(_._2).distinctBy(_.sha256).sortBy(_.sha256)
-        _ <- source.consistent(scope, metadata, listed)
-        manifest = Bundle.Manifest(
-          Bundle.Format.current,
-          Bundle.Version.current,
-          metadata.schemaVersion,
-          codec.contentId(metadata, scope, listed, blobs),
-          metadata.instance,
-          since = scope.since,
-          asOf = metadata.asOf,
-          listed,
-          Bundle.Blobs(Bundle.Blobs.Count.of(blobs.size), Number.bytes(blobs.map(blob => Number.size(blob.bytes)).sum)),
-          metadata.reference
-        )
-        manifestBytes = codec.manifest(manifest)
-        _ <- staged.write(manifestKey, Content.ofVector(manifestBytes))
-        headers = Vector(StoredTar.Header(manifestName, Number.bytes(manifestBytes.size.toLong))) ++
-          listed.map(_.transformInto[StoredTar.Header]) ++
-          blobs.map(blob =>
-            blob.into[StoredTar.Header].withFieldComputed(_.path, value => codec.blobPath(value.sha256)).transform
-          )
-        _ <-
-          if manifestBytes.size.toLong > Number.size(settings.manifest) || headers.foldLeft(1024L)((total, header) =>
-              total + 512L + Number.size(header.bytes) + (512L - Number.size(header.bytes) % 512L) % 512L
-            ) > Number.size(settings.upload)
-          then refused(Bundle.Refused.SizeExceeded)
-          else Right(())
-        sources = new StoredTar.Sources:
-          def open[A](header: StoredTar.Header)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
-            blobs.find(blob => codec.blobPath(blob.sha256) == header.path) match
-              case Some(blob) =>
-                source.blob(blob) { input =>
-                  val hash = MessageDigest.getInstance("SHA-256")
-                  val checked = new Bundle.Input:
-                    def next(): Either[Problems, Option[Bundle.Part]] = input.next().flatMap {
-                      case Some(bytes) =>
-                        BundleEncoding.feed(hash, bytes)
-                        Right(Some(bytes))
-                      case None =>
-                        if Hex.digest(hash.digest()) == blob.sha256 then Right(None)
-                        else refused(Bundle.Refused.Checksum(header.path))
-                    }
-                  work(checked)
-                }
-              case None => opened(staged, Text.key(header.path))(work)
-        _ <- StoredTar.write(headers, sources, output, chunk)
-      yield manifest
+      StoredTar.packing(output, chunk) { packing =>
+        packed(staged, scope, packing)
+      }
     }
 
-  private def stage(staged: Files, scope: Bundle.Scope): Either[Problems, Vector[(Bundle.File, Vector[Bundle.Blob])]] =
+  private def packed(
+      staged: Files,
+      scope: Bundle.Scope,
+      packing: StoredTar.Packing
+  ): Either[Problems, Bundle.Manifest] =
+    for
+      _ <- packing.beat()
+      metadata <- source.metadata(scope)
+      prepared <- stage(staged, scope, packing)
+      listed = prepared.map(_._1)
+      blobs = prepared.flatMap(_._2).distinctBy(_.sha256).sortBy(_.sha256)
+      _ <- source.consistent(scope, metadata, listed)
+      manifest = Bundle.Manifest(
+        Bundle.Format.current,
+        Bundle.Version.current,
+        metadata.schemaVersion,
+        codec.contentId(metadata, scope, listed, blobs),
+        metadata.instance,
+        since = scope.since,
+        asOf = metadata.asOf,
+        listed,
+        Bundle.Blobs(Bundle.Blobs.Count.of(blobs.size), Number.bytes(blobs.map(blob => Number.size(blob.bytes)).sum)),
+        metadata.reference
+      )
+      manifestBytes = codec.manifest(manifest)
+      _ <- staged.write(manifestKey, Content.ofVector(manifestBytes))
+      headers = Vector(StoredTar.Header(manifestName, Number.bytes(manifestBytes.size.toLong))) ++
+        listed.map(_.transformInto[StoredTar.Header]) ++
+        blobs.map(blob =>
+          blob.into[StoredTar.Header].withFieldComputed(_.path, value => codec.blobPath(value.sha256)).transform
+        )
+      _ <-
+        if manifestBytes.size.toLong > Number.size(settings.manifest) || headers.foldLeft(1024L)((total, header) =>
+            total + 512L + Number.size(header.bytes) + (512L - Number.size(header.bytes) % 512L) % 512L
+          ) > Number.size(settings.upload)
+        then refused(Bundle.Refused.SizeExceeded)
+        else Right(())
+      sources = new StoredTar.Sources:
+        def open[A](header: StoredTar.Header)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
+          blobs.find(blob => codec.blobPath(blob.sha256) == header.path) match
+            case Some(blob) =>
+              source.blob(blob) { input =>
+                val hash = MessageDigest.getInstance("SHA-256")
+                val checked = new Bundle.Input:
+                  def next(): Either[Problems, Option[Bundle.Part]] = input.next().flatMap {
+                    case Some(bytes) =>
+                      BundleEncoding.feed(hash, bytes)
+                      Right(Some(bytes))
+                    case None =>
+                      if Hex.digest(hash.digest()) == blob.sha256 then Right(None)
+                      else refused(Bundle.Refused.Checksum(header.path))
+                  }
+                work(checked)
+              }
+            case None => opened(staged, Text.key(header.path))(work)
+      _ <- packing.pack(headers, sources)
+    yield manifest
+
+  private def stage(
+      staged: Files,
+      scope: Bundle.Scope,
+      packing: StoredTar.Packing
+  ): Either[Problems, Vector[(Bundle.File, Vector[Bundle.Blob])]] =
     val result = Vector.newBuilder[(Bundle.File, Vector[Bundle.Blob])]
     var status: Either[Problems, Unit] = Right(())
     var seen = Set.empty[Entry.Name]
@@ -156,6 +170,7 @@ final class StoredBundles(
                             }
                       }
                       ended = page.next.isEmpty
+                      status = status.flatMap(_ => packing.beat())
               status
           status = staged.writeStreaming(Text.key(entry.name), producer).map { _ =>
             result += ((

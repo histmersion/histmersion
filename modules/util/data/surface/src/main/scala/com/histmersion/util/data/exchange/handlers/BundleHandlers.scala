@@ -19,7 +19,8 @@ final class BundleHandlers(
 
   def answer[I, O](operation: BundleOperations[I, O], input: I, principal: Principal): Either[Problems, O] =
     operation match
-      case BundleOperations.Export => authorizer.lend(Grant.SettingsWrite, principal)(controllers.create(input)).flatten
+      case BundleOperations.Export => authorizer.lend(Grant.SettingsWrite, principal)(())
+      case BundleOperations.Stage  => authorizer.lend(Grant.SettingsWrite, principal)(controllers.create(input)).flatten
       case BundleOperations.Download =>
         authorizer.lend(Grant.SettingsRead, principal)(controllers.describe(input)).flatten
       case BundleOperations.Verify | BundleOperations.Upload | BundleOperations.Import =>
@@ -43,7 +44,8 @@ final class BundleHandlers(
         .flatMap(creator =>
           authorizer.lend(Grant.SettingsWrite, caller.principal)(imports.direct(input, request, creator)).flatten
         )
-    case BundleOperations.Export | BundleOperations.Download | BundleOperations.Instance | BundleOperations.Label =>
+    case BundleOperations.Export | BundleOperations.Stage | BundleOperations.Download | BundleOperations.Instance |
+        BundleOperations.Label =>
       throw UnsupportedOperationException("the operation declares no streamed request")
 
   override def stream[I, O](
@@ -52,8 +54,10 @@ final class BundleHandlers(
       principal: Principal,
       response: Response^
   ): Either[Problems, Unit] = operation match
+    case BundleOperations.Export =>
+      authorizer.lend(Grant.SettingsWrite, principal)(controllers.streamed(input, response)).flatten
     case BundleOperations.Download =>
       authorizer.lend(Grant.SettingsRead, principal)(controllers.stream(input, response)).flatten
-    case BundleOperations.Export | BundleOperations.Verify | BundleOperations.Upload | BundleOperations.Import |
+    case BundleOperations.Stage | BundleOperations.Verify | BundleOperations.Upload | BundleOperations.Import |
         BundleOperations.Instance | BundleOperations.Label =>
       throw UnsupportedOperationException("the operation declares no streamed response")

@@ -449,6 +449,66 @@ final class BundleContractSuite extends FunSuite:
         assertEquals(files.list(Key.Root).map(_.size), Right(3))
       }
 
+    test(s"${twin.toString}: a streamed export sends its first bytes before it reads the generated bundle's last page"):
+      stored(twin) {
+        val pages = 40
+        val sent = AtomicReference(0L)
+        val sentBeforeLastPage = AtomicReference(Option.empty[Long])
+        val generated = new Bundle.Source:
+          private val delegate = checkedSource(Decoding.Records)
+          private def cursor(index: Int): Bundle.Cursor =
+            Bundle.Cursor.lift.carried(Bundle.Payload.read(f"r$index%04d"))
+          def checked(
+              entry: Entry,
+              payload: Bundle.Payload,
+              line: Bundle.File.Lines
+          ): Either[Problems, Bundle.References] =
+            delegate.checked(entry, payload, line)
+          def entries: Vector[(Contribution.Owner, Entry)] = delegate.entries
+          def metadata(scope: Bundle.Scope): Either[Problems, Bundle.Metadata] = delegate.metadata(scope)
+          def page(
+              name: Entry.Name,
+              scope: Bundle.Scope,
+              after: Option[Bundle.Cursor],
+              size: Bundle.PageSize
+          ): Either[Problems, Bundle.Page] =
+            val _ = (name, scope, size)
+            val index = after.fold(0)(done => (0 until pages).find(cursor(_) == done).fold(pages)(_ + 1))
+            if index == pages - 1 then sentBeforeLastPage.set(Some(sent.get()))
+            val numbered = Bundle.Payload.read(
+              f"""{"uid":"01920000-0000-7000-8000-$index%012d","origin":"01910000-0000-7000-8000-0000000000aa",""" +
+                """"updatedAt":"2026-12-13T00:00:00Z","title":"synthetic","bodySha256":""" +
+                writeToString(BundleContractSuite.this.blob.sha256) + "}"
+            )
+            val rows = Vector(Bundle.Row(cursor(index), numbered, Vector(BundleContractSuite.this.blob)))
+            Right(Bundle.Page(rows, Option.when(index < pages - 1)(cursor(index))))
+          def consistent(
+              scope: Bundle.Scope,
+              metadata: Bundle.Metadata,
+              files: Vector[Bundle.File]
+          ): Either[Problems, Unit] = delegate.consistent(scope, metadata, files)
+          def blob[A](value: Bundle.Blob)(work: (Bundle.Input^ -> Either[Problems, A])^): Either[Problems, A] =
+            delegate.blob(value)(work)
+        val bundles = service(twin, summon[Files], origin = generated)
+        val bytes = Vector.newBuilder[Byte]
+        val output = new Bundle.Output:
+          def write(part: Bundle.Part): Either[Problems, Unit] =
+            val received = Bundle.Part.vector(part)
+            bytes ++= received
+            val _ = sent.updateAndGet(_ + received.size.toLong)
+            Right(())
+        val manifest =
+          bundles
+            .write(Bundle.Scope(None), output)(using writeGrant)
+            .fold(problems => fail(problems.toString), identity)
+        assert(sentBeforeLastPage.get().exists(_ > 0L), sentBeforeLastPage.get().toString)
+        assertEquals(manifest.files.map(_.lines), Vector(Bundle.File.Lines.of(pages)))
+        assertEquals(
+          bundles.verify(Input(bytes.result()))(using readGrant).map(found => (found.ok, found.problems)),
+          Right((Bundle.Check.Passed, Vector.empty))
+        )
+      }
+
     test(s"${twin.toString}: corruption and disconnected export clean temporary files and reservations"):
       stored(twin) {
         val files = summon[Files]
@@ -459,7 +519,7 @@ final class BundleContractSuite extends FunSuite:
           def write(bytes: Bundle.Part): Either[Problems, Unit] =
             val _ = bytes
             Left(NonEmptyVector.one(Bundle.Refused.Closed))
-        assert(bundles.write(Bundle.Scope(None), sink)(using readGrant).isLeft)
+        assert(bundles.write(Bundle.Scope(None), sink)(using writeGrant).isLeft)
         assertEquals(files.list(Key.Root), Right(Vector.empty))
       }
 

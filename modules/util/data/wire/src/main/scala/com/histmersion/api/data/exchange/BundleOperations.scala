@@ -26,9 +26,8 @@ import sttp.tapir.{path, query}
 sealed trait BundleOperations[I, O]
 
 object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOperations]:
-  case object Export
-      extends BundleOperations[Option[Bundle.Time], Bundle.Export]
-      with Requires[Permission.SettingsWrite]
+  case object Export extends BundleOperations[Option[Bundle.Time], Unit] with Requires[Permission.SettingsWrite]
+  case object Stage extends BundleOperations[Option[Bundle.Time], Bundle.Export] with Requires[Permission.SettingsWrite]
   case object Download extends BundleOperations[Bundle.Digest, Bundle.Export] with Requires[Permission.SettingsRead]
   case object Verify extends BundleOperations[Unit, Bundle.Verified] with Requires[Permission.SettingsRead]
   case object Upload extends BundleOperations[Unit, Bundle.Upload] with Requires[Permission.SettingsWrite]
@@ -42,13 +41,14 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
 
   def operations: Vector[Catalogue.Declared[BundleOperations, ?, ?]] =
     val exported: Catalogue.Declared[BundleOperations, ?, ?] = declare(Export)
+    val staged: Catalogue.Declared[BundleOperations, ?, ?] = declare(Stage)
     val downloaded: Catalogue.Declared[BundleOperations, ?, ?] = declare(Download)
     val verified: Catalogue.Declared[BundleOperations, ?, ?] = declare(Verify)
     val uploaded: Catalogue.Declared[BundleOperations, ?, ?] = declare(Upload)
     val instance: Catalogue.Declared[BundleOperations, ?, ?] = declare(Instance)
     val label: Catalogue.Declared[BundleOperations, ?, ?] = declare(Label)
     val imported: Catalogue.Declared[BundleOperations, ?, ?] = declare(Import)
-    Vector(exported, downloaded, verified, uploaded, instance, label, imported)
+    Vector(exported, staged, downloaded, verified, uploaded, instance, label, imported)
 
   private def surfaces: Surfaces = Surfaces.Only(
     NonEmptyVector.of(Surface.Rest, Surface.Cli),
@@ -57,6 +57,7 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
 
   override def words[I, O](declared: BundleOperations[I, O]): Vector[Command.Word] = declared match
     case Export   => Vector(Command.Word("bundle"), Command.Word("export"))
+    case Stage    => Vector(Command.Word("bundle"), Command.Word("stage"))
     case Download => Vector(Command.Word("bundle"), Command.Word("download"))
     case Verify   => Vector(Command.Word("bundle"), Command.Word("verify"))
     case Upload   => Vector(Command.Word("bundle"), Command.Word("upload"))
@@ -66,6 +67,14 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
 
   override def projection[I, O](declared: BundleOperations[I, O]): Option[Projection] = declared match
     case Export =>
+      Some(
+        Projection(
+          transfer = Some(Projection.Transfer(Command.Parameter.Name("output"), Vector.empty, Vector.empty, None)),
+          confirmation = None,
+          job = None
+        )
+      )
+    case Stage =>
       Some(
         Projection(
           transfer = Some(
@@ -130,7 +139,8 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
     case Instance => None
 
   def markdown[I, O](declared: BundleOperations[I, O], asked: I, answer: O): Markdown = declared match
-    case Export   => Bundle.exported(answer)
+    case Export   => Markdown("The bundle was streamed.")
+    case Stage    => Bundle.exported(answer)
     case Download => Bundle.exported(answer)
     case Verify   => Bundle.verified(answer)
     case Upload   => Bundle.uploaded(answer)
@@ -139,10 +149,10 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
     case Label    => Bundle.instance(answer)
 
   override def received[I, O](declared: BundleOperations[I, O], answer: O): Option[Markdown] = declared match
-    case Verify                               => Some(Bundle.verified(answer))
-    case Upload                               => Some(Bundle.uploaded(answer))
-    case Import                               => Some(MergeMarkdown.imported(answer))
-    case Export | Download | Instance | Label => None
+    case Verify                                       => Some(Bundle.verified(answer))
+    case Upload                                       => Some(Bundle.uploaded(answer))
+    case Import                                       => Some(MergeMarkdown.imported(answer))
+    case Export | Stage | Download | Instance | Label => None
 
   private def binary: Input[Unit] = Input.empty.uploaded
 
@@ -160,10 +170,26 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
     case Export =>
       Operation(
         Operation.Id("bundle_export"),
-        Operation.Summary("stage a consistent streamed bundle export"),
+        Operation.Summary("stream a consistent bundle export as it is written, from the first byte"),
         surfaces,
         Exchange.post(
           Input.query(query[Option[Bundle.Time]]("since")).at("api", "bundle"),
+          Output.empty.streamed(_ =>
+            Output.Download(
+              contentType = "application/gzip",
+              disposition = "attachment; filename=\"bundle.hmx\"",
+              None
+            )
+          )
+        )
+      )
+    case Stage =>
+      Operation(
+        Operation.Id("bundle_stage"),
+        Operation.Summary("stage a consistent bundle export on the server, kept by its digest for a download"),
+        surfaces,
+        Exchange.post(
+          Input.query(query[Option[Bundle.Time]]("since")).at("api", "bundle", "stage"),
           Output.body(Operation.json[Bundle.Export])
         )
       )
@@ -180,7 +206,7 @@ object BundleOperations extends Catalogue[BundleOperations], Rendered[BundleOper
               Output.Download(
                 contentType = "application/gzip",
                 disposition = s"attachment; filename=\"${result.sha256.shown}.hmx\"",
-                Output.Download.Bytes.lift.carried(result.bytes)
+                Some(Output.Download.Bytes.lift.carried(result.bytes))
               )
             )
         )

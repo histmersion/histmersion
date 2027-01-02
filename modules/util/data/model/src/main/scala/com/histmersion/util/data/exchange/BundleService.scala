@@ -8,7 +8,7 @@ import util.data.maintenance.Permit
 import scala.caps.SharedCapability
 
 trait BundleService extends SharedCapability:
-  def write(scope: Bundle.Scope, output: Bundle.Output^)(using Granted.SettingsRead): Either[Problems, Bundle.Manifest]
+  def write(scope: Bundle.Scope, output: Bundle.Output^)(using Granted.SettingsWrite): Either[Problems, Bundle.Manifest]
   def verify(input: Bundle.Input^)(using Granted.SettingsRead): Either[Problems, Bundle.Verified]
   def upload(input: Bundle.Input^)(using Granted.SettingsWrite): Either[Problems, Bundle.Upload]
   def create(scope: Bundle.Scope)(using Granted.SettingsWrite): Either[Problems, Bundle.Export]
@@ -22,7 +22,7 @@ object BundleService:
 
   final private class Implementation(archives: Bundle.Archives, permit: Permit) extends BundleService:
     def write(scope: Bundle.Scope, output: Bundle.Output^)(using
-        Granted.SettingsRead
+        Granted.SettingsWrite
     ): Either[Problems, Bundle.Manifest] =
       permit(Permit.Operation.Bundle)(archives.write(scope, output))
     def verify(input: Bundle.Input^)(using Granted.SettingsRead): Either[Problems, Bundle.Verified] =
@@ -40,7 +40,7 @@ object BundleService:
   final class InMemory(archives: Bundle.Archives, permit: Permit = Permit()) extends BundleService:
     private val service = Implementation(archives, permit)
     def write(scope: Bundle.Scope, output: Bundle.Output^)(using
-        Granted.SettingsRead
+        Granted.SettingsWrite
     ): Either[Problems, Bundle.Manifest] =
       service.write(scope, output)
     def verify(input: Bundle.Input^)(using Granted.SettingsRead): Either[Problems, Bundle.Verified] =

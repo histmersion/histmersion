@@ -48,7 +48,7 @@ final class StreamedResponseSuite extends FunSuite:
               Output.Download(
                 "application/octet-stream",
                 "attachment; filename=\"archive.dump\"",
-                Output.Download.Bytes.of(size)
+                Some(Output.Download.Bytes.of(size))
               )
             )
           )

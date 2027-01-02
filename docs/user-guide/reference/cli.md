@@ -417,10 +417,11 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion bookmarks list &#91;--kind &lt;value&gt;&#93; &#91;--q &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93;</code> | <code>personal.read</code> | the person's bookmarks, newest first |
 | <code>histmersion bookmarks rm &lt;id&gt;</code> | <code>personal.write</code> | remove a bookmark; it is answered as it was |
 | <code>histmersion bundle download &lt;sha256&gt; &#91;--json&#93; &#91;--output &lt;file&gt;&#93;</code> | <code>settings.read</code> | download a staged bundle |
-| <code>histmersion bundle export &#91;--since &lt;value&gt;&#93; &#91;--json&#93; &#91;--output &lt;file&gt;&#93;</code> | <code>settings.write</code> | stage a consistent streamed bundle export |
+| <code>histmersion bundle export &#91;--since &lt;value&gt;&#93; &#91;--json&#93; &#91;--output &lt;file&gt;&#93;</code> | <code>settings.write</code> | stream a consistent bundle export as it is written, from the first byte |
 | <code>histmersion bundle import &lt;file&gt; &#91;--dryRun&#93; &#91;--json&#93; &#91;--body &lt;file&gt;&#93;</code> | <code>settings.write</code> | import a streamed bundle, or preview it with dryRun |
 | <code>histmersion bundle instance</code> | <code>settings.read</code> | read the instance identity and label |
 | <code>histmersion bundle instance set &#91;--label &lt;value&gt;&#93; &#91;--expected &lt;value&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>settings.write</code> | set or clear the instance label with a comparison |
+| <code>histmersion bundle stage &#91;--since &lt;value&gt;&#93; &#91;--json&#93; &#91;--output &lt;file&gt;&#93;</code> | <code>settings.write</code> | stage a consistent bundle export on the server, kept by its digest for a download |
 | <code>histmersion bundle upload &lt;file&gt; &#91;--json&#93; &#91;--body &lt;file&gt;&#93;</code> | <code>settings.write</code> | verify and keep a content-addressed bundle |
 | <code>histmersion bundle verify &lt;file&gt; &#91;--json&#93; &#91;--body &lt;file&gt;&#93;</code> | <code>settings.read</code> | verify a bundle without keeping it |
 | <code>histmersion calibre gaps &#91;--limit &lt;value&gt;&#93;</code> | <code>library.read</code> | unlinked records for a CLI-side collection provider |
@@ -689,6 +690,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>bookmarks list</code> | <code>--q</code> | Optional | words its name, its label or its text holds |
 | <code>bundle export</code> | <code>--since</code> | Optional |  |
 | <code>bundle import</code> | <code>--dryRun</code> | Optional |  |
+| <code>bundle stage</code> | <code>--since</code> | Optional |  |
 | <code>calibre gaps</code> | <code>--limit</code> | Optional |  |
 | <code>calibre meta</code> | <code>--citekey</code> | Required |  |
 | <code>candidates list</code> | <code>--goal</code> | Optional |  |

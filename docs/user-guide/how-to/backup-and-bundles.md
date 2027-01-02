@@ -253,8 +253,9 @@ instance rebuilds its Calibre library from the stored originals with `calibre sy
 histmersion bundle instance                        # read the collection's identity and current label
 histmersion bundle instance set --label work        # name an unlabelled collection
 histmersion bundle instance set --expected work --label home  # refuse if the label changed meanwhile
-histmersion bundle export --output work.hmx         # stage on the server, then download into a new local file
+histmersion bundle export --output work.hmx         # stream the bundle into a new local file as the server writes it
 histmersion bundle export --output delta.hmx --since 2026-10-03T09:12:00.123456Z   # changes after a previous asOf
+histmersion bundle stage --output work.hmx          # keep a copy on the server by its digest, then download it
 histmersion bundle verify work.hmx                 # format, schema, checksums, revs, blobs — every problem listed
 histmersion bundle upload work.hmx                 # verify before keeping a content-addressed server copy
 histmersion merge plan work.hmx                    # every match and every issue, in one run (writes nothing)
@@ -268,14 +269,21 @@ histmersion merge show 0193f1c4                    # one merge's report, resolut
 histmersion merge ledger --uid guterbock1997_hittite   # where a record came from; the merged-away uids that redirect to it
 ```
 
-Export is an explicit action: `POST /api/bundle?since=…` returns the compressed archive's
-`sha256`, `bytes`, manifest and cleanup problems. `GET /api/bundles/{sha256}` downloads the staged
+Export is an explicit action: `POST /api/bundle?since=…` answers with the compressed archive itself,
+streamed as the server writes it and kept nowhere on the server. The first bytes leave at once, and
+more follow after every page of records the server reads, so neither the server's request timeout,
+a proxy's idle cut nor the CLI's read timeout empties the reply of a long cold export. The archive
+lists every entry in its manifest, which comes first, so the entries themselves follow only once
+every entry has been read (ADR 0128). A failure part-way ends the stream without its last chunk:
+the CLI reports the download failed, and `bundle verify` refuses the partial file. `POST
+/api/bundle/stage?since=…` instead keeps the archive on the server and returns its `sha256`,
+`bytes`, manifest and cleanup problems; `GET /api/bundles/{sha256}` downloads a staged or uploaded
 archive without creating or pruning files. `POST /api/bundle/verify` and `/api/bundle/upload` take
 the file as a streamed binary body; verify returns `ok`, the manifest, `blobsChecked` and problems.
 A failed verification exits unsuccessfully in the CLI, including with `--json`. Upload publishes
 nothing unless verification succeeds, and uploading identical bytes again reuses the kept file.
 These operations have no MCP tools. Reading identity, downloading and verifying require
-`settings.read`; exporting, uploading and changing labels require `settings.write`.
+`settings.read`; exporting, staging, uploading and changing labels require `settings.write`.
 
 `GET /api/instance` reads identity. `PUT /api/instance` takes `{"expected":"work","label":"home"}`;
 a stale expected label returns a conflict. Use JSON `null` for an absent expected label or to clear

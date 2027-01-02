@@ -237,6 +237,7 @@ final class MasterArchiveImportSuite extends FunSuite:
 
   test("a whole bundle next writes carries every owner row of an instance into an empty one"):
     given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
     val archive = Base64.getEncoder.encodeToString(captured.toArray)
     val whole = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
     val (written, source) = TestDatabase.scratch("bundle_round_from") { settings =>
@@ -288,7 +289,7 @@ final class MasterArchiveImportSuite extends FunSuite:
     }
 
   test("a since bundle whose event candidates name an event the receiver already holds imports"):
-    given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
     val archive = Base64.getEncoder.encodeToString(captured.toArray)
     val whole = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
     val since = TestDatabase.scratch("m8_candidates_from") { settings =>
@@ -335,7 +336,7 @@ final class MasterArchiveImportSuite extends FunSuite:
     }
 
   test("an imported place override re-places the findings already here at that place, and only those"):
-    given Granted.SettingsRead = Granted.SettingsRead(Principal.Local)
+    given Granted.SettingsWrite = Granted.SettingsWrite(Principal.Local)
     val archive = Base64.getEncoder.encodeToString(captured.toArray)
     val whole = readFromString[Merge.Imported.Request](s"""{"archive":"$archive"}""")
     val since = TestDatabase.scratch("override_placed_from") { settings =>

@@ -76,7 +76,7 @@ final class OutputSuite extends FunSuite:
         Output.Download(
           contentType = "application/octet-stream",
           disposition = s"attachment; filename=\"$name\"",
-          Output.Download.Bytes(3L)
+          Some(Output.Download.Bytes(3L))
         )
       )
       .map(name => Vector(name))(_.head)
@@ -85,7 +85,7 @@ final class OutputSuite extends FunSuite:
     val metadata = output.download.getOrElse(fail("no download description"))(Vector("archive.dump"))
     assertEquals(metadata.contentType, "application/octet-stream")
     assertEquals(metadata.disposition, "attachment; filename=\"archive.dump\"")
-    assertEquals(metadata.bytes, Output.Download.Bytes(3L))
+    assertEquals(metadata.bytes, Some(Output.Download.Bytes(3L)))
     assertEquals(Output.empty.download, None)
   }
 
