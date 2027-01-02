@@ -29,6 +29,16 @@ object Sentence extends Newtype[String, Pure]:
         s"unknown query parameter '$named' — $taken"
     WireProblem.Text.lift.carried(carry(said))
 
+  def pointers(failure: Undecodable.Failure): Vector[WireProblem.Pointer] = failure match
+    case Undecodable.Failure.Stray(found) =>
+      found.paths.map(path => WireProblem.Pointer.lift.carried(carry(path.map(step => s"/${escaped(step)}").mkString)))
+    case Undecodable.Failure.Missing | Undecodable.Failure.Repeated(_) | Undecodable.Failure.Unknown(_, _) |
+        Undecodable.Failure.Unreadable(_) | Undecodable.Failure.Unparsable(_) | Undecodable.Failure.Below(_, _) |
+        Undecodable.Failure.Above(_, _) | Undecodable.Failure.Malformed(_, _) | Undecodable.Failure.Unasked(_) =>
+      Vector.empty
+
+  private def escaped(step: Undeclared.Name): String = text(step).replace("~", "~0").replace("/", "~1")
+
   private def stray(found: Undeclared): String =
     val where = if found.at.isEmpty then "" else found.at.map(text).mkString("", ".", ": ")
     val declared = found.declared.map(text).mkString(", ")

@@ -565,8 +565,17 @@ anything: 400, group `request`, case `UnknownParameter`, naming the parameter an
 misspelt filter therefore never answers as if it were absent. The tile URLs' `v` (the page's cache key) is a
 declared parameter of the base map's tiles.
 
-**Errors.** Every endpoint fails the same way: the body is `{"problems": [{group, case, data, text}, …], "code"?}` —
-one or more problems, each with its group and case, its fields (`data`) and its English sentence (`text`) — and the
+**Unknown body keys.** A JSON body is read strictly: a key the operation does not declare is refused with 400,
+group `request`. A key declared elsewhere in the same body (a `status` sent at the top of a source patch instead
+of under `metadata`) is case `Misplaced`; any other unknown key is case `Undeclared`. A body with both answers
+both problems. Each problem names the keys it refuses in `at`, as JSON Pointers (RFC 6901) into the body, with
+the index of an array element as a step (`/findings/add/1/date`). Its `text` names the keys the object takes, and
+for a misplaced key, where the key belongs. The CLI, the MCP tools and the web page print the pointers after the
+problem's sentence (`… (at /status)`).
+
+**Errors.** Every endpoint fails the same way: the body is `{"outcome", "problems": [{group, case, text, at?}, …], "code"?}` —
+one or more problems, each with its group and case, its English sentence (`text`) and, when it is about fields of
+the request's body, their JSON Pointers (`at`, left out when empty) — and the
 status is the first problem's group's: 400 invalid input (a request body that is not a document of its format
 included), 401 the API key (or an agent's run token) missing or wrong, 403 refused (a policy, another site's change,
 a network not accepted or refused, a path outside the directory it is confined to, a feature switched off), 404 not found,

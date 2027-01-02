@@ -11,7 +11,15 @@ final case class Undeclared(
     at: Vector[Undeclared.Name],
     keys: Vector[Undeclared.Key],
     declared: Vector[Undeclared.Name]
-)
+):
+  def placement: Undeclared.Placement =
+    if keys.forall(_.belongs.isDefined) then Undeclared.Placement.Misplaced else Undeclared.Placement.Unknown
+
+  def parted: Vector[Undeclared] =
+    val (placed, unknown) = keys.partition(_.belongs.isDefined)
+    Vector(unknown, placed).filter(_.nonEmpty).map(part => Undeclared(at = at, keys = part, declared = declared))
+
+  def paths: Vector[Vector[Undeclared.Name]] = keys.map(key => at :+ key.name)
 
 object Undeclared:
   type Name = Name.T
@@ -19,6 +27,9 @@ object Undeclared:
     private[Undeclared] def of(raw: String): Name = carry(raw)
 
   final case class Key(name: Name, belongs: Option[Vector[Name]])
+
+  enum Placement derives CanEqual:
+    case Misplaced, Unknown
 
   def in(body: String, schema: Schema[?]): Option[Undeclared] =
     Try(readFromString(body)(using walker(schema))).toOption.flatten
@@ -58,15 +69,15 @@ object Undeclared:
       loop(Vector.empty, None)
 
   private def elements(in: JsonReader, element: Schema[?], at: Vector[Name]): Option[Undeclared] =
-    @tailrec def loop(found: Option[Undeclared]): Option[Undeclared] =
-      val now = found.orElse(walk(in, element, at))
-      if in.isNextToken(','.toByte) then loop(now)
+    @tailrec def loop(index: Int, found: Option[Undeclared]): Option[Undeclared] =
+      val now = found.orElse(walk(in, element, at :+ Name.of(index.toString)))
+      if in.isNextToken(','.toByte) then loop(index + 1, now)
       else if in.isCurrentToken(']'.toByte) then now
       else in.arrayEndOrCommaError()
     if in.isNextToken(']'.toByte) then None
     else
       in.rollbackToken()
-      loop(None)
+      loop(0, None)
 
   private def key(schema: Schema[?], name: Name): Key =
     Key(name, placements(schema).collectFirst { case (path, field) if field == name => path })

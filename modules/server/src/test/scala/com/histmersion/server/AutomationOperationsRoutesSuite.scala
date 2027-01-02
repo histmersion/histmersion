@@ -73,7 +73,7 @@ final class AutomationOperationsRoutesSuite extends FunSuite:
       refused(
         server.put("/api/goals/zzm9_bad")("""{"title":"Unknown input","unexpected":true}"""),
         status = 400,
-        problem = "request/Unparsable",
+        problem = "request/Undeclared",
         saying = "unknown key 'unexpected'"
       )
       absent("zzm9_bad")

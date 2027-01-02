@@ -125,11 +125,14 @@ object Undecodable:
 
   def of(context: DecodeFailureContext): Problems =
     val input = Input.of(context.failingInput)
-    val failures = stray(context).fold(Failure.of(context.failure, Sent.from(context)))(NonEmptyVector.one)
+    val failures = stray(context).getOrElse(Failure.of(context.failure, Sent.from(context)))
     failures.map(failure => Undecodable(input = input, failure = failure))
 
-  private def stray(context: DecodeFailureContext): Option[Failure] = (context.failingInput, context.failure) match
-    case (body: EndpointIO.Body[?, ?], DecodeResult.Error(original, json: JsonDecodeException))
-        if json.errors.exists(_.msg.startsWith("unexpected field")) =>
-      Undeclared.in(original, body.codec.schema).map(Failure.Stray(_))
-    case _ => None
+  private def stray(context: DecodeFailureContext): Option[NonEmptyVector[Failure]] =
+    (context.failingInput, context.failure) match
+      case (body: EndpointIO.Body[?, ?], DecodeResult.Error(original, json: JsonDecodeException))
+          if json.errors.exists(_.msg.startsWith("unexpected field")) =>
+        Undeclared
+          .in(original, body.codec.schema)
+          .flatMap(found => NonEmptyVector.from(found.parted.map(Failure.Stray(_))))
+      case _ => None

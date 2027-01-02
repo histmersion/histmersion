@@ -346,7 +346,8 @@ final class McpSuite extends FunSuite:
     val keys =
       "(one of: metadata, summary, body, notes, topics, regions, period, tags, findings, edges, ifUpdatedAt, createdBy, via)"
     assert(found(0)._2.contains(s"unknown key 'status' $keys"), found(0)._2)
-    assert(found(0)._2.contains("'status' belongs under 'metadata' (metadata.status)"), found(0)._2)
+    assert(found(0)._2.contains("'status' belongs under 'metadata' (metadata.status) (at /status)"), found(0)._2)
+    assert(found(1)._2.contains("(at /metadata/stauts)"), found(1)._2)
     assert(found(1)._2.contains("metadata: unknown key 'stauts' (one of: title, authors, "), found(1)._2)
     assert(found(2)._2.contains("unknown key 'nope' (one of: title, authors, doi, "), found(2)._2)
     assert(found.forall(_._2.contains(""""isError":true""")), found.toString)

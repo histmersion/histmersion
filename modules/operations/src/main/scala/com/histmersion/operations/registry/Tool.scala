@@ -119,7 +119,7 @@ object Tool:
           case Answer.Answered(value) =>
             val rendered = asked.input(operation).flatMap(input => rendering.markdown(declared, input, value))
             Result.Answered(rendered.fold(body)(_.shown))
-          case Answer.Refused(error) => Result.Refused(error.problems.toVector.map(_.text.shown).mkString("\n"))
+          case Answer.Refused(error) => Result.Refused(error.problems.toVector.map(_.said.shown).mkString("\n"))
           case Answer.Garbled        => Result.Refused(s"the server answered ${status.code.toString}: $body")
     )
 

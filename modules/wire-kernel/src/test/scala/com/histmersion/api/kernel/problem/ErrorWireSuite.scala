@@ -44,3 +44,25 @@ final class ErrorWireSuite extends FunSuite:
       case SchemaType.SArray(_) => ()
       case _                    => fail(problems.show)
     assertEquals(minSizes(problems.validator), List(1))
+
+  test("a problem with no place omits where it is; one that points at fields names them, and says so"):
+    val stray = Problem(
+      group = Problem.Group("request"),
+      `case` = Problem.Case("Undeclared"),
+      text = Problem.Text("unknown key 'nope'"),
+      at = Vector(Problem.Pointer("/patch/nope"), Problem.Pointer("/tags/0/x"))
+    )
+    val pointed =
+      """{"group":"request","case":"Undeclared","text":"unknown key 'nope'","at":["/patch/nope","/tags/0/x"]}"""
+    assertEquals(writeToString(stray), pointed)
+    assertEquals(readFromString[Problem](pointed), stray)
+    assertEquals(readFromString[Problem]("""{"group":"library","case":"Taken","text":"taken"}"""), taken)
+    assertEquals(stray.said, Problem.Text("unknown key 'nope' (at /patch/nope, /tags/0/x)"))
+    assertEquals(taken.said, Problem.Text("taken"))
+
+  test("the schema says where a problem is as an optional list of pointers"):
+    summon[KindlingsSchema[Problem]].schema.schemaType match
+      case SchemaType.SProduct(fields) =>
+        val at = fields.find(_.name.name == "at").map(_.schema).getOrElse(fail("no at field"))
+        assert(at.isOptional, at.show)
+      case _ => fail("the problem's schema is not a product")

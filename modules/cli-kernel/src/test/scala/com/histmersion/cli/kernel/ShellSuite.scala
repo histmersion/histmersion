@@ -153,6 +153,23 @@ final class ShellSuite extends FunSuite:
       (Exit.Refused, Vector.empty, Vector("not permitted"))
     )
 
+  test("a problem that points at fields of the request says where they are"):
+    val stray = server(
+      Transport.Answer(
+        400,
+        """{"outcome":"Usage","problems":[{"group":"request","case":"Misplaced","text":"'status' belongs under 'metadata'",""" +
+          """"at":["/status"]},{"group":"request","case":"Undeclared","text":"unknown key 'nope'","at":["/tags/1/nope"]}]}"""
+      )
+    )
+    assertEquals(
+      ran(stray, Vector("--server", "http://127.0.0.1:1", "version"), nowhere),
+      (
+        Exit.Usage,
+        Vector.empty,
+        Vector("'status' belongs under 'metadata' (at /status)", "unknown key 'nope' (at /tags/1/nope)")
+      )
+    )
+
   test("an unknown command and a missing server are usage mistakes"):
     assertEquals(ran(answering, Vector("--server", "http://127.0.0.1:1", "nothing"), nowhere)._1, Exit.Usage)
     assertEquals(ran(answering, Vector("version"), nowhere)._1, Exit.Usage)

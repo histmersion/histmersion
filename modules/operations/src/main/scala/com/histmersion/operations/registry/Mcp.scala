@@ -134,7 +134,7 @@ final class Mcp(
       gate.called(asked, tool.name, Mcp.Gate.Arguments.of(arguments.noSpaces)) match
         case Right(reply)   => ToolResult.text(most.cut(reply.shown))
         case Left(problems) =>
-          ToolResult.error(most.cut(answers.error(problems)._2.problems.toVector.map(_.text.shown).mkString("\n")))
+          ToolResult.error(most.cut(answers.error(problems)._2.problems.toVector.map(_.said.shown).mkString("\n")))
     }
 
   private def offered(tools: Vector[Tool], about: Mcp.About): ServerEndpoint[Any, Identity] =

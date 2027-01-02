@@ -66,7 +66,7 @@ object Transport:
   def rejected(status: Int, body: String): Rejected =
     try
       val error = readFromString[Error](body)
-      Rejected(Exit.of(error.outcome), error.problems.toVector.map(_.text.spelled).mkString("; "))
+      Rejected(Exit.of(error.outcome), error.problems.toVector.map(_.said.spelled).mkString("; "))
     catch case NonFatal(_) => Rejected(Exit.Fault, s"the server refused the download: ${status.toString}")
 
   def live[A](

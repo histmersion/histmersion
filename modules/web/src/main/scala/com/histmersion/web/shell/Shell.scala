@@ -443,7 +443,7 @@ object Shell:
     case Loaded.Loading(_)                                         => Seq(Class.Status, Class.StatusWaiting)
     case Loaded.Unreachable(_) | Loaded.Garbled | Loaded.Failed(_) => Seq(Class.Status, Class.StatusFailed)
 
-  def problem(error: Error): String = written(error.problems.head.text)
+  def problem(error: Error): String = written(error.problems.head.said)
 
   def help(settings: UiConfig): Option[String] = Option(written(settings.docsUrl).trim).filter(_.nonEmpty)
 

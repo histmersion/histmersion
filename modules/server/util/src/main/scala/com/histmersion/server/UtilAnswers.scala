@@ -6,6 +6,7 @@ import domain.kernel.principal.Principal
 import domain.kernel.problem.Problem
 import domain.kernel.time.Period
 import kernel.boundary.json.NewtypeJson.given
+import kernel.boundary.json.Undeclared
 import kernel.boundary.text.Show.shown
 import operations.grant.Grant
 import operations.registry.{Answers, RequestedCreator, Undecodable}
@@ -389,9 +390,17 @@ object UtilAnswers:
       case Undecodable.Failure.Below(_, _)     => WireProblem.Case("OutOfRange")
       case Undecodable.Failure.Above(_, _)     => WireProblem.Case("OutOfRange")
       case Undecodable.Failure.Malformed(_, _) => WireProblem.Case("Malformed")
-      case Undecodable.Failure.Stray(_)        => WireProblem.Case("Unparsable")
-      case Undecodable.Failure.Unasked(_)      => WireProblem.Case("UnknownParameter")
-    entry(WireProblem.Group("request"), problemCase, Sentence.undecodable(input, failure))
+      case Undecodable.Failure.Stray(found)    =>
+        found.placement match
+          case Undeclared.Placement.Misplaced => WireProblem.Case("Misplaced")
+          case Undeclared.Placement.Unknown   => WireProblem.Case("Undeclared")
+      case Undecodable.Failure.Unasked(_) => WireProblem.Case("UnknownParameter")
+    WireProblem(
+      WireProblem.Group("request"),
+      problemCase,
+      Sentence.undecodable(input, failure),
+      Sentence.pointers(failure)
+    )
 
   private def access(problem: Access.Problem): WireProblem =
     val group = WireProblem.Group("access")

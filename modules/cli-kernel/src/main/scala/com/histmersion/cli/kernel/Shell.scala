@@ -90,7 +90,7 @@ final class Shell(
                               .Failure(s"the server answered ${answer.status.toString}: ${answer.body}", Exit.Fault)
                           )(error =>
                             FileProjection.Failure(
-                              error.problems.toVector.map(_.text.spelled).mkString("; "),
+                              error.problems.toVector.map(_.said.spelled).mkString("; "),
                               Exit.of(error.outcome)
                             )
                           )
@@ -209,7 +209,7 @@ final class Shell(
       Shell.decoded[Error](answer.body) match
         case Some(error) =>
           if options.json == Shell.Asked.Yes || output == Invocation.Output.Json then console.line(answer.body)
-          else error.problems.toVector.foreach(problem => console.problem(problem.text.spelled))
+          else error.problems.toVector.foreach(problem => console.problem(problem.said.spelled))
           Exit.of(error.outcome)
         case None =>
           console.problem(s"the server answered ${answer.status.toString}: ${answer.body}")

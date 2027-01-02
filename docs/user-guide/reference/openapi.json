@@ -15287,6 +15287,12 @@
       },
       "Problem": {
         "properties": {
+          "at": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "case": {
             "type": "string"
           },
