@@ -9,14 +9,17 @@ import org.scalajs.dom.Blob
 
 final class Request[I, O] private (operation: Operation[I, O], transport: Fetcher):
   private val inputs: EventBus[Request.Payload[I]] = new EventBus[Request.Payload[I]]
+  private val shares: EventBus[Option[Fetcher.Share]] = new EventBus[Option[Fetcher.Share]]
 
   def run(input: I): Unit = inputs.emit(Request.Payload(input, None))
 
   def upload(input: I, file: Blob): Unit = inputs.emit(Request.Payload(input, Some(file)))
 
+  val sent: Signal[Option[Fetcher.Share]] = shares.events.startWith(None)
+
   val state: Signal[Loaded[O]] =
     inputs.events
-      .flatMapSwitch(input => Request.exchange(operation, transport, input))
+      .flatMapSwitch(input => Request.exchange(operation, transport, input, shares))
       .scanLeft[Loaded[O]](Loaded.Idle)((previous, next) => next.after(previous))
 
 object Request:
@@ -38,7 +41,8 @@ object Request:
   private def exchange[I, O](
       operation: Operation[I, O],
       transport: Fetcher,
-      payload: Payload[I]
+      payload: Payload[I],
+      shares: EventBus[Option[Fetcher.Share]]
   ): EventStream[Loaded[O]] =
     val encoded = Encoding
       .call(operation, payload.input)
@@ -49,12 +53,16 @@ object Request:
       case Some(call) =>
         EventStream.merge(
           EventStream.fromValue(Loaded.Loading(None)),
-          transport.send(call).map {
-            case Fetcher.Answer.Unreachable            => Loaded.Unreachable(None)
-            case Fetcher.Answer.Answered(status, body) =>
-              Answer.of(operation, status, body) match
-                case Answer.Answered(value) => Loaded.Ready(value)
-                case Answer.Refused(error)  => Loaded.Failed(error)
-                case Answer.Garbled         => Loaded.Garbled
-          }
+          transport
+            .sendWatched(call, share => shares.emit(Some(share)))
+            .map { answer =>
+              shares.emit(None)
+              answer match
+                case Fetcher.Answer.Unreachable            => Loaded.Unreachable(None)
+                case Fetcher.Answer.Answered(status, body) =>
+                  Answer.of(operation, status, body) match
+                    case Answer.Answered(value) => Loaded.Ready(value)
+                    case Answer.Refused(error)  => Loaded.Failed(error)
+                    case Answer.Garbled         => Loaded.Garbled
+            }
         )

@@ -153,6 +153,51 @@ final class RequestSuite extends FunSuite:
     assert(calls.result().head.upload.exists(_ eq blob))
     assertEquals(seen.result().last, Loaded.Ready("received"))
 
+  test("an upload's share sent shows while it goes and is gone once the server answers"):
+    given Allowed[Permission.PersonalWrite] = Entitlements
+      .of(Vector(Permission.Name("personal.write")))
+      .allowed[Permission.PersonalWrite]
+      .get
+    val answers = new EventBus[Fetcher.Answer]
+    val transport = new Fetcher:
+      def send(call: Call) = answers.events.take(1)
+      override def sendWatched(call: Call, watch: Fetcher.Share => Unit) =
+        watch(Fetcher.Share.of(sent = 50, total = 200))
+        answers.events.take(1)
+      def open(key: ApiKey) = answers.events.take(1)
+    val request = Request.of(Probes, Probes.Receive, transport)
+    val owner = new Owner {}
+    val shares = Vector.newBuilder[Option[Fetcher.Share]]
+    val states = request.state.foreach(_ => ())(using owner)
+    val watching = request.sent.foreach(shares += _)(using owner)
+    request.upload((), new Blob(JsArray[BlobPart]("file bytes")))
+    answers.emit(Fetcher.Answer.Answered(200, "received"))
+    watching.kill()
+    states.kill()
+    assertEquals(shares.result().map(_.map(_.percent)), Vector(None, Some(25L), None))
+
+  test("a transport that cannot watch an upload reports it whole when the server answers"):
+    given Allowed[Permission.PersonalWrite] = Entitlements
+      .of(Vector(Permission.Name("personal.write")))
+      .allowed[Permission.PersonalWrite]
+      .get
+    val request =
+      Request.of(Probes, Probes.Receive, Fetcher.scripted(_ => Fetcher.Answer.Answered(200, "received")))
+    val owner = new Owner {}
+    val shares = Vector.newBuilder[Option[Fetcher.Share]]
+    val states = request.state.foreach(_ => ())(using owner)
+    val watching = request.sent.foreach(shares += _)(using owner)
+    request.upload((), new Blob(JsArray[BlobPart]("file bytes")))
+    watching.kill()
+    states.kill()
+    assertEquals(shares.result().map(_.map(_.percent)), Vector(None, Some(100L), None))
+
+  test("a share sent stays between nothing and the whole, and is nothing when the total is unknown"):
+    assertEquals(Fetcher.Share.of(sent = 300, total = 200).fraction, 1.0)
+    assertEquals(Fetcher.Share.of(sent = -5, total = 200).fraction, 0.0)
+    assertEquals(Fetcher.Share.of(sent = 5, total = 0).fraction, 0.0)
+    assertEquals(Fetcher.Share.of(sent = 1, total = 3).percent, 33L)
+
   test("a buffered operation refuses an extra streamed file without sending anything"):
     given Allowed[Permission.PersonalWrite] = Entitlements
       .of(Vector(Permission.Name("personal.write")))

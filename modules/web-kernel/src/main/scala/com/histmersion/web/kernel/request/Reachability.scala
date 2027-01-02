@@ -25,4 +25,7 @@ object Reachability:
   final private class Tapped(direct: Fetcher, seen: Var[Reachability]) extends Fetcher:
     def send(call: Call): EventStream[Fetcher.Answer] = direct.send(call).tapEach(answer => seen.set(after(answer)))
 
+    override def sendWatched(call: Call, watch: Fetcher.Share => Unit): EventStream[Fetcher.Answer] =
+      direct.sendWatched(call, watch).tapEach(answer => seen.set(after(answer)))
+
     def open(key: ApiKey): EventStream[Fetcher.Answer] = direct.open(key).tapEach(answer => seen.set(after(answer)))
