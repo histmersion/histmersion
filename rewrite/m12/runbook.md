@@ -272,7 +272,7 @@ before the install, `NEW="$HOME/Applications/Histmersion/bin/histmersion"` after
 mkdir -p "$SESSION"
 shasum -a 256 "$ARCHIVE"                                                   # equals the digest S2 and S2b used; §3.1 unpacked it to $CAND
 "$CAND/bin/histmersion-server" --self-check | tail -3                      # passes
-for j in "$CAND"/kit/lib/*.jar; do unzip -Z1 "$j" 'db/migration/V*.sql' 2>/dev/null; done | xargs -n1 basename | sort > "$SESSION/kit-migrations.txt"
+for j in "$CAND"/kit/lib/*.jar; do unzip -Z1 "$j" 'db/migration/V*.sql' 2>/dev/null; done | xargs -n1 basename | sort -u > "$SESSION/kit-migrations.txt"
 for j in "$CAND"/kit/lib/*.jar; do unzip -p "$j" 'META-INF/native-image/*reachability-metadata.json' 2>/dev/null; done \
   | grep -o 'V1[0-9][0-9]__[a-z_]*\.sql' | sort -u > "$SESSION/kit-metadata-migrations.txt"
 diff "$SESSION/kit-migrations.txt" "$SESSION/kit-metadata-migrations.txt"  # empty: the relink kit carries native metadata for every migration (V109–V123 today; the 2026-12-30 CHECK)
@@ -709,6 +709,11 @@ The installer steps ran on 2026-12-30, [rehearsal-2026-12-30.md](rehearsal-2026-
 with the real installer under test labels (a fresh bundled cluster and a database on 55473), the owner's plugins
 relinked into the native binary, both smoke runs, and `finish`. What it changed here: `macos-rehearsal.py` gives the
 scratch install its own PostgreSQL and converter ports and takes `--fresh-cluster` (T6).
+
+A fresh restore on next's head ran on 2027-01-02, [rehearsal-2027-01-02.md](rehearsal-2027-01-02.md), and prepared
+the side-by-side session. What it changed here: §5.0's kit check counts each migration once (`sort -u`). Open from it:
+`--clone-from "$LIVE"` also clones the `agents` store with the Codex login (its F1; clone `uploads`, `gazetteer` and
+`bundles` by hand until `rehearsal.py` leaves it out).
 
 ## 9. Tooling still to build
 
