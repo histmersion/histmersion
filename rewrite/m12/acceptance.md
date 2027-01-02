@@ -29,6 +29,14 @@ in 7.9 s), clean data check after it, in-flight census unchanged, the owner's pl
 S2 stay **notYet**: the installer steps wait for T1's first release, the resume of runs for the `checks` profile's
 scripted provider, and F3, F5–F8 of that record are open.
 
+**2027-01-02, fresh restore on next's head:** [rehearsal-2027-01-02.md](rehearsal-2027-01-02.md) (backup SHA-256
+`2febe7e0…`, `histmersion-20270101T025844Z.dump`; candidate `e3a377b591`, jvm; copy `sbs_20270102_test`, 18 GB).
+Restore 7 min 53 s; 50 spans corrected; V117–V123 in 31.5 s; data check Clean after the start; census compare pass
+in every section; 64 of 64 runs in flight readable. **#139 not met**: a cold whole-bundle export is cut at the 30-min
+request timeout with no byte through REST (`http 000`) and the CLI (exit 7), because the library's blob lookup reads
+every source per OCR-text blob (its F3); a `since` export of 316 sources took 26 min 50 s (36 MB) and verifies. The
+candidate is left running on `http://localhost:18800` for the side-by-side session.
+
 ## 2. Tooling evidence
 
 `scripts/dev/m12/rehearse.sh` and `rollback-rehearse.sh` share the isolated Python runner. The fixture tests create
