@@ -29,7 +29,7 @@ article list [--q <value>] [--tag <value>] [--author <value>] [--place <value>] 
 article note placement [--body <json>]
     read a note's slug and kind through the shared note reader without writing
 
-article patch <slug> [--strict] [--clear-filter] [--title <value>] [--summary <value>] [--kind <value>] [--body-file <value>] [--append-file <value>] [--tags-add <value>] [--tags-remove <value>] [--tags-replace <value>] [--regions <value>] [--period <value>] [--if-updated-at <value>] [--filter-query <value>] [--filter-topics <value>] [--filter-tags <value>] [--filter-status <value>] [--filter-places <value>] [--filter-period <value>] [--extra-query <value>] [--reason <value>] [--critique-reason <value>] [--json <json>] [--body <json>]
+article patch <slug> [--strict] [--clear-filter] [--title <value>] [--summary <value>] [--kind <value>] [--body-file <value>] [--append-file <value>] [--tags-add <value>] [--tags-remove <value>] [--tags-replace <value>] [--regions <value>] [--period <value>] [--if-updated-at <value>] [--filter-query <value>] [--filter-topics <value>] [--filter-tags <value>] [--filter-status <value>] [--filter-places <value>] [--filter-period <value>] [--extra-query <value>] [--reason <value>] [--critique-reason <value>] [--patch <json>] [--json] [--body <json>]
     change only the named parts of an article
 
 article put <file.md> [--strict] [--kind <value>] [--json]

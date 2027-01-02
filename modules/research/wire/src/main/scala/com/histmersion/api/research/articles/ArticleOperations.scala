@@ -115,7 +115,7 @@ object ArticleOperations extends Catalogue[ArticleOperations], Rendered[ArticleO
     case PatchArticle =>
       Some(
         Projection(
-          baseline = Some(name("json")),
+          baseline = Some(name("patch")),
           switches = Vector(name("strict"), name("clear-filter")),
           fields = Vector(
             field("title", "title", Projection.Encoding.Text),

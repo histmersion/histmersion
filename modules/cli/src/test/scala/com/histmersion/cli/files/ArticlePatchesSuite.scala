@@ -42,7 +42,7 @@ final class ArticlePatchesSuite extends FunSuite:
   test("JSON provides the baseline and flags replace their named parts"):
     val value = body(
       patch(
-        "--json",
+        "--patch",
         """{"title":"JSON title","summary":"JSON summary","kind":"concept"}""",
         "--title",
         "Flag title",
@@ -60,7 +60,7 @@ final class ArticlePatchesSuite extends FunSuite:
       val path = write(files, Key("body.md"), contents)
       val append = write(files, Key("append.md"), "\n## Added\n")
       val value =
-        body(patch("--json", """{"body":"old","append":"old append"}""", "--body-file", path, "--append-file", append))
+        body(patch("--patch", """{"body":"old","append":"old append"}""", "--body-file", path, "--append-file", append))
       assertEquals(at(value, "body").flatMap(_.asString), Some(contents))
       assertEquals(at(value, "append").flatMap(_.asString), Some("\n## Added\n"))
       assert(patch("--body-file", files.path(Key("missing.md")).spelled).isLeft)
@@ -69,7 +69,7 @@ final class ArticlePatchesSuite extends FunSuite:
   test("tag flags replace the whole JSON tag patch and preserve explicit empty replacements"):
     val value = body(
       patch(
-        "--json",
+        "--patch",
         """{"tags":{"add":["old"],"remove":["gone"],"replace":["baseline"]}}""",
         "--tags-add",
         " a, b ,,",
@@ -93,7 +93,7 @@ final class ArticlePatchesSuite extends FunSuite:
   test("coverage flags replace the JSON filter and combine period with every filter dimension"):
     val value = body(
       patch(
-        "--json",
+        "--patch",
         """{"filter":{"query":"old","authors":["old"]}}""",
         "--filter-query",
         " Theseus ",
@@ -126,17 +126,17 @@ final class ArticlePatchesSuite extends FunSuite:
     )
 
   test("clear-filter clears the JSON filter and refuses conflicting flags"):
-    val value = body(patch("--json", """{"filter":{"query":"old"}}""", "--clear-filter"))
+    val value = body(patch("--patch", """{"filter":{"query":"old"}}""", "--clear-filter"))
     assertEquals(at(value, "filter").flatMap(_.asObject).map(_.fields.size), Some(0))
     assert(patch("--clear-filter", "--filter-query", "q").isLeft)
     assert(patch("--clear-filter", "--extra-query", "q").isLeft)
-    val kept = body(patch("--json", """{"filter":{"query":"kept"}}"""))
+    val kept = body(patch("--patch", """{"filter":{"query":"kept"}}"""))
     assertEquals(at(kept, "filter", "query").flatMap(_.asString), Some("kept"))
 
   test("repeated reasons append to JSON and retain removals and equals signs in prose"):
     val value = body(
       patch(
-        "--json",
+        "--patch",
         """{"reasons":[{"citekey":"base","reason":"base reason"}]}""",
         "--reason",
         "first=why = so",
@@ -153,7 +153,7 @@ final class ArticlePatchesSuite extends FunSuite:
   test("critique reasons append after JSON and accept wiki keys and every master's arrow spelling"):
     val value = body(
       patch(
-        "--json",
+        "--patch",
         """{"critiqueReasons":[{"src":"a","dst":"b","reason":"base"}]}""",
         "--critique-reason",
         "first>second=why",
@@ -175,8 +175,16 @@ final class ArticlePatchesSuite extends FunSuite:
   test("strict stays a query parameter and local projection options never leak to HTTP"):
     val invocation = patch("--strict", "--title", "title").getOrElse(fail("no patch"))
     assertEquals(invocation.query, Vector("strict" -> "true"))
-    assert(patch("--json", "{bad").isLeft)
+    assert(patch("--patch", "{bad").isLeft)
     assert(patch("--unknown", "value").isLeft)
+
+  test("patch's --json is the output switch, as on every command, and --patch takes the baseline"):
+    val invocation = patch("--json", "--patch", """{"title":"JSON title"}""").getOrElse(fail("no patch"))
+    assertEquals(invocation.output, Invocation.Output.Json)
+    assertEquals(invocation.query, Vector.empty)
+    assertEquals(at(body(Right(invocation)), "title").flatMap(_.asString), Some("JSON title"))
+    assertEquals(patch("--title", "t").map(_.output), Right(Invocation.Output.Plain))
+    assert(patch("--json", "{}").isLeft)
 
   test("check body-file strips BOM and CRLF frontmatter while preserving a plain draft"):
     temporary { files =>
