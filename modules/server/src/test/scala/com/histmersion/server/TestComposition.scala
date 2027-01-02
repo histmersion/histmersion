@@ -607,7 +607,8 @@ final case class TestComposition(
                       agentHomes = agentHomes,
                       supervisor = supervisor,
                       log = log,
-                      answers = ServerAnswers()
+                      answers = ServerAnswers(),
+                      requestAdmission = RequestAdmission(maintenance.admission)
                     ),
                     agentStates = agentStates,
                     approvals =

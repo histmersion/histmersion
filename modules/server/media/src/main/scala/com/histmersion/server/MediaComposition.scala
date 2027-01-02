@@ -42,7 +42,16 @@ import domain.media.imports.{ImportService, MediaHttp, MediaRequests, MediaStore
 import domain.media.links.{AssetLinkControllers as LinkControllers, AssetLinkService}
 import domain.media.links.AssetLinkControllers.Handlers as LinkHandlers
 import util.runtime.Live
+import util.runtime.Response as StreamResponse
+import api.kernel.operation.{Catalogue, Command, Operation}
+import api.media.assets.IiifOperations
+import api.media.figures.FigureOperations
+import api.media.links.AssetLinkOperations
+import api.media.pictures.PictureOperations
+import operations.registry.{Handlers, OperationReference, Tool}
 import org.ekrich.config.ConfigFactory
+import sttp.shared.Identity
+import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 import java.time.Clock
 import scala.caps.SharedCapability
@@ -76,8 +85,62 @@ final class MediaComposition(
     val pictures: PictureService,
     val sourceDisplays: DisplayService
 ) extends SharedCapability:
-  export catalogue.{options as _, *}
+  export catalogue.{
+    admitted as _,
+    endpoints as _,
+    listing as _,
+    options as _,
+    references as _,
+    requirements as _,
+    served as _,
+    servedWith as _,
+    tools as _,
+    *
+  }
   private[server] def options: NettySyncServerOptions = catalogue.options
+  private[server] def admitted[Op[_, _]](
+      operations: Catalogue[Op],
+      handlers: Handlers[Op]^
+  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
+    catalogue.admitted(operations, handlers)
+  private[server] def servedWith(
+      rest: Vector[ServerEndpoint[Any, Identity]],
+      offered: Vector[Tool],
+      pages: Vector[ServerEndpoint[Any, Identity]]
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    catalogue.servedWith(rest = rest, offered = offered, pages = pages)
+  private[server] def endpoints(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    catalogue.endpoints ++
+      admitted[PictureOperations](PictureOperations, pictureHandlers) ++
+      admitted[FigureOperations](FigureOperations, licenceHandlers) ++
+      admitted[IiifOperations](IiifOperations, iiifHandlers) ++
+      admitted[AssetLinkOperations](AssetLinkOperations, assetLinkHandlers)
+  private[server] def tools: Vector[Tool] =
+    catalogue.tools ++
+      registry.tools[PictureOperations](PictureOperations, Tool.Rendering.of(PictureOperations)) ++
+      registry.tools[AssetLinkOperations](AssetLinkOperations, Tool.Rendering.of(AssetLinkOperations))
+  private[server] def references: Vector[OperationReference] =
+    catalogue.references ++
+      registry.references(PictureOperations) ++
+      registry.references(FigureOperations) ++
+      registry.references(IiifOperations) ++
+      registry.references(AssetLinkOperations)
+  lazy val listing: Command.Listing = Command.Listing(
+    catalogue.listing.commands ++
+      registry.commands[PictureOperations](PictureOperations) ++
+      registry.commands[FigureOperations](FigureOperations) ++
+      registry.commands[AssetLinkOperations](AssetLinkOperations)
+  )
+  lazy val requirements: Operation.Requirements = Operation.Requirements(
+    catalogue.requirements.all ++ PictureOperations.requirements ++ FigureOperations.requirements ++
+      IiifOperations.requirements ++ AssetLinkOperations.requirements
+  )
+  private[server] def served(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    servedWith(rest = endpoints, offered = tools, pages = Vector.empty)
   lazy val assetLinkControllers: LinkControllers = LinkControllers(assetLinks)
   lazy val assetLinkHandlers: LinkHandlers = LinkHandlers(assetLinkControllers, authorizer)
   lazy val coverControllers: CoverControllers^ = CoverControllers(covers, coverFiles, pictureControllers)

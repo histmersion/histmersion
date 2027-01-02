@@ -9,7 +9,7 @@ import config.storage.StorageConfig
 import domain.kernel.entity.{Id, IdSource}
 import domain.kernel.paging.Paging
 import kernel.Secret
-import operations.registry.{Answers, Mcp}
+import operations.registry.{Admission, Answers, Mcp}
 import plugin.api.UpstreamBudget
 import util.basemap.BasemapService
 import util.data.credits.Credits
@@ -84,7 +84,8 @@ object TestUtilComposition:
       agentHomes = Root("target/agent-homes"),
       supervisor = ConverterSupervisor.none,
       log = TestDefaults.log,
-      answers = answers
+      answers = answers,
+      requestAdmission = Admission.open
     )
 
   def of(
@@ -109,7 +110,8 @@ object TestUtilComposition:
       agentHomes: Root,
       supervisor: ConverterSupervisor,
       log: ServerLog,
-      answers: Answers
+      answers: Answers,
+      requestAdmission: Admission
   ): UtilComposition =
     val bundledLayers: Config = layers.resolved.withFallback(ConfigFactory.parseString(TestDefaults.bundled)).resolve()
     val creditConfig =
@@ -179,7 +181,8 @@ object TestUtilComposition:
       ids = Ids(TestDefaults.clock, Random(31)),
       origin = TestDefaults.origin,
       log = log,
-      answers = answers
+      answers = answers,
+      requestAdmission = requestAdmission
     )
 
   def storageReports(

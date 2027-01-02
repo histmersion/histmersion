@@ -2,8 +2,14 @@ package com.histmersion
 package server
 
 import api.automation.models.{QuotaGuardInfo, QuotaGuardOperations}
-import api.data.maintenance.MaintenanceOperations
-import api.kernel.operation.Operation
+import api.data.backup.BackupOperations
+import api.data.checks.LintOperations
+import api.data.exchange.{BundleOperations, MergeOperations}
+import api.data.mirror.MirrorOperations
+import api.data.storage.StorageOperations
+import api.kernel.operation.{Catalogue, Command, Operation}
+import api.media.covers.CoverOperations
+import api.media.imports.ImportOperations
 import domain.automation.data.MetaMirror
 import domain.automation.models.QuotaGuardControllers
 import domain.catalogue.checks.CatalogueChecks
@@ -19,7 +25,7 @@ import domain.media.imports.{ImportHandlers, ImportJobPresentation, ImportReport
 import domain.research.articles.ResearchChecks
 import domain.research.data.ResearchFigures
 import domain.research.data.NoteMirror
-import operations.registry.{Admission, Gated}
+import operations.registry.{Admission, Gated, Handlers, OperationReference, Tool}
 import server.views.LintSubjects
 import util.data.backup.BackupControllers
 import util.data.backup.handlers.BackupHandlers
@@ -44,9 +50,12 @@ import util.data.storage.handlers.StorageHandlers
 import util.database.{Savepoints, SharedTransactor}
 import util.jobs.JobsControllers
 import util.runtime.Live
+import util.runtime.Response as StreamResponse
 
 import hearth.kindlings.di.DI
 import scribe.Logger
+import sttp.shared.Identity
+import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
 import java.time.Clock
@@ -66,8 +75,85 @@ final class DataComposition(
     val maintenance: MaintenanceWiring^,
     val merges: MergeWiring^
 ) extends SharedCapability:
-  export researching.{options as _, *}
+  export researching.{
+    admitted as _,
+    endpoints as _,
+    listing as _,
+    options as _,
+    references as _,
+    requirements as _,
+    served as _,
+    servedWith as _,
+    tools as _,
+    *
+  }
   private[server] def options: NettySyncServerOptions = researching.options
+  private[server] def admitted[Op[_, _]](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^
+  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
+    researching.admitted(catalogue, handlers)
+  private[server] def servedWith(
+      rest: Vector[ServerEndpoint[Any, Identity]],
+      offered: Vector[Tool],
+      pages: Vector[ServerEndpoint[Any, Identity]]
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    researching.servedWith(rest = rest, offered = offered, pages = pages)
+  private[server] def endpoints(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    researching.endpoints ++
+      admitted[BackupOperations](BackupOperations, backupHandlers) ++
+      admitted[BundleOperations](BundleOperations, bundleHandlers) ++
+      admitted[MergeOperations](MergeOperations, mergeHandlers) ++
+      admitted[StorageOperations](StorageOperations, storageHandlers) ++
+      admitted[MirrorOperations](MirrorOperations, mirrorHandlers) ++
+      admitted[LintOperations](LintOperations, lintHandlers) ++
+      Vector(registry.gatedRest(QuotaGuardOperations, QuotaGuardOperations.Claude, quotaGuard)) ++
+      admitted[ImportOperations](ImportOperations, importHandlers) ++
+      admitted[CoverOperations](CoverOperations, coverHandlers)
+  private[server] def tools: Vector[Tool] =
+    researching.tools ++
+      registry.tools[BackupOperations](BackupOperations, Tool.Rendering.of(BackupOperations)) ++
+      registry.tools[BundleOperations](BundleOperations, Tool.Rendering.of(BundleOperations)) ++
+      registry.tools[MergeOperations](MergeOperations, Tool.Rendering.of(MergeOperations)) ++
+      registry.tools[StorageOperations](StorageOperations, Tool.Rendering.of(StorageOperations)) ++
+      registry.tools[MirrorOperations](MirrorOperations, Tool.Rendering.of(MirrorOperations)) ++
+      registry.tools[LintOperations](LintOperations, Tool.Rendering.of(LintOperations)) ++
+      registry.tools[CoverOperations](CoverOperations, Tool.Rendering.of(CoverOperations)) ++
+      registry.tools[ImportOperations](ImportOperations, Tool.Rendering.of(ImportOperations))
+  private[server] def references: Vector[OperationReference] =
+    researching.references ++
+      registry.references(BackupOperations) ++
+      registry.references(BundleOperations) ++
+      registry.references(MergeOperations) ++
+      registry.references(StorageOperations) ++
+      registry.references(MirrorOperations) ++
+      registry.references(LintOperations) ++
+      registry.references(QuotaGuardOperations) ++
+      registry.references(CoverOperations) ++
+      registry.references(ImportOperations)
+  lazy val listing: Command.Listing = Command.Listing(
+    researching.listing.commands ++
+      registry.commands[BackupOperations](BackupOperations) ++
+      registry.commands[BundleOperations](BundleOperations) ++
+      registry.commands[MergeOperations](MergeOperations) ++
+      registry.commands[StorageOperations](StorageOperations) ++
+      registry.commands[MirrorOperations](MirrorOperations) ++
+      registry.commands[LintOperations](LintOperations) ++
+      registry.commands[CoverOperations](CoverOperations) ++
+      registry.commands[ImportOperations](ImportOperations)
+  )
+  lazy val requirements: Operation.Requirements = Operation.Requirements(
+    researching.requirements.all ++ BackupOperations.requirements ++ BundleOperations.requirements ++
+      MergeOperations.requirements ++ StorageOperations.requirements ++ MirrorOperations.requirements ++
+      LintOperations.requirements ++ QuotaGuardOperations.requirements ++ CoverOperations.requirements ++
+      ImportOperations.requirements
+  )
+  private[server] def served(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    servedWith(rest = endpoints, offered = tools, pages = articleRoutes.endpoints.toVector)
   lazy val backupControllers: BackupControllers =
     BackupControllers(backups.service, backups.jobs, backups.settings, clock, answers)
   lazy val backupHandlers: BackupHandlers = BackupHandlers(backupControllers, authorizer, backups.chunks)
@@ -175,21 +261,16 @@ final class DataComposition(
       case Some(spending) =>
         QuotaGuardControllers(runTokens, spending.pools, spending.plans, mediaTransactions, authorizer, clock)
       case None => QuotaGuardControllers.unavailable(runTokens, authorizer)
+    val admission: Admission = requestAdmission
     new Gated[QuotaGuardInfo, QuotaGuardInfo.Reply]:
       def answer(
           input: QuotaGuardInfo,
           authorization: Option[Gated.Authorization],
           human: => Either[Problems, Principal]
       ): Either[Problems, QuotaGuardInfo.Reply] =
-        requestAdmission(QuotaGuardOperations.operation(QuotaGuardOperations.Claude).id)(
+        admission(QuotaGuardOperations.operation(QuotaGuardOperations.Claude).id)(
           controller.answer(input, authorization, human)
         )
-  lazy val requestAdmission: Admission = new Admission:
-    def apply[A](operation: Operation.Id)(work: => Either[Problems, A]): Either[Problems, A] =
-      if operation == MaintenanceOperations.operation(MaintenanceOperations.Restore).id ||
-        operation == MaintenanceOperations.operation(MaintenanceOperations.Status).id
-      then work
-      else maintenance.admission.lease().flatMap(lease => lease(work).flatten)
   lazy val storageControllers: StorageControllers^ =
     val budgets: Live[StorageBudgets] = storageBudgets
     StorageControllers(

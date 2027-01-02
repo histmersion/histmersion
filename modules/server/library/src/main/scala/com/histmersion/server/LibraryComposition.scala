@@ -84,8 +84,22 @@ import util.plugins.ProviderCalled
 import util.plugins.guard.Guarded
 import util.runtime.Live
 import util.storage.Files
+import util.runtime.Response as StreamResponse
+import api.automation.worklists.QueueOperations
+import api.kernel.operation.{Catalogue, Command, Operation, Projection}
+import api.library.{LibraryOperations, SourceFiles}
+import api.library.acquisition.{AcquireOperations, AcquisitionOperations, DiscoveryOperations, RecheckOperations}
+import api.library.collections.CollectionsOperations
+import api.library.ingest.IngestOperations
+import api.library.notes.SeedOperations
+import api.library.query.QueryOperations
+import api.library.search.SearchOperations
+import api.media.assets.AssetOperations
+import operations.registry.{Handlers, OperationReference, Tool}
 import hearth.kindlings.di.DI
 import scribe.Logger
+import sttp.shared.Identity
+import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 import java.time.{Clock, Duration}
 import scala.caps.SharedCapability
@@ -137,8 +151,103 @@ final class LibraryComposition(
     val watchSettings: Option[WatchKind.Settings] = None,
     val worklist: WorklistService
 ) extends SharedCapability:
-  export media.{options as _, *}
+  export media.{
+    admitted as _,
+    endpoints as _,
+    listing as _,
+    options as _,
+    references as _,
+    requirements as _,
+    served as _,
+    servedWith as _,
+    tools as _,
+    *
+  }
   private[server] def options: NettySyncServerOptions = media.options
+  private[server] def admitted[Op[_, _]](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^
+  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
+    media.admitted(catalogue, handlers)
+  private[server] def servedWith(
+      rest: Vector[ServerEndpoint[Any, Identity]],
+      offered: Vector[Tool],
+      pages: Vector[ServerEndpoint[Any, Identity]]
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    media.servedWith(rest = rest, offered = offered, pages = pages)
+  private[server] def endpoints(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    val limit: BodyCap.Limit = BodyCap.Limit.lift.carried(uploadLimit)
+    media.endpoints ++
+      admitted[SeedOperations](SeedOperations, seedHandlers) ++
+      admitted[AcquisitionOperations](AcquisitionOperations, acquisitionHandlers) ++
+      admitted[QueueOperations](QueueOperations, queueHandlers) ++
+      admitted[LibraryOperations](LibraryOperations, libraryHandlers) ++
+      admitted[SearchOperations](SearchOperations, searchHandlers) ++
+      admitted[QueryOperations](QueryOperations, queryHandlers) ++
+      admitted[AssetOperations](AssetOperations, figureHandlers) ++
+      admitted[IngestOperations](IngestOperations, ingestHandlers).map(BodyCap.Limit.bounded(limit, _)) ++
+      admitted[RecheckOperations](RecheckOperations, recheckHandlers) ++
+      admitted[DiscoveryOperations](DiscoveryOperations, discoveryHandlers) ++
+      admitted[AcquireOperations](AcquireOperations, acquireHandlers) ++
+      admitted[CollectionsOperations](CollectionsOperations, collectionsHandlers)
+  private[server] def tools: Vector[Tool] =
+    media.tools ++
+      registry.tools[SeedOperations](SeedOperations, Tool.Rendering.of(SeedOperations)) ++
+      registry.tools[QueueOperations](QueueOperations, Tool.Rendering.of(QueueOperations)) ++
+      registry.tools[LibraryOperations](LibraryOperations, Tool.Rendering.of(LibraryOperations)) ++
+      registry.tools[IngestOperations](IngestOperations, Tool.Rendering.of(IngestOperations)) ++
+      registry.tools[SearchOperations](SearchOperations, Tool.Rendering.of(SearchOperations)) ++
+      registry.tools[QueryOperations](QueryOperations, Tool.Rendering.of(QueryOperations)) ++
+      registry.tools[AssetOperations](AssetOperations, Tool.Rendering.of(AssetOperations)) ++
+      registry.tools[AcquisitionOperations](AcquisitionOperations, Tool.Rendering.of(AcquisitionOperations)) ++
+      registry.tools[RecheckOperations](RecheckOperations, Tool.Rendering.of(RecheckOperations)) ++
+      registry.tools[DiscoveryOperations](DiscoveryOperations, Tool.Rendering.of(DiscoveryOperations)) ++
+      registry.tools[AcquireOperations](AcquireOperations, Tool.Rendering.of(AcquireOperations)) ++
+      registry.tools[CollectionsOperations](CollectionsOperations, Tool.Rendering.of(CollectionsOperations))
+  private[server] def references: Vector[OperationReference] =
+    media.references ++
+      registry.references(SeedOperations) ++
+      registry.references(QueueOperations) ++
+      registry.references(LibraryOperations) ++
+      registry.references(SearchOperations) ++
+      registry.references(QueryOperations) ++
+      registry.references(AssetOperations) ++
+      registry.references(IngestOperations) ++
+      registry.references(AcquisitionOperations) ++
+      registry.references(RecheckOperations) ++
+      registry.references(DiscoveryOperations) ++
+      registry.references(AcquireOperations) ++
+      registry.references(CollectionsOperations)
+  lazy val listing: Command.Listing = Command.Listing(
+    media.listing.commands ++
+      registry.commands[SeedOperations](SeedOperations) ++
+      registry.commands[QueueOperations](QueueOperations) ++
+      registry.commands[LibraryOperations](
+        SourceFiles(Projection.Note.Size.lift.carried(assetLimit))
+      ) ++
+      registry.commands[IngestOperations](IngestOperations) ++
+      registry.commands[SearchOperations](SearchOperations) ++
+      registry.commands[QueryOperations](QueryOperations) ++
+      registry.commands[AssetOperations](AssetOperations) ++
+      registry.commands[AcquisitionOperations](AcquisitionOperations) ++
+      registry.commands[RecheckOperations](RecheckOperations) ++
+      registry.commands[DiscoveryOperations](DiscoveryOperations) ++
+      registry.commands[AcquireOperations](AcquireOperations) ++
+      registry.commands[CollectionsOperations](CollectionsOperations)
+  )
+  lazy val requirements: Operation.Requirements = Operation.Requirements(
+    media.requirements.all ++ SeedOperations.requirements ++ QueueOperations.requirements ++
+      LibraryOperations.requirements ++ IngestOperations.requirements ++ SearchOperations.requirements ++
+      QueryOperations.requirements ++ AssetOperations.requirements ++ AcquisitionOperations.requirements ++
+      RecheckOperations.requirements ++ DiscoveryOperations.requirements ++ AcquireOperations.requirements ++
+      CollectionsOperations.requirements
+  )
+  private[server] def served(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    servedWith(rest = endpoints, offered = tools, pages = Vector.empty)
   lazy val acquireControllers: AcquireControllers = AcquireControllers(acquiring)
   lazy val acquireHandlers: AcquireRoutes = AcquireRoutes(acquireControllers, authorizer)
   lazy val acquiring: Acquiring = Acquiring(

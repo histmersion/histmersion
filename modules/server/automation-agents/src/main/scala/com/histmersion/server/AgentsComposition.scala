@@ -39,8 +39,18 @@ import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
 import util.plugins.PluginSet
 import util.runtime.Live
+import util.runtime.Response as StreamResponse
+import api.automation.activity.ActivityOperations
+import api.automation.agents.AgentOperations
+import api.automation.approvals.ApprovalOperations
+import api.automation.goals.GoalOperations
+import api.automation.scheduler.SchedulerOperations
+import api.kernel.operation.{Catalogue, Command, Operation}
+import operations.registry.{Handlers, OperationReference, Tool}
 
 import scribe.Logger
+import sttp.shared.Identity
+import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
 import java.time.Clock
@@ -76,8 +86,69 @@ final class AgentsComposition(
     val activityLimits: Timeline.Limits,
     contributed: AgentsComposition.Contributed
 ) extends SharedCapability:
-  export runs.{options as _, *}
+  export runs.{
+    admitted as _,
+    endpoints as _,
+    listing as _,
+    options as _,
+    references as _,
+    requirements as _,
+    served as _,
+    servedWith as _,
+    tools as _,
+    *
+  }
   private[server] def options: NettySyncServerOptions = runs.options
+  private[server] def admitted[Op[_, _]](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^
+  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
+    runs.admitted(catalogue, handlers)
+  private[server] def servedWith(
+      rest: Vector[ServerEndpoint[Any, Identity]],
+      offered: Vector[Tool],
+      pages: Vector[ServerEndpoint[Any, Identity]]
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    runs.servedWith(rest = rest, offered = offered, pages = pages)
+  private[server] def endpoints(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    runs.endpoints ++
+      admitted[GoalOperations](GoalOperations, goalHandlers) ++
+      admitted[SchedulerOperations](SchedulerOperations, schedulerHandlers) ++
+      admitted[ApprovalOperations](ApprovalOperations, approvalHandlers) ++
+      admitted[ActivityOperations](ActivityOperations, activityHandlers) ++
+      admitted[AgentOperations](AgentOperations, agentHandlers)
+  private[server] def tools: Vector[Tool] =
+    runs.tools ++
+      registry.tools[GoalOperations](GoalOperations, Tool.Rendering.of(GoalOperations)) ++
+      registry.tools[SchedulerOperations](SchedulerOperations, Tool.Rendering.of(SchedulerOperations)) ++
+      registry.tools[ApprovalOperations](ApprovalOperations, Tool.Rendering.of(ApprovalOperations)) ++
+      registry.tools[ActivityOperations](ActivityOperations, Tool.Rendering.of(ActivityOperations)) ++
+      registry.tools[AgentOperations](AgentOperations, Tool.Rendering.of(AgentOperations))
+  private[server] def references: Vector[OperationReference] =
+    runs.references ++
+      registry.references(GoalOperations) ++
+      registry.references(SchedulerOperations) ++
+      registry.references(ApprovalOperations) ++
+      registry.references(ActivityOperations) ++
+      registry.references(AgentOperations)
+  lazy val listing: Command.Listing = Command.Listing(
+    runs.listing.commands ++
+      registry.commands[GoalOperations](GoalOperations) ++
+      registry.commands[SchedulerOperations](SchedulerOperations) ++
+      registry.commands[ApprovalOperations](ApprovalOperations) ++
+      registry.commands[ActivityOperations](ActivityOperations) ++
+      registry.commands[AgentOperations](AgentOperations)
+  )
+  lazy val requirements: Operation.Requirements = Operation.Requirements(
+    runs.requirements.all ++ GoalOperations.requirements ++ SchedulerOperations.requirements ++
+      ApprovalOperations.requirements ++ ActivityOperations.requirements ++ AgentOperations.requirements
+  )
+  private[server] def served(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    servedWith(rest = endpoints, offered = tools, pages = Vector.empty)
   private def approvalEffects: Vector[ApprovalEffect.Transactional] = contributed.approvalEffects
   private def managerKinds: Vector[ManagerKindDefinition] = contributed.managerKinds
   lazy val admissions: Admissions = modelAdmissions.getOrElse(Admissions.of(Vector.empty, Vector.empty))

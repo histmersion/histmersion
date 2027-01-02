@@ -38,6 +38,12 @@ import domain.automation.agents.{
 import domain.automation.approvals.{ApprovalService, DecisionPolicy}
 import domain.automation.subjects.Approval
 import util.runtime.Live
+import util.runtime.Response as StreamResponse
+import api.automation.agents.AgentStateOperations
+import api.kernel.operation.{Catalogue, Command, Operation}
+import operations.registry.{Handlers, OperationReference, Tool}
+import sttp.shared.Identity
+import sttp.tapir.server.ServerEndpoint
 import sttp.tapir.server.netty.sync.NettySyncServerOptions
 
 import scala.caps.SharedCapability
@@ -60,8 +66,46 @@ final class RunsComposition(
     val runReading: Option[Live[RunRead.Settings]] = None,
     val promptDirectories: Live[Canonical.Directory] = Live.fixed(Canonical.Directory(""))
 ) extends SharedCapability:
-  export util.{options as _, *}
+  export util.{
+    admitted as _,
+    endpoints as _,
+    listing as _,
+    options as _,
+    references as _,
+    requirements as _,
+    served as _,
+    servedWith as _,
+    tools as _,
+    *
+  }
   private[server] def options: NettySyncServerOptions = util.options
+  private[server] def admitted[Op[_, _]](
+      catalogue: Catalogue[Op],
+      handlers: Handlers[Op]^
+  )(using transport: StreamResponse.Transport): Vector[ServerEndpoint[Any, Identity]] =
+    util.admitted(catalogue, handlers)
+  private[server] def servedWith(
+      rest: Vector[ServerEndpoint[Any, Identity]],
+      offered: Vector[Tool],
+      pages: Vector[ServerEndpoint[Any, Identity]]
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    util.servedWith(rest = rest, offered = offered, pages = pages)
+  private[server] def endpoints(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    util.endpoints ++ admitted[AgentStateOperations](AgentStateOperations, agentStateHandlers)
+  private[server] def tools: Vector[Tool] =
+    util.tools ++ registry.tools[AgentStateOperations](AgentStateOperations, Tool.Rendering.of(AgentStateOperations))
+  private[server] def references: Vector[OperationReference] =
+    util.references ++ registry.references(AgentStateOperations)
+  lazy val listing: Command.Listing =
+    Command.Listing(util.listing.commands ++ registry.commands[AgentStateOperations](AgentStateOperations))
+  lazy val requirements: Operation.Requirements =
+    Operation.Requirements(util.requirements.all ++ AgentStateOperations.requirements)
+  private[server] def served(using
+      transport: StreamResponse.Transport = StreamResponse.Transport.unavailable
+  ): Vector[ServerEndpoint[Any, Identity]] =
+    servedWith(rest = endpoints, offered = tools, pages = Vector.empty)
   lazy val agentStateControllers: AgentStateControllers = AgentStateControllers(agentStates, agentStateLimits)
   lazy val agentStateHandlers: AgentStateHandlers = AgentStateHandlers(agentStateControllers, authorizer)
   lazy val approvalPolicy: Live[DecisionPolicy] = new Live[DecisionPolicy]:
