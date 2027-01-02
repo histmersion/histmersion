@@ -291,6 +291,14 @@ object PointCloud:
       JsValue.Number(1)
     )
 
+  def regionally(regional: JsValue, local: JsValue): JsValue =
+    JsValue.listed(
+      JsValue.Text("case"),
+      JsValue.listed(JsValue.Text("has"), JsValue.Text("regional")),
+      regional,
+      local
+    )
+
   def layers(ink: MapColour, halo: MapColour, paint: Paint): Vector[JsValue] =
     Vector(
       JsValue.record(
@@ -358,8 +366,13 @@ object PointCloud:
           "text-field" -> JsValue.listed(JsValue.Text("get"), JsValue.Text("label")),
           "text-font" -> JsValue.listed(JsValue.Text(StylePlan.labelFont)),
           "text-size" -> paint.countSize.number,
-          "text-anchor" -> JsValue.Text("top"),
-          "text-offset" -> JsValue.listed(JsValue.Number(0), JsValue.Number(1.2))
+          "text-anchor" -> PointCloud.regionally(regional = JsValue.Text("center"), local = JsValue.Text("top")),
+          "text-offset" -> PointCloud.regionally(
+            regional = JsValue.listed(JsValue.Text("literal"), JsValue.listed(JsValue.Number(0), JsValue.Number(0))),
+            local = JsValue.listed(JsValue.Text("literal"), JsValue.listed(JsValue.Number(0), JsValue.Number(1.2)))
+          ),
+          "text-transform" -> PointCloud.regionally(regional = JsValue.Text("uppercase"), local = JsValue.Text("none")),
+          "text-letter-spacing" -> PointCloud.regionally(regional = JsValue.Number(0.08), local = JsValue.Number(0))
         ),
         "paint" -> JsValue.record(
           "text-color" -> ink.paint,

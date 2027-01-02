@@ -223,6 +223,13 @@ final class PointCloudLawSuite extends FunSuite:
       .layers(ink = MapColour("black"), halo = MapColour("white"), paint = flatPaint)
       .flatMap(_.field("id").asText)
     assert(ids.contains(PointCloud.dashed.name), ids.toString)
+    val names = PointCloud
+      .layers(ink = MapColour("black"), halo = MapColour("white"), paint = flatPaint)
+      .filter(_.field("id").asText.contains("hm-points-name"))
+    assertEquals(
+      names.map(_.field("layout").field("text-transform")),
+      Vector(PointCloud.regionally(regional = JsValue.Text("uppercase"), local = JsValue.Text("none")))
+    )
 
   test("point opacity, outlines and count size come from typed CSS properties"):
     val element = document.createElement("div") match

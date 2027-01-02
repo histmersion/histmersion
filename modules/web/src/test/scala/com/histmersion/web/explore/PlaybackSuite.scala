@@ -15,7 +15,8 @@ final class PlaybackSuite extends FunSuite:
     val result = Test.check(Test.Parameters.default.withMinSuccessfulTests(300), property)
     assert(result.passed, result.status.toString)
 
-  private val playing = Playback(window = Regions(from = Year(-1200L), to = Year(-1191L)), fadeYears = 20.0)
+  private val playing =
+    Playback(window = Regions(from = Year(-1200L), to = Year(-1191L)), fadeYears = 20.0, regionalFadeYears = 8.0)
 
   private def dated(kind: PointLayers.Kind, start: Double, end: Double): MapPoints =
     MapPoints(
@@ -53,6 +54,26 @@ final class PlaybackSuite extends FunSuite:
     assert(playing.shown(dated(PointLayers.Kind.Events, start = -1195, end = -1190)).exists(named))
     assert(playing.shown(dated(PointLayers.Kind.Sites, start = -1300, end = -1100)).exists(point => !named(point)))
 
+  test("a regional event fades over the regional years and is marked for its own name style; a local one is not"):
+    def regional(point: MapPoints): MapPoints =
+      MapPoints(point.kind, point.at, point.properties.updated("scale", JsValue.Text("regional")))
+    def marked(point: MapPoints): Boolean = point.properties.field("regional") == JsValue.Flag(flag = true)
+    val era = regional(dated(PointLayers.Kind.Events, start = -1250, end = -1204))
+    assertEquals(playing.shown(era).flatMap(_.properties.field("fade").asNumber), Some(0.5))
+    assert(playing.shown(era).exists(marked))
+    assertEquals(playing.shown(regional(dated(PointLayers.Kind.Events, start = -1250, end = -1210))), None)
+    assert(playing.shown(dated(PointLayers.Kind.Events, start = -1250, end = -1210)).exists(point => !marked(point)))
+    assert(
+      playing
+        .shown(regional(dated(PointLayers.Kind.Sites, start = -1300, end = -1100)))
+        .exists(point => !marked(point))
+    )
+
+  test("a regional fade never lasts longer than the local one when its seconds are fewer"):
+    holds(Prop.forAll(Gen.choose(-1300.0, -1191.0), Gen.choose(0.0, 100.0)) { (end, span) =>
+      playing.regionalAlpha(start = end - span, end = end) <= playing.alpha(start = end - span, end = end) + 1e-9
+    })
+
   test("a marker's hover names the source, place or event whose card it shows; a bubble names none"):
     val event = MapPoints(
       PointLayers.Kind.Events,
@@ -73,9 +94,17 @@ final class PlaybackSuite extends FunSuite:
 
   test("a fade never brightens as the playhead moves on, and stays between nothing and whole"):
     holds(Prop.forAll(Gen.choose(-3000.0, 0.0), Gen.choose(0.0, 500.0), Gen.choose(0.0, 300.0)) { (end, later, fade) =>
-      val at = Playback(Regions(from = Regions.Signed.year(end), to = Regions.Signed.year(end + 5)), fade)
+      val at = Playback(
+        Regions(from = Regions.Signed.year(end), to = Regions.Signed.year(end + 5)),
+        fadeYears = fade,
+        regionalFadeYears = fade
+      )
       val after =
-        Playback(Regions(from = Regions.Signed.year(end + later), to = Regions.Signed.year(end + later + 5)), fade)
+        Playback(
+          Regions(from = Regions.Signed.year(end + later), to = Regions.Signed.year(end + later + 5)),
+          fadeYears = fade,
+          regionalFadeYears = fade
+        )
       val now = at.alpha(start = end - 10, end = end)
       val next = after.alpha(start = end - 10, end = end)
       next <= now + 1e-9 && now >= 0 && now <= 1 && next >= 0

@@ -551,12 +551,18 @@ object Timeline:
 
   def playback(window: Interval, config: UiConfig, pace: Speed): Playback =
     val years = Regions.Signed.of(window.to) - Regions.Signed.of(window.from) + 1
+    val tick = Delay.seconds(config.mapTiles.playbackBucketSeconds).faster(pace.factor).millis
     Playback(
       window = Regions(from = window.from, to = window.to),
       fadeYears = Playback.fadeYears(
         windowYears = years,
         fadeMillis = Delay.seconds(config.events.localFadeSeconds).millis,
-        tickMillis = Delay.seconds(config.mapTiles.playbackBucketSeconds).faster(pace.factor).millis
+        tickMillis = tick
+      ),
+      regionalFadeYears = Playback.fadeYears(
+        windowYears = years,
+        fadeMillis = Delay.seconds(config.events.regionalFadeSeconds).millis,
+        tickMillis = tick
       )
     )
 
