@@ -318,7 +318,8 @@ def http_status(url, key=None, method="GET", body=None, accept="application/json
         with opener.open(request, timeout=30) as response:
             return response.status, response.read().decode(errors="replace")
     except urllib.error.HTTPError as refused:
-        return refused.code, refused.read().decode(errors="replace")
+        with refused:
+            return refused.code, refused.read().decode(errors="replace")
     except (urllib.error.URLError, OSError) as unreachable:
         return None, str(unreachable)
 
@@ -804,9 +805,81 @@ def fixture_plugin(given):
     return found[-1].resolve() if found else None
 
 
+def base_url(given):
+    match = re.fullmatch(r"(https?://[^/?#\s]+)/?", given.strip())
+    if match is None:
+        raise Refused(f"--url takes a server's base URL, scheme and host (and port) only: {given}")
+    return match.group(1)
+
+
+def owner_key(path):
+    if path is None:
+        return None
+    try:
+        key = Path(path).read_text().strip()
+    except OSError as unreadable:
+        raise Refused(f"cannot read the key file {path}: {unreadable}")
+    if not key:
+        raise Refused(f"the key file {path} is empty")
+    return key
+
+
+class Remote:
+    def __init__(self, url, key):
+        self.url = url
+        self.key = key
+
+    def say(self, text):
+        print(text, flush=True)
+
+    def run(self):
+        try:
+            self.health()
+            self.refusals()
+            self.mcp()
+            self.say(f"smoke test of {self.url} passed (read-only)")
+            return 0
+        except Failed as failure:
+            self.say(f"::error::{failure}")
+            return 1
+
+    def health(self):
+        self.say(f"→ {self.url}/api/health")
+        status, body = http_status(f"{self.url}/api/health", key=self.key)
+        if status is None:
+            raise Failed(f"the server at {self.url} is unreachable: {body}")
+        if status != 200 or health_part(body, "status") is None:
+            raise Failed(f"/api/health answered {status}: {body[:500]}")
+        self.say("  " + body.strip()[:300])
+
+    def refusals(self):
+        if self.key is None:
+            self.say("→ no key given: the refusal of a wrong key is not checked")
+            return
+        self.say("→ a wrong key is refused")
+        status, _ = http_status(f"{self.url}/api/health", key=secrets.token_hex(32))
+        if status not in (401, 403):
+            raise Failed(f"a wrong key: /api/health answered {status}, not 401/403")
+        self.say(f"  a wrong key: {status}")
+
+    def mcp(self):
+        self.say("→ MCP tools/list")
+        body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode()
+        status, text = http_status(f"{self.url}/mcp", key=self.key, method="POST", body=body,
+                                   accept="application/json, text/event-stream")
+        tools = mcp_tools(text)
+        if status != 200 or not tools:
+            raise Failed(f"MCP tools/list answered {status}: {text[:500]}")
+        self.say(f"  {len(tools)} tools, e.g. {', '.join(sorted(name for name in tools if name)[:5])}")
+
+
 def main(argv):
-    parser = argparse.ArgumentParser(description="Smoke-test a Histmersion bundle beside the live installation.")
-    parser.add_argument("bundle", type=Path)
+    parser = argparse.ArgumentParser(
+        description="Smoke-test a Histmersion bundle beside the live installation, or, with --url, run the "
+                    "read-only HTTP checks against a server that is already running.")
+    parser.add_argument("bundle", type=Path, nargs="?")
+    parser.add_argument("--url", help="a running server's base URL; only reads, never writes")
+    parser.add_argument("--key-file", type=Path, help="with --url: a file holding the owner's API key")
     parser.add_argument("--mode", choices=("native", "jvm"), default="native")
     parser.add_argument("--settings", type=Path, default=HERE / "smoke.json")
     parser.add_argument("--pg-bin", type=Path)
@@ -815,15 +888,22 @@ def main(argv):
     parser.add_argument("--native-relink", action="store_true")
     parser.add_argument("--keep", action="store_true")
     options = parser.parse_args(argv)
+    if (options.bundle is None) == (options.url is None):
+        parser.error("give either a bundle directory or --url, not both")
+    if options.url is None and options.key_file is not None:
+        parser.error("--key-file goes with --url")
     try:
-        settings = read_settings(options.settings, os.environ)
-        bundle = options.bundle.resolve()
-        smoke = Smoke(bundle, options.mode, settings, pg_client(options.pg_bin, bundle), options.java_home,
-                      fixture_plugin(options.plugin_jar), options.native_relink, options.keep)
+        if options.url is not None:
+            remote = Remote(base_url(options.url), owner_key(options.key_file))
+        else:
+            settings = read_settings(options.settings, os.environ)
+            bundle = options.bundle.resolve()
+            smoke = Smoke(bundle, options.mode, settings, pg_client(options.pg_bin, bundle), options.java_home,
+                          fixture_plugin(options.plugin_jar), options.native_relink, options.keep)
     except Refused as refused:
         print(f"::error::refused: {refused}", flush=True)
         return 2
-    return smoke.run()
+    return remote.run() if options.url is not None else smoke.run()
 
 
 if __name__ == "__main__":
