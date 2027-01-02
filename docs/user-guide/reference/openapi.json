@@ -6489,6 +6489,209 @@
         "title": "Fixed",
         "type": "object"
       },
+      "Floor": {
+        "properties": {
+          "draining": {
+            "type": "boolean"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/FloorLine"
+            },
+            "type": "array"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/FloorNode"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "mode",
+          "draining",
+          "nodes",
+          "lines"
+        ],
+        "title": "Floor",
+        "type": "object"
+      },
+      "FloorBuilding": {
+        "enum": [
+          "radar",
+          "shed",
+          "library",
+          "drafting",
+          "board",
+          "writer",
+          "magnifier",
+          "booth",
+          "tray",
+          "tower",
+          "workshop"
+        ],
+        "title": "FloorBuilding",
+        "type": "string"
+      },
+      "FloorCard": {
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "waitedMinutes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "reason"
+        ],
+        "title": "FloorCard",
+        "type": "object"
+      },
+      "FloorDecider": {
+        "enum": [
+          "you",
+          "autopilot"
+        ],
+        "title": "FloorDecider",
+        "type": "string"
+      },
+      "FloorFamily": {
+        "enum": [
+          "agent",
+          "machine",
+          "buffer",
+          "person",
+          "control"
+        ],
+        "title": "FloorFamily",
+        "type": "string"
+      },
+      "FloorLine": {
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "from": {
+            "type": "string"
+          },
+          "handler": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FloorStatus"
+          },
+          "to": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "status",
+          "handler",
+          "count"
+        ],
+        "title": "FloorLine",
+        "type": "object"
+      },
+      "FloorNode": {
+        "properties": {
+          "building": {
+            "$ref": "#/components/schemas/FloorBuilding"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/FloorCard"
+            },
+            "type": "array"
+          },
+          "decider": {
+            "$ref": "#/components/schemas/FloorDecider"
+          },
+          "family": {
+            "$ref": "#/components/schemas/FloorFamily"
+          },
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "models": {
+            "type": "boolean"
+          },
+          "opens": {
+            "$ref": "#/components/schemas/FloorOpens"
+          },
+          "queued": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "running": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sign": {
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FloorStatus"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "family",
+          "building",
+          "models",
+          "status",
+          "queued",
+          "running",
+          "cards",
+          "sign",
+          "opens"
+        ],
+        "title": "FloorNode",
+        "type": "object"
+      },
+      "FloorOpens": {
+        "enum": [
+          "runs",
+          "managers",
+          "approvals",
+          "acquire",
+          "tasks",
+          "scheduler"
+        ],
+        "title": "FloorOpens",
+        "type": "string"
+      },
+      "FloorStatus": {
+        "enum": [
+          "working",
+          "scheduled",
+          "issue",
+          "idle"
+        ],
+        "title": "FloorStatus",
+        "type": "string"
+      },
       "Focus": {
         "properties": {
           "bbox": {
@@ -24449,6 +24652,33 @@
               }
             },
             "description": "Invalid value for: body"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/agents/floor": {
+      "get": {
+        "operationId": "getApiAgentsFloor",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Floor"
+                }
+              }
+            },
+            "description": ""
           },
           "default": {
             "content": {

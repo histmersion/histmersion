@@ -7,7 +7,7 @@ import domain.automation.autopilot.{AutopilotGoals, AutopilotPolicy}
 import domain.automation.goals.{GoalPlanning, GoalService, StoredGoal}
 import domain.automation.managers.{Cron, Manager, Supervisor}
 import domain.automation.subjects.{Approval, Goal, Proposal}
-import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
+import domain.automation.workflows.{Flow, ManagerKindDefinition, WorkflowDefinition}
 import domain.kernel.creator.Creator
 import domain.kernel.entity.Id
 import domain.kernel.principal.SystemRole
@@ -351,6 +351,32 @@ final class SeedManagerKind(
 object SeedManagerKind:
   def propose: ManagerKindDefinition.Item = ManagerKindDefinition.Item("propose-articles")
   def planGoal: ManagerKindDefinition.Item = ManagerKindDefinition.Item("plan-goal")
+
+  def flows: Vector[Flow] =
+    val goalPlan = Flow.End.Decision(Approval.Kind("goal-plan"))
+    val articlePlan = Flow.End.Decision(Approval.Kind("article-plan"))
+    val review = Flow.End.Item(ReviewManagerPolicy.review)
+    val inferFilter = Flow.End.Item(ReviewManagerPolicy.inferFilter)
+    val compile = Flow.End.Item(PlannedCompiles.compile)
+    Vector(
+      Flow(from = Flow.End.Item(planGoal), to = goalPlan),
+      Flow(from = goalPlan, to = Flow.End.Item(propose)),
+      Flow(from = Flow.End.Item(propose), to = articlePlan),
+      Flow(from = articlePlan, to = compile),
+      Flow(from = compile, to = review),
+      Flow(from = review, to = Flow.End.Decision(Approval.Kind("article-publish"))),
+      Flow(from = review, to = inferFilter),
+      Flow(from = inferFilter, to = Flow.End.Decision(Approval.Kind("article-filter"))),
+      Flow(from = Flow.End.Item(ReviewManagerPolicy.extend), to = Flow.End.Item(propose))
+    )
+
+  def sites: Vector[Flow.Sited] = Vector(
+    Flow.Sited(Flow.End.Item(planGoal), Flow.Building.Drafting),
+    Flow.Sited(Flow.End.Item(propose), Flow.Building.Board),
+    Flow.Sited(Flow.End.Item(PlannedCompiles.compile), Flow.Building.Writer),
+    Flow.Sited(Flow.End.Item(ReviewManagerPolicy.review), Flow.Building.Magnifier),
+    Flow.Sited(Flow.End.Item(ReviewManagerPolicy.extend), Flow.Building.Writer)
+  )
 
   final case class Settings(
       maxRuns: Manager.Config.Count,

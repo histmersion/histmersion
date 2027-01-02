@@ -14,6 +14,8 @@ final class Workflows[C^] private (contributions: Contributions[C]):
   def objectives: Vector[ObjectiveProgress] = contributions.objectives
   def effects: Vector[ApprovalEffect] = contributions.effects
   def housework: Vector[Housework] = contributions.housework
+  def flows: Vector[Flow] = contributions.flows
+  def sites: Vector[Flow.Sited] = contributions.sites
 
   def definition(id: WorkflowDefinition.Id): Option[WorkflowDefinition] = definitions.find(_.id == id)
   def agent(name: AgentDefinition.Name): Option[AgentDefinition[?]] = agents.find(_.name == name)
@@ -37,6 +39,10 @@ object Workflows:
     case ObjectivesTwice(objectives: Vector[ObjectiveProgress.Objective])
     case EffectsTwice(subjects: Vector[ApprovalEffect.Subject])
     case HouseworkTwice(names: Vector[Housework.Name])
+    case FlowEndUnknown(flow: Flow, end: Flow.End)
+    case FlowsTwice(flows: Vector[Flow])
+    case SitesTwice(ends: Vector[Flow.End])
+    case SiteUnused(end: Flow.End)
 
     def outcome: Outcome = Outcome.Fault
 
@@ -80,6 +86,7 @@ object Workflows:
             Vector(Refused.PipelineUnregistered(item.name, workflow))
           case ManagerKindDefinition.Work.Pipeline(_) | ManagerKindDefinition.Work.Runless => Vector.empty
       } ++
+      flowRefusals(contributions) ++
       definitions.flatMap { definition =>
         val missing = definition.tools.filterNot(contributed)
         Option.when(missing.nonEmpty)(Refused.ToolsMissing(definition.name, missing)).toVector ++
@@ -99,6 +106,22 @@ object Workflows:
               .toVector
         }
       }
+
+  private def flowRefusals[C^](contributions: Contributions[C]): Vector[Problem] =
+    val items = contributions.managerKinds.flatMap(_.items.map(_.name)).toSet
+    def known(end: Flow.End): Boolean = end match
+      case Flow.End.Item(item)                                          => items.contains(item)
+      case Flow.End.Decision(_) | Flow.End.List(_) | Flow.End.Scheduler => true
+    val flows = contributions.flows
+    val named = flows.flatMap(flow => Vector(flow.from, flow.to)).toSet ++ items.map(Flow.End.Item(_))
+    val sited = contributions.sites.map(_.end)
+    flows.flatMap(flow => Vector(flow.from, flow.to).filterNot(known).map(Refused.FlowEndUnknown(flow, _))) ++
+      Option.when(flows.distinct.size != flows.size)(Refused.FlowsTwice(repeated(flows))).toVector ++
+      Option.when(sited.distinct.size != sited.size)(Refused.SitesTwice(repeated(sited))).toVector ++
+      sited.distinct.filterNot(named.contains).map(Refused.SiteUnused(_))
+
+  private def repeated[K](keys: Vector[K])(using CanEqual[K, K]): Vector[K] =
+    keys.filter(key => keys.count(_ == key) > 1).distinct
 
   private def twice[K: Ordering](keys: Vector[K]): Option[Vector[K]] =
     val repeated = keys.groupBy(identity).collect { case (key, all) if all.size > 1 => key }.toVector.sorted

@@ -103,7 +103,7 @@ object Windows:
 
     def opening(area: Area, slot: Int, key: WindowKey): Frame =
       val offset = cascadeStep.scaled((slot % cascadeSlots).toDouble)
-      if key == WindowKey.Merge then
+      if key == WindowKey.Merge || key == WindowKey.Floor then
         val width = area.width.scaled(0.94).atMost(mergeMaxWidth)
         val height = area.height.scaled(0.88).atMost(mergeMaxHeight)
         val centred = ((area.width - width).scaled(0.5) + offset).atLeast(Px.of(8))

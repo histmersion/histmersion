@@ -36,12 +36,13 @@ enum WindowKey derives CanEqual:
   case Managers
   case Run(id: RunInfo.Id)
   case Manager(id: ManagerInfo.Id)
+  case Floor
 
   def page: Option[String] = this match
     case Source(citekey) => Some(Preview.Item.Source(citekey).address)
     case Article(slug)   => Some(Preview.Item.Article(slug).address)
     case Graph(_) | EditSource(_) | Jobs | Upload | UploadFor(_) | Acquire | Tasks | Log | ApiKey | About | Runs |
-        Models | Approvals | Goals | GoalPage(_) | Merge | Managers | Run(_) | Manager(_) =>
+        Models | Approvals | Goals | GoalPage(_) | Merge | Managers | Run(_) | Manager(_) | Floor =>
       None
 
   def wire: String = this match
@@ -66,6 +67,7 @@ enum WindowKey derives CanEqual:
     case Goals               => "goals"
     case Merge               => "merge"
     case Managers            => "managers"
+    case Floor               => "floor"
 
   def title: String = this match
     case Source(_)     => "Source"
@@ -89,6 +91,7 @@ enum WindowKey derives CanEqual:
     case Managers      => "Agent managers"
     case Run(_)        => "Agent run"
     case Manager(_)    => "Agent manager"
+    case Floor         => "Workflow floor"
 
 object WindowKey:
   type Caption = Caption.T
@@ -124,6 +127,7 @@ object WindowKey:
       case Vector("goals")           => Some(Goals)
       case Vector("merge")           => Some(Merge)
       case Vector("managers")        => Some(Managers)
+      case Vector("floor")           => Some(Floor)
       case Vector("run", id)         => subject[RunInfo.Id](id).map(Run(_))
       case Vector("manager", id)     => subject[ManagerInfo.Id](id).map(Manager(_))
       case _                         => None

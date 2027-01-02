@@ -72,7 +72,7 @@ final class LibraryPage(
       reading.element(key, held)
     case WindowKey.Jobs | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About |
         WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) |
-        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) | WindowKey.Floor =>
       div()
 
   def element(section: LibrarySection, held: Entitlements): HtmlElement =
@@ -330,7 +330,7 @@ object LibraryPage:
     case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) |
         WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
         WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
-        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) | WindowKey.Floor =>
       false
 
   def written[T](value: T)(using dom: DomValue[T]): String = dom.write(value)

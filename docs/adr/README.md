@@ -166,3 +166,4 @@ has nothing left to govern. Year arithmetic in 0010 is sharpened by D5: historic
 | [0125](0125-server-util-holds-no-scala-allocated-arrays.md) | The server's supporting part hands no Scala-allocated array to Java |
 | [0126](0126-link-scala-js-in-batch-mode-on-ci.md) | Link Scala.js in batch mode on CI, so the sbt server keeps no linker state |
 | [0128](0128-stream-bundle-exports-with-gzip-keep-alive-flushes.md) | Stream bundle exports from the first byte, with gzip flushes while the entries are read |
+| [0129](0129-workflow-floor-canvas-over-declared-flows.md) | The workflow floor draws declared flows on a canvas, with buttons for the keyboard |

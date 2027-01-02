@@ -56,7 +56,7 @@ final class ReadingPane(
     case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) |
         WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
         WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
-        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+        WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) | WindowKey.Floor =>
       div()
 
   def element(key: WindowKey, held: Entitlements): HtmlElement = key match
@@ -70,7 +70,7 @@ final class ReadingPane(
     case WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Acquire | WindowKey.Tasks |
         WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals |
         WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) |
-        WindowKey.Manager(_) =>
+        WindowKey.Manager(_) | WindowKey.Floor =>
       div()
 
   private def actions(
@@ -89,7 +89,7 @@ final class ReadingPane(
       case WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs | WindowKey.Upload | WindowKey.UploadFor(_) |
           WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log | WindowKey.ApiKey | WindowKey.About | WindowKey.Runs |
           WindowKey.Models | WindowKey.Approvals | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge |
-          WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) =>
+          WindowKey.Managers | WindowKey.Run(_) | WindowKey.Manager(_) | WindowKey.Floor =>
         None
     val more: Vector[HtmlElement] = key match
       case WindowKey.Source(citekey) if place == ReadingPane.Place.Window =>
@@ -110,7 +110,7 @@ final class ReadingPane(
           WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log |
           WindowKey.ApiKey | WindowKey.About | WindowKey.Runs | WindowKey.Models | WindowKey.Approvals |
           WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge | WindowKey.Managers | WindowKey.Run(_) |
-          WindowKey.Manager(_) =>
+          WindowKey.Manager(_) | WindowKey.Floor =>
         Vector.empty
     div(
       Classes.of(Class.ReadingActions),

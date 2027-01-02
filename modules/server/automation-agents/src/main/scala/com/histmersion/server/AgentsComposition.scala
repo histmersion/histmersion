@@ -33,7 +33,8 @@ import domain.automation.models.{
 }
 import domain.automation.scheduler.{Pass, SchedulerControllers, SchedulerHandlers, SchedulerService}
 import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
-import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition, ObjectiveProgress}
+import domain.automation.floor.{FloorControllers, FloorHandlers, Floorplan}
+import domain.automation.workflows.{ApprovalEffect, Flow, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.QueueService
 import domain.kernel.problem.Problems
 import kernel.boundary.text.Show.shown
@@ -224,6 +225,23 @@ final class AgentsComposition(
   lazy val goalControllers: GoalControllers =
     GoalControllers(goals, goalRecords, queues, contributed.goalTitles, contributed.goalLimits)
   lazy val goalHandlers: GoalHandlers = GoalHandlers(goalControllers, authorizer)
+  lazy val floorControllers: Option[FloorControllers] =
+    (scheduler.toOption.flatten, managerStore) match
+      case (Some(passes), Some(managers)) =>
+        Some(
+          FloorControllers(
+            Floorplan.Topology.of(managerKinds, contributed.flows, contributed.sites),
+            passes,
+            managers,
+            approvals,
+            approvalPolicy,
+            queues,
+            clock,
+            Floorplan.Count(5)
+          )
+        )
+      case _ => None
+  lazy val floorHandlers: FloorHandlers = FloorHandlers(floorControllers, authorizer)
 
 object AgentsComposition:
   enum Unconfigured extends Problem derives CanEqual:
@@ -236,5 +254,7 @@ object AgentsComposition:
     def managerKinds: Vector[ManagerKindDefinition]
     def objectives: Vector[ObjectiveProgress]
     def offered: Vector[ToolName]
+    def flows: Vector[Flow]
+    def sites: Vector[Flow.Sited]
     def goalTitles: GoalsFile.Titles
     def goalLimits: GoalControllers.Limits
