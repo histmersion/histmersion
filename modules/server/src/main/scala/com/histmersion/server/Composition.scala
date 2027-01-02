@@ -13,19 +13,8 @@ import api.library.ingest.IngestOperations
 import api.personal.PersonalOperations
 import api.plugins.PluginsOperations
 import api.settings.instance.{About, InstanceOperations}
-import config.automation.{
-  GoalPlanningConfig,
-  ManagersConfig,
-  ModelSettingsConfig,
-  PlanConfig,
-  RunWatchdogConfig,
-  SpendingConfig,
-  StepConfig
-}
+import config.automation.ManagersConfig
 import config.library.OcrConfig
-import config.library.{AcquisitionWorkflowConfig, EnrichmentConfig}
-import config.research.{CompileArticleConfig, InferFilterConfig, ProposeArticlesConfig, ReviewArticleConfig}
-import config.settings.Layers
 import domain.automation.agents.{
   AgentGateway,
   AgentRole,
@@ -53,7 +42,6 @@ import domain.automation.agents.{
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.approvals.ApprovalSettlement
 import domain.automation.autopilot.Housekeeper
-import domain.automation.goals.GoalPlanning
 import domain.automation.managers.{
   ManagerControllers,
   ManagerService,
@@ -69,16 +57,14 @@ import domain.automation.models.{
   ModelClients,
   ModelControllers,
   ModelHandlers,
-  ModelSettings,
   ModelStep,
-  PlanRefresh,
   PluginModelClients,
   ProviderControllers,
   ReservingClients,
   Spending
 }
 import domain.automation.workflows.ObjectiveProgress
-import domain.catalogue.gazetteer.{GazetteerJobKinds, Geocode}
+import domain.catalogue.gazetteer.GazetteerJobKinds
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
 import domain.kernel.grant.Granted
@@ -87,9 +73,9 @@ import domain.kernel.problem.Problems
 import domain.library.ingest.Ingest
 import domain.library.ingest.IngestJobKinds
 import domain.library.search.{PostgresSourcePlacesRepository, SourcePlacesService}
-import domain.library.workflows.{AcquisitionSweep, AutoEnrichment, EnrichSource}
+import domain.library.workflows.AutoEnrichment
 import domain.personal.{BookmarkService, Note, NoteService, ReadingService, Seen, SeenService}
-import domain.research.workflows.{CompileArticle, InferFilter, ProposeArticles, ReviewArticle}
+import domain.research.workflows.CompileArticle
 import kernel.boundary.text.Show.shown
 import operations.registry.{Handlers, Mcp, OperationReference, Tool}
 import plugin.api.Registry as PluginRegistry
@@ -97,15 +83,13 @@ import server.views.{AboutControllers, AboutHandlers}
 import util.data.maintenance.{Maintenance, MaintenanceControllers, MaintenanceService, VacuumJobs}
 import util.data.maintenance.handlers.MaintenanceHandlers
 import util.database.{Savepoints, SharedMemory, SharedTransactor, Writes}
-import util.http.Http
 import util.identity.{OriginService, PostgresOriginRepository}
 import util.jobs.{Job, JobsControllers, JobService, JobsHandlers, PostgresJobRepository, RunJobs}
 import util.jobs.stored.JobTable
 import util.nonempty.NonEmptyVector
 import util.plugins.{PluginsControllers, PluginsHandlers}
 import util.runtime.Response as StreamResponse
-import util.runtime.{Graph, Hot, Live, Plan, Scope, Serial}
-import util.settings.Setting
+import util.runtime.{Hot, Live, Scope, Serial}
 import util.settings.instance.{InstanceControllers, InstanceHandlers, InstanceInspections, PageReadings}
 
 import hearth.kindlings.di.DI
@@ -748,255 +732,4 @@ final class Composition(
         Mcp.About(name = info.name.shown, version = info.version.shown, path = Vector("mcp", "agent")),
         () => mcpLimits.current
       ) +: articleRoutes.endpoints.toVector
-    )
-
-object Composition:
-
-  def spendingSettings(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[SpendingConfig.Read]] =
-    graph
-      .node[SpendingConfig.Read](
-        Plan.Name("agents.spending"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.budgets"), Plan.Key("histmersion.agents.providers"))
-      )(building =>
-        SpendingConfig
-          .read(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.budgets"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def planSettings(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[PlanRefresh.Settings]] =
-    graph
-      .node[PlanRefresh.Settings](
-        Plan.Name("agents.plans"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.quota"), Plan.Key("histmersion.agents.providers"))
-      )(building =>
-        PlanConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.quota"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def stepLimits(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[ModelStep.Limits]] =
-    graph
-      .node[ModelStep.Limits](Plan.Name("agents.step"), Vector.empty, Vector(Plan.Key("histmersion.agents.step")))(
-        building =>
-          StepConfig
-            .limits(building.config.resolved)
-            .left
-            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.step"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def planProbe(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[PlanRefresh.Probe]] =
-    graph
-      .node[PlanRefresh.Probe](
-        Plan.Name("agents.plans.probe"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.agents.quota"), Plan.Key("histmersion.agents.doctor-timeout-seconds"))
-      )(building =>
-        PlanConfig
-          .probe(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.quota"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def modelDefaults(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, Live[ModelSettings.Defaults]] =
-    graph
-      .node[ModelSettings.Defaults](
-        Plan.Name("agents.models"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.roles"),
-          Plan.Key("histmersion.agents.prices"),
-          Plan.Key("histmersion.agents.allowances"),
-          Plan.Key("histmersion.agents.quota")
-        )
-      )(building =>
-        ModelSettingsConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.roles"))))
-      )(using Hot.Release.nothing, outbound)
-      .map(hot => Live.of(graph, hot))
-
-  def goalPlanningInputs(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, GoalPlanningWiring.Inputs] =
-    for hot <- graph.node[GoalPlanning.Settings](
-        Plan.Name("agents.goal-planning"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.plan"),
-          Plan.Key("histmersion.agents.step"),
-          Plan.Key("histmersion.agents.providers"),
-          Plan.Key("histmersion.agents.watchdog")
-        )
-      )(building =>
-        GoalPlanningConfig
-          .settings(building.config.resolved)
-          .left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.plan"))))
-      )(using Hot.Release.nothing, outbound)
-    yield GoalPlanningWiring.Inputs(Live.of(graph, hot))
-
-  def enrichmentInputs(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, EnrichmentWiring.Inputs] =
-    for
-      hot <- graph.node[EnrichSource.Settings](
-        Plan.Name("agents.enrichment"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.enrich"),
-          Plan.Key("histmersion.agents.verify"),
-          Plan.Key("histmersion.agents.step"),
-          Plan.Key("histmersion.agents.providers"),
-          Plan.Key("histmersion.agents.watchdog")
-        )
-      )(building =>
-        (for
-          steps <- StepConfig.limits(building.config.resolved)
-          limit <- RunWatchdogConfig.providerLimit(building.config.resolved)
-          settings <- EnrichmentConfig.settings(building.config.resolved, steps, limit)
-        yield settings).left.map(_ =>
-          NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.enrich")))
-        )
-      )(using Hot.Release.nothing, outbound)
-      placeholder <- graph.node[Geocode.PlaceholderMin](
-        Plan.Name("agents.enrich-places"),
-        Vector.empty,
-        Vector(Plan.Key("histmersion.places.geocode-placeholder-min"))
-      )(building =>
-        EnrichmentConfig
-          .placeholder(building.config.resolved)
-          .left
-          .map(_ =>
-            NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.places.geocode-placeholder-min")))
-          )
-      )(using Hot.Release.nothing, outbound)
-    yield EnrichmentWiring.Inputs(Live.of(graph, hot), Live.of(graph, placeholder))
-
-  def acquisitionInputs(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, AcquisitionWiring.Inputs] =
-    for hot <- graph.node[AcquisitionSweep.Settings](
-        Plan.Name("agents.acquisition-sweep"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.scheduler"),
-          Plan.Key("histmersion.agents.step"),
-          Plan.Key("histmersion.agents.providers"),
-          Plan.Key("histmersion.agents.watchdog")
-        )
-      ) { building =>
-        (for
-          steps <- StepConfig.limits(building.config.resolved)
-          limit <- RunWatchdogConfig.providerLimit(building.config.resolved)
-          settings <- AcquisitionWorkflowConfig.settings(building.config.resolved, steps, limit)
-        yield settings).left.map(_ =>
-          NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.scheduler")))
-        )
-      }(using Hot.Release.nothing, outbound)
-    yield AcquisitionWiring.Inputs(Live.of(graph, hot))
-
-  def researchWorkflowInputs(
-      graph: Graph[Layers, Http^{}]
-  )(using outbound: Http^): Either[Problems, ResearchWorkflowsWiring.Inputs] =
-    for
-      hot <- graph.node[InferFilter.Settings](
-        Plan.Name("agents.infer-filter"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.infer-filter"),
-          Plan.Key("histmersion.agents.step"),
-          Plan.Key("histmersion.agents.providers"),
-          Plan.Key("histmersion.agents.watchdog")
-        )
-      )(building =>
-        val root = building.config.resolved
-        (for
-          read <- InferFilterConfig.read(root)
-          steps <- StepConfig.limits(root)
-          limit <- RunWatchdogConfig.providerLimit(root)
-        yield read.settings(steps, limit)).left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.infer-filter"))))
-      )(using Hot.Release.nothing, outbound)
-      review <- graph.node[ReviewArticle.Settings](
-        Plan.Name("agents.review-article"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.review"),
-          Plan.Key("histmersion.agents.verify"),
-          Plan.Key("histmersion.limits"),
-          Plan.Key("histmersion.agents.step"),
-          Plan.Key("histmersion.agents.providers"),
-          Plan.Key("histmersion.agents.watchdog")
-        )
-      )(building =>
-        val root = building.config.resolved
-        (for
-          steps <- StepConfig.limits(root)
-          limit <- RunWatchdogConfig.providerLimit(root)
-          read <- ReviewArticleConfig.read(root, steps, limit)
-        yield read).left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.review"))))
-      )(using Hot.Release.nothing, outbound)
-      compile <- graph.node[CompileArticle.Settings](
-        Plan.Name("agents.compile-article"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.compile"),
-          Plan.Key("histmersion.agents.verify"),
-          Plan.Key("histmersion.limits"),
-          Plan.Key("histmersion.agents.step"),
-          Plan.Key("histmersion.agents.providers"),
-          Plan.Key("histmersion.agents.watchdog")
-        )
-      )(building =>
-        val root = building.config.resolved
-        (for
-          steps <- StepConfig.limits(root)
-          limit <- RunWatchdogConfig.providerLimit(root)
-          read <- CompileArticleConfig.read(root, steps, limit)
-        yield read).left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.compile"))))
-      )(using Hot.Release.nothing, outbound)
-      propose <- graph.node[ProposeArticles.Settings](
-        Plan.Name("agents.propose-articles"),
-        Vector.empty,
-        Vector(
-          Plan.Key("histmersion.agents.seed"),
-          Plan.Key("histmersion.agents.step"),
-          Plan.Key("histmersion.agents.providers"),
-          Plan.Key("histmersion.agents.watchdog")
-        )
-      )(building =>
-        val root = building.config.resolved
-        (for
-          steps <- StepConfig.limits(root)
-          limit <- RunWatchdogConfig.providerLimit(root)
-          read <- ProposeArticlesConfig.read(root, steps, limit)
-        yield read).left
-          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.seed"))))
-      )(using Hot.Release.nothing, outbound)
-    yield ResearchWorkflowsWiring.Inputs(
-      Live.of(graph, hot),
-      Live.of(graph, review),
-      Live.of(graph, compile),
-      Live.of(graph, propose)
     )

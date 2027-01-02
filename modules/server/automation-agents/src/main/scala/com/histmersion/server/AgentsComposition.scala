@@ -1,7 +1,24 @@
 package com.histmersion
 package server
 
-import config.automation.{AutoApprovalsConfig, AutopilotConfig, FocusConfig, ManagersConfig, SchedulerConfig}
+import api.automation.activity.ActivityOperations
+import api.automation.agents.AgentOperations
+import api.automation.approvals.ApprovalOperations
+import api.automation.goals.GoalOperations
+import api.automation.scheduler.SchedulerOperations
+import api.kernel.operation.{Catalogue, Command, Operation}
+import config.automation.{
+  AutoApprovalsConfig,
+  AutopilotConfig,
+  FocusConfig,
+  ManagersConfig,
+  ModelSettingsConfig,
+  PlanConfig,
+  SchedulerConfig,
+  SpendingConfig,
+  StepConfig
+}
+import config.settings.Layers
 import domain.automation.activity.{ActivityControllers, ActivityHandlers, Timeline}
 import domain.automation.agents.{AgentDefinition, AgentRole, RunOptionsParser, RunSelection, ToolName}
 import domain.automation.agents.generation.{
@@ -26,6 +43,8 @@ import domain.automation.managers.{ManagerService, ScheduleService, Supervisor}
 import domain.automation.models.{
   Admissions,
   ModelPicker,
+  ModelSettings,
+  ModelStep,
   PlanRefresh,
   PluginModelClients,
   PluginPlanReader,
@@ -36,17 +55,15 @@ import domain.automation.subjects.{Approval, OpenWorkService, SubjectService}
 import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.QueueService
 import domain.kernel.problem.Problems
+import domain.kernel.problem.{Outcome, Problem}
 import kernel.boundary.text.Show.shown
-import util.plugins.PluginSet
-import util.runtime.Live
-import util.runtime.Response as StreamResponse
-import api.automation.activity.ActivityOperations
-import api.automation.agents.AgentOperations
-import api.automation.approvals.ApprovalOperations
-import api.automation.goals.GoalOperations
-import api.automation.scheduler.SchedulerOperations
-import api.kernel.operation.{Catalogue, Command, Operation}
 import operations.registry.{Handlers, OperationReference, Tool}
+import util.http.Http
+import util.nonempty.NonEmptyVector
+import util.plugins.PluginSet
+import util.runtime.Response as StreamResponse
+import util.runtime.{Graph, Hot, Live, Plan}
+import util.settings.Setting
 
 import scribe.Logger
 import sttp.shared.Identity
@@ -56,8 +73,6 @@ import sttp.tapir.server.netty.sync.NettySyncServerOptions
 import java.time.Clock
 
 import scala.caps.SharedCapability
-
-import domain.kernel.problem.{Outcome, Problem}
 
 final class AgentsComposition(
     val runs: RunsComposition,
@@ -309,3 +324,85 @@ object AgentsComposition:
     def offered: Vector[ToolName]
     def goalTitles: GoalsFile.Titles
     def goalLimits: GoalControllers.Limits
+
+  def spendingSettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[SpendingConfig.Read]] =
+    graph
+      .node[SpendingConfig.Read](
+        Plan.Name("agents.spending"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.budgets"), Plan.Key("histmersion.agents.providers"))
+      )(building =>
+        SpendingConfig
+          .read(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.budgets"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def planSettings(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[PlanRefresh.Settings]] =
+    graph
+      .node[PlanRefresh.Settings](
+        Plan.Name("agents.plans"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.quota"), Plan.Key("histmersion.agents.providers"))
+      )(building =>
+        PlanConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.quota"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def stepLimits(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[ModelStep.Limits]] =
+    graph
+      .node[ModelStep.Limits](Plan.Name("agents.step"), Vector.empty, Vector(Plan.Key("histmersion.agents.step")))(
+        building =>
+          StepConfig
+            .limits(building.config.resolved)
+            .left
+            .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.step"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def planProbe(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[PlanRefresh.Probe]] =
+    graph
+      .node[PlanRefresh.Probe](
+        Plan.Name("agents.plans.probe"),
+        Vector.empty,
+        Vector(Plan.Key("histmersion.agents.quota"), Plan.Key("histmersion.agents.doctor-timeout-seconds"))
+      )(building =>
+        PlanConfig
+          .probe(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.quota"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
+
+  def modelDefaults(
+      graph: Graph[Layers, Http^{}]
+  )(using outbound: Http^): Either[Problems, Live[ModelSettings.Defaults]] =
+    graph
+      .node[ModelSettings.Defaults](
+        Plan.Name("agents.models"),
+        Vector.empty,
+        Vector(
+          Plan.Key("histmersion.agents.roles"),
+          Plan.Key("histmersion.agents.prices"),
+          Plan.Key("histmersion.agents.allowances"),
+          Plan.Key("histmersion.agents.quota")
+        )
+      )(building =>
+        ModelSettingsConfig
+          .settings(building.config.resolved)
+          .left
+          .map(_ => NonEmptyVector.one(Setting.Problem.Malformed(Setting.Key("histmersion.agents.roles"))))
+      )(using Hot.Release.nothing, outbound)
+      .map(hot => Live.of(graph, hot))
