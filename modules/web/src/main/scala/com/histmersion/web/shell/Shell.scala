@@ -345,7 +345,7 @@ final class Shell(
     case WindowKey.Log  => div(child <-- entitlements.map(activity.element(ActivityTab.Worklog, _)))
     case WindowKey.Jobs => div(child <-- entitlements.map(activity.element(ActivityTab.JobList, _)))
     case WindowKey.Runs | WindowKey.Models | WindowKey.Approvals | WindowKey.Managers | WindowKey.Run(_) |
-        WindowKey.Manager(_) =>
+        WindowKey.Manager(_) | WindowKey.Floor =>
       div(child <-- entitlements.map(held => automation.window(key, held)))
 
 object Shell:

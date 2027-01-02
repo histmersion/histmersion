@@ -88,6 +88,33 @@
   --goal-compiled-soft: var(--light-goal-compiled-soft);
   --goal-reviewed: var(--light-goal-reviewed);
   --goal-reviewed-soft: var(--light-goal-reviewed-soft);
+  --floor-ground: var(--light-floor-ground);
+  --floor-grid: var(--light-floor-grid);
+  --floor-plot: var(--light-floor-plot);
+  --floor-ink: var(--light-floor-ink);
+  --floor-ink-soft: var(--light-floor-ink-soft);
+  --floor-lit: var(--light-floor-lit);
+  --floor-unlit: var(--light-floor-unlit);
+  --floor-agent: var(--light-floor-agent);
+  --floor-machine: var(--light-floor-machine);
+  --floor-person: var(--light-floor-person);
+  --floor-control: var(--light-floor-control);
+  --floor-buffer: var(--light-floor-buffer);
+  --floor-working: var(--light-floor-working);
+  --floor-scheduled: var(--light-floor-scheduled);
+  --floor-issue: var(--light-floor-issue);
+  --floor-idle: var(--light-floor-idle);
+  --floor-idle-dark: var(--light-floor-idle-dark);
+  --floor-tape-dark: var(--light-floor-tape-dark);
+  --floor-paper: var(--light-floor-paper);
+  --floor-wood: var(--light-floor-wood);
+  --floor-steel: var(--light-floor-steel);
+  --floor-blueprint: var(--light-floor-blueprint);
+  --floor-figure: var(--light-floor-figure);
+  --floor-card: var(--light-floor-card);
+  --floor-card-edge: var(--light-floor-card-edge);
+  --floor-shade: var(--light-floor-shade);
+  --floor-light: var(--light-floor-light);
   --font-read: "Source Serif 4", Georgia, "Times New Roman", serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --fs-xs: 12px;
@@ -1669,6 +1696,33 @@
   --light-goal-compiled-soft: #e8e6f8;
   --light-goal-reviewed: #0b6680;
   --light-goal-reviewed-soft: #ddf1f5;
+  --light-floor-ground: #f4f6fb;
+  --light-floor-grid: #dde3ee;
+  --light-floor-plot: #e8edf6;
+  --light-floor-ink: #1d2433;
+  --light-floor-ink-soft: #5b6578;
+  --light-floor-lit: #ffe58a;
+  --light-floor-unlit: #c9d1df;
+  --light-floor-agent: #7b61ff;
+  --light-floor-machine: #14a7d9;
+  --light-floor-person: #e0559c;
+  --light-floor-control: #139c8c;
+  --light-floor-buffer: #9aa6bb;
+  --light-floor-working: #15884f;
+  --light-floor-scheduled: #a87400;
+  --light-floor-issue: #d42a47;
+  --light-floor-idle: #7d8797;
+  --light-floor-idle-dark: #4c5566;
+  --light-floor-tape-dark: #16181d;
+  --light-floor-paper: #fffdf5;
+  --light-floor-wood: #b98a5e;
+  --light-floor-steel: #8f9aae;
+  --light-floor-blueprint: #2f6bd8;
+  --light-floor-figure: #3b4459;
+  --light-floor-card: #ffffff;
+  --light-floor-card-edge: #c9d1df;
+  --light-floor-shade: #000000;
+  --light-floor-light: #ffffff;
   --dark-surface: #111519;
   --dark-surface-raised: #182029;
   --dark-ink: #e6eaef;
@@ -1720,6 +1774,33 @@
   --dark-goal-compiled-soft: #26234a;
   --dark-goal-reviewed: #60b0d0;
   --dark-goal-reviewed-soft: #12303a;
+  --dark-floor-ground: #0f1420;
+  --dark-floor-grid: #1e2638;
+  --dark-floor-plot: #172034;
+  --dark-floor-ink: #e8ecf5;
+  --dark-floor-ink-soft: #97a2b8;
+  --dark-floor-lit: #ffd84d;
+  --dark-floor-unlit: #2a3347;
+  --dark-floor-agent: #9a85ff;
+  --dark-floor-machine: #32c3f0;
+  --dark-floor-person: #ff74b6;
+  --dark-floor-control: #2cc9b5;
+  --dark-floor-buffer: #6c7891;
+  --dark-floor-working: #2ee59a;
+  --dark-floor-scheduled: #ffc02e;
+  --dark-floor-issue: #ff5470;
+  --dark-floor-idle: #76839e;
+  --dark-floor-idle-dark: #3a4356;
+  --dark-floor-tape-dark: #07090d;
+  --dark-floor-paper: #e9e4d6;
+  --dark-floor-wood: #9c7350;
+  --dark-floor-steel: #7a869c;
+  --dark-floor-blueprint: #3f7ff0;
+  --dark-floor-figure: #c9d2e4;
+  --dark-floor-card: #1b2335;
+  --dark-floor-card-edge: #34405a;
+  --dark-floor-shade: #000000;
+  --dark-floor-light: #ffffff;
 }
 
 :root[data-theme="dark"] {
@@ -1775,6 +1856,33 @@
   --goal-compiled-soft: var(--dark-goal-compiled-soft);
   --goal-reviewed: var(--dark-goal-reviewed);
   --goal-reviewed-soft: var(--dark-goal-reviewed-soft);
+  --floor-ground: var(--dark-floor-ground);
+  --floor-grid: var(--dark-floor-grid);
+  --floor-plot: var(--dark-floor-plot);
+  --floor-ink: var(--dark-floor-ink);
+  --floor-ink-soft: var(--dark-floor-ink-soft);
+  --floor-lit: var(--dark-floor-lit);
+  --floor-unlit: var(--dark-floor-unlit);
+  --floor-agent: var(--dark-floor-agent);
+  --floor-machine: var(--dark-floor-machine);
+  --floor-person: var(--dark-floor-person);
+  --floor-control: var(--dark-floor-control);
+  --floor-buffer: var(--dark-floor-buffer);
+  --floor-working: var(--dark-floor-working);
+  --floor-scheduled: var(--dark-floor-scheduled);
+  --floor-issue: var(--dark-floor-issue);
+  --floor-idle: var(--dark-floor-idle);
+  --floor-idle-dark: var(--dark-floor-idle-dark);
+  --floor-tape-dark: var(--dark-floor-tape-dark);
+  --floor-paper: var(--dark-floor-paper);
+  --floor-wood: var(--dark-floor-wood);
+  --floor-steel: var(--dark-floor-steel);
+  --floor-blueprint: var(--dark-floor-blueprint);
+  --floor-figure: var(--dark-floor-figure);
+  --floor-card: var(--dark-floor-card);
+  --floor-card-edge: var(--dark-floor-card-edge);
+  --floor-shade: var(--dark-floor-shade);
+  --floor-light: var(--dark-floor-light);
 }
 
 :root[data-theme="light"] {
@@ -1830,6 +1938,33 @@
   --goal-compiled-soft: var(--light-goal-compiled-soft);
   --goal-reviewed: var(--light-goal-reviewed);
   --goal-reviewed-soft: var(--light-goal-reviewed-soft);
+  --floor-ground: var(--light-floor-ground);
+  --floor-grid: var(--light-floor-grid);
+  --floor-plot: var(--light-floor-plot);
+  --floor-ink: var(--light-floor-ink);
+  --floor-ink-soft: var(--light-floor-ink-soft);
+  --floor-lit: var(--light-floor-lit);
+  --floor-unlit: var(--light-floor-unlit);
+  --floor-agent: var(--light-floor-agent);
+  --floor-machine: var(--light-floor-machine);
+  --floor-person: var(--light-floor-person);
+  --floor-control: var(--light-floor-control);
+  --floor-buffer: var(--light-floor-buffer);
+  --floor-working: var(--light-floor-working);
+  --floor-scheduled: var(--light-floor-scheduled);
+  --floor-issue: var(--light-floor-issue);
+  --floor-idle: var(--light-floor-idle);
+  --floor-idle-dark: var(--light-floor-idle-dark);
+  --floor-tape-dark: var(--light-floor-tape-dark);
+  --floor-paper: var(--light-floor-paper);
+  --floor-wood: var(--light-floor-wood);
+  --floor-steel: var(--light-floor-steel);
+  --floor-blueprint: var(--light-floor-blueprint);
+  --floor-figure: var(--light-floor-figure);
+  --floor-card: var(--light-floor-card);
+  --floor-card-edge: var(--light-floor-card-edge);
+  --floor-shade: var(--light-floor-shade);
+  --floor-light: var(--light-floor-light);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1885,6 +2020,33 @@
     --goal-compiled-soft: var(--dark-goal-compiled-soft);
     --goal-reviewed: var(--dark-goal-reviewed);
     --goal-reviewed-soft: var(--dark-goal-reviewed-soft);
+    --floor-ground: var(--dark-floor-ground);
+    --floor-grid: var(--dark-floor-grid);
+    --floor-plot: var(--dark-floor-plot);
+    --floor-ink: var(--dark-floor-ink);
+    --floor-ink-soft: var(--dark-floor-ink-soft);
+    --floor-lit: var(--dark-floor-lit);
+    --floor-unlit: var(--dark-floor-unlit);
+    --floor-agent: var(--dark-floor-agent);
+    --floor-machine: var(--dark-floor-machine);
+    --floor-person: var(--dark-floor-person);
+    --floor-control: var(--dark-floor-control);
+    --floor-buffer: var(--dark-floor-buffer);
+    --floor-working: var(--dark-floor-working);
+    --floor-scheduled: var(--dark-floor-scheduled);
+    --floor-issue: var(--dark-floor-issue);
+    --floor-idle: var(--dark-floor-idle);
+    --floor-idle-dark: var(--dark-floor-idle-dark);
+    --floor-tape-dark: var(--dark-floor-tape-dark);
+    --floor-paper: var(--dark-floor-paper);
+    --floor-wood: var(--dark-floor-wood);
+    --floor-steel: var(--dark-floor-steel);
+    --floor-blueprint: var(--dark-floor-blueprint);
+    --floor-figure: var(--dark-floor-figure);
+    --floor-card: var(--dark-floor-card);
+    --floor-card-edge: var(--dark-floor-card-edge);
+    --floor-shade: var(--dark-floor-shade);
+    --floor-light: var(--dark-floor-light);
   }
 }
 
@@ -3752,6 +3914,15 @@ a.chip:hover {
   --graph-wheel-scale: 1000;
   --graph-zoom-min: 0.2;
   --graph-zoom-max: 5;
+  --floor-cell: 112;
+  --floor-queue-shown: 3;
+  --floor-queue-fade: 0.28;
+  --floor-zoom-min: 0.25;
+  --floor-zoom-max: 1.6;
+  --floor-x: 0;
+  --floor-y: 0;
+  --floor-tip-x: 0;
+  --floor-tip-y: 0;
   --point-opacity: 1;
   --point-outline-width: 2;
   --point-count-size: 12;
@@ -3809,6 +3980,134 @@ a.chip:hover {
   min-height: 16rem;
   font: var(--fs-xs) var(--font);
   touch-action: none;
+}
+
+.floor-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-group);
+  min-height: 0;
+  height: 100%;
+}
+
+.floor-stage {
+  position: relative;
+  flex: 1;
+  min-height: 24rem;
+  overflow: hidden;
+  background: var(--floor-ground);
+  border: 1px solid var(--floor-grid);
+  border-radius: var(--radius-lg);
+}
+
+.floor-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 24rem;
+  font: var(--fs-xs) var(--font);
+  touch-action: none;
+  cursor: grab;
+}
+
+.floor-proxies {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+
+.floor-proxy {
+  position: absolute;
+  left: calc(var(--floor-x) * 1px - 6px);
+  top: calc(var(--floor-y) * 1px - 6px);
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.floor-proxy:focus-visible,
+.floor-proxy.is-current:focus {
+  opacity: 1;
+  outline: var(--focus-ring-w) solid var(--floor-agent);
+  outline-offset: var(--focus-ring-gap);
+}
+
+.floor-tip {
+  position: absolute;
+  left: clamp(8px, calc(var(--floor-tip-x) * 1px + 24px), calc(100% - 22rem));
+  top: clamp(8px, calc(var(--floor-tip-y) * 1px - 40px), calc(100% - 12rem));
+  z-index: 2;
+  box-sizing: border-box;
+  max-width: 21rem;
+  padding: var(--gap-inline) var(--bar-px);
+  background: var(--floor-card);
+  color: var(--floor-ink);
+  border: 1px solid var(--floor-card-edge);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 6px 24px var(--shadow);
+  font-size: var(--fs-sm);
+}
+
+.floor-tip.is-hidden {
+  display: none;
+}
+
+.floor-tip h3 {
+  margin: 0 0 4px;
+  font-size: var(--fs-md);
+}
+
+.floor-tip ol {
+  margin: 4px 0 6px;
+  padding-left: 18px;
+}
+
+.floor-working {
+  color: var(--floor-working);
+}
+
+.floor-scheduled {
+  color: var(--floor-scheduled);
+}
+
+.floor-issue {
+  color: var(--floor-issue);
+}
+
+.floor-idle {
+  color: var(--floor-ink-soft);
+}
+
+.floor-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.floor-table th,
+.floor-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.floor-legend ul {
+  margin: 4px 0;
+  padding-left: 18px;
+  font-size: var(--fs-sm);
+}
+
+.is-narrow .floor-stage {
+  min-height: 16rem;
 }
 
 .graph-info {

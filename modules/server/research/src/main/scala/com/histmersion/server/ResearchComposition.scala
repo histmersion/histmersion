@@ -37,7 +37,8 @@ import domain.library.managers.{
   GoalSeeding,
   LibraryKinds,
   Seeding,
-  WatchBacklog
+  WatchBacklog,
+  WatchKind
 }
 import domain.library.stored.OaWorkDocument
 import domain.library.workflows.{
@@ -94,7 +95,8 @@ import domain.research.workflows.{
   InferFilter,
   PlannedCompiles,
   ProposeArticles,
-  ReviewArticle
+  ReviewArticle,
+  SeedManagerKind
 }
 import kernel.boundary.markdown.MarkdownHtml
 import kernel.boundary.text.Show.shown
@@ -527,7 +529,9 @@ final class ResearchComposition(
       acquisitionWorkflow.toVector ++ inferFilterWorkflow.toVector ++ reviewArticleWorkflow.toVector ++
       compileArticleWorkflow.toVector ++ proposeArticlesWorkflow.toVector ++ hintWorkflow.toVector,
     objectives = goalObjectives,
-    managerKinds = managerKinds
+    managerKinds = managerKinds,
+    flows = WatchKind.flows ++ SeedManagerKind.flows,
+    sites = WatchKind.sites ++ SeedManagerKind.sites
   )
   lazy val researchData: ResearchData = ResearchData(articles, audits, coverage, Yaml(), ArticleFormatWording())
   lazy val researchManagerKinds: Vector[ManagerKindDefinition] = (runStorage, researchManagers) match

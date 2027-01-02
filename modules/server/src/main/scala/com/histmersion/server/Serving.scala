@@ -109,7 +109,7 @@ import domain.automation.models.{
 }
 import domain.automation.scheduler.{PostgresSchedulerRepository, SchedulerService}
 import domain.automation.subjects.{PostgresSubjectRepository, SubjectService}
-import domain.automation.workflows.{ApprovalEffect, Contributions, ManagerKindDefinition, ObjectiveProgress}
+import domain.automation.workflows.{ApprovalEffect, Contributions, Flow, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventReadService
 import domain.catalogue.events.{
@@ -1510,6 +1510,8 @@ object Serving:
                                             def managerKinds: Vector[ManagerKindDefinition] = composed.managerKinds
                                             def objectives: Vector[ObjectiveProgress] = composed.objectives
                                             def offered: Vector[ToolName] = composed.offered
+                                            def flows: Vector[Flow] = composed.flows
+                                            def sites: Vector[Flow.Sited] = composed.sites
                                             def goalTitles: GoalsFile.Titles = composed.goalTitles
                                             def goalLimits: GoalControllers.Limits = composed.goalLimits
                                           ,

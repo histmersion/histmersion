@@ -19,7 +19,7 @@ import config.research.ResearchConfig
 import config.settings.{LayeredSettings, Layers, ReferenceConf}
 import domain.automation.activity.Timeline
 import domain.automation.agents.{AgentStateService, RunSupervisor, RunTokens, Scratch, ToolName, ToolResultCap}
-import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition, ObjectiveProgress}
+import domain.automation.workflows.{ApprovalEffect, Flow, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.agents.generation.AgentGeneration
 import domain.automation.approvals.{ApprovalService, StoredProposals}
 import domain.automation.focus.FocusService
@@ -580,6 +580,8 @@ final case class TestComposition(
                     def managerKinds: Vector[ManagerKindDefinition] = composition.managerKinds
                     def objectives: Vector[ObjectiveProgress] = composition.objectives
                     def offered: Vector[ToolName] = composition.offered
+                    def flows: Vector[Flow] = composition.flows
+                    def sites: Vector[Flow.Sited] = composition.sites
                     def goalTitles: GoalsFile.Titles = composition.goalTitles
                     def goalLimits: GoalControllers.Limits = composition.goalLimits
                   ,

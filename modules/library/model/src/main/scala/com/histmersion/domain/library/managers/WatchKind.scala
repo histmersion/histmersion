@@ -3,8 +3,9 @@ package domain.library.managers
 
 import domain.automation.agents.RunOptions
 import domain.automation.managers.{Cron, Manager, Supervisor}
-import domain.automation.subjects.Goal
-import domain.automation.workflows.{ManagerKindDefinition, WorkflowDefinition}
+import domain.automation.subjects.{Approval, Goal}
+import domain.automation.workflows.{Flow, ManagerKindDefinition, WorkflowDefinition}
+import domain.automation.worklists.QueueItem
 import domain.kernel.creator.Creator
 import domain.kernel.principal.SystemRole
 import domain.kernel.problem.{Outcome, Problem, Problems}
@@ -188,6 +189,21 @@ object WatchKind:
   def sweep: ManagerKindDefinition.Item = ManagerKindDefinition.Item("acquisition-sweep")
   def currency: ManagerKindDefinition.Item = ManagerKindDefinition.Item("currency-check")
   def ingest: ManagerKindDefinition.Item = ManagerKindDefinition.Item("oa-ingest")
+
+  def flows: Vector[Flow] = Vector(
+    Flow(from = Flow.End.Item(sweep), to = Flow.End.Item(ingest)),
+    Flow(from = Flow.End.Item(sweep), to = Flow.End.List(QueueItem.List.Acquire)),
+    Flow(from = Flow.End.Item(ingest), to = Flow.End.Item(EnrichKind.item)),
+    Flow(from = Flow.End.Item(currency), to = Flow.End.Decision(Approval.Kind("edge"))),
+    Flow(from = Flow.End.Item(currency), to = Flow.End.Decision(Approval.Kind("status-change"))),
+    Flow(from = Flow.End.Item(currency), to = Flow.End.List(QueueItem.List.Tasks))
+  )
+
+  def sites: Vector[Flow.Sited] = Vector(
+    Flow.Sited(Flow.End.Item(sweep), Flow.Building.Radar),
+    Flow.Sited(Flow.End.Item(ingest), Flow.Building.Shed),
+    Flow.Sited(Flow.End.Item(EnrichKind.item), Flow.Building.Library)
+  )
 
   final case class Settings(cron: Cron.Text, maxRuns: Manager.Config.Count, autoIngestPerDay: Manager.Config.Count)
       derives CanEqual

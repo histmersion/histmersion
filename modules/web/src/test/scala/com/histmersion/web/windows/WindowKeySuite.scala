@@ -29,7 +29,8 @@ final class WindowKeySuite extends FunSuite:
     WindowKey.Approvals,
     WindowKey.Goals,
     WindowKey.Merge,
-    WindowKey.Managers
+    WindowKey.Managers,
+    WindowKey.Floor
   )
 
   private val subject: Gen[String] =
@@ -76,7 +77,8 @@ final class WindowKeySuite extends FunSuite:
         "approvals",
         "goals",
         "merge",
-        "managers"
+        "managers",
+        "floor"
       )
     )
     assertEquals(WindowKey.Source(Citekey("smith2001")).wire, "source:smith2001")

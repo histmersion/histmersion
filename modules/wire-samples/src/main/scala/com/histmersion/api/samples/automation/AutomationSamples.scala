@@ -4,6 +4,7 @@ package api.samples.automation
 import api.automation.agents.RunInfo
 import api.automation.approvals.Approval
 import api.automation.autopilot.AutopilotInfo
+import api.automation.floor.FloorView
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.models.{ModelsInfo, ProbeInfo}
@@ -280,6 +281,164 @@ object AutomationSamples:
       forPerson = SchedulerInfo.Count(1)
     )
 
+  def floorNode(
+      id: FloorView.Id,
+      label: FloorView.Text,
+      building: FloorView.Building,
+      status: FloorView.Status
+  ): FloorView.Node =
+    FloorView.Node(
+      id = id,
+      label = label,
+      family = FloorView.Family.Agent,
+      building = building,
+      models = FloorView.Flag(literal = true),
+      decider = None,
+      status = status,
+      reason = None,
+      queued = FloorView.Count(0),
+      running = FloorView.Count(0),
+      cards = Vector.empty,
+      sign = FloorView.Text("idle"),
+      opens = FloorView.Opens.Runs
+    )
+
+  def floorCard(label: FloorView.Text, reason: FloorView.Text): FloorView.Card =
+    FloorView.Card(label = label, reason = reason, waitedMinutes = Some(FloorView.Minutes(95L)))
+
+  def floor: FloorView =
+    val starved = FloorView.Text("no usable model serves its role")
+    val autopilot = FloorView.Text("the autopilot decides")
+    FloorView(
+      mode = FloorView.Text("live"),
+      draining = FloorView.Flag(literal = false),
+      nodes = Vector(
+        floorNode(
+          FloorView.Id("scheduler"),
+          FloorView.Text("scheduler"),
+          FloorView.Building.Tower,
+          FloorView.Status.Working
+        )
+          .modify(_.family)
+          .setTo(FloorView.Family.Control)
+          .modify(_.models)
+          .setTo(FloorView.Flag(literal = false))
+          .modify(_.running)
+          .setTo(FloorView.Count(1))
+          .modify(_.sign)
+          .setTo(FloorView.Text("last pass · 1 of 2 places"))
+          .modify(_.opens)
+          .setTo(FloorView.Opens.Scheduler),
+        floorNode(
+          FloorView.Id("item:acquisition-sweep"),
+          FloorView.Text("acquisition-sweep"),
+          FloorView.Building.Radar,
+          FloorView.Status.Working
+        ).modify(_.running)
+          .setTo(FloorView.Count(1))
+          .modify(_.queued)
+          .setTo(FloorView.Count(2))
+          .modify(_.cards)
+          .setTo(Vector(floorCard(label = FloorView.Text("dumuzi-death"), reason = FloorView.Text("no place is free"))))
+          .modify(_.sign)
+          .setTo(FloorView.Text("1 running · 2 waiting")),
+        floorNode(
+          FloorView.Id("item:oa-ingest"),
+          FloorView.Text("oa-ingest"),
+          FloorView.Building.Shed,
+          FloorView.Status.Idle
+        )
+          .modify(_.family)
+          .setTo(FloorView.Family.Buffer)
+          .modify(_.models)
+          .setTo(FloorView.Flag(literal = false))
+          .modify(_.opens)
+          .setTo(FloorView.Opens.Managers),
+        floorNode(
+          FloorView.Id("item:plan-goal"),
+          FloorView.Text("plan-goal"),
+          FloorView.Building.Drafting,
+          FloorView.Status.Idle
+        ),
+        floorNode(
+          FloorView.Id("decision:goal-plan"),
+          FloorView.Text("goal-plan approval"),
+          FloorView.Building.Booth,
+          FloorView.Status.Scheduled
+        ).modify(_.family)
+          .setTo(FloorView.Family.Person)
+          .modify(_.models)
+          .setTo(FloorView.Flag(literal = false))
+          .modify(_.decider)
+          .setTo(Some(FloorView.Decider.Autopilot))
+          .modify(_.reason)
+          .setTo(Some(autopilot))
+          .modify(_.queued)
+          .setTo(FloorView.Count(1))
+          .modify(_.cards)
+          .setTo(Vector(floorCard(label = FloorView.Text("baltic-regional-gods"), reason = autopilot)))
+          .modify(_.sign)
+          .setTo(FloorView.Text("autopilot · 1 waiting"))
+          .modify(_.opens)
+          .setTo(FloorView.Opens.Approvals),
+        floorNode(
+          FloorView.Id("item:propose-articles"),
+          FloorView.Text("propose-articles"),
+          FloorView.Building.Board,
+          FloorView.Status.Issue
+        ).modify(_.reason)
+          .setTo(Some(starved))
+          .modify(_.queued)
+          .setTo(FloorView.Count(5))
+          .modify(_.cards)
+          .setTo(
+            Vector(
+              floorCard(label = FloorView.Text("mycenaean-cult-documents"), reason = starved),
+              floorCard(label = FloorView.Text("heracles-perseus-cults"), reason = starved),
+              floorCard(label = FloorView.Text("theseus-athenian-cult"), reason = starved),
+              floorCard(label = FloorView.Text("dumuzi-death"), reason = starved),
+              floorCard(label = FloorView.Text("anatolian-religion"), reason = starved)
+            )
+          )
+          .modify(_.sign)
+          .setTo(FloorView.Text("5 waiting"))
+      ),
+      lines = Vector(
+        FloorView.Line(
+          from = FloorView.Id("item:acquisition-sweep"),
+          to = FloorView.Id("item:oa-ingest"),
+          status = FloorView.Status.Idle,
+          reason = None,
+          handler = FloorView.Text("nobody: nothing upstream"),
+          count = FloorView.Count(0)
+        ),
+        FloorView.Line(
+          from = FloorView.Id("item:plan-goal"),
+          to = FloorView.Id("decision:goal-plan"),
+          status = FloorView.Status.Scheduled,
+          reason = Some(autopilot),
+          handler = FloorView.Text("the autopilot"),
+          count = FloorView.Count(1)
+        ),
+        FloorView.Line(
+          from = FloorView.Id("decision:goal-plan"),
+          to = FloorView.Id("item:propose-articles"),
+          status = FloorView.Status.Issue,
+          reason = Some(starved),
+          handler = FloorView.Text("you: a model provider"),
+          count = FloorView.Count(5)
+        ),
+        FloorView.Line(
+          from = FloorView.Id("decision:goal-plan"),
+          to = FloorView.Id("item:acquisition-sweep"),
+          status = FloorView.Status.Working,
+          reason = None,
+          handler = FloorView.Text("automatic"),
+          count = FloorView.Count(2)
+        )
+      )
+    )
+
   def focus: SchedulerInfo.Focus =
     SchedulerInfo.Focus(
       max = Some(SchedulerInfo.Count(2)),
@@ -380,5 +539,6 @@ object AutomationSamples:
     WireSample.of(WireSample.File("automation/managers"), managers),
     WireSample.of(WireSample.File("automation/scheduler"), scheduler),
     WireSample.of(WireSample.File("automation/focus"), focus),
+    WireSample.of(WireSample.File("automation/floor"), floor),
     WireSample.of(WireSample.File("automation/goals"), goals)
   )

@@ -2,6 +2,7 @@ package com.histmersion
 package web.automation
 
 import api.automation.agents.RunInfo
+import api.automation.floor.FloorView
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.worklists.QueueItem
@@ -10,6 +11,7 @@ import api.settings.instance.{InstanceOperations, UiConfig}
 import web.activity.Activity
 import web.explore.{Delay, Explore}
 import web.explore.results.Sidebar
+import web.floor.FloorPanel
 import web.kernel.entitlement.Entitlements
 import web.kernel.markup.Classes
 import web.kernel.request.{Fetcher, Request}
@@ -36,7 +38,7 @@ final class Automation(
     val decisions = DecisionsView(router, transport, settings)
     val managers = ManagersView(router, open, transport, counters(settings))
     val scheduler = SchedulerView(router, transport, settings, counters(settings))
-    OverviewView(router, transport, decisions, managers, scheduler).element(held)
+    OverviewView(router, open, transport, decisions, managers, scheduler).element(held)
   }
 
   def decisions(held: Entitlements): HtmlElement = configured { settings =>
@@ -73,6 +75,10 @@ final class Automation(
     ManagerPage(router, transport, settings, polls(settings), open).element(id, held, pin = Some(WindowKey.Manager(id)))
   }
 
+  def floor(held: Entitlements): HtmlElement = configured { settings =>
+    FloorPanel(Automation.opened(open, router), transport, settings).element(held)
+  }
+
   def schedules(slug: Goal.Slug, held: Entitlements): HtmlElement = GoalSchedules(router, transport).element(slug, held)
 
   def pills(held: Entitlements): HtmlElement =
@@ -97,6 +103,7 @@ final class Automation(
     case WindowKey.Approvals   => decisions(held)
     case WindowKey.Managers    => managers(held)
     case WindowKey.Manager(id) => manager(id, held)
+    case WindowKey.Floor       => floor(held)
     case WindowKey.Source(_) | WindowKey.Article(_) | WindowKey.Graph(_) | WindowKey.EditSource(_) | WindowKey.Jobs |
         WindowKey.Upload | WindowKey.UploadFor(_) | WindowKey.Acquire | WindowKey.Tasks | WindowKey.Log |
         WindowKey.ApiKey | WindowKey.About | WindowKey.Goals | WindowKey.GoalPage(_) | WindowKey.Merge =>
@@ -117,6 +124,14 @@ final class Automation(
     )
 
 object Automation:
+  def opened(open: WindowKey => Unit, router: Router[Route])(opens: FloorView.Opens): Unit = opens match
+    case FloorView.Opens.Runs      => open(WindowKey.Runs)
+    case FloorView.Opens.Managers  => open(WindowKey.Managers)
+    case FloorView.Opens.Approvals => open(WindowKey.Approvals)
+    case FloorView.Opens.Acquire   => open(WindowKey.Acquire)
+    case FloorView.Opens.Tasks     => open(WindowKey.Tasks)
+    case FloorView.Opens.Scheduler => router.go(Route.Research(ResearchSection.Overview))
+
   def polls(settings: UiConfig): EventStream[Unit] =
     Delay.ticking(Delay.configured(settings.jobPollMs)).drop(1).mapTo(())
 

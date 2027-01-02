@@ -11,7 +11,7 @@ import domain.automation.goals.{GoalControllers, GoalRecordService, GoalService,
 import domain.automation.managers.{ManagerService, ManagerState, ScheduleService}
 import domain.automation.scheduler.SchedulerService
 import domain.automation.subjects.{Approval, OpenWork, OpenWorkService, SubjectService, SubjectState}
-import domain.automation.workflows.{ApprovalEffect, ManagerKindDefinition, ObjectiveProgress}
+import domain.automation.workflows.{ApprovalEffect, Flow, ManagerKindDefinition, ObjectiveProgress}
 import domain.automation.worklists.QueueService
 import operations.registry.Answers
 import util.data.exchange.Carried
@@ -31,6 +31,8 @@ object TestAgentsComposition:
       def managerKinds: Vector[ManagerKindDefinition] = Vector.empty
       def objectives: Vector[ObjectiveProgress] = Vector.empty
       def offered: Vector[ToolName] = Vector.empty
+      def flows: Vector[Flow] = Vector.empty
+      def sites: Vector[Flow.Sited] = Vector.empty
       def goalTitles: GoalsFile.Titles = GoalsFile.Titles.none
       def goalLimits: GoalControllers.Limits =
         GoalControllers.Limits(page = GoalControllers.Limits.Size(50), most = GoalControllers.Limits.Size(500))

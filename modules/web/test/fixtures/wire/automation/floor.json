@@ -1,0 +1,174 @@
+{
+  "mode": "live",
+  "draining": false,
+  "nodes": [
+    {
+      "id": "scheduler",
+      "label": "scheduler",
+      "family": "control",
+      "building": "tower",
+      "models": false,
+      "decider": null,
+      "status": "working",
+      "reason": null,
+      "queued": 0,
+      "running": 1,
+      "cards": [
+        
+      ],
+      "sign": "last pass · 1 of 2 places",
+      "opens": "scheduler"
+    },
+    {
+      "id": "item:acquisition-sweep",
+      "label": "acquisition-sweep",
+      "family": "agent",
+      "building": "radar",
+      "models": true,
+      "decider": null,
+      "status": "working",
+      "reason": null,
+      "queued": 2,
+      "running": 1,
+      "cards": [
+        {
+          "label": "dumuzi-death",
+          "reason": "no place is free",
+          "waitedMinutes": 95
+        }
+      ],
+      "sign": "1 running · 2 waiting",
+      "opens": "runs"
+    },
+    {
+      "id": "item:oa-ingest",
+      "label": "oa-ingest",
+      "family": "buffer",
+      "building": "shed",
+      "models": false,
+      "decider": null,
+      "status": "idle",
+      "reason": null,
+      "queued": 0,
+      "running": 0,
+      "cards": [
+        
+      ],
+      "sign": "idle",
+      "opens": "managers"
+    },
+    {
+      "id": "item:plan-goal",
+      "label": "plan-goal",
+      "family": "agent",
+      "building": "drafting",
+      "models": true,
+      "decider": null,
+      "status": "idle",
+      "reason": null,
+      "queued": 0,
+      "running": 0,
+      "cards": [
+        
+      ],
+      "sign": "idle",
+      "opens": "runs"
+    },
+    {
+      "id": "decision:goal-plan",
+      "label": "goal-plan approval",
+      "family": "person",
+      "building": "booth",
+      "models": false,
+      "decider": "autopilot",
+      "status": "scheduled",
+      "reason": "the autopilot decides",
+      "queued": 1,
+      "running": 0,
+      "cards": [
+        {
+          "label": "baltic-regional-gods",
+          "reason": "the autopilot decides",
+          "waitedMinutes": 95
+        }
+      ],
+      "sign": "autopilot · 1 waiting",
+      "opens": "approvals"
+    },
+    {
+      "id": "item:propose-articles",
+      "label": "propose-articles",
+      "family": "agent",
+      "building": "board",
+      "models": true,
+      "decider": null,
+      "status": "issue",
+      "reason": "no usable model serves its role",
+      "queued": 5,
+      "running": 0,
+      "cards": [
+        {
+          "label": "mycenaean-cult-documents",
+          "reason": "no usable model serves its role",
+          "waitedMinutes": 95
+        },
+        {
+          "label": "heracles-perseus-cults",
+          "reason": "no usable model serves its role",
+          "waitedMinutes": 95
+        },
+        {
+          "label": "theseus-athenian-cult",
+          "reason": "no usable model serves its role",
+          "waitedMinutes": 95
+        },
+        {
+          "label": "dumuzi-death",
+          "reason": "no usable model serves its role",
+          "waitedMinutes": 95
+        },
+        {
+          "label": "anatolian-religion",
+          "reason": "no usable model serves its role",
+          "waitedMinutes": 95
+        }
+      ],
+      "sign": "5 waiting",
+      "opens": "runs"
+    }
+  ],
+  "lines": [
+    {
+      "from": "item:acquisition-sweep",
+      "to": "item:oa-ingest",
+      "status": "idle",
+      "reason": null,
+      "handler": "nobody: nothing upstream",
+      "count": 0
+    },
+    {
+      "from": "item:plan-goal",
+      "to": "decision:goal-plan",
+      "status": "scheduled",
+      "reason": "the autopilot decides",
+      "handler": "the autopilot",
+      "count": 1
+    },
+    {
+      "from": "decision:goal-plan",
+      "to": "item:propose-articles",
+      "status": "issue",
+      "reason": "no usable model serves its role",
+      "handler": "you: a model provider",
+      "count": 5
+    },
+    {
+      "from": "decision:goal-plan",
+      "to": "item:acquisition-sweep",
+      "status": "working",
+      "reason": null,
+      "handler": "automatic",
+      "count": 2
+    }
+  ]
+}

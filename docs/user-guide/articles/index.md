@@ -91,7 +91,8 @@ histmersion article coverage <slug>      # the same, in detail: cited, not used,
   [Using your AI assistant](../ai-assistant.md).
 - **The built-in agents compile them** from a research goal, and the review panel checks them —
   [Research goals](goals.md), [Compiling and reviewing with agents](compile-and-review.md),
-  [Process managers and the autopilot](autopilot.md).
+  [Process managers and the autopilot](autopilot.md). The [workflow floor](workflow-floor.md) shows
+  their work as it runs, and where it is stuck.
 
 All three follow the same writing rules, in {{ repo_file("docs/writing-guide.md") }}: every claim
 traceable to one source, no comparison that no single source makes, disagreements given space by

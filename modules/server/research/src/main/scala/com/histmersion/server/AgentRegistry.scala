@@ -5,6 +5,7 @@ import domain.automation.agents.{AgentDefinition, RunProgram, ToolName}
 import domain.automation.workflows.{
   ApprovalEffect,
   Contributions,
+  Flow,
   ManagerKindDefinition,
   ObjectiveProgress,
   WorkflowDefinition
@@ -21,10 +22,18 @@ final class AgentRegistry(
     workflowDefinitions: Vector[WorkflowDefinition] = Vector.empty,
     val programs: Vector[RunProgram] = Vector.empty,
     objectives: Vector[ObjectiveProgress] = Vector.empty,
-    managerKinds: Vector[ManagerKindDefinition] = Vector.empty
+    managerKinds: Vector[ManagerKindDefinition] = Vector.empty,
+    flows: Vector[Flow] = Vector.empty,
+    sites: Vector[Flow.Sited] = Vector.empty
 ) extends SharedCapability:
 
   def contributions: Contributions[CapSet^{library}] =
+    val registered = kinds.flatMap(_.items.map(item => Flow.End.Item(item.name))).toSet
+    def present(end: Flow.End): Boolean = end match
+      case Flow.End.Item(_)                                             => registered.contains(end)
+      case Flow.End.Decision(_) | Flow.End.List(_) | Flow.End.Scheduler => true
+    val shown = flows.filter(flow => present(flow.from) && present(flow.to))
+    val ends = shown.flatMap(flow => Vector(flow.from, flow.to)).toSet ++ registered
     Contributions(
       workflows = workflowDefinitions,
       tools = Vector(
@@ -42,7 +51,9 @@ final class AgentRegistry(
       definitions = AgentDefinition.bundled,
       managerKinds = kinds,
       objectives = objectives,
-      effects = effects
+      effects = effects,
+      flows = shown,
+      sites = sites.filter(site => ends.contains(site.end))
     )
 
   def kinds: Vector[ManagerKindDefinition] =

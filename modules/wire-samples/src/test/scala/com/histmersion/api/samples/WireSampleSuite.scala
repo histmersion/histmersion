@@ -4,6 +4,7 @@ package api.samples
 import api.automation.agents.RunInfo
 import api.automation.approvals.Approval
 import api.automation.autopilot.AutopilotInfo
+import api.automation.floor.FloorView
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.models.ModelsInfo
@@ -55,6 +56,7 @@ final class WireSampleSuite extends FunSuite:
     roundTrips[ManagerInfo.Detail](AutomationSamples.managerDetail)
     roundTrips[SchedulerInfo](AutomationSamples.scheduler)
     roundTrips[SchedulerInfo.Focus](AutomationSamples.focus)
+    roundTrips[FloorView](AutomationSamples.floor)
     roundTrips[Goal.List](AutomationSamples.goals)
 
   test("the settings, basemap, library, catalogue and media samples read back as written"):

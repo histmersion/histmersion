@@ -143,6 +143,7 @@ object McpContractSuite:
     "decide_approval: only next offers it" -> "M9 S8 exposes the final approval decision through the shared controller",
     "decide_approvals: only next offers it" -> "M9 S8 exposes bounded bulk decisions through the shared controller",
     "list_approvals: only next offers it" -> "M9 S8 restores approval reads absent from this frozen M2 excerpt",
+    "floor: only next offers it" -> "#149 adds the workflow floor, which master never had",
     "media_covers: only next offers it" -> "D6 projects the source pictures run through its shared REST operation",
     "media_covers_job: only next offers it" -> "D6 projects the source pictures job through its shared REST operation",
     "media_providers: only next offers it" -> "M7 S7 projects the collection listing through its shared REST operation",

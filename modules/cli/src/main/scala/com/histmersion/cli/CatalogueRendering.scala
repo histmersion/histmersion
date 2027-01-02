@@ -8,6 +8,7 @@ import api.automation.autopilot.AutopilotOperations
 import api.automation.goals.GoalOperations
 import api.automation.managers.ManagerOperations
 import api.automation.models.ModelOperations
+import api.automation.floor.FloorOperations
 import api.automation.scheduler.SchedulerOperations
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
@@ -98,6 +99,7 @@ object CatalogueRendering:
         of(ManagerOperations),
         of(ModelOperations),
         of(SchedulerOperations),
+        of(FloorOperations),
         of(QueueOperations),
         of(InstanceOperations),
         of(AboutOperations),

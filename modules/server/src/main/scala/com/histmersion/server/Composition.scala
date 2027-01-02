@@ -8,6 +8,7 @@ import api.automation.autopilot.AutopilotOperations
 import api.automation.goals.GoalOperations
 import api.automation.managers.ManagerOperations
 import api.automation.models.{ModelOperations, ProbeInfo, QuotaGuardOperations}
+import api.automation.floor.FloorOperations
 import api.automation.scheduler.SchedulerOperations
 import api.automation.worklists.QueueOperations
 import api.basemap.BasemapOperations
@@ -119,7 +120,7 @@ import domain.automation.models.{
   ReservingClients,
   Spending
 }
-import domain.automation.workflows.ObjectiveProgress
+import domain.automation.workflows.{Flow, ObjectiveProgress}
 import domain.catalogue.gazetteer.{GazetteerJobKinds, Geocode}
 import domain.kernel.creator.Creator
 import domain.kernel.database.{ReadTx, Transactor}
@@ -272,6 +273,7 @@ final class Composition(
       registry.commands[RunOperations](RunOperations) ++
       registry.commands[ManagerOperations](ManagerOperations) ++
       registry.commands[SchedulerOperations](SchedulerOperations) ++
+      registry.commands[FloorOperations](FloorOperations) ++
       registry.commands[AutopilotOperations](AutopilotOperations) ++
       registry.commands[ApprovalOperations](ApprovalOperations) ++
       registry.commands[ActivityOperations](ActivityOperations) ++
@@ -326,6 +328,7 @@ final class Composition(
       RunOperations.requirements ++
       ManagerOperations.requirements ++
       SchedulerOperations.requirements ++
+      FloorOperations.requirements ++
       AutopilotOperations.requirements ++
       ApprovalOperations.requirements ++
       ActivityOperations.requirements ++
@@ -801,6 +804,8 @@ final class Composition(
 
   def objectives: Vector[ObjectiveProgress] = agentRegistry.contributions.objectives
   def offered: Vector[ToolName] = agentRegistry.offered
+  def flows: Vector[Flow] = agentRegistry.contributions.flows
+  def sites: Vector[Flow.Sited] = agentRegistry.contributions.sites
   lazy val agentRegistry: AgentRegistry^ = researching.agentRegistryWith(compileArticleWorkflow)
   lazy val lentTools: Mcp.Gate =
     LentTools(AgentGateway(runTokens, agentRegistry.contributions))
@@ -848,6 +853,7 @@ final class Composition(
       registry.references(RunOperations) ++
       registry.references(ManagerOperations) ++
       registry.references(SchedulerOperations) ++
+      registry.references(FloorOperations) ++
       registry.references(AutopilotOperations) ++
       registry.references(ApprovalOperations) ++
       registry.references(ActivityOperations) ++
@@ -909,6 +915,7 @@ final class Composition(
       admitted[RunOperations](RunOperations, runHandlers) ++
       admitted[ManagerOperations](ManagerOperations, managerHandlers) ++
       admitted[SchedulerOperations](SchedulerOperations, schedulerHandlers) ++
+      admitted[FloorOperations](FloorOperations, floorHandlers) ++
       admitted[AutopilotOperations](AutopilotOperations, autopilotHandlers) ++
       admitted[ApprovalOperations](ApprovalOperations, approvalHandlers) ++
       admitted[ActivityOperations](ActivityOperations, activityHandlers) ++
@@ -970,6 +977,7 @@ final class Composition(
       registry.tools[RunOperations](RunOperations, Tool.Rendering.of(RunOperations)) ++
       registry.tools[ManagerOperations](ManagerOperations, Tool.Rendering.of(ManagerOperations)) ++
       registry.tools[SchedulerOperations](SchedulerOperations, Tool.Rendering.of(SchedulerOperations)) ++
+      registry.tools[FloorOperations](FloorOperations, Tool.Rendering.of(FloorOperations)) ++
       registry.tools[AutopilotOperations](AutopilotOperations, Tool.Rendering.of(AutopilotOperations)) ++
       registry.tools[ApprovalOperations](ApprovalOperations, Tool.Rendering.of(ApprovalOperations)) ++
       registry.tools[ActivityOperations](ActivityOperations, Tool.Rendering.of(ActivityOperations)) ++

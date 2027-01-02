@@ -20,11 +20,13 @@ import web.kernel.request.{Fetcher, Loaded, Request}
 import web.kernel.route.Router
 import web.research.{Research, StateView}
 import web.shell.{ResearchSection, Route}
+import web.windows.WindowKey
 
 import com.raquo.laminar.api.L.*
 
 final class OverviewView(
     router: Router[Route],
+    open: WindowKey => Unit,
     transport: Fetcher,
     decisions: DecisionsView,
     managers: ManagersView,
@@ -52,6 +54,12 @@ final class OverviewView(
             Classes.of(Class.CardLink),
             Route.followed(Route.Research(ResearchSection.State), router.go),
             "See the research state"
+          ),
+          button(
+            Classes.of(Class.Btn, Class.BtnSm, Class.BtnGhost),
+            typ := "button",
+            "Show the floor",
+            onClick --> (_ => open(WindowKey.Floor))
           )
         ),
         agents(autopilot, scheduler.state, held),

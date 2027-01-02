@@ -10,5 +10,7 @@ final case class Contributions[C^](
     managerKinds: Vector[ManagerKindDefinition],
     objectives: Vector[ObjectiveProgress],
     effects: Vector[ApprovalEffect],
-    housework: Vector[Housework] = Vector.empty
+    housework: Vector[Housework] = Vector.empty,
+    flows: Vector[Flow] = Vector.empty,
+    sites: Vector[Flow.Sited] = Vector.empty
 )

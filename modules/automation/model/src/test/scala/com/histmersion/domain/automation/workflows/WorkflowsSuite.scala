@@ -3,7 +3,8 @@ package domain.automation.workflows
 
 import domain.automation.agents.{AgentDefinition, AgentRole, AgentRoster, AgentTool, AnsweringTool, ToolName}
 import domain.automation.managers.Manager
-import domain.automation.subjects.{Goal, Subject}
+import domain.automation.subjects.{Approval, Goal, Subject}
+import domain.automation.worklists.QueueItem
 import domain.kernel.problem.Problems
 
 import hearth.kindlings.optics.syntax.*
@@ -80,8 +81,11 @@ final class WorkflowsSuite extends FunSuite:
       managerKinds: Vector[ManagerKindDefinition] = contributions.managerKinds,
       objectives: Vector[ObjectiveProgress] = contributions.objectives,
       effects: Vector[ApprovalEffect] = contributions.effects,
-      housework: Vector[Housework] = contributions.housework
-  ): Contributions[{}] = Contributions(workflows, tools, definitions, managerKinds, objectives, effects, housework)
+      housework: Vector[Housework] = contributions.housework,
+      flows: Vector[Flow] = contributions.flows,
+      sites: Vector[Flow.Sited] = contributions.sites
+  ): Contributions[{}] =
+    Contributions(workflows, tools, definitions, managerKinds, objectives, effects, housework, flows, sites)
 
   private def refused(changed: Contributions[{}]): Vector[Workflows.Refused] =
     Workflows
@@ -273,4 +277,32 @@ final class WorkflowsSuite extends FunSuite:
         changed(managerKinds = Vector(claiming(ManagerKindDefinition.Kind("review"), ManagerKindDefinition.Item("a"))))
       ),
       Vector.empty
+    )
+
+  test("a flow names only registered item kinds, is declared once, and a site draws an end some flow names"):
+    val review = Flow.End.Item(ManagerKindDefinition.Item("article-review"))
+    val ghost = Flow.End.Item(ManagerKindDefinition.Item("ghost"))
+    val publish = Flow.End.Decision(Approval.Kind("article-publish"))
+    val valid = Flow(from = review, to = publish)
+    val unknown = Flow(from = ghost, to = review)
+    val tasks = Flow.End.List(QueueItem.List.Tasks)
+    def flowing(flows: Vector[Flow], sites: Vector[Flow.Sited]): Contributions[{}] =
+      changed(flows = flows, sites = sites)
+    assertEquals(refused(flowing(Vector(valid), Vector(Flow.Sited(review, Flow.Building.Magnifier)))), Vector.empty)
+    assertEquals(
+      refused(
+        flowing(
+          Vector(valid, unknown, valid),
+          Vector(Flow.Sited(review, Flow.Building.Magnifier), Flow.Sited(review, Flow.Building.Writer))
+        )
+      ),
+      Vector(
+        Workflows.Refused.FlowEndUnknown(unknown, ghost),
+        Workflows.Refused.FlowsTwice(Vector(valid)),
+        Workflows.Refused.SitesTwice(Vector(review))
+      )
+    )
+    assertEquals(
+      refused(flowing(Vector(valid), Vector(Flow.Sited(tasks, Flow.Building.Tray)))),
+      Vector(Workflows.Refused.SiteUnused(tasks))
     )
