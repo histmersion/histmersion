@@ -29,9 +29,9 @@ class InMemoryAssetLinkServiceSuite extends AssetLinkServiceContract:
     val refusing = AtomicBoolean(false)
     val library = Source.Media()
     val site = AssetService.Site(
-      Clock.offset(TestComposition.clock, Duration.ofHours(1)),
-      Ids(TestComposition.clock, Random(71)),
-      TestComposition.origin
+      Clock.offset(TestLibraryDefaults.clock, Duration.ofHours(1)),
+      Ids(TestLibraryDefaults.clock, Random(71)),
+      TestLibraryDefaults.origin
     )
     val memory = new AssetService.Memory[LibraryState]:
       def media(state: LibraryState): MediaState = library.media(state)
@@ -57,16 +57,16 @@ class InMemoryAssetLinkServiceSuite extends AssetLinkServiceContract:
         sources = SourceService.InMemory(
           state,
           SourceService.Site(
-            clock = TestComposition.clock,
-            passages = TestComposition.passages,
+            clock = TestLibraryDefaults.clock,
+            passages = TestLibraryDefaults.passages,
             fullText = Body.Length(60000),
             chunk = Body.Length(4000),
             mentions = ArticleMentions.none,
-            ids = Ids(TestComposition.clock, Random(67)),
-            origin = TestComposition.origin
+            ids = Ids(TestLibraryDefaults.clock, Random(67)),
+            origin = TestLibraryDefaults.origin
           ),
           Source.Referrer.Holding(
-            Vector(MediaReferrer.InMemory(state, TestComposition.clock)) ++
+            Vector(MediaReferrer.InMemory(state, TestLibraryDefaults.clock)) ++
               extra ++ Vector(AssetLinkServiceContract.Refusing(refusing))
           )
         ),

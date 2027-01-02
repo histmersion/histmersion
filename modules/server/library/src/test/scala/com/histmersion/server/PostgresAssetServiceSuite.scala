@@ -51,7 +51,7 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
       val text = SourceNote.Text("---\ncitekey: zq_creator\ntitle: Creator\n---\nNotes.")
       val note = NoteYaml().read(text).getOrElse(fail("the fixture note did not parse"))
       val asked = note.imported(text, None, None, None).fold(problems => fail(problems.toString), identity)
-      val _ = LibraryOracleServer
+      val _ = LibraryStores
         .stored(database)
         .imported(asked, Creator.Manual(Creator.Part.Unrecorded))
         .fold(problems => fail(problems.toString), identity)
@@ -79,8 +79,8 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
       val repository = PostgresSourceRepository()
       val library = PostgresSourceFacts(repository)
       val site = AssetService.Site(
-        clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),
-        ids = Ids(TestComposition.clock, Random(71)),
+        clock = Clock.offset(TestLibraryDefaults.clock, Duration.ofHours(1)),
+        ids = Ids(TestLibraryDefaults.clock, Random(71)),
         origin = here
       )
       val facts = new SourceFacts:
@@ -96,12 +96,12 @@ open class PostgresAssetServiceSuite extends AssetServiceContract:
         database.transactor,
         repository,
         SourceService.Site(
-          clock = TestComposition.clock,
-          passages = TestComposition.passages,
+          clock = TestLibraryDefaults.clock,
+          passages = TestLibraryDefaults.passages,
           fullText = Body.Length(60000),
           chunk = Body.Length(4000),
           mentions = ArticleMentions.none,
-          ids = Ids(TestComposition.clock, Random(67)),
+          ids = Ids(TestLibraryDefaults.clock, Random(67)),
           origin = here
         ),
         Source.Referrer.Registry.none

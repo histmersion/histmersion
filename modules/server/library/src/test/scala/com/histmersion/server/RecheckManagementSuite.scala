@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.{AtomicInteger, AtomicReference}
 
 final class RecheckManagementSuite extends FunSuite:
 
-  private def clock: Clock = Clock.fixed(TestComposition.clock.instant().plusNanos(789L), ZoneOffset.UTC)
+  private def clock: Clock = Clock.fixed(TestLibraryDefaults.clock.instant().plusNanos(789L), ZoneOffset.UTC)
   private def drain(state: SharedState[SubjectState], value: Autopilot.Draining): Unit =
     val current: SubjectState = state.get()
     state.set(current.modify(_.autopilot.draining).setTo(value))
@@ -35,7 +35,7 @@ final class RecheckManagementSuite extends FunSuite:
     ingestCeiling = Autopilot.Count(100)
   )
 
-  private def seed(composition: Composition)(using Granted.LibraryWrite): Unit =
+  private def seed(composition: LibraryComposition)(using Granted.LibraryWrite): Unit =
     Vector(Worklist.Text("Get 10.5555/zq.ref1"), Worklist.Text("Get 10.5555/zq.closed")).foreach(text =>
       val _ = composition.worklist
         .add(
@@ -54,7 +54,7 @@ final class RecheckManagementSuite extends FunSuite:
     )
 
   private def runner(
-      c: Composition,
+      c: LibraryComposition,
       subjects: SubjectService,
       time: Clock,
       active: Live[Recheck.Schedule]
@@ -87,14 +87,16 @@ final class RecheckManagementSuite extends FunSuite:
         val answer = delegate.fetch(wanted, path)
         if calls.incrementAndGet() == 1 then drain(state, Autopilot.Draining(literal = true))
         answer
-    val c = TestComposition(
-      fixture.reference,
-      Vector.empty,
-      TestComposition.owner,
-      subjects = subjects,
-      upstreams = fixture.http,
-      fetching = fetching
-    ).composition
+    val c = TestLibraryComposition
+      .Boot(
+        fixture.reference,
+        Vector.empty,
+        TestLibraryDefaults.owner,
+        subjects = subjects,
+        upstreams = fixture.http,
+        fetching = fetching
+      )
+      .composition
     seed(c)
     val first = runner(c, subjects, clock, Live.fixed(schedule))
     val controllers = RecheckControllers(first, clock, JobsControllers.info)
@@ -107,7 +109,7 @@ final class RecheckManagementSuite extends FunSuite:
     val job = started.job.getOrElse(fail("job"))
     assertEquals(first.drain(), Right(()))
     assertEquals(calls.get(), 1)
-    val pending = c.jobs.pending(Job.Kind("acquire_recheck")).getOrElse(fail("pending"))
+    val pending = c.jobs.pending(Job.Kind("acquire_recheck")).fold(_ => fail("pending"), identity)
     assertEquals(pending.size, 1)
     assert(pending.forall(j => Stage.same(one = j.stage, other = Stage.Running)))
     drain(state, Autopilot.Draining(literal = false))
@@ -116,7 +118,7 @@ final class RecheckManagementSuite extends FunSuite:
     assertEquals(restarted.tick(), Right(()))
     assertEquals(calls.get(), 2)
     assertEquals(c.jobs.pending(Job.Kind("acquire_recheck")), Right(Vector.empty))
-    val histories = c.attempts.of(Vector(Worklist.Id(1), Worklist.Id(2))).getOrElse(fail("histories"))
+    val histories = c.attempts.of(Vector(Worklist.Id(1), Worklist.Id(2))).fold(_ => fail("histories"), identity)
     assertEquals(histories.values.toVector.map(_.size), Vector(1, 1))
     assertEquals(c.jobs.findWritten(Job.Written.lift.carried(job.id)).map(_.stage), Right(Stage.Done))
     assertEquals(
@@ -138,14 +140,16 @@ final class RecheckManagementSuite extends FunSuite:
         val answer = delegate.fetch(wanted, path)
         if calls.incrementAndGet() == 1 then pausing.get().run()
         answer
-    val c = TestComposition(
-      fixture.reference,
-      Vector.empty,
-      TestComposition.owner,
-      subjects = subjects,
-      upstreams = fixture.http,
-      fetching = fetching
-    ).composition
+    val c = TestLibraryComposition
+      .Boot(
+        fixture.reference,
+        Vector.empty,
+        TestLibraryDefaults.owner,
+        subjects = subjects,
+        upstreams = fixture.http,
+        fetching = fetching
+      )
+      .composition
     seed(c)
     val rechecking = runner(c, subjects, clock, Live.fixed(schedule))
     val control = rechecking.control
@@ -170,7 +174,7 @@ final class RecheckManagementSuite extends FunSuite:
     assertEquals(calls.get(), 2)
     val ended = c.jobs.findWritten(written).getOrElse(fail("ended"))
     assertEquals(ended.stage, Stage.Done)
-    val histories = c.attempts.of(Vector(Worklist.Id(1), Worklist.Id(2))).getOrElse(fail("histories"))
+    val histories = c.attempts.of(Vector(Worklist.Id(1), Worklist.Id(2))).fold(_ => fail("histories"), identity)
     assertEquals(histories.values.toVector.map(_.size), Vector(1, 1))
     assertEquals(
       control.control(ended, Job.Control.Action.Pause).left.map(_.toVector),
@@ -182,14 +186,16 @@ final class RecheckManagementSuite extends FunSuite:
     val fixture = AcquireReplayFixture()
     val state = SharedState(SubjectState.empty.modify(_.autopilot.enabled).setTo(Autopilot.Enabled(literal = true)))
     val subjects = SubjectService.InMemory(state)
-    val c = TestComposition(
-      fixture.reference,
-      Vector.empty,
-      TestComposition.owner,
-      subjects = subjects,
-      upstreams = fixture.http,
-      fetching = fixture.fetching(UpstreamBudget.Lender.withheld)
-    ).composition
+    val c = TestLibraryComposition
+      .Boot(
+        fixture.reference,
+        Vector.empty,
+        TestLibraryDefaults.owner,
+        subjects = subjects,
+        upstreams = fixture.http,
+        fetching = fixture.fetching(UpstreamBudget.Lender.withheld)
+      )
+      .composition
     seed(c)
     val taskTime = AtomicReference(clock.instant())
     val changing = new Clock:

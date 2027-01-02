@@ -76,7 +76,7 @@ final class MediaCarriedContractSuite extends FunSuite:
   private val largeUid = Id.of[Record](UUID(0L, 21L))
   private val smallUid = Id.of[Record](UUID(0L, 22L))
   private val linkUid = Id.of[Record](UUID(0L, 31L))
-  private val large = Vector.tabulate(300)(index => (index % 251).toByte)
+  private val large: Vector[Byte] = Vector.tabulate(300)(index => (index % 251).toByte)
 
   private def loaded[A](value: Either[Problems, A]): A = value.fold(problems => fail(problems.toString), identity)
   private def raw(value: Bundle.Payload): String = readFromString[String](writeToString(value))
@@ -89,7 +89,7 @@ final class MediaCarriedContractSuite extends FunSuite:
   )(
       use: World^ => A
   ): A =
-    val origin = TestComposition.origin
+    val origin = TestLibraryDefaults.origin
     val site = AssetService.Site(clock, ids, origin)
     val sourceSite = Samples.site.modify(_.ids).setTo(ids).modify(_.origin).setTo(origin)
     val target = PictureTarget.Place(PictureTarget.Id("fixture"))
@@ -207,17 +207,17 @@ final class MediaCarriedContractSuite extends FunSuite:
       withWorld(twin, clock, ids, references) { world =>
         offered.set(Vector(UUID.fromString(sourceUid.toString)))
         assertEquals(loaded(world.sources.put(key, AssetServiceContract.written, creator)).uid, sourceUid)
-        Vector(Name("b.png") -> (largeUid, large), Name("a.png") -> (smallUid, Vector[Byte](7, 42))).foreach {
-          (name, figure) =>
-            offered.set(Vector(UUID.fromString(figure._1.toString)))
-            val _ = loaded(
-              world.assets.addFigures(
-                source,
-                Vector(NewFigure(name, Mime("image/png"), Bytes.from(figure._2), None, None)),
-                creator
-              )
+        def added(name: Name, uid: Id[Record], bytes: Vector[Byte]): Unit =
+          offered.set(Vector(UUID.fromString(uid.toString)))
+          val _ = loaded(
+            world.assets.addFigures(
+              source,
+              Vector(NewFigure(name, Mime("image/png"), Bytes.from(bytes), None, None)),
+              creator
             )
-        }
+          )
+        added(Name("b.png"), largeUid, large)
+        added(Name("a.png"), smallUid, Vector[Byte](7, 42))
         val small = loaded(world.assets.detail(source, Name("a.png")))
         val _ = loaded(world.assets.patch(source, Name("a.png"), AssetServiceContract.patch(small), creator))
         offered.set(Vector(UUID.fromString(linkUid.toString)))
@@ -230,7 +230,8 @@ final class MediaCarriedContractSuite extends FunSuite:
             val refs = loaded(world.carried.checked(entry, row.payload, Bundle.File.Lines(1)))
             assertEquals(refs.blobs, row.blobs.map(_.sha256))
             row.blobs.foreach { blob =>
-              val bytes = loaded(world.carried.blob(blob)(collect)).getOrElse(fail("missing media blob"))
+              val bytes: Vector[Byte] =
+                loaded(world.carried.blob(blob)(collect)).fold(fail("missing media blob"))(identity)
               assertEquals(codec.sha256(bytes), blob.sha256)
               assertEquals(
                 world.carried.blob(blob.modify(_.bytes).setTo(Bundle.Bytes(1L)))(collect).left.map(_.head),

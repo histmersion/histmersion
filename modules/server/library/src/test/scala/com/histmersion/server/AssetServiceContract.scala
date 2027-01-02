@@ -318,11 +318,11 @@ abstract class AssetServiceContract extends FunSuite:
         StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
       val jobs = JobService.InMemory(
         SharedState(Map.empty[Id[Job], Job]),
-        TestComposition.clock,
-        Ids(TestComposition.clock, Random(193))
+        TestLibraryDefaults.clock,
+        Ids(TestLibraryDefaults.clock, Random(193))
       )
       val queue =
-        Ingest.Queue(world.sources, originals, jobs, TestComposition.noItems, Upload.Size(1024L), StoredIngest)
+        Ingest.Queue(world.sources, originals, jobs, TestLibraryDefaults.noItems, Upload.Size(1024L), StoredIngest)
       val worker = Worker(queue, world.sources, originals, jobs, converter, publication = Some(world.conversion))
       val job = loaded(
         worker.enqueue(
@@ -412,11 +412,11 @@ abstract class AssetServiceContract extends FunSuite:
         StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
       val jobs = JobService.InMemory(
         SharedState(Map.empty[Id[Job], Job]),
-        TestComposition.clock,
-        Ids(TestComposition.clock, Random(197))
+        TestLibraryDefaults.clock,
+        Ids(TestLibraryDefaults.clock, Random(197))
       )
       val queue =
-        Ingest.Queue(world.sources, originals, jobs, TestComposition.noItems, Upload.Size(1024L), StoredIngest)
+        Ingest.Queue(world.sources, originals, jobs, TestLibraryDefaults.noItems, Upload.Size(1024L), StoredIngest)
       val worker = Worker(queue, world.sources, originals, jobs, converter, publication = Some(world.conversion))
       val job = loaded(
         worker.enqueue(
@@ -485,11 +485,11 @@ abstract class AssetServiceContract extends FunSuite:
         StoredOriginals(originals = Files.inMemory(Location.IngestOriginals), acquired = Files.inMemory(Location.Spool))
       val jobs = JobService.InMemory(
         SharedState(Map.empty[Id[Job], Job]),
-        TestComposition.clock,
-        Ids(TestComposition.clock, Random(199))
+        TestLibraryDefaults.clock,
+        Ids(TestLibraryDefaults.clock, Random(199))
       )
       val queue =
-        Ingest.Queue(world.sources, originals, jobs, TestComposition.noItems, Upload.Size(1024L), StoredIngest)
+        Ingest.Queue(world.sources, originals, jobs, TestLibraryDefaults.noItems, Upload.Size(1024L), StoredIngest)
       val worker = Worker(queue, world.sources, originals, jobs, converter, publication = Some(world.conversion))
       val job = loaded(
         worker.enqueue(
@@ -584,7 +584,7 @@ abstract class AssetServiceContract extends FunSuite:
   test("HTTP note import publishes body and figures together and serves their original bytes"):
     admitted() { world =>
       val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-      val boot = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner)
+      val boot = TestLibraryComposition.Boot(TestLibraryDefaults.bundled, Vector(loopback), TestLibraryDefaults.owner)
       val base = boot.composition
       val composition = boot.serving(
         sources = world.sources,
@@ -684,7 +684,7 @@ abstract class AssetServiceContract extends FunSuite:
         val _ = loaded(corpus.touch(note, Instant.parse("2100-01-01T00:00:00Z")))
         val _ = loaded(corpus.touch(older, Instant.parse("1970-01-02T00:00:00Z")))
         val olderDirectory = corpus.path(Key("older")).shown
-        val boot = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner)
+        val boot = TestLibraryComposition.Boot(TestLibraryDefaults.bundled, Vector(loopback), TestLibraryDefaults.owner)
         val base = boot.composition
         val composition = boot.serving(
           sources = world.sources,
@@ -756,7 +756,7 @@ abstract class AssetServiceContract extends FunSuite:
         Bytes.Limit(1024L),
         world.notes,
         world.sources,
-        ServerAnswers()
+        LibraryAnswers()
       )
       assertEquals(
         unconfigured.seed(Seed(None, None)).left.map(_.toVector),
@@ -1048,7 +1048,7 @@ abstract class AssetServiceContract extends FunSuite:
             MediaRequests.Seconds(60L),
             MediaRequests.Redirects(5)
           ),
-          TestComposition.clock,
+          TestLibraryDefaults.clock,
           waiting
         )
       )
@@ -1173,7 +1173,7 @@ abstract class AssetServiceContract extends FunSuite:
       .setTo(Vector(Staged.Contribution(plugin.id, Registry.Id("calibre"), feed)))
     CalibreCover(
       generation,
-      Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
+      Guarded(Duration.ofSeconds(5L), TestLibraryDefaults.clock, ProviderCalled.Journal.none),
       world.sources,
       world.cover,
       world.transactions
@@ -1182,7 +1182,8 @@ abstract class AssetServiceContract extends FunSuite:
   private def coverCopy: SourceFetcher.File = SourceFetcher.File(
     SourceFetcher.File.Source("Calibre fixture"),
     None,
-    SourceFetcher.File.Bytes.of(IArray[Byte](0x89.toByte, 'P'.toByte, 'N'.toByte, 'G'.toByte, 1)),
+    SourceFetcher.File.Bytes
+      .of(Content.ofVector(Vector[Byte](0x89.toByte, 'P'.toByte, 'N'.toByte, 'G'.toByte, 1)).toBytes),
     SourceFetcher.File.Extension("png"),
     None
   )
@@ -1679,7 +1680,7 @@ abstract class AssetServiceContract extends FunSuite:
           )
         )
         val reference =
-          LibraryOracleServer.bundled + s"\nhistmersion.plugins.calibre.library-path = \"${directory.path(Key.Root).shown}\"\n"
+          TestLibraryDefaults.bundled + s"\nhistmersion.plugins.calibre.library-path = \"${directory.path(Key.Root).shown}\"\n"
         val layers =
           Layers.of(reference, Layers.UserFile.none, Map.empty).fold(problems => fail(problems.toString), identity)
         val processes = Processes.scripted { (tool, arguments) =>
@@ -1694,14 +1695,14 @@ abstract class AssetServiceContract extends FunSuite:
             )
           )
         }
-        val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
+        val guarded = Guarded(Duration.ofSeconds(5L), TestLibraryDefaults.clock, ProviderCalled.Journal.none)
         val generation =
           PluginHost(
             guarded,
             PluginLog(_, PluginBoot.Logged),
-            TestComposition.offline,
+            TestLibraryDefaults.offline,
             processes,
-            Ids(TestComposition.clock, Random(211))
+            Ids(TestLibraryDefaults.clock, Random(211))
           ).generation(
             guarded.discover(getClass.getClassLoader),
             PluginsConfig.of(layers.resolved, Map.empty),
@@ -2868,7 +2869,7 @@ abstract class AssetServiceContract extends FunSuite:
 
 object AssetServiceContract:
   final class RemoteCover(result: Either[Problems, OpenLibrary.Download]) extends OpenLibrary.Fetch:
-    private val requested = AtomicReference(Vector.empty[CoverChoice.Key])
+    private val requested: AtomicReference[Vector[CoverChoice.Key]] = AtomicReference(Vector.empty[CoverChoice.Key])
     def keys: Vector[CoverChoice.Key] = requested.get()
     def picture(key: CoverChoice.Key): Either[Problems, OpenLibrary.Download] =
       val _ = requested.updateAndGet(_ :+ key)
@@ -2911,8 +2912,10 @@ object AssetServiceContract:
       metadata: Either[Plugin.Failure, Option[SourceCollection.Item]] = Right(None),
       entries: Map[SourceCollection.Id, (Option[SourceFetcher.File], Option[SourceCollection.Item])] = Map.empty
   ) extends SourceCollection:
-    private val requested = AtomicReference(Vector.empty[SourceCollection.Id])
-    private val described = AtomicReference(Vector.empty[SourceCollection.Id])
+    private val requested: AtomicReference[Vector[SourceCollection.Id]] =
+      AtomicReference(Vector.empty[SourceCollection.Id])
+    private val described: AtomicReference[Vector[SourceCollection.Id]] =
+      AtomicReference(Vector.empty[SourceCollection.Id])
     def ids: Vector[SourceCollection.Id] = requested.get()
     def metadataIds: Vector[SourceCollection.Id] = described.get()
     def options: SourceCollection.Options = SourceCollection.Options(

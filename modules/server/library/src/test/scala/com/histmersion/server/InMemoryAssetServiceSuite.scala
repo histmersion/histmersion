@@ -27,9 +27,9 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
     val state = transactions.cell(LibraryState.empty)
     val library = Source.Media()
     val site = AssetService.Site(
-      clock = Clock.offset(TestComposition.clock, Duration.ofHours(1)),
-      ids = Ids(TestComposition.clock, Random(71)),
-      origin = TestComposition.origin
+      clock = Clock.offset(TestLibraryDefaults.clock, Duration.ofHours(1)),
+      ids = Ids(TestLibraryDefaults.clock, Random(71)),
+      origin = TestLibraryDefaults.origin
     )
     val memory = new AssetService.Memory[LibraryState]:
       def media(state: LibraryState): MediaState = library.media(state)
@@ -44,13 +44,13 @@ open class InMemoryAssetServiceSuite extends AssetServiceContract:
     val sources = SourceService.InMemory(
       state,
       SourceService.Site(
-        clock = TestComposition.clock,
-        passages = TestComposition.passages,
+        clock = TestLibraryDefaults.clock,
+        passages = TestLibraryDefaults.passages,
         fullText = Body.Length(60000),
         chunk = Body.Length(4000),
         mentions = ArticleMentions.none,
-        ids = Ids(TestComposition.clock, Random(67)),
-        origin = TestComposition.origin
+        ids = Ids(TestLibraryDefaults.clock, Random(67)),
+        origin = TestLibraryDefaults.origin
       )
     )
     val assets = AssetService.InMemory(state, memory, site)

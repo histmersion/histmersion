@@ -28,7 +28,7 @@ final class InMemoryCardServiceSuite extends CardServiceContract:
     val state = transactions.cell(LibraryState.empty)
     val catalogue = transactions.cell(CardServiceContract.catalogue)
     val memory = Source.Media()
-    val site = AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(19)), Samples.origin)
+    val site = AssetService.Site(TestLibraryDefaults.clock, Ids(TestLibraryDefaults.clock, Random(19)), Samples.origin)
     val targets = TargetFacts.Known[LibraryState](CardServiceContract.locations)
     val layer = MediaMapLayer.InMemory(state, memory, PictureMapProjection())
     use(
@@ -44,8 +44,8 @@ final class InMemoryCardServiceSuite extends CardServiceContract:
         MapTileService.InMemory(
           catalogue,
           MvtWriter(),
-          Live.fixed(TestComposition.tileSettings),
-          TestComposition.events(catalogue),
+          Live.fixed(TestLibraryDefaults.tileSettings),
+          TestLibraryDefaults.events(catalogue),
           GeometryCodec(),
           SiteTypeDecoder(),
           media = Some(layer)

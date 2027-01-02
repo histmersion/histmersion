@@ -1,9 +1,7 @@
 package com.histmersion
 package server
 
-import api.catalogue.periods.PeriodsOperations
 import config.automation.{ApprovalConfig, FocusConfig, ManagersConfig, SchedulerConfig}
-import config.catalogue.PlacesConfig
 import config.data.{BundlesConfig, HistoryConfig, LintConfig, MergeConfig}
 import config.library.{CandidateSweepConfig, DiscoveryConfig, IngestConfig, LibraryConfig}
 import config.media.{
@@ -32,15 +30,13 @@ import domain.catalogue.events.{Event, EventJobs, EventsControllers, EventServic
 import domain.catalogue.evidence.{Attestation, AttestationService, EventLinkService}
 import domain.catalogue.gazetteer.{
   CatalogueJobs,
-  FindingCheck,
   FindingCheckService,
   Gazetteer,
   GazetteerControllers,
-  GazetteerService,
-  Geocode
+  GazetteerService
 }
 import domain.catalogue.maptiles.{MapTileService, MvtWriter}
-import domain.catalogue.periods.{HistoricalPeriod, PeriodService, PeriodsSources}
+import domain.catalogue.periods.{PeriodService, PeriodsSources}
 import domain.catalogue.places.PictureEquivalentsService
 import domain.catalogue.places.PlaceScopeService
 import domain.catalogue.places.{
@@ -1153,68 +1149,5 @@ object TestComposition extends TestLibraryDefaults:
           val _ = supervisor
           MaintenanceService.InMemory(site, backups.permit, registered)
     )
-  def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)
-
-  def noConverter: Converter = new Converter:
-    def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
-      Left(NonEmptyVector.one(Converter.Problem.Refused))
-
-  def noCopies: Fetching = new Fetching:
-    def generation: Attempt.Generation = Attempt.Generation("offline")
-    def fetch(wanted: Fetching.Wanted, path: Fetching.Path): Fetching.Fetched = Fetching.Fetched.Missing(Vector.empty)
-
-  def legalOnly: Acquiring.Policy =
-    Acquiring.Policy(unauthorised = Acquiring.Allowance.Withheld)
-
-  def noItems: Ingest.Queue.Items = new Ingest.Queue.Items:
-    def check(item: Ingest.Item): Either[Problems, Unit] =
-      Left(NonEmptyVector.one(Ingest.Problem.MissingItem(item)))
-
-  def noPeriodsSources: PeriodsSources =
-    PeriodsSources(
-      seedDocument = () => Right(PeriodsOperations.DatasetBody("""{"authorities":{}}""")),
-      download = _ => Left(NonEmptyVector.one(HistoricalPeriod.Problem.UnknownSource)),
-      collections = Vector.empty
-    )
-
-  def attestations(state: SharedState[CatalogueState]): AttestationService =
-    AttestationService.InMemory(state)
-
-  def findingCheckSettings: FindingCheck.Settings =
-    FindingCheck.Settings(
-      placeholderMin = Geocode.PlaceholderMin(4),
-      repairKm = FindingCheck.Km(100.0),
-      tolerance = GazetteerService.ToleranceKm(10.0)
-    )
-
-  def placeCheckSettings: PlaceCheckService.Settings =
-    PlaceCheckService.Settings(
-      extant = PlacesConfig.pleiadesExtant,
-      kinds = Vector(Place.Kind("region"), Place.Kind("polity"), Place.Kind("people")),
-      batch = PlaceCheckService.Batch(2000),
-      budget = PlaceCheckService.BudgetSeconds(20),
-      tolerance = GazetteerService.ToleranceKm(10.0)
-    )
-
-  def gazetteer: GazetteerService =
-    GazetteerService.InMemory(
-      SharedState(CatalogueState.empty),
-      GazetteerService.Site(
-        placeholderMin = Geocode.PlaceholderMin(4),
-        openStartWindowYears = Gazetteer.WindowYears(300),
-        pointAreaKinds = Gazetteer.DefaultPointAreaKinds.toSet,
-        batch = GazetteerService.BatchSize(1000)
-      )
-    )
-
-  def placesLimits: PlacesControllers.Limits = PlacesControllers.Limits(
-    search = PlacesControllers.Limits.Search(20),
-    children = PlacesControllers.Limits.Children(200),
-    tree = PlacesControllers.Limits.Tree(500),
-    treeDepth = PlacesControllers.Limits.TreeDepth(6),
-    geoMax = PlacesControllers.Limits.GeoMax(2000),
-    maxPage = PlacesControllers.Limits.MaxPage(500)
-  )
-
   def site: BookmarkService.Site =
     BookmarkService.Site(clock = clock, ids = Ids(clock, Random(17)), origin = origin, referables = Referables.none)

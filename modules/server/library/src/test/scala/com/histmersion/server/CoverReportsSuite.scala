@@ -29,7 +29,7 @@ final class CoverReportsSuite extends FunSuite:
 
   test("cover reports retain Calibre identity wording and count each source once across roles"):
     val source = AssetServiceContract.source
-    val report = CoverReports(ServerAnswers()).report(
+    val report = CoverReports(LibraryAnswers()).report(
       request,
       CoverRun.Report(
         Vector(
@@ -47,7 +47,7 @@ final class CoverReportsSuite extends FunSuite:
     assert(report.skipped.forall(_.allowed == MediaCovers.Flag(literal = true)))
 
   test("cover refusals preserve their exact categories, counts and deterministic key ties"):
-    val report = CoverReports(ServerAnswers()).report(
+    val report = CoverReports(LibraryAnswers()).report(
       request,
       CoverRun.Report(
         Vector(
@@ -74,7 +74,7 @@ final class CoverReportsSuite extends FunSuite:
     assertEquals(report.failed, Vector.empty)
 
   test("Calibre missing-book and missing-cover skips are named categories, one each"):
-    val report = CoverReports(ServerAnswers()).report(
+    val report = CoverReports(LibraryAnswers()).report(
       request,
       CoverRun.Report(
         Vector(
@@ -94,7 +94,7 @@ final class CoverReportsSuite extends FunSuite:
     assertEquals(report.failed, Vector.empty)
 
   test("a bounded oversized download is skipped without inventing its unread length"):
-    val report = CoverReports(ServerAnswers()).report(
+    val report = CoverReports(LibraryAnswers()).report(
       request,
       CoverRun.Report(
         Vector(

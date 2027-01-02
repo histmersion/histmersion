@@ -67,8 +67,8 @@ final class CatalogueTargetFactsSuite extends FunSuite:
           transactor = database.transactor,
           sources = PostgresSourceFacts(PostgresSourceRepository()),
           targets = facts,
-          site =
-            AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(83)), TestComposition.origin),
+          site = AssetService
+            .Site(TestLibraryDefaults.clock, Ids(TestLibraryDefaults.clock, Random(83)), TestLibraryDefaults.origin),
           assets = AssetRepo()
         )
         given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)

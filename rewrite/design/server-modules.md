@@ -429,6 +429,26 @@ As built (2027-01-01), the first compositions:
   the served endpoints and the root's `endpoints` specific first: segment by segment, a fixed segment before a capture
   before the rest, same-shaped routes keeping their order. The MCP tool order now follows the parts (`McpSuite`), and
   the OpenAPI contract's generated schema suffixes (`Kind8`, `Row4`, …) follow the references' new order.
+- The middle parts' test compositions (2027-01-02): `TestAgentsComposition.of`, `TestCatalogueComposition.of` and
+  `TestMediaComposition.of` build their part over the part below it and a shared `SharedMemory`, each with the
+  overrides `TestComposition` took for it; each part's `apply(reference, trusted, trustedAs)` builds one alone.
+  `TestMediaComposition` is generic over the state its services keep (`TestMediaComposition.State`: `MediaState` alone,
+  `LibraryState` through `Source.Media()` in the library's). `TestLibraryComposition.Boot` is `TestComposition`'s
+  library slice (`composition`, the `composition(…)` overloads, `converting`, `supervising`, `serving(…)`, returning a
+  `LibraryComposition`), with the article mentions and titles as parameters (`ArticleMentions.none`, `Articles.none`)
+  and the agents' contribution `Contributed.none` unless a suite gives one. `LibraryStores` (server-library tests)
+  holds the library's settings, lint settings and Postgres `stored` source service; `LibraryOracleServer` delegates to
+  it and adds the research referrer. The companion defaults moved down to the part that names them
+  (`TestCatalogueDefaults`: periods, gazetteer, place and finding checks, event links and jobs, tiles, event limits;
+  `TestMediaDefaults`; `TestLibraryDefaults`: converter, copies, items, policy, query).
+- Moving a suite: `git mv` it into the part, then `tools/refactor/UsePartComposition.py` (the simple form, `Boot` for
+  the library, companion defaults, `LibraryOracleServer.{bundled,settings,checks,stored}`, `Composition` in type
+  position) and `UsePartAnswers.py`; the part's test compile then names what separation checking refuses.
+  `tools/refactor/FoldFailedGets.py` rewrites the `getOrElse(fail(…))` sites a compile log reports (E057, a lower bound)
+  as `fold`; explicit field types and no tuple lambdas are fixed by hand.
+- The root's test sources, after each batch: 177 files, 1 911 KB before; 156 files, 1 595 KB after the asset, card,
+  cover-candidate and recheck suites (20 files to server-library, `MediaCarriedContractSuite` to server-data, which
+  has the merge oracle fixture).
 
 ### 5.4 What stays in the root
 

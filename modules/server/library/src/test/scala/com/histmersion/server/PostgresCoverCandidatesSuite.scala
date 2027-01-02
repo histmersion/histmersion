@@ -23,7 +23,8 @@ final class PostgresCoverCandidatesSuite extends CoverCandidatesContract:
           Right(())
         )
         val facts = PostgresSourceFacts(PostgresSourceRepository())
-        val site = AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(19)), Samples.origin)
+        val site =
+          AssetService.Site(TestLibraryDefaults.clock, Ids(TestLibraryDefaults.clock, Random(19)), Samples.origin)
         use(
           CoverCandidatesContract.World(
             candidates = CoverCandidateStore(database.transactor, PostgresCoverSources()),
@@ -37,7 +38,7 @@ final class PostgresCoverCandidatesSuite extends CoverCandidatesContract:
               TargetFacts.Known[Unit](Map.empty),
               site
             ),
-            imports = ImportStore(database.transactor, TestComposition.clock),
+            imports = ImportStore(database.transactor, TestLibraryDefaults.clock),
             transactions = database.transactor
           )
         )

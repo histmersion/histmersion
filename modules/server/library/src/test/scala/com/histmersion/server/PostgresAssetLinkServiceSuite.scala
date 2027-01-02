@@ -97,8 +97,8 @@ class PostgresAssetLinkServiceSuite extends AssetLinkServiceContract:
                 if refusing.get() then Left(NonEmptyVector.one(Asset.Problem.MissingSource(source))) else Right(())
               )
         val site = AssetService.Site(
-          Clock.offset(TestComposition.clock, Duration.ofHours(1)),
-          Ids(TestComposition.clock, Random(71)),
+          Clock.offset(TestLibraryDefaults.clock, Duration.ofHours(1)),
+          Ids(TestLibraryDefaults.clock, Random(71)),
           here
         )
         val aliases = LibraryLinkAliases(
@@ -119,17 +119,17 @@ class PostgresAssetLinkServiceSuite extends AssetLinkServiceContract:
               database.transactor,
               repository,
               SourceService.Site(
-                clock = TestComposition.clock,
-                passages = TestComposition.passages,
+                clock = TestLibraryDefaults.clock,
+                passages = TestLibraryDefaults.passages,
                 fullText = Body.Length(60000),
                 chunk = Body.Length(4000),
                 mentions = ArticleMentions.none,
-                ids = Ids(TestComposition.clock, Random(67)),
+                ids = Ids(TestLibraryDefaults.clock, Random(67)),
                 origin = here
               ),
               Source.Referrer.Registry(
                 Vector(
-                  MediaReferrer(PostgresMediaReferences(), TestComposition.clock),
+                  MediaReferrer(PostgresMediaReferences(), TestLibraryDefaults.clock),
                   AssetLinkServiceContract.Refusing(refusing)
                 )
               )

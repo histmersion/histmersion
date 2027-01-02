@@ -16,13 +16,34 @@ BUILT = re.compile(
 )
 
 
+BOOTED = {"library"}
+
+STORED = {"library", "research", "data"}
+
+UTIL_MEMBERS = {"Keyed", "bundledPlugins"}
+
+
+def companion(match, defaults):
+    member = match.group(1)
+    owner = "TestUtilComposition" if member in UTIL_MEMBERS else defaults
+    return f"{owner}.{member}"
+
+
 def rewritten(text, part):
     name, defaults = PARTS[part]
     text = BUILT.sub(
         lambda m: f"Test{name}Composition({defaults}.bundled, {m.group('trusted')}, {defaults}.owner)",
         text,
     )
-    return re.sub(r"(?<![A-Za-z0-9_.])Composition\^", f"{name}Composition", text)
+    if part in BOOTED:
+        text = re.sub(r"(?<![A-Za-z0-9_.])TestComposition\(", f"Test{name}Composition.Boot(", text)
+    text = re.sub(r"(?<![A-Za-z0-9_])TestComposition\.([A-Za-z_][A-Za-z0-9_]*)", lambda m: companion(m, defaults), text)
+    text = re.sub(r"(?<![A-Za-z0-9_])LibraryOracleServer\.bundled\b", f"{defaults}.bundled", text)
+    if part in STORED:
+        text = re.sub(r"(?<![A-Za-z0-9_])LibraryOracleServer(\s*)\.(settings|checks|stored)\b", r"LibraryStores\1.\2", text
+        )
+    text = re.sub(r"(?<![A-Za-z0-9_.])Composition\^", f"{name}Composition", text)
+    return re.sub(r"(?<=: )Composition(?=[\s,)=])", f"{name}Composition", text)
 
 
 def main(listing):
