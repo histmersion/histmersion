@@ -1,4 +1,5 @@
 import argparse
+import fnmatch
 import hashlib
 import importlib.util
 import ipaddress
@@ -27,7 +28,10 @@ LIVE_PORTS = {8000, 5433, 8100, 18000, 15433, 18100}
 RESTORE_RESERVE = 40 * 1024 ** 3
 RESERVE = 10 * 1024 ** 3
 MEMORY_RESERVE = 25
-STORES = ('uploads', 'agents', 'gazetteer', 'bundles')
+STORES = ('uploads', 'gazetteer', 'bundles')
+CREDENTIAL_NAMES = ('auth.json', '.credentials.json', 'credentials', 'credentials.*', 'secrets', 'secrets.*',
+                    '*.secret', 'token', 'token.*', '*.token', '.env', '.env.*', '*.key', '*.pem', '*.p12',
+                    'id_rsa*', 'id_ed25519*', '.netrc', '.codex', '.claude', '.claude.json', 'codex', 'claude')
 TAILNET = (ipaddress.ip_network('100.64.0.0/10'), ipaddress.ip_network('fd7a:115c:a1e0::/48'))
 REMOTE_NAMES = ('cp-m4.mjk-empire', 'macbook-chili-piper.taila0b104.ts.net')
 PASSED_PREFIXES = ('HISTMERSION_PLUGIN_SECRET_',)
@@ -437,6 +441,23 @@ def started_at(pid):
     return found.stdout.strip() or None
 
 
+def credential(name):
+    lowered = name.lower()
+    return any(fnmatch.fnmatchcase(lowered, pattern) for pattern in CREDENTIAL_NAMES)
+
+
+def credential_entries(directory, names):
+    return {name for name in names if credential(name)}
+
+
+def credentials_in(root):
+    return any(credential(name) for _, directories, files in os.walk(root) for name in directories + files)
+
+
+def clone_flags():
+    return ['-cR'] if sys.platform == 'darwin' else ['-R', '--reflink=auto']
+
+
 def port_for(profile, fixed=CANDIDATE_PORT):
     if profile == 'session':
         port = fixed
@@ -659,9 +680,16 @@ class Candidate(Rehearsal):
             source = self.args.clone_from / store
             target = data / store
             if source.is_dir() and not target.exists():
-                flags = ['-cR'] if sys.platform == 'darwin' else ['-R', '--reflink=auto']
-                subprocess.run(['cp', *flags, str(source), str(target)], check=True, timeout=self.args.timeout)
+                if credentials_in(source):
+                    shutil.copytree(source, target, symlinks=True, ignore=credential_entries,
+                                    copy_function=self.clone_file)
+                else:
+                    subprocess.run(['cp', *clone_flags(), str(source), str(target)], check=True,
+                                   timeout=self.args.timeout)
                 self.record('clone:' + store)
+
+    def clone_file(self, source, target):
+        subprocess.run(['cp', *clone_flags(), str(source), str(target)], check=True, timeout=self.args.timeout)
 
     def launch(self, port):
         self.space()
