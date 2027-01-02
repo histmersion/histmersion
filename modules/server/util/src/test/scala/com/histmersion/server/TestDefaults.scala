@@ -84,6 +84,7 @@ trait TestDefaults:
   def owner: Roles.Name = Roles.Name("owner")
   def reader: Roles.Name = Roles.Name("reader")
   def researcher: Roles.Name = Roles.Name("researcher")
+  def everyReader: Roles.Name = Roles.Name("every-reader")
 
   def build: BuildId = BuildId("0123456789abcdef0123456789abcdef")
 
@@ -107,6 +108,15 @@ trait TestDefaults:
       Roles.Permission("catalogue.read")
     ),
     researcher -> Vector(Roles.Permission("research.read"), Roles.Permission("library.read")),
+    everyReader -> Vector(
+      Roles.Permission("instance.read"),
+      Roles.Permission("settings.read"),
+      Roles.Permission("research.read"),
+      Roles.Permission("personal.read"),
+      Roles.Permission("library.read"),
+      Roles.Permission("catalogue.read"),
+      Roles.Permission("media.read")
+    ),
     Roles.anonymousRole -> Vector(Roles.Permission("instance.read"))
   )
 
