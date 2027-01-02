@@ -7,7 +7,7 @@ import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.models.ModelsInfo
-import api.automation.scheduler.SchedulerInfo
+import api.automation.scheduler.{ScheduleInfo, SchedulerInfo}
 import api.basemap.Basemap
 import api.catalogue.events.Event
 import api.catalogue.places.Place
@@ -54,6 +54,7 @@ final class WireSampleSuite extends FunSuite:
     roundTrips[ManagerInfo.List](AutomationSamples.managers)
     roundTrips[ManagerInfo.Detail](AutomationSamples.managerDetail)
     roundTrips[SchedulerInfo](AutomationSamples.scheduler)
+    roundTrips[ScheduleInfo](AutomationSamples.schedule)
     roundTrips[SchedulerInfo.Focus](AutomationSamples.focus)
     roundTrips[Goal.List](AutomationSamples.goals)
 

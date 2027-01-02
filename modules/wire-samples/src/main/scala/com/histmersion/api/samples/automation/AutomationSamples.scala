@@ -7,7 +7,7 @@ import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
 import api.automation.models.{ModelsInfo, ProbeInfo}
-import api.automation.scheduler.SchedulerInfo
+import api.automation.scheduler.{ScheduleInfo, SchedulerInfo}
 import api.kernel.contribution.PluginStanding
 import api.kernel.creator.Creation
 import api.samples.WireSample
@@ -277,7 +277,50 @@ object AutomationSamples:
       pools = Vector(
         SchedulerInfo.PoolUse(SchedulerInfo.Text("claude-plan"), SchedulerInfo.Count(1), Some(SchedulerInfo.Count(2)))
       ),
-      forPerson = SchedulerInfo.Count(1)
+      forPerson = SchedulerInfo.Count(1),
+      lastPass = Some(decoded[SchedulerInfo.At]("\"2026-12-20T11:59:48Z\"")),
+      lastPassSeconds = Some(SchedulerInfo.Seconds(12L))
+    )
+
+  def schedule: ScheduleInfo =
+    ScheduleInfo(
+      at = decoded[SchedulerInfo.At]("\"2026-12-20T12:00:00Z\""),
+      mode = SchedulerInfo.Text("live"),
+      lastPass = Some(decoded[SchedulerInfo.At]("\"2026-12-20T11:59:48Z\"")),
+      lastPassSeconds = Some(SchedulerInfo.Seconds(12L)),
+      goals = Vector(
+        ScheduleInfo.Row(
+          goal = Some(Goal.Slug("bronze-age")),
+          next = Some(decoded[SchedulerInfo.At]("\"2026-12-21T06:00:00Z\"")),
+          due = SchedulerInfo.Flag(literal = false),
+          firings = Vector(
+            ScheduleInfo.Firing(
+              manager = SchedulerInfo.Manager("watch-bronze-age"),
+              cron = SchedulerInfo.Text("0 6 * * *"),
+              state = SchedulerInfo.Code("at"),
+              next = Some(decoded[SchedulerInfo.At]("\"2026-12-21T06:00:00Z\""))
+            )
+          ),
+          started = SchedulerInfo.Count(1),
+          waiting = Vector(
+            ScheduleInfo.Wait(
+              item = SchedulerInfo.ItemId(41L),
+              manager = SchedulerInfo.Manager("enrich"),
+              target = SchedulerInfo.Target("smith2020"),
+              code = SchedulerInfo.Code("no-place"),
+              why = SchedulerInfo.Text("no place is free (agents.max-concurrent-runs)"),
+              position = SchedulerInfo.Count(1)
+            )
+          ),
+          holds = Vector(
+            ScheduleInfo.Hold(
+              SchedulerInfo.Code("no-place"),
+              SchedulerInfo.Text("no place is free (agents.max-concurrent-runs)")
+            )
+          ),
+          notDueUntil = None
+        )
+      )
     )
 
   def focus: SchedulerInfo.Focus =
@@ -379,6 +422,7 @@ object AutomationSamples:
     WireSample.of(WireSample.File("automation/approvals-digest"), digest),
     WireSample.of(WireSample.File("automation/managers"), managers),
     WireSample.of(WireSample.File("automation/scheduler"), scheduler),
+    WireSample.of(WireSample.File("automation/schedule"), schedule),
     WireSample.of(WireSample.File("automation/focus"), focus),
     WireSample.of(WireSample.File("automation/goals"), goals)
   )

@@ -57,6 +57,10 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
       extends ModelOperations[Option[DoctorInfo.Offline], DoctorInfo]
       with Requires[Permission.SettingsRead]
   case object Probe extends ModelOperations[ProbeInfo.Probe, ProbeInfo] with Requires[Permission.SettingsWrite]
+  case object Providers extends ModelOperations[Unit, ProvidersInfo] with Requires[Permission.SettingsRead]
+  case object SwitchProvider
+      extends ModelOperations[(ProvidersInfo.Name, ProvidersInfo.Switch), ProvidersInfo]
+      with Requires[Permission.SettingsAdmin]
 
   def operations: Vector[Catalogue.Declared[ModelOperations, ?, ?]] =
     val models: Catalogue.Declared[ModelOperations, ?, ?] = declare(Models)
@@ -70,6 +74,8 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
     val refresh: Catalogue.Declared[ModelOperations, ?, ?] = declare(Refresh)
     val doctor: Catalogue.Declared[ModelOperations, ?, ?] = declare(Doctor)
     val probe: Catalogue.Declared[ModelOperations, ?, ?] = declare(Probe)
+    val providers: Catalogue.Declared[ModelOperations, ?, ?] = declare(Providers)
+    val switchProvider: Catalogue.Declared[ModelOperations, ?, ?] = declare(SwitchProvider)
     Vector(
       models,
       setChain,
@@ -81,7 +87,9 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
       setFallthrough,
       refresh,
       doctor,
-      probe
+      probe,
+      providers,
+      switchProvider
     )
 
   override def words[I, O](declared: ModelOperations[I, O]): Vector[Command.Word] = declared match
@@ -96,6 +104,8 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
     case Refresh         => Vector(Command.Word("agent"), Command.Word("quota"), Command.Word("refresh"))
     case Doctor          => Vector(Command.Word("agent"), Command.Word("doctor"))
     case Probe           => Vector(Command.Word("agent"), Command.Word("probe"))
+    case Providers       => Vector(Command.Word("agent"), Command.Word("providers"))
+    case SwitchProvider  => Vector(Command.Word("agent"), Command.Word("providers"), Command.Word("switch"))
 
   private type ProjectionText = ProjectionText.T
   private object ProjectionText extends Newtype[String, Pure]:
@@ -135,7 +145,16 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
           job = None
         )
       )
-    case Models | ResetChain | RemoveAllowance | Quota | SetPool | SetFallthrough | Refresh | Doctor => None
+    case SwitchProvider =>
+      Some(
+        Projection(
+          fields = Vector(Projection.Field(name("on"), Vector(name("on")), Projection.Encoding.Json)),
+          confirmation = None,
+          job = None
+        )
+      )
+    case Models | ResetChain | RemoveAllowance | Quota | SetPool | SetFallthrough | Refresh | Doctor | Providers =>
+      None
 
   def markdown[I, O](declared: ModelOperations[I, O], asked: I, answer: O): Markdown = declared match
     case Models          => ModelsInfo.markdown(answer)
@@ -149,6 +168,8 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
     case Refresh         => QuotaInfo.Refreshed.markdown(answer)
     case Doctor          => DoctorInfo.markdown(answer)
     case Probe           => ProbeInfo.markdown(answer)
+    case Providers       => ProvidersInfo.markdown(answer)
+    case SwitchProvider  => ProvidersInfo.markdown(answer)
 
   private def refreshed: KindlingsJsonValueCodec[Vector[QuotaInfo.Refreshed]] =
     summon[KindlingsJsonValueCodec[Vector[QuotaInfo.Refreshed]]]
@@ -295,5 +316,34 @@ object ModelOperations extends Catalogue[ModelOperations], Rendered[ModelOperati
         exchange = Exchange.post(
           Input.body(Operation.json[ProbeInfo.Probe]).at("api", "agents", "probe"),
           Output.body(Operation.json[ProbeInfo])
+        )
+      )
+    case Providers =>
+      Operation(
+        id = Operation.Id("agent_providers"),
+        summary = Operation.Summary(
+          "the AI providers switched on and off, and per agent role the model that would run now or why none " +
+            "can (switched off, not signed in, not ready, allowance spent); says plainly when no role can run"
+        ),
+        surfaces = Surfaces.All,
+        exchange =
+          Exchange.get(Input.empty.at("api", "agents", "providers"), Output.body(Operation.json[ProvidersInfo]))
+      )
+    case SwitchProvider =>
+      Operation(
+        id = Operation.Id("agent_provider_switch"),
+        summary = Operation.Summary(
+          "switch one AI provider on or off (plugins.<plugin>.enabled in the settings file), applied at once " +
+            "without a restart; answers the providers' new standing"
+        ),
+        surfaces = Surfaces.All,
+        exchange = Exchange.put(
+          Input.pair(
+            Input
+              .capture(path[ProvidersInfo.Name]("provider").description("a provider: anthropic, codex, …"))
+              .at("api", "agents", "providers"),
+            Input.body(Operation.json[ProvidersInfo.Switch])
+          ),
+          Output.body(Operation.json[ProvidersInfo])
         )
       )

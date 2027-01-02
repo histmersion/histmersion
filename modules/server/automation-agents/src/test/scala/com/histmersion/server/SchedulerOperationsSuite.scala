@@ -5,6 +5,7 @@ import api.automation.goals.{Goal as WireGoal, GoalOperations}
 import api.automation.scheduler.{SchedulerInfo, SchedulerOperations}
 import domain.kernel.principal.Principal
 import domain.kernel.problem.{Outcome, Problems}
+import kernel.boundary.text.Show.shown
 import util.settings.Access
 
 import munit.FunSuite
@@ -64,6 +65,20 @@ final class SchedulerOperationsSuite extends FunSuite:
         )
       ),
       Vector(Outcome.Usage)
+    )
+
+  test("#129: before any pass the status and the schedule say so: a dry pass, nothing started, no pass time"):
+    val handlers = composition.schedulerHandlers
+    val status = ok(handlers.answer(SchedulerOperations.ShowScheduler, None, Principal.Local))
+    assertEquals((status.mode, status.lastPass, status.lastPassSeconds), (SchedulerInfo.Text("dry"), None, None))
+    val schedule = ok(handlers.answer(SchedulerOperations.ShowSchedule, (), Principal.Local))
+    assertEquals((schedule.mode, schedule.lastPass), (SchedulerInfo.Text("dry"), None))
+    assert(
+      SchedulerOperations
+        .markdown(SchedulerOperations.ShowSchedule, (), schedule)
+        .shown
+        .contains("no pass since the restart: dry pass, nothing was started"),
+      schedule.toString
     )
 
   test("why refuses an unknown item and an unknown open target; stalls answer for no goal"):

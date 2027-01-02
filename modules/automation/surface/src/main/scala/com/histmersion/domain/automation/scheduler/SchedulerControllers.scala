@@ -2,7 +2,7 @@ package com.histmersion
 package domain.automation.scheduler
 
 import api.automation.goals.Goal as WireGoal
-import api.automation.scheduler.SchedulerInfo
+import api.automation.scheduler.{ScheduleInfo, SchedulerInfo}
 import domain.automation.focus.{FocusService, GoalFocus}
 import domain.automation.managers.Manager
 import domain.automation.subjects.Goal
@@ -16,6 +16,7 @@ import util.nonempty.NonEmptyVector
 
 import io.github.iltotore.iron.constraint.any.Pure
 
+import java.time.{Duration, Instant}
 import java.util.Locale
 
 final class SchedulerControllers(
@@ -27,6 +28,8 @@ final class SchedulerControllers(
 ):
   def status(limit: Option[SchedulerInfo.Count]): Either[Problems, SchedulerInfo] =
     scheduler.status.map(found => SchedulerControllers.info(found, jobs, limit, Vector.empty))
+
+  def schedule: Either[Problems, ScheduleInfo] = scheduler.schedule.map(SchedulerControllers.scheduled)
 
   def choose(asked: SchedulerInfo.Choice): Either[Problems, SchedulerInfo] =
     for
@@ -184,7 +187,9 @@ object SchedulerControllers:
       ),
       forPerson = SchedulerInfo.Count.lift.rewrapped(
         Snapshot.Count.size(decision.waiting.filter(_.why == Pass.Why.WaitsFor))
-      )
+      ),
+      lastPass = status.lastPass.map(Moments.at),
+      lastPassSeconds = status.lastPass.map(time => Moments.age(time = time, now = status.at))
     )
 
   private def described(strategy: Ranking.Strategy): SchedulerInfo.Text = strategy match
@@ -354,6 +359,51 @@ object SchedulerControllers:
       byReason = SchedulerInfo.Stalls.counted(listed)
     )
 
+  private def scheduled(schedule: Schedule): ScheduleInfo =
+    ScheduleInfo(
+      at = Moments.at(schedule.at),
+      mode = Words.said(if schedule.mode == SchedulerService.Mode.Live then "live" else "dry"),
+      lastPass = schedule.lastPass.map(Moments.at),
+      lastPassSeconds = schedule.lastPass.map(time => Moments.age(time = time, now = schedule.at)),
+      goals = schedule.goals.map(row =>
+        ScheduleInfo.Row(
+          goal = row.goal.map(WireGoal.Slug.lift.rewrapped(_)),
+          next = row.next.map(Moments.at),
+          due = Flags.of(row.firings.exists(_.next == Schedule.Next.Due)),
+          firings = row.firings.map(firing =>
+            val (state, next) = firing.next match
+              case Schedule.Next.Due        => ("due", None)
+              case Schedule.Next.At(time)   => ("at", Some(Moments.at(time)))
+              case Schedule.Next.Never      => ("never", None)
+              case Schedule.Next.Off(state) => (state.wire.shown, None)
+            ScheduleInfo.Firing(
+              manager = SchedulerInfo.Manager.lift.rewrapped(firing.manager),
+              cron = SchedulerInfo.Text.lift.carried(firing.cron),
+              state = SchedulerInfo.Code.lift.carried(Words.said(state)),
+              next = next
+            )
+          ),
+          started = Counts.shown(row.started.size),
+          waiting = row.waiting.map { waiting =>
+            val (code, text) = blocked(waiting.why)
+            ScheduleInfo.Wait(
+              item = SchedulerInfo.ItemId.lift.rewrapped(waiting.item),
+              manager = SchedulerInfo.Manager.lift.rewrapped(waiting.manager),
+              target = SchedulerInfo.Target.lift.rewrapped(waiting.target),
+              code = code,
+              why = text,
+              position = SchedulerInfo.Count.lift.rewrapped(waiting.position)
+            )
+          },
+          holds = row.holds.map { why =>
+            val (code, text) = blocked(why)
+            ScheduleInfo.Hold(code, text)
+          },
+          notDueUntil = row.notDueUntil.map(Moments.at)
+        )
+      )
+    )
+
   private def focused(placed: GoalFocus.Placed, facts: Map[Goal.Slug, GoalFocus.Facts]): SchedulerInfo.Focused =
     val found = facts.get(placed.goal)
     val why = placed.why match
@@ -395,3 +445,14 @@ object SchedulerControllers:
 
   private object Counts extends Newtype[Int, Pure]:
     private[SchedulerControllers] def of(count: SchedulerInfo.Count): Int = unwrap(lift.carried(count))
+    private[SchedulerControllers] def shown(count: Int): SchedulerInfo.Count =
+      SchedulerInfo.Count.lift.carried(carry(count))
+
+  private object Moments extends Newtype[Instant, Pure]:
+    private[SchedulerControllers] def at(time: Manager.Time): SchedulerInfo.At = SchedulerInfo.At.lift.carried(time)
+    private[SchedulerControllers] def age(time: Manager.Time, now: Manager.Time): SchedulerInfo.Seconds =
+      Seconds.of(Duration.between(unwrap(lift.carried(time)), unwrap(lift.carried(now))).getSeconds.max(0L))
+
+  private object Seconds extends Newtype[Long, Pure]:
+    private[SchedulerControllers] def of(seconds: Long): SchedulerInfo.Seconds =
+      SchedulerInfo.Seconds.lift.carried(carry(seconds))

@@ -2,7 +2,7 @@ package com.histmersion
 package web.automation
 
 import api.automation.managers.ManagerInfo
-import api.automation.scheduler.{SchedulerInfo, SchedulerOperations}
+import api.automation.scheduler.{ScheduleInfo, SchedulerInfo, SchedulerOperations}
 import api.kernel.operation.Permission
 import api.kernel.style.Class
 import api.settings.instance.UiConfig
@@ -26,10 +26,12 @@ final class SchedulerView(router: Router[Route], transport: Fetcher, settings: U
       val scheduler = Request.of(SchedulerOperations, SchedulerOperations.ShowScheduler, transport)
       val focus = Request.of(SchedulerOperations, SchedulerOperations.ShowFocus, transport)
       val stalls = Request.of(SchedulerOperations, SchedulerOperations.ShowStalls, transport)
+      val schedule = Request.of(SchedulerOperations, SchedulerOperations.ShowSchedule, transport)
       def load(): Unit =
         scheduler.run(Some(SchedulerInfo.Count.lift.rewrapped(settings.pageSize)))
         focus.run(())
         stalls.run(None)
+        schedule.run(())
       sectionTag(
         Classes.of(Class.ResearchPane),
         h2(Classes.of(Class.PanelTitle), "Who acts next"),
@@ -40,6 +42,12 @@ final class SchedulerView(router: Router[Route], transport: Fetcher, settings: U
           child.text <-- scheduler.state.map(Sidebar.line[SchedulerInfo](SchedulerView.headline))
         ),
         child <-- scheduler.state.map(_.shown).distinct.map(_.fold(emptyNode)(status)),
+        h3("What runs next"),
+        p(
+          Classes.bound(schedule.state.map(Sidebar.statusClasses)),
+          child.text <-- schedule.state.map(Sidebar.line[ScheduleInfo](SchedulerView.scheduleLine))
+        ),
+        child <-- schedule.state.map(_.shown).distinct.map(_.fold(emptyNode)(upcoming)),
         h3("Goals in focus"),
         p(
           Classes.bound(focus.state.map(Sidebar.statusClasses)),
@@ -86,6 +94,38 @@ final class SchedulerView(router: Router[Route], transport: Fetcher, settings: U
           )
         )
     )
+
+  private def upcoming(schedule: ScheduleInfo): HtmlElement =
+    if schedule.goals.isEmpty then p(Classes.of(Class.Muted), "Nothing is scheduled and nothing waits.")
+    else
+      table(
+        Classes.of(Class.DataTable),
+        thead(tr(th("Goal"), th("Next firing (UTC)"), th("Crons"), th("Started"), th("Waiting"), th("Held by"))),
+        tbody(
+          schedule.goals.map(row =>
+            tr(
+              td(
+                row.goal.fold[Modifier[HtmlElement]]("without a goal")(goal =>
+                  a(Route.followed(Route.GoalPage(goal), router.go), SchedulerView.written(goal))
+                )
+              ),
+              td(SchedulerView.nextLine(row)),
+              td(row.firings.map(firing => div(SchedulerView.firingLine(firing)))),
+              td(SchedulerView.written(row.started)),
+              td(row.waiting.size.toString),
+              td(
+                row.holds.map(hold =>
+                  div(
+                    span(Classes.of(Class.JobState), SchedulerView.written(hold.code)),
+                    " ",
+                    SchedulerView.written(hold.why)
+                  )
+                )
+              )
+            )
+          )
+        )
+      )
 
   private def lines(found: Vector[SchedulerInfo.Line], none: String): HtmlElement =
     if found.isEmpty then p(Classes.of(Class.Muted), none)
@@ -220,8 +260,20 @@ final class SchedulerView(router: Router[Route], transport: Fetcher, settings: U
 object SchedulerView:
   def written[A](value: A)(using dom: DomValue[A]): String = dom.write(value)
 
+  def scheduleLine(schedule: ScheduleInfo): String =
+    written(SchedulerInfo.passLine(schedule.mode, schedule.lastPass, schedule.lastPassSeconds))
+
+  def nextLine(row: ScheduleInfo.Row): String =
+    if row.due == SchedulerInfo.Flag(literal = true) then "due now"
+    else row.next.fold(row.notDueUntil.fold("no cron ahead")(at => s"work due at ${written(at)}"))(written(_))
+
+  def firingLine(firing: ScheduleInfo.Firing): String =
+    s"${written(firing.manager)}: ${written(firing.cron)} · ${written(firing.state)}" +
+      firing.next.fold("")(at => s" ${written(at)}")
+
   def headline(info: SchedulerInfo): String =
-    s"${written(info.occupied)} of ${written(info.maxRuns)} places in use · ${written(info.waitingTotal)} waiting · " +
+    written(SchedulerInfo.passLine(info.mode, info.lastPass, info.lastPassSeconds)) + " · " +
+      s"${written(info.occupied)} of ${written(info.maxRuns)} places in use · ${written(info.waitingTotal)} waiting · " +
       s"strategy ${written(info.strategy)}" +
       (if info.pools.isEmpty then ""
        else

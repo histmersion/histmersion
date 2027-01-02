@@ -13,6 +13,8 @@ import hearth.kindlings.tapirschemaderivation.KindlingsSchema
 import io.github.iltotore.iron.constraint.any.Pure
 import sttp.tapir.Schema.annotations.encodedName
 
+import java.time.Instant
+
 @encodedName("SchedulerStatus")
 final case class SchedulerInfo(
     strategy: SchedulerInfo.Strategy,
@@ -30,7 +32,9 @@ final case class SchedulerInfo(
     changes: Vector[SchedulerInfo.Text],
     strategies: Vector[SchedulerInfo.Offered],
     pools: Vector[SchedulerInfo.PoolUse],
-    forPerson: SchedulerInfo.Count
+    forPerson: SchedulerInfo.Count,
+    lastPass: Option[SchedulerInfo.At],
+    lastPassSeconds: Option[SchedulerInfo.Seconds]
 ) derives KindlingsJsonValueCodec,
       KindlingsSchema
 
@@ -44,7 +48,8 @@ object SchedulerInfo:
   type Strategy = Strategy.T
   object Strategy extends Newtype[String, Pure]
   type Text = Text.T
-  object Text extends Newtype[String, Pure]
+  object Text extends Newtype[String, Pure]:
+    private[scheduler] def said(text: String): Text = carry(text)
   type Count = Count.T
   object Count extends Newtype[Int, Pure]:
     private[scheduler] def tallied[A](values: Vector[A]): Count = carry(values.size)
@@ -73,6 +78,20 @@ object SchedulerInfo:
   object Level extends Newtype[Int, Pure]
   type Action = Action.T
   object Action extends Newtype[String, Pure]
+  type At = At.T
+  object At extends Newtype[Instant, Pure]
+  type Seconds = Seconds.T
+  object Seconds extends Newtype[Long, Pure]
+
+  def passLine(mode: Text, lastPass: Option[At], lastPassSeconds: Option[Seconds]): Text =
+    (lastPass, lastPassSeconds) match
+      case (Some(at), Some(seconds)) if mode == Text("live") =>
+        Text.said(s"last pass ${seconds.shown} s ago (live, at ${at.shown})")
+      case (Some(at), Some(seconds)) =>
+        Text.said(
+          s"last real pass ${seconds.shown} s ago (at ${at.shown}); this answer is a dry pass: nothing was started"
+        )
+      case _ => Text("no pass since the restart: dry pass, nothing was started")
 
   @encodedName("SchedulerJob")
   final case class Job(job: Kind, label: Text, weight: Level, priority: Level, recent: Count, waiting: Count)
@@ -150,6 +169,7 @@ object SchedulerInfo:
     Markdown.lines(
       info.changes.map(_.shown) ++
         Vector(
+          passLine(info.mode, info.lastPass, info.lastPassSeconds).shown,
           s"strategy ${info.strategy.shown} (from ${info.from.shown}${info.changedBy.fold("")(by => s", by ${by.shown}")}); " +
             s"${info.mode.shown} pass; places ${info.occupied.shown}/${info.maxRuns.shown}" +
             (if Flag.on(info.draining) then "; draining: nothing new starts" else "")

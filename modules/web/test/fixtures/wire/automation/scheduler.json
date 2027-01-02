@@ -35,5 +35,7 @@
       "cap": 2
     }
   ],
-  "forPerson": 1
+  "forPerson": 1,
+  "lastPass": "2026-12-20T11:59:48Z",
+  "lastPassSeconds": 12
 }

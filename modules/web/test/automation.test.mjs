@@ -27,6 +27,7 @@ const answers = {
   "/api/agents/approvals/digest": sample("automation/approvals-digest"),
   "/api/agents/managers": sample("automation/managers"),
   "/api/agents/scheduler": sample("automation/scheduler"),
+  "/api/agents/schedule": sample("automation/schedule"),
   "/api/goals": sample("automation/goals"),
 };
 
@@ -64,6 +65,11 @@ test("Research › Overview shows the agents' state, the oldest decisions, the g
     assert.equal(await page.locator(".goal-progress .meter").getAttribute("aria-label"), "The Bronze Age: 25% of its steps done");
     await page.getByText("today 1.25 USD, 70.8M tokens").first().waitFor();
     await page.getByText("3 legal open-access works in the ingest backlog (~2 more days at the current allowance)").first().waitFor();
+    await page.getByRole("heading", { name: "What runs next" }).waitFor();
+    await page.getByText("last pass 12 s ago (live, at 2026-12-20T11:59:48Z)").first().waitFor();
+    const upcoming = page.locator("tr", { hasText: "watch-bronze-age: 0 6 * * * · at 2026-12-21T06:00:00Z" });
+    await upcoming.waitFor();
+    assert.match(await upcoming.innerText(), /bronze-age[\s\S]*2026-12-21T06:00:00Z[\s\S]*no-place/);
     await page.locator(".pill", { hasText: "2 need your decision" }).waitFor();
     await page.locator(".pill", { hasText: "Agents working · 1 running" }).waitFor();
     await page.locator(".pill", { hasText: "2 need your decision" }).click();
@@ -95,4 +101,70 @@ test("the runs window filters by state at once, keeps the filter in the hash and
     await page.getByText("No step has run yet.").waitFor();
     assert.equal(await page.locator("a[href='/manager/enrich']").count(), 1);
   });
+});
+
+const providerAnswers = () => {
+  let on = true;
+  const standing = (changes) => ({
+    noneUsable: !on,
+    providers: [{ provider: "local", plugin: "ai-local", title: "Local models", state: on ? "On" : "Off" }],
+    roles: [on
+      ? { role: "reviewer", standing: "Runs", model: "local:zzModel", notReady: [] }
+      : { role: "reviewer", standing: "Unusable", model: null,
+        notReady: [{ model: "local:zzModel", reason: "Off", detail: "its provider's plugin ai-local is switched off" }] }],
+    changes,
+  });
+  return {
+    ...answers,
+    "/api/agents/providers": () => standing([]),
+    "/api/agents/providers/local": () => {
+      on = !on;
+      return standing([`local switched ${on ? "on" : "off"}`]);
+    },
+  };
+};
+
+const providersAsked = (page) => page.waitForFunction(() =>
+  performance.getEntriesByType("resource").some((entry) => entry.name.endsWith("/api/agents/providers")));
+
+test("#116: a provider is switched off and on from the models page; with none usable the goals page says so", { timeout: 60000 }, async () => {
+  const linked = process.env.HISTMERSION_WEB_LINKED;
+  assert.ok(linked, "HISTMERSION_WEB_LINKED names the linked web directory");
+  const server = await servePoints(linked, {
+    permissions: ["research.read", "research.write", "settings.read", "settings.write", "settings.admin"],
+    answers: providerAnswers(),
+  });
+  const browser = await chromium.launch({ args: ["--enable-unsafe-swiftshader"] });
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+    const thrown = [];
+    page.on("pageerror", (error) => thrown.push(error.message));
+    await page.goto(`${server.origin}/research/goals`);
+    await page.getByRole("heading", { name: "Goals", exact: true }).waitFor();
+    await providersAsked(page);
+    assert.equal(await page.locator(".ai-banner").count(), 0);
+    await page.goto(`${server.origin}/research/models`);
+    await page.getByRole("heading", { name: "AI providers" }).waitFor();
+    await page.locator("tr", { hasText: "local:zzModel" }).waitFor();
+    await page.getByRole("button", { name: "Switch local off" }).click();
+    await page.getByRole("group", { name: /last provider that is on/ }).getByRole("button", { name: "Switch local off" }).click();
+    await page.getByText("local switched off").waitFor();
+    await page.locator("tr", { hasText: "its provider's plugin ai-local is switched off" }).waitFor();
+    assert.ok(server.requests.includes("/api/agents/providers/local"));
+    await page.goto(`${server.origin}/research/goals`);
+    const banner = page.locator(".ai-banner[role=alert]");
+    await banner.waitFor();
+    assert.match(await banner.innerText(), /AI: none usable/);
+    await page.goto(`${server.origin}/research/models`);
+    await page.getByRole("button", { name: "Switch local on" }).click();
+    await page.getByText("local switched on").waitFor();
+    await page.goto(`${server.origin}/research/goals`);
+    await page.getByRole("heading", { name: "Goals", exact: true }).waitFor();
+    await providersAsked(page);
+    assert.equal(await page.locator(".ai-banner").count(), 0);
+    assert.deepEqual(thrown, [], "application JavaScript errors");
+  } finally {
+    await browser.close();
+    await server.close();
+  }
 });

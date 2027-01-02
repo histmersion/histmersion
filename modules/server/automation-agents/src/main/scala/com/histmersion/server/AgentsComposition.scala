@@ -1,6 +1,8 @@
 package com.histmersion
 package server
 
+import api.automation.models.ProvidersInfo
+import api.settings.instance.About
 import config.automation.{AutoApprovalsConfig, AutopilotConfig, FocusConfig, ManagersConfig, SchedulerConfig}
 import domain.automation.activity.{ActivityControllers, ActivityHandlers, Timeline}
 import domain.automation.agents.{AgentDefinition, AgentRole, RunOptionsParser, RunSelection, ToolName}
@@ -29,6 +31,7 @@ import domain.automation.models.{
   PlanRefresh,
   PluginModelClients,
   PluginPlanReader,
+  ProviderSwitchControllers,
   ReservingClients
 }
 import domain.automation.scheduler.{Pass, SchedulerControllers, SchedulerHandlers, SchedulerService}
@@ -147,6 +150,24 @@ final class AgentsComposition(
       val picker = ModelPicker(models, spending.settings, admissions, plans, spending.cooldowns, clock)
       Some(ModelChoiceWiring(plans, picker, RunSelection(spending.saved, spending.defaults, picker, RunOptionsParser)))
     case None => None
+  lazy val providerSwitches: Option[ProviderSwitchControllers] = (modelSpending, modelChoice) match
+    case (Some(spending), Some(choice)) =>
+      Some(
+        ProviderSwitchControllers(
+          spending.saved,
+          spending.defaults,
+          choice.picker,
+          models,
+          ProviderSwitches(settingsService)
+        )
+      )
+    case _ => None
+  def providerNotices: Vector[About.Problem] =
+    providerSwitches
+      .flatMap(_.standing.toOption)
+      .filter(_.noneUsable == ProvidersInfo.NoneUsable(literal = true))
+      .map(_ => About.Problem.lift.carried(ProvidersInfo.noneLine))
+      .toVector
   lazy val modelStanding: ModelStandingCell = ModelStandingCell()
   lazy val modelStandingRefresh: ModelStandingCell.Refresh = modelChoice match
     case Some(choice) =>

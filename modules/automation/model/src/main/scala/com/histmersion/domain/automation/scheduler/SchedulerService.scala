@@ -20,6 +20,7 @@ trait SchedulerService:
   def pass(excluded: Set[Manager.Item.Id]): Either[Problems, SchedulerService.Decision]
   def dry: Either[Problems, SchedulerService.Decision]
   def status: Either[Problems, SchedulerService.Status]
+  def schedule: Either[Problems, Schedule]
   def why(asked: SchedulerService.Asked): Either[Problems, SchedulerService.Explanation]
   def stalls(days: Stalls.Days): Either[Problems, Stalls.Report]
   def choose(choice: SchedulerService.Choice, by: SchedulerService.By): Either[Problems, SchedulerService.Status]
@@ -69,7 +70,13 @@ object SchedulerService:
       limits: Snapshot.Limits
   ) derives CanEqual
 
-  final case class Status(decision: Decision, chosen: Option[Chosen], settings: Settings) derives CanEqual
+  final case class Status(
+      decision: Decision,
+      chosen: Option[Chosen],
+      settings: Settings,
+      lastPass: Option[Manager.Time],
+      at: Manager.Time
+  ) derives CanEqual
 
   final case class Explanation(item: Manager.Item, code: Explanation.Code) derives CanEqual
 
@@ -195,6 +202,7 @@ object SchedulerService:
 
   sealed abstract class Passes(snapshots: Snapshots, settings: Settings, clock: Clock) extends SchedulerService:
     private val last = AtomicReference[Option[Decision]](None)
+    private val lastPass = AtomicReference[Option[Manager.Time]](None)
 
     protected def chosen: Either[Problems, Option[Chosen]]
     protected def recorded(strategy: Option[Ranking.Strategy], by: By, at: Manager.Time): Either[Problems, Unit]
@@ -218,6 +226,7 @@ object SchedulerService:
     def pass(excluded: Set[Manager.Item.Id]): Either[Problems, Decision] =
       decision(Mode.Live, excluded).map { found =>
         last.set(Some(found))
+        lastPass.set(Some(found.snapshot.at))
         found
       }
 
@@ -229,7 +238,13 @@ object SchedulerService:
       for
         found <- current
         choice <- chosen
-      yield Status(found, choice, settings)
+      yield Status(found, choice, settings, lastPass.get(), Manager.Time.at(clock))
+
+    def schedule: Either[Problems, Schedule] =
+      for
+        found <- current
+        read <- snapshots.read(settings.limits.shareWindow)
+      yield Schedule.of(read.managers, read.items, found, Manager.Time.at(clock), lastPass.get())
 
     def why(asked: Asked): Either[Problems, Explanation] =
       for

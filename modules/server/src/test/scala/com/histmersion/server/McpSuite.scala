@@ -165,6 +165,7 @@ final class McpSuite extends FunSuite:
         "stalls",
         "focus",
         "focus_set",
+        "schedule",
         "autopilot",
         "autopilot_mode",
         "list_approvals",
@@ -176,6 +177,8 @@ final class McpSuite extends FunSuite:
         "set_agent_models",
         "agent_doctor",
         "agent_probe",
+        "agent_providers",
+        "agent_provider_switch",
         "get_source",
         "passages",
         "export_source",
@@ -324,6 +327,7 @@ final class McpSuite extends FunSuite:
         "lint",
         "agent_models",
         "agent_doctor",
+        "agent_providers",
         "log"
       )
     )

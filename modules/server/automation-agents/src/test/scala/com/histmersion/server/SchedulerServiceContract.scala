@@ -2,8 +2,8 @@ package com.histmersion
 package server
 
 import domain.automation.agents.{RunService, RunState}
-import domain.automation.managers.{Manager, ManagerService}
-import domain.automation.scheduler.{Pass, Ranking, SchedulerService}
+import domain.automation.managers.{Cron, Manager, ManagerService}
+import domain.automation.scheduler.{Pass, Ranking, Schedule, SchedulerService}
 import domain.automation.subjects.Goal
 import domain.automation.workflows.ManagerKindDefinition
 import domain.kernel.creator.Creator
@@ -136,6 +136,39 @@ trait SchedulerServiceContract extends FunSuite:
       assertEquals(done(scheduler.status).decision.mode, SchedulerService.Mode.Dry)
       val _ = done(scheduler.pass(Set.empty))
       assertEquals(done(scheduler.status).decision.mode, SchedulerService.Mode.Live)
+    }
+
+  test("#129: the schedule lists the pass's own waits and reasons, the crons' next firings and the last pass's time"):
+    withEngine { engine =>
+      val _ = manager(engine, Manager.Id("review"))
+      val _ = done(
+        engine.managers.configured(Manager.Id("review"), Manager.Config.empty, Some(Cron.Text("0 6 * * *")), None)
+      )
+      val walls = item(engine, Manager.Id("review"), "walls")
+      val gates = item(engine, Manager.Id("review"), "gates")
+      val scheduler = passes(engine, one, Pass.Drain.Working)
+      val before = done(scheduler.schedule)
+      assertEquals((before.mode, before.lastPass), (SchedulerService.Mode.Dry, None))
+      val fresh = done(scheduler.status)
+      assertEquals((fresh.lastPass, fresh.decision.snapshot.occupied), (None, Pass.Places(0)))
+      val decision = done(scheduler.pass(Set.empty))
+      val schedule = done(scheduler.schedule)
+      assertEquals((schedule.mode, schedule.lastPass), (SchedulerService.Mode.Live, Some(decision.snapshot.at)))
+      assertEquals(schedule.goals.map(_.goal), Vector(None))
+      val row = schedule.goals.head
+      assertEquals(row.started, Vector(walls.id))
+      assertEquals(
+        row.waiting.map(found => (found.item, found.why, found.position)),
+        decision.waiting.map(found => (found.candidate.item.id, found.why, found.position))
+      )
+      assertEquals(row.waiting.map(_.item), Vector(gates.id))
+      val expected = Cron
+        .parse(Cron.Text("0 6 * * *"))
+        .toOption
+        .flatMap(_.next(Manager.Time.firing(schedule.at)))
+        .map(Manager.Time.of)
+      assertEquals(row.firings.map(_.next), expected.map(Schedule.Next.At(_)).toVector)
+      assertEquals(done(scheduler.status).lastPass, Some(decision.snapshot.at))
     }
 
   test("the drain admits nothing; every candidate waits for it"):

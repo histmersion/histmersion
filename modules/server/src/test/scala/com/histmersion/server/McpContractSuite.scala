@@ -377,6 +377,7 @@ object McpContractSuite:
     "stalls: only next offers it" -> "master's scheduler tool with action stalls (M9 S12)",
     "focus: only next offers it" -> "master's manager tool with action focus (M9 S12)",
     "focus_set: only next offers it" -> "master's manager tool with action focus and a pin, priority or max (M9 S12)",
+    "schedule: only next offers it" -> "#129: what runs next per goal, with the crons' next firings and the last pass",
     "autopilot: only next offers it" -> "master's manager tool with action autopilot, its status (M9 S13)",
     "autopilot_mode: only next offers it" -> "master's manager tool with actions mode and drain (M9 S13)",
     "repair_acquire: only next offers it" -> "master's manager tool with action repair-acquire (M9 S13)",
@@ -388,6 +389,8 @@ object McpContractSuite:
       "M9 S6 serves master's doctor (agent_models doctor: true, GET /api/agents/doctor) as its own tool",
     "agent_probe: only next offers it" ->
       "M9 S6 serves master's probe (POST /api/agents/probe) on MCP too, by the owner's decision of 2026-12-20",
+    "agent_providers: only next offers it" -> "#116: which AI providers are on and which model each role would run",
+    "agent_provider_switch: only next offers it" -> "#116: switch an AI provider on or off without a restart",
     "ping: only master offers it" -> "liveness is the tool health, the same operation as GET /api/health",
     "config: only master offers it" ->
       ("master's one tool with an action is four operations: settings (get), settings_write (set, unset), " +

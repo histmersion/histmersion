@@ -6,12 +6,13 @@ import api.automation.approvals.Approval
 import api.automation.autopilot.AutopilotInfo
 import api.automation.goals.Goal
 import api.automation.managers.ManagerInfo
-import api.automation.models.{ModelsInfo, QuotaInfo}
+import api.automation.models.{ModelsInfo, ProvidersInfo, QuotaInfo}
 import api.automation.scheduler.SchedulerInfo
 import api.kernel.style.Class
 import api.samples.automation.AutomationSamples
 import web.activity.{Activity, ActivitySuite}
 import web.automation.AutomationFixtures.read
+import web.kernel.request.Loaded
 import web.kernel.route.{Addressed, Hashed}
 import web.shell.Route
 import web.windows.{UiState, WindowKey}
@@ -67,6 +68,57 @@ final class AutomationLawSuite extends FunSuite:
       .modify(_.forPerson)
       .setTo(read[SchedulerInfo.Count]("0"))
     assert(!SchedulerView.headline(bare).contains("person"), SchedulerView.headline(bare))
+
+  test("#129: the headline and the schedule name the last pass and its age; a goal's row its next firing"):
+    assert(
+      SchedulerView
+        .headline(AutomationSamples.scheduler)
+        .startsWith("last pass 12 s ago (live, at 2026-12-20T11:59:48Z)"),
+      SchedulerView.headline(AutomationSamples.scheduler)
+    )
+    val dry = AutomationSamples.schedule.modify(_.lastPass).setTo(None).modify(_.lastPassSeconds).setTo(None)
+    assertEquals(SchedulerView.scheduleLine(dry), "no pass since the restart: dry pass, nothing was started")
+    val row = AutomationSamples.schedule.goals.head
+    assertEquals(SchedulerView.nextLine(row), "2026-12-21T06:00:00Z")
+    assertEquals(SchedulerView.nextLine(row.modify(_.due).setTo(read[SchedulerInfo.Flag]("true"))), "due now")
+    assertEquals(
+      SchedulerView.firingLine(row.firings.head),
+      "watch-bronze-age: 0 6 * * * · at 2026-12-21T06:00:00Z"
+    )
+
+  test(
+    "#116: the last provider on asks before it goes off; a switch flips the provider; the banner follows noneUsable"
+  ):
+    val local = ProvidersInfo.Provider(
+      ProvidersInfo.Name("local"),
+      ProvidersInfo.Name("ai-local"),
+      ProvidersInfo.Text("Local models"),
+      ProvidersInfo.State.On
+    )
+    val codex = ProvidersInfo.Provider(
+      ProvidersInfo.Name("codex"),
+      ProvidersInfo.Name("ai-codex"),
+      ProvidersInfo.Text("Codex"),
+      ProvidersInfo.State.Off
+    )
+    val info =
+      ProvidersInfo(ProvidersInfo.NoneUsable(literal = false), Vector(local, codex), Vector.empty, Vector.empty)
+    assert(ModelsView.lastOn(info, local))
+    assert(!ModelsView.lastOn(info, codex))
+    assert(!ModelsView.lastOn(info.modify(_.providers).setTo(Vector(local, local)), local))
+    assertEquals(
+      ModelsView.switched(local),
+      ProvidersInfo.Name("local") -> ProvidersInfo.Switch(ProvidersInfo.On(literal = false))
+    )
+    assertEquals(
+      ModelsView.switched(codex),
+      ProvidersInfo.Name("codex") -> ProvidersInfo.Switch(ProvidersInfo.On(literal = true))
+    )
+    assert(!ProviderBanner.noneUsable(Loaded.Ready(info)))
+    assert(
+      ProviderBanner.noneUsable(Loaded.Ready(info.modify(_.noneUsable).setTo(ProvidersInfo.NoneUsable(literal = true))))
+    )
+    assert(!ProviderBanner.noneUsable(Loaded.Idle))
 
   test("run filters round-trip in the shared hash beside the open windows and the log filters"):
     val hashed = summon[Hashed[UiState]]
