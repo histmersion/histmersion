@@ -67,8 +67,10 @@ Database copies are dropped after measurement; scratch evidence is retained unti
 `candidate.sh restore|start|stop|drop --name <copy>_test` keeps one restored copy and its candidate server under
 `target/m12/<copy>/` for S1's checks and the owner's side-by-side session (runbook §2–§3, T3). A jvm candidate
 starts with `--java-home <jdk>`; `--env-file` passes only `HISTMERSION_PLUGIN_SECRET_*` and `HISTMERSION_JVM_OPTS`;
-`--agents` (checks profile only) turns agents on for a scripted provider. `stop` finds the server by the pid and
-start time it recorded and signals its process group, whatever the launcher's command line shows.
+`--agents` (checks profile only) turns agents on for a scripted provider. `--clone-from <data dir>` clones
+`uploads`, `gazetteer` and `bundles` only: never `agents` (it holds the Codex and Claude Code logins), and never a
+file or directory named like a credential (`CREDENTIAL_NAMES` in `rehearsal.py`). `stop` finds the server by the
+pid and start time it recorded and signals its process group, whatever the launcher's command line shows.
 `continuation.py census|compare|readable` is T9: a read-only SQL census of the work in flight (the same tables in
 both apps, so no REST shape is compared), the comparison of two censuses (an interrupted run paused at the start is
 the one allowed move), and the new app's answer for every run in flight. `tables.py` compares every table of two

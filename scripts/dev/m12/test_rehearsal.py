@@ -101,6 +101,38 @@ class Guards(unittest.TestCase):
                 with self.subTest(path=path), self.assertRaises(ValueError):
                     runner.confined(path, root)
 
+    def test_credential_names(self):
+        for name in ('auth.json', '.credentials.json', 'Credentials.json', 'secrets.conf', 'owner.key', '.env',
+                     'id_ed25519', '.codex', 'claude', 'session.token'):
+            with self.subTest(name=name):
+                self.assertTrue(runner.credential(name))
+        for name in ('original.pdf', 'tokenization.pdf', 'secretary-letters.pdf', 'keys.tsv', 'places.lpf.json'):
+            with self.subTest(name=name):
+                self.assertFalse(runner.credential(name))
+
+    def test_the_clone_leaves_the_agents_store_and_credentials_behind(self):
+        (runner.ROOT / 'target').mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=runner.ROOT / 'target') as temporary:
+            root = Path(temporary)
+            live = root / 'live'
+            for path, text in (('uploads/original.pdf', 'owner original'), ('uploads/a/tokenization.pdf', 'paper'),
+                               ('uploads/a/.env', 'KEY=1'), ('bundles/codex/auth.json', '{}'),
+                               ('bundles/one.hmx', 'bundle'), ('gazetteer/seed.json', '{}'),
+                               ('agents/codex/auth.json', '{}'), ('agents/claude/.credentials.json', '{}'),
+                               ('agents/state.json', '{}')):
+                (live / path).parent.mkdir(parents=True, exist_ok=True)
+                (live / path).write_text(text)
+            data = root / 'scratch/data'
+            data.mkdir(parents=True)
+            rehearsal = runner.Candidate(SimpleNamespace(scratch=root / 'scratch', clone_from=live, timeout=30))
+            rehearsal.environment = {'HISTMERSION_DATA_DIR': str(data)}
+            rehearsal.cloned()
+            cloned = sorted(str(path.relative_to(data)) for path in data.rglob('*') if path.is_file())
+            self.assertEqual(cloned, ['bundles/one.hmx', 'gazetteer/seed.json', 'uploads/a/tokenization.pdf',
+                                      'uploads/original.pdf'])
+            self.assertEqual((data / 'uploads/original.pdf').read_text(), 'owner original')
+            self.assertEqual(rehearsal.steps, ['clone:uploads', 'clone:gazetteer', 'clone:bundles'])
+
     def test_disk_reserve_refuses_before_restore(self):
         rehearsal = runner.Rehearsal(SimpleNamespace(scratch=runner.ROOT))
         with patch.object(runner.shutil, 'disk_usage', return_value=SimpleNamespace(free=10 * 1024 ** 3 - 1)):
