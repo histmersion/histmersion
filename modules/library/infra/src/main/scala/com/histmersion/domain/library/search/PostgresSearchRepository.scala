@@ -15,6 +15,7 @@ import domain.library.sources.stored.SourceRow
 import kernel.Newtype
 import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.TextArrayDb.given
+import util.database.Condition
 import util.database.Sql.rows
 
 import com.augustnagro.magnum.{sql, Frag}
@@ -334,14 +335,6 @@ object PostgresSearchRepository:
   private def like(part: Frag): Frag =
     sql"('%' || replace(replace(replace($part, '#', '##'), '%', '#%'), '_', '#_') || '%')"
 
-  private def all(parts: Vector[Frag]): Frag = parts.reduceLeftOption((one, other) => sql"$one AND $other") match
-    case Some(joined) => joined
-    case None         => sql"TRUE"
-
-  private def any(parts: Vector[Frag]): Frag = parts.reduceLeftOption((one, other) => sql"$one OR $other") match
-    case Some(joined) => sql"($joined)"
-    case None         => sql"TRUE"
-
   private def placedAt(ids: Vector[Place.Id]): Frag =
     sql"""EXISTS (SELECT 1 FROM findings f JOIN finding_places fp ON fp.finding_id = f.id
                    WHERE f.citekey = s.citekey AND fp.place_id = ANY($ids::text[]))"""
@@ -366,21 +359,21 @@ object PostgresSearchRepository:
 
   def where(filter: Filter, scope: Search.Scope): Frag =
     val statuses = filter.statuses.map(word)
-    all(
+    Condition.allOf(
       filter.words.toVector.map(words => sql"(s.tsv @@ ${query(words)} OR ${chunked(words, scope.chunks)})") ++
         filter.tags.map(tag => sql"""(EXISTS (SELECT 1 FROM unnest(s.tags) x WHERE lower(x) = lower($tag))
                                       OR EXISTS (SELECT 1 FROM findings f, unnest(f.tags) x
                                                  WHERE f.citekey = s.citekey AND lower(x) = lower($tag)))""") ++
         Option
           .when(filter.authors.nonEmpty)(
-            any(
+            Condition.anyOf(
               filter.authors.map(author =>
                 sql"EXISTS (SELECT 1 FROM unnest(s.authors) x WHERE x ILIKE ${like(sql"$author")} ESCAPE '#')"
               )
             )
           )
           .toVector ++
-        Option.when(filter.places.nonEmpty)(any(filter.places.map(word => place(word, scope)))).toVector ++
+        Option.when(filter.places.nonEmpty)(Condition.anyOf(filter.places.map(word => place(word, scope)))).toVector ++
         filter.topics.map(topic => sql"EXISTS (SELECT 1 FROM unnest(s.topics) x WHERE lower(x) = lower($topic))") ++
         Option.when(statuses.nonEmpty)(sql"s.status = ANY($statuses::text[])").toVector ++
         filter.years.lower.map(lower => sql"(s.year IS NOT NULL AND s.year >= $lower::bigint)").toVector ++
@@ -453,10 +446,12 @@ object PostgresSearchRepository:
     case Some(Search.Reach.Named(_)) | None => sql"f.region_name ILIKE ${like(sql"$word")} ESCAPE '#'"
 
   def findingWhere(filter: Filter, scope: Search.Scope): Frag =
-    all(
+    Condition.allOf(
       filter.tags.map(tag => sql"""(EXISTS (SELECT 1 FROM unnest(f.tags) x WHERE lower(x) = lower($tag))
                                     OR EXISTS (SELECT 1 FROM unnest(s.tags) x WHERE lower(x) = lower($tag)))""") ++
-        Option.when(filter.places.nonEmpty)(any(filter.places.map(word => foundAt(word, scope)))).toVector ++
+        Option
+          .when(filter.places.nonEmpty)(Condition.anyOf(filter.places.map(word => foundAt(word, scope))))
+          .toVector ++
         filter.box.map(box => sql"(f.geom IS NOT NULL AND ${envelope(box)})").toVector ++
         Option.when(filter.span.bounded)(sql"f.period && ${window(filter.span)}").toVector
     )

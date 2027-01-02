@@ -59,7 +59,8 @@ the command. The owner decided (E15) that the code is worked out from the proble
 - Every command takes `--json`. Under it a failure prints, on stdout, the body a failed HTTP request answers
   (`{"problems": [{"group", "case", "data", "text"}]}`), so a script reads the same typed entries from the CLI as from
   the API; a command line that does not parse is answered in JSON too. A command that did not declare `--json` gets it
-  after its own options. `patch` and `article patch` keep their own `--json`, which takes the whole patch as its value.
+  after its own options. `article patch` takes the whole patch as the value of `--patch`, so its `--json` is the output
+  switch too.
 
 **Tests**
 - The transport tests run against a stub on the loopback interface that reads each request whole and closes the

@@ -204,9 +204,8 @@ final class ArticleFilesSuite extends FunSuite:
     assert(put.contains("[--strict]"))
     assert(Shell.usage(ArticleOperations.command(ArticleOperations.ExportArticle)).startsWith("article export <dir>"))
     val patch = Shell.usage(ArticleOperations.command(ArticleOperations.PatchArticle))
-    Vector("body-file", "append-file", "tags-add", "filter-period", "reason", "critique-reason", "json").foreach(name =>
-      assert(patch.contains(s"--$name"))
-    )
+    Vector("body-file", "append-file", "tags-add", "filter-period", "reason", "critique-reason", "patch", "json")
+      .foreach(name => assert(patch.contains(s"--$name")))
     val check = Shell.usage(ArticleOperations.command(ArticleOperations.CheckDraft))
     assert(check.contains("--edits-file"))
     assert(check.contains("--body-file"))

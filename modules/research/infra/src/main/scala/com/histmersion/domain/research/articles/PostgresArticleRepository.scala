@@ -13,6 +13,7 @@ import kernel.boundary.db.NewtypeDb.given
 import kernel.boundary.db.PeriodDb.given
 import kernel.boundary.db.TextArrayDb.given
 import util.data.diagnostics.Figure
+import util.database.Condition
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.Record
@@ -399,7 +400,7 @@ object PostgresArticleRepository:
         sql"""EXISTS (SELECT 1 FROM article_links al WHERE al.src_slug = a.slug AND al.target_kind = $source
                        AND al.target = ANY($citekeys::text[]))"""
       }.toVector
-    parts.reduceLeftOption((one, other) => sql"$one AND $other").getOrElse(sql"TRUE")
+    Condition.allOf(parts)
 
   private[articles] def ordered(query: Listing.Query): Frag = query.text match
     case Some(text) =>

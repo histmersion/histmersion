@@ -65,7 +65,7 @@ object Invocation:
     val sections = command.projection.flatMap(_.files).toVector.flatMap(_.relocated)
     val switches =
       command.projection.toVector.flatMap(_.switches).map(_.spelled).toSet ++ sections.map(_.skip.spelled) ++
-        Option.when(baseline.isEmpty)("json") ++
+        Set("json") ++
         Option.when(command.projection.exists(_.confirmation.nonEmpty))("yes") ++
         command.projection.flatMap(_.job).map(_.noWait.spelled)
     val read = Read.of(rest.toList, Vector.empty, Vector.empty, Vector.empty, switches)
@@ -114,9 +114,9 @@ object Invocation:
       Invocation(
         command = command,
         captures = read.positional,
-        query = read.options.filterNot(pair => pair._1 == "body" || baseline.isEmpty && pair._1 == "json"),
+        query = read.options.filterNot(pair => pair._1 == "body" || pair._1 == "json"),
         body = body,
-        output = if baseline.isEmpty && read.options.contains("json" -> "true") then Output.Json else Output.Plain
+        output = if read.options.contains("json" -> "true") then Output.Json else Output.Plain
       ),
       problems
     )

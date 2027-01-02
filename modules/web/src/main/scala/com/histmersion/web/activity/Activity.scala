@@ -267,9 +267,9 @@ final class Activity(
             case LogEvent.What.ProblemRaised(Some(id), _) =>
               button(Classes.of(Class.Btn), "Problem context", onClick --> (_ => context(id)))
             case LogEvent.What.ProblemRaised(None, _) | LogEvent.What.RequestAnswered(_, _, _, _, _, _) |
-                LogEvent.What.RequestsCounted(_, _, _) | LogEvent.What.ProviderCalled(_, _, _, _) |
-                LogEvent.What.Written(_, _, _, _) | LogEvent.What.Lost(_, _) | LogEvent.What.ToolCalled(_) |
-                LogEvent.What.WritesCounted(_, _, _) =>
+                LogEvent.What.RequestAbandoned(_, _, _) | LogEvent.What.RequestsCounted(_, _, _) |
+                LogEvent.What.ProviderCalled(_, _, _, _) | LogEvent.What.Written(_, _, _, _) |
+                LogEvent.What.Lost(_, _) | LogEvent.What.ToolCalled(_) | LogEvent.What.WritesCounted(_, _, _) =>
               emptyNode
         )
       )
@@ -331,6 +331,8 @@ object Activity:
       s"${written(method)} ${written(operation)} → ${written(status)} in ${written(
           ms
         )} ms${search.fold("")(text => s" · ${written(text)}")}"
+    case LogEvent.What.RequestAbandoned(operation, method, ms) =>
+      s"${written(method)} ${written(operation)}: the client went away after ${written(ms)} ms"
     case LogEvent.What.RequestsCounted(operation, count, failed) =>
       s"${written(operation)}: ${written(count)} requests, ${written(failed)} failed"
     case LogEvent.What.ProviderCalled(upstream, host, status, ms) =>

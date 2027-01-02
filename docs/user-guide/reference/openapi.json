@@ -17376,6 +17376,27 @@
         "title": "Request",
         "type": "object"
       },
+      "RequestAbandoned": {
+        "properties": {
+          "method": {
+            "type": "string"
+          },
+          "ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "operation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "method",
+          "ms"
+        ],
+        "title": "RequestAbandoned",
+        "type": "object"
+      },
       "RequestAnswered": {
         "properties": {
           "client": {
@@ -21995,6 +22016,17 @@
             },
             "required": [
               "ProviderCalled"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "RequestAbandoned": {
+                "$ref": "#/components/schemas/RequestAbandoned"
+              }
+            },
+            "required": [
+              "RequestAbandoned"
             ],
             "type": "object"
           },
@@ -33859,7 +33891,7 @@
             }
           },
           {
-            "description": "one of: RequestAnswered, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted",
+            "description": "one of: RequestAnswered, RequestAbandoned, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted",
             "in": "query",
             "name": "kind",
             "required": false,

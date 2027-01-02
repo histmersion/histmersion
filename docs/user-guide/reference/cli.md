@@ -128,13 +128,12 @@ Import sends file mtimes and respects newer stored articles unless `--force` is 
 Individual failures are reported while the remaining files continue. `article export dir`
 writes every note verbatim to `<dir>/<kind>/<slug>.md`; a partial export fails the command.
 
-`article patch slug --json '<patch>'` supplies a baseline; named flags and body/append
+`article patch slug --patch '<patch>'` supplies a baseline; named flags and body/append
 files override their parts. Tag and filter flags replace those groups. `--reason`,
 `--critique-reason` and `--extra-query` are repeatable. `--clear-filter` conflicts with
 filter flags. `article check slug` takes exactly one of `--edits-file edits.json` and
 `--body-file draft.md`, with optional `--kind`; the latter drops frontmatter and preserves
-the draft body. Use `--json` for raw HTTP output; on patch, it takes the baseline JSON,
-so prefix the command with `--json` to select raw output. All file operations
+the draft body. Use `--json` for raw HTTP output, on patch as on every command. All file operations
 run on the client through the server's command descriptors and require the same HTTP permissions.
 
 On `next`, the acquire commands are `acquire add`, `acquire list`, `acquire recheck` and
@@ -185,8 +184,7 @@ no database password, and everything it does goes through the same handlers as t
 MCP tools. Every command prints the **same Markdown** the matching MCP tool returns. Every command
 takes `--json` for scripts: most then print the server's JSON answer, and on **any** failure every
 command prints, on stdout, the body a failed API request answers — `{"problems": [{"group", "case",
-"data", "text"}]}` — beside the exit code. (`patch` and `article patch` are the exception: their
-`--json` takes the whole patch as JSON.)
+"data", "text"}]}` — beside the exit code.
 
 - `histmersion --help` lists the commands, `histmersion <command> --help` one command's options.
 - `--server <url>` (or `HISTMERSION_SERVER_URL`, or `cli.server-url` in the settings file) points it
@@ -384,7 +382,7 @@ The generator runs on the JVM and needs no running server or native binary.
 | <code>histmersion article lint fix &lt;slug&gt;</code> | <code>research.write</code> | apply wording-safe formatting repairs to an article's body and summary, written only if it is unchanged |
 | <code>histmersion article list &#91;--q &lt;value&gt;&#93; &#91;--tag &lt;value&gt;&#93; &#91;--author &lt;value&gt;&#93; &#91;--place &lt;value&gt;&#93; &#91;--topic &lt;value&gt;&#93; &#91;--status &lt;value&gt;&#93; &#91;--yearFrom &lt;value&gt;&#93; &#91;--yearTo &lt;value&gt;&#93; &#91;--from &lt;value&gt;&#93; &#91;--to &lt;value&gt;&#93; &#91;--minLon &lt;value&gt;&#93; &#91;--minLat &lt;value&gt;&#93; &#91;--maxLon &lt;value&gt;&#93; &#91;--maxLat &lt;value&gt;&#93; &#91;--limit &lt;value&gt;&#93; &#91;--offset &lt;value&gt;&#93; &#91;--title &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93; &#91;--text &lt;value&gt;&#93; &#91;--goal &lt;value&gt;&#93;</code> | <code>research.read</code> | the compiled articles by kind, title and full text, or citing the sources a filter selects, with the total |
 | <code>histmersion article note placement &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | read a note's slug and kind through the shared note reader without writing |
-| <code>histmersion article patch &lt;slug&gt; &#91;--strict&#93; &#91;--clear-filter&#93; &#91;--title &lt;value&gt;&#93; &#91;--summary &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93; &#91;--body-file &lt;value&gt;&#93; &#91;--append-file &lt;value&gt;&#93; &#91;--tags-add &lt;value&gt;&#93; &#91;--tags-remove &lt;value&gt;&#93; &#91;--tags-replace &lt;value&gt;&#93; &#91;--regions &lt;value&gt;&#93; &#91;--period &lt;value&gt;&#93; &#91;--if-updated-at &lt;value&gt;&#93; &#91;--filter-query &lt;value&gt;&#93; &#91;--filter-topics &lt;value&gt;&#93; &#91;--filter-tags &lt;value&gt;&#93; &#91;--filter-status &lt;value&gt;&#93; &#91;--filter-places &lt;value&gt;&#93; &#91;--filter-period &lt;value&gt;&#93; &#91;--extra-query &lt;value&gt;&#93; &#91;--reason &lt;value&gt;&#93; &#91;--critique-reason &lt;value&gt;&#93; &#91;--json &lt;json&gt;&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | change only the named parts of an article |
+| <code>histmersion article patch &lt;slug&gt; &#91;--strict&#93; &#91;--clear-filter&#93; &#91;--title &lt;value&gt;&#93; &#91;--summary &lt;value&gt;&#93; &#91;--kind &lt;value&gt;&#93; &#91;--body-file &lt;value&gt;&#93; &#91;--append-file &lt;value&gt;&#93; &#91;--tags-add &lt;value&gt;&#93; &#91;--tags-remove &lt;value&gt;&#93; &#91;--tags-replace &lt;value&gt;&#93; &#91;--regions &lt;value&gt;&#93; &#91;--period &lt;value&gt;&#93; &#91;--if-updated-at &lt;value&gt;&#93; &#91;--filter-query &lt;value&gt;&#93; &#91;--filter-topics &lt;value&gt;&#93; &#91;--filter-tags &lt;value&gt;&#93; &#91;--filter-status &lt;value&gt;&#93; &#91;--filter-places &lt;value&gt;&#93; &#91;--filter-period &lt;value&gt;&#93; &#91;--extra-query &lt;value&gt;&#93; &#91;--reason &lt;value&gt;&#93; &#91;--critique-reason &lt;value&gt;&#93; &#91;--patch &lt;json&gt;&#93; &#91;--json&#93; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | change only the named parts of an article |
 | <code>histmersion article put &lt;file.md&gt; &#91;--strict&#93; &#91;--kind &lt;value&gt;&#93; &#91;--json&#93;</code> | <code>research.write</code> | create an article, or replace the whole of one, under a slug |
 | <code>histmersion article rename &lt;slug&gt; &#91;--body &lt;json&gt;&#93;</code> | <code>research.write</code> | give an article a new slug; the old one stays its alias |
 | <code>histmersion article review &lt;slug&gt;</code> | <code>research.read</code> | an article's review state, the review manager's last word, its goals, the approvals waiting for a person and its review history by run and round |
@@ -898,7 +896,7 @@ Global options: `--server <url>`, `--json`, `--help`; automated caller options: 
 | <code>log</code> | <code>--before</code> | Optional | the next older page: the cursor the last page gave |
 | <code>log</code> | <code>--from</code> | Optional | database (the default; the file when the database cannot answer) or file |
 | <code>log</code> | <code>--job</code> | Optional | steps concerning this job |
-| <code>log</code> | <code>--kind</code> | Optional | one of: RequestAnswered, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted |
+| <code>log</code> | <code>--kind</code> | Optional | one of: RequestAnswered, RequestAbandoned, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, ToolCalled, WritesCounted |
 | <code>log</code> | <code>--label</code> | Optional | the label a client gave its calls (Histmersion-Trace-Label) |
 | <code>log</code> | <code>--limit</code> | Optional | events per page (default 100, at most 1000) |
 | <code>log</code> | <code>--problem</code> | Optional | steps concerning this problem (its id) |

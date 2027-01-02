@@ -359,7 +359,7 @@ object Shell:
           s"[--${field.option.spelled} <${field.key.spelled}>=<${field.value.spelled}>]"
         ) ++
         projection.baseline.map(name => s"[--${name.spelled} <json>]").toVector ++
-        Option.when(projection.baseline.isEmpty)("[--json]").toVector ++
+        Vector("[--json]") ++
         projection.transfer.map(transfer => s"[--${transfer.output.spelled} <file>]").toVector ++
         projection.transfer.flatMap(_.directory).map(name => s"[--${name.spelled} <directory>]").toVector ++
         projection.files.toVector

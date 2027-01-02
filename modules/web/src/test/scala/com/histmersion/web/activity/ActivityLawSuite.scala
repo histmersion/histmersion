@@ -185,10 +185,11 @@ final class ActivityLawSuite extends FunSuite:
       LogEvent.What.ProblemRaised(None, LogEvent.ProblemCase("Unreachable")),
       LogEvent.What.Lost(LogEvent.Count(3L), LogEvent.Loss.QueueFull),
       LogEvent.What.ToolCalled(LogEvent.Tool("lookup")),
-      LogEvent.What.WritesCounted(LogEvent.Table("sources"), LogEvent.Change.Update, LogEvent.Count(5L))
+      LogEvent.What.WritesCounted(LogEvent.Table("sources"), LogEvent.Change.Update, LogEvent.Count(5L)),
+      LogEvent.What.RequestAbandoned(LogEvent.Operation("histogram"), LogEvent.Method("GET"), LogEvent.Millis(840L))
     )
     val expected =
-      Vector("bronze", "2 failed", "unreachable", "book", "Unreachable", "3 log events", "lookup", "5 update")
+      Vector("bronze", "2 failed", "unreachable", "book", "Unreachable", "3 log events", "lookup", "5 update", "840 ms")
     events
       .zip(expected)
       .foreach((event, expected) => assert(Activity.description(event).contains(expected), Activity.description(event)))

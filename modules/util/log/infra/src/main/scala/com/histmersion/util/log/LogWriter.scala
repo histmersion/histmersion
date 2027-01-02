@@ -59,9 +59,9 @@ object LogWriter:
   def subjectsOf(named: Vector[Event.Subject], what: Event.What): Vector[Event.Subject] = what match
     case Event.What.ProblemRaised(Some(id), _) => (named :+ id.subject).distinct
     case Event.What.ProblemRaised(None, _)     => named
-    case Event.What.RequestAnswered(_, _, _, _, _, _) | Event.What.RequestsCounted(_, _, _) |
-        Event.What.ProviderCalled(_, _, _, _) | Event.What.Written(_, _, _, _) | Event.What.Lost(_, _) |
-        Event.What.ToolCalled(_) | Event.What.WritesCounted(_, _, _) =>
+    case Event.What.RequestAnswered(_, _, _, _, _, _) | Event.What.RequestAbandoned(_, _, _) |
+        Event.What.RequestsCounted(_, _, _) | Event.What.ProviderCalled(_, _, _, _) | Event.What.Written(_, _, _, _) |
+        Event.What.Lost(_, _) | Event.What.ToolCalled(_) | Event.What.WritesCounted(_, _, _) =>
       named
 
   final case class State(

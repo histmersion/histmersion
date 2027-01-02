@@ -24,7 +24,7 @@ import kernel.boundary.db.TextArrayDb.given
 import kernel.boundary.db.UuidArrayDb.given
 import util.data.diagnostics.Figure
 import util.data.exchange.{Bundle, Carried}
-import util.database.{DatabaseProblem, Schema}
+import util.database.{Condition, DatabaseProblem, Schema}
 import util.database.Sql.{rows, written}
 import util.database.stored.StoredCreator
 import util.identity.Record
@@ -97,10 +97,9 @@ final class PostgresEventRepository(
         val selected = List.newBuilder[Frag]
         selected += sql"(e.citekey = ANY($found::text[]) OR EXISTS (SELECT 1 FROM attestations ea WHERE ea.target_type = ${Attestation.TargetType.Event.wire} AND ea.target_id = e.id AND ea.citekey = ANY($found::text[])))"
         selected ++= inPeriod
-        val sel = selected.result().reduceLeft((a, b) => sql"($a AND $b)")
+        val sel = Condition.allOf(selected.result().toVector)
         if query.context == Event.Query.Context.On then
-          val ip = if inPeriod.isEmpty then sql"TRUE" else inPeriod.reduceLeft((a, b) => sql"($a AND $b)")
-          ps += sql"($sel OR ($catalogueOnly AND $ip))"
+          ps += Condition.anyOf(Vector(sel, Condition.allOf(catalogueOnly +: inPeriod.toVector)))
         else ps += sel
       case None => ps ++= inPeriod
     query.tier.foreach(t => ps += sql"($tierSql) = ${Event.Query.Tier.rawOf(t).trim.toLowerCase(Locale.ROOT)}")
@@ -120,7 +119,7 @@ final class PostgresEventRepository(
     )
     query.placeId.foreach(p => ps += sql"e.place_id = $p")
     val parts = ps.result()
-    if parts.isEmpty then sql"TRUE" else parts.reduceLeft((a, b) => sql"($a AND $b)")
+    Condition.allOf(parts.toVector)
 
   private def periodClause(query: Event.Query): Option[Frag] =
     (query.filter.from, query.filter.to) match

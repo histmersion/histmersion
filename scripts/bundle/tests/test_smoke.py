@@ -1,9 +1,13 @@
+import contextlib
+import http.server
+import io
 import json
 import os
 from pathlib import Path
 import socket
 import sys
 import tempfile
+import threading
 import unittest
 import zipfile
 
@@ -212,6 +216,120 @@ class AnswersTest(unittest.TestCase):
         note = smoke.source_note(named, "A title", "One sentence.")
         self.assertTrue(note.startswith(f"---\ncitekey: {named}\n"))
         self.assertIn(f"[[{named}]]", smoke.article_note("smoke_x", named))
+
+
+class StubServer:
+    def __init__(self, key, tools, admits_any_key=False):
+        owner = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *arguments):
+                pass
+
+            def admitted(self):
+                given = self.headers.get("Authorization")
+                return owner.admits_any_key or owner.key is None or given == f"Bearer {owner.key}"
+
+            def answer(self, status, body):
+                data = json.dumps(body).encode()
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+
+            def do_GET(self):
+                owner.asked.append(("GET", self.path))
+                if not self.admitted():
+                    self.answer(401, {"problems": []})
+                elif self.path == "/api/health":
+                    self.answer(200, {"status": "ok"})
+                else:
+                    self.answer(404, {"problems": []})
+
+            def do_POST(self):
+                owner.asked.append(("POST", self.path))
+                length = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(length)
+                if not self.admitted():
+                    self.answer(401, {"problems": []})
+                else:
+                    self.answer(200, {"jsonrpc": "2.0", "id": 1,
+                                      "result": {"tools": [{"name": name} for name in owner.tools]}})
+
+        self.key = key
+        self.tools = tools
+        self.admits_any_key = admits_any_key
+        self.asked = []
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        return f"http://127.0.0.1:{self.server.server_address[1]}"
+
+    def __exit__(self, *arguments):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class RemoteTest(unittest.TestCase):
+    KEY = "ab" * 32
+
+    def quietly(self, remote):
+        with contextlib.redirect_stdout(io.StringIO()):
+            return remote.run()
+
+    def test_a_base_url_is_scheme_host_and_port_only(self):
+        self.assertEqual(smoke.base_url("http://127.0.0.1:18000/"), "http://127.0.0.1:18000")
+        self.assertEqual(smoke.base_url(" https://example.org "), "https://example.org")
+        for given in ("127.0.0.1:18000", "http://127.0.0.1:18000/api", "ftp://host", "http://host?x=1", ""):
+            with self.assertRaises(smoke.Refused, msg=given):
+                smoke.base_url(given)
+
+    def test_the_key_file_must_hold_a_key(self):
+        self.assertIsNone(smoke.owner_key(None))
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "owner.key"
+            path.write_text(self.KEY + "\n")
+            self.assertEqual(smoke.owner_key(path), self.KEY)
+            path.write_text("\n")
+            with self.assertRaises(smoke.Refused):
+                smoke.owner_key(path)
+            with self.assertRaises(smoke.Refused):
+                smoke.owner_key(Path(temporary) / "missing.key")
+
+    def test_a_running_server_passes_with_its_key_and_is_sent_only_reads_and_the_mcp_listing(self):
+        server = StubServer(self.KEY, ["search"])
+        with server as url:
+            self.assertEqual(self.quietly(smoke.Remote(url, self.KEY)), 0)
+        self.assertEqual(server.asked, [("GET", "/api/health"), ("GET", "/api/health"), ("POST", "/mcp")])
+
+    def test_a_server_that_admits_a_wrong_key_fails(self):
+        with StubServer(self.KEY, ["search"], admits_any_key=True) as url:
+            self.assertEqual(self.quietly(smoke.Remote(url, self.KEY)), 1)
+
+    def test_no_tools_or_no_server_fails(self):
+        with StubServer(self.KEY, []) as url:
+            self.assertEqual(self.quietly(smoke.Remote(url, self.KEY)), 1)
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            closed = probe.getsockname()[1]
+        self.assertEqual(self.quietly(smoke.Remote(f"http://127.0.0.1:{closed}", None)), 1)
+
+    def test_without_a_key_a_trusting_server_passes_and_the_refusal_is_skipped(self):
+        server = StubServer(None, ["search"])
+        with server as url:
+            self.assertEqual(self.quietly(smoke.Remote(url, None)), 0)
+        self.assertEqual(server.asked, [("GET", "/api/health"), ("POST", "/mcp")])
+
+    def test_the_command_line_takes_a_bundle_or_a_url(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            for arguments in ([], ["bundle", "--url", "http://127.0.0.1:1"], ["bundle", "--key-file", "k"]):
+                with self.assertRaises(SystemExit, msg=str(arguments)):
+                    smoke.main(arguments)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(smoke.main(["--url", "not a url"]), 2)
 
 
 class LayoutTest(unittest.TestCase):

@@ -351,6 +351,12 @@ the jvm release it assembles; by hand, run `bash scripts/bundle/smoke.sh <bundle
 pinned GraalVM, a C toolchain and about 12 GB). Run the suite of the pure guards with
 `python3 -B -m unittest discover -s scripts/bundle/tests -p test_smoke.py -v`.
 
+**A server that is already running** (#78): `scripts/bundle/smoke.sh --url <base URL> [--key-file <file>]` takes no
+bundle and starts, stops and writes nothing. It reads `/api/health` (with the owner's key from the file, if given),
+checks that a wrong key is refused when a key was given, and lists the MCP tools; it exits 0 when all pass, 1 when one
+fails and 2 when the URL or the key file is refused. It suits a deployment rehearsal, or a check of an install after an
+upgrade.
+
 ## The cut-over handoff of settings, environment and plugins (M11 §2.6)
 
 `scripts/bundle/handoff.py` prepares what the cut-over keeps: the user's settings file and the service's environment,

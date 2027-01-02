@@ -686,12 +686,16 @@ final class Composition(
     val limit: BodyCap.Limit = BodyCap.Limit.lift.carried(uploadLimit)
     val refusal = BodyCap.Limit.refusal(limit, registry)
     val streamed = BodyCap.Limit.streamed
-    base.initPipeline(
-      BodyCap.installed(
-        registry.documented(IngestOperations).map(BodyCap.Route.of(_, limit, refusal)) ++
-          registry.documented(BundleOperations).map(BodyCap.Route.of(_, streamed, refusal)) :+
-          BodyCap.Route.everything(limit, refusal)
-      )
+    val capped = BodyCap.installed(
+      registry.documented(IngestOperations).map(BodyCap.Route.of(_, limit, refusal)) ++
+        registry.documented(BundleOperations).map(BodyCap.Route.of(_, streamed, refusal)) :+
+        BodyCap.Route.everything(limit, refusal)
+    )
+    val watched = log.departures(documented)
+    base.initPipeline(config =>
+      (pipeline, handler) =>
+        capped(config)(pipeline, handler)
+        watched(pipeline)
     )
 
   private[server] def documented: Vector[AnyEndpoint] =

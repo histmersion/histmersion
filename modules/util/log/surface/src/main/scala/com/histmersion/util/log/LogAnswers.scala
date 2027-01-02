@@ -21,7 +21,8 @@ object LogAnswers:
       entry(
         WireProblem.Case("UnknownKind"),
         WireProblem.Text(
-          "the kind is one of RequestAnswered, RequestsCounted, ProviderCalled, Written, ProblemRaised, Lost, " +
+          "the kind is one of RequestAnswered, RequestAbandoned, RequestsCounted, ProviderCalled, Written, " +
+            "ProblemRaised, Lost, " +
             "ToolCalled, WritesCounted"
         )
       )
