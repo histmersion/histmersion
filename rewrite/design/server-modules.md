@@ -458,6 +458,46 @@ As built (2027-01-01), the first compositions:
   ledgers and rename follower). The suites that take `Boot`'s other parameters at the research level (plugins,
   events, `serving`) and the page suites (`ServerPagesSuite` and the two article suites built on it) stay for now;
   so do the media route suites, whose byte bodies need `ByteFixture` throughout.
+- The root's tests under the ceiling (2027-01-02): 65 files, 698 KB (from 127 files, 1 391 KB).
+  - `TestResearchComposition.Boot` forwards every library `Boot` parameter and keeps the library `Boot` as `part`,
+    typed with the capture set of the capabilities it was given (`contributed`, `relinkRecord`, `upstreams`,
+    `outbound`, `fetching`, `candidateSearching`); a suite serves stored services with
+    `boot.over(boot.part.serving(…))` and the catalogue overloads with `boot.over(boot.part.composition(…))`.
+  - `TestDataComposition` (`apply`, and `Boot` with the articles, the storage roots, those capabilities and the backup,
+    maintenance and bundle wirings) builds `DataComposition` over the research `Boot`; the library `Boot`'s
+    `storageRegistry` takes `DataComposition.dataRegistry`, so a data part's storage report knows every store.
+    `TestDataDefaults` (an object: a trait's member handing out a wiring hides the trait's instance under
+    separation checking) holds `backups`, `bundles`, `merges` and `maintenance`, which `TestComposition` calls.
+  - The settings readers `spendingSettings`, `planSettings`, `stepLimits`, `planProbe` and `modelDefaults` moved to
+    `AgentsComposition`'s companion (`MoveCompanionMembers.py`), so `RunRestoreSuite` reads them in server-data.
+  - A research-level suite reads the agent registry as `composition.agentRegistryWith(None)`, held in a value typed
+    `AgentRegistry^`; the root's registry adds only the compile workflow, which the test compositions never build.
+  - Moved: to server-research the workflow contracts and their twins (compile, review, propose, research, kinds, run
+    start, autopilot facts, `MasterWaitingRuns`, which now owns `Recorded`), the page and view suites, the events,
+    evidence, picture-view and catalogue-plugin suites, the agent suites, the illustration and Open Library
+    compositions, `CopyCatalogue`, the asset-link route suite, `PipelineRegistrationSuite` (over
+    `AgentsComposition`'s readers); to server-data the merge-apply, bundle, volume, lint, queue, goals-export,
+    restore, backup, covers, installed-stores and basemap-storage suites, and the media read and write route and IIIF
+    suites (their seeding uploads a cover, and the cover operations are the data part's); to
+    server-library the basemap routes, picture routes, IIIF timing server and the Postgres plugin-import twin; to
+    server-media the plugin-import contract; to server-catalogue `liveTileOrder`; to server-util the session,
+    first-party plugins, credits, build stamp and spike suites.
+  - What needs a root-only route was split off rather than kept whole: the picture bookmark tests (the personal
+    routes) are the root's `PictureBookmarkSuite` over `MediaReadRoutesSuite.seeded`; the basemap-storage and
+    credits suites read the CLI catalogue from their part's `listing` instead of `GET /api/commands`; the basemap
+    routes suite serves the jobs operations over the library part itself, with the basemap kind as the only
+    `Job.Kinds`, and `AgentMcpSuite` serves `/mcp/agent` over the research part's own registry
+    (`agentRegistryWith(None)`).
+  - Byte bodies in a part cross as `Vector[Byte]` (`ByteFixture.of`, `text`, `owned`, `digest`, `base64`,
+    `streamed`, `gunzipped`; `tools/refactor/UseByteVectors.py`, `ReadBytesAsText.py`); a tuple lambda over a
+    literal vector is written with one parameter. `tools/refactor/DropObjectMembers.py` removes members that moved
+    or lost their last caller (`TestComposition`'s catalogue overloads and `site`, `LibraryOracleServer.netty`).
+  - Still in the root beyond §5.4: suites that serve personal, about, commands, instance, managers or plugin routes
+    or start the workers (`ListenerSuite`, `McpSuite`, `UnknownParameterSuite`, `ServerPolicySuite`,
+    `PluginsListingSuite`, `AboutViewSuite`, `PageConfigSuite`, `ManagerOperationsSuite`, `WorkerStartupSuite`,
+    `BackgroundTickHttpSuite`, `CliRenderingCoverageSuite`), the ones that read the root's web resources
+    (`WebPageSuite`, `ThemeTokensSuite`), the wire samples (the root's test edge), `SkillSurfaceSuite` (the reference
+    pages), `ServingListenedSuite`, and `DataWorkHarness` with `DataMergeLawSuite`, which boot the real server.
 
 ### 5.4 What stays in the root
 

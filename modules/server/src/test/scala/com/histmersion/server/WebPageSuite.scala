@@ -20,7 +20,7 @@ final class WebPageSuite extends FunSuite:
       classOf[WebPage].getClassLoader,
       TestComposition.build,
       WebPageSuite.authentication,
-      WebPageSuite.tiles,
+      TestDefaults.tiles,
       Live.fixed(PageTheme.System)
     )
     Scope.supervised {
@@ -45,7 +45,7 @@ final class WebPageSuite extends FunSuite:
 
   test("every page's path answers the page with its policy; the assets answer with their types; nothing else does"):
     val html = Some("text/html; charset=UTF-8")
-    val policy = Some(WebPage.mapPolicy(WebPageSuite.tiles))
+    val policy = Some(WebPage.mapPolicy(TestDefaults.tiles))
     assertEquals(
       served(Vector("/", "/explore", "/setup", "/library/doi", "/research/goals", "/settings/about")),
       Vector("/", "/explore", "/setup", "/library/doi", "/research/goals", "/settings/about").map(path =>
@@ -66,10 +66,10 @@ final class WebPageSuite extends FunSuite:
   test("a served script answers with the page's policy, so the map's worker it starts may fetch the base map's tiles"):
     assertEquals(
       served(Vector("/web/main.js")).map((path, code, _, policy) => (path, code, policy)),
-      Vector(("/web/main.js", 200, Some(WebPage.mapPolicy(WebPageSuite.tiles))))
+      Vector(("/web/main.js", 200, Some(WebPage.mapPolicy(TestDefaults.tiles))))
     )
-    assert(WebPage.mapPolicy(WebPageSuite.tiles).contains("connect-src 'self'"))
-    assert(!WebPage.mapPolicy(WebPageSuite.tiles).contains("sandbox"))
+    assert(WebPage.mapPolicy(TestDefaults.tiles).contains("connect-src 'self'"))
+    assert(!WebPage.mapPolicy(TestDefaults.tiles).contains("sandbox"))
     assertEquals(
       served(Vector("/nowhere", "/web/nope.js", "/api/version")).map((path, code, _, _) => (path, code)),
       Vector(("/nowhere", 404), ("/web/nope.js", 404), ("/api/version", 404))
@@ -88,7 +88,7 @@ final class WebPageSuite extends FunSuite:
     val items = Vector("/place/pleiades:658512", "/event/vesuvius-79", "/job/job-id", "/research/activity/problems")
     assertEquals(
       served(items),
-      items.map(path => (path, 200, Some("text/html; charset=UTF-8"), Some(WebPage.mapPolicy(WebPageSuite.tiles))))
+      items.map(path => (path, 200, Some("text/html; charset=UTF-8"), Some(WebPage.mapPolicy(TestDefaults.tiles))))
     )
     val unknown = Vector("/place", "/event", "/job", "/place/a/b", "/event/a/b", "/job/a/b")
     assertEquals(served(unknown).map((path, code, _, _) => (path, code)), unknown.map(_ -> 404))
@@ -115,8 +115,8 @@ final class WebPageSuite extends FunSuite:
     )
     assertEquals(WebPage.TileOrigins.of("https://evil.example; script-src *").origins, Vector.empty)
     assertEquals(WebPage.TileOrigins.of("javascript:alert(1)").origins, Vector.empty)
-    assert(WebPage.mapPolicy(WebPageSuite.tiles).contains("connect-src 'self' https://a.tile.openstreetmap.org"))
-    assert(!WebPage.mapPolicy(WebPageSuite.tiles).contains("script-src"))
+    assert(WebPage.mapPolicy(TestDefaults.tiles).contains("connect-src 'self' https://a.tile.openstreetmap.org"))
+    assert(!WebPage.mapPolicy(TestDefaults.tiles).contains("script-src"))
 
   test("the page, its boot script, its script, its stylesheet and its icon are on the server's class path"):
     val loader = classOf[WebPage].getClassLoader
@@ -151,7 +151,7 @@ final class WebPageSuite extends FunSuite:
       loader,
       TestComposition.build,
       WebPageSuite.authentication,
-      WebPageSuite.tiles,
+      TestDefaults.tiles,
       Live.fixed(PageTheme.System)
     )
     val body = Scope.supervised {
@@ -169,7 +169,7 @@ final class WebPageSuite extends FunSuite:
       classOf[WebPage].getClassLoader,
       TestComposition.build,
       WebPageSuite.authentication,
-      WebPageSuite.tiles,
+      TestDefaults.tiles,
       Live.fixed(PageTheme.System)
     )
     val answers = Scope.supervised {
@@ -187,7 +187,7 @@ final class WebPageSuite extends FunSuite:
       assertEquals(answer.body, Right("""<meta content="">"""))
       assertEquals(answer.header(HeaderNames.SetCookie), None)
       assertEquals(answer.header(HeaderNames.CacheControl), Some("no-store"))
-      assertEquals(answer.header(WebPage.policyHeader), Some(WebPage.mapPolicy(WebPageSuite.tiles)))
+      assertEquals(answer.header(WebPage.policyHeader), Some(WebPage.mapPolicy(TestDefaults.tiles)))
     }
 
   test("the page carries the theme setting as it is at each request, so a reload needs no restart"):
@@ -199,7 +199,7 @@ final class WebPageSuite extends FunSuite:
       classOf[WebPage].getClassLoader,
       TestComposition.build,
       WebPageSuite.authentication,
-      WebPageSuite.tiles,
+      TestDefaults.tiles,
       live
     )
     val bodies = Scope.supervised {
@@ -225,8 +225,6 @@ final class WebPageSuite extends FunSuite:
     assertEquals(PageTheme.of(Ui.Theme("\"><script>")), PageTheme.System)
 
 object WebPageSuite:
-  def tiles: WebPage.TileOrigins = WebPage.TileOrigins.of("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png")
-
   def authentication: ServerAuthentication =
     ServerAuthentication(
       Access(
