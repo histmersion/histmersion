@@ -415,6 +415,20 @@ As built (2027-01-01), the first compositions:
   `DataComposition.dataRegistry`.
 - Most remaining root suites serve the whole server (`served`, `endpoints`, `tools`, `references`, `listing`,
   `requirements`) even when they exercise one domain's routes; they move with the per-part registries of this section.
+- The per-part registries (2027-01-02): every part composition from util to data has `endpoints`, `tools`,
+  `references`, `listing`, `requirements` and `served`, each the part below it's plus its own catalogues (the ones
+  whose handlers it holds), and excludes them from its export of the part below. The root's are `dataPart`'s plus the
+  nine catalogues whose handlers stay in the root (instance, about, plugins, personal, jobs, maintenance, runs,
+  managers, models). `admitted` and `servedWith` live in `UtilComposition`; each part forwards them with a
+  `private[server]` definition of its own, because an export forwarder of a member that hands out a `ServerEndpoint`
+  fails `E-CAPABILITY-MEMBER`. The request admission is `RequestAdmission` in server-util, a `UtilComposition`
+  constructor value the boot builds from `opened.workers` (the maintenance wiring's admission) and `TestComposition`
+  from its maintenance wiring; a part's test composition uses `Admission.open`.
+- Joining the registries by part changed the endpoints' order, and a lower part's parametric route then shadowed a
+  higher part's fixed one (`GET /api/media/{id}` before `GET /api/media/providers`). `RouteShape` (server-util) orders
+  the served endpoints and the root's `endpoints` specific first: segment by segment, a fixed segment before a capture
+  before the rest, same-shaped routes keeping their order. The MCP tool order now follows the parts (`McpSuite`), and
+  the OpenAPI contract's generated schema suffixes (`Kind8`, `Row4`, …) follow the references' new order.
 
 ### 5.4 What stays in the root
 
