@@ -48,11 +48,11 @@ final class PostgresCardServiceSuite extends CardServiceContract:
         assertEquals(seeded, Right(()))
         val origin =
           OriginService(database.transactor, PostgresOriginRepository()).here().getOrElse(fail("no origin")).id
-        val site = AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(19)), origin)
+        val site = AssetService.Site(TestLibraryDefaults.clock, Ids(TestLibraryDefaults.clock, Random(19)), origin)
         val facts = PostgresSourceFacts(PostgresSourceRepository())
         val targets = TargetFacts.Known[Unit](CardServiceContract.locations)
         val events = EventsConfig
-          .settings(ConfigFactory.parseString(LibraryOracleServer.bundled).resolve())
+          .settings(ConfigFactory.parseString(TestLibraryDefaults.bundled).resolve())
           .getOrElse(fail("no event settings"))
         use(
           CardServiceContract.World(
@@ -61,7 +61,7 @@ final class PostgresCardServiceSuite extends CardServiceContract:
               CardRepo(),
               PictureEquivalentsService(database.transactor, PostgresPictureEquivalents())
             ),
-            LibraryOracleServer.stored(database, origin = origin),
+            LibraryStores.stored(database, origin = origin),
             AssetService(database.transactor, AssetRepo(), facts, site),
             PictureService(database.transactor, AssetRepo(), facts, targets, site),
             DisplayService(database.transactor, AssetRepo(), DisplayedRepo(), facts, targets, site),
@@ -71,7 +71,7 @@ final class PostgresCardServiceSuite extends CardServiceContract:
               database.transactor,
               MapTilesComponents.repository(database.transactor, events),
               MvtWriter(),
-              Live.fixed(TestComposition.tileSettings)
+              Live.fixed(TestLibraryDefaults.tileSettings)
             )
           )
         )

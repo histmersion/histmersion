@@ -102,7 +102,7 @@ object OpenLibraryCovers extends Assertions:
           MediaRequests.Seconds(60L),
           MediaRequests.Redirects(5)
         ),
-        TestComposition.clock,
+        TestLibraryDefaults.clock,
         waiting
       )
     )
@@ -182,7 +182,7 @@ object OpenLibraryCovers extends Assertions:
       requests.set(Vector.empty)
       loaded(run.run(request, control)) match
         case CoverRun.Outcome.Finished(found) =>
-          assertEquals(CoverReports(ServerAnswers()).report(request, found), expected)
+          assertEquals(CoverReports(LibraryAnswers()).report(request, found), expected)
         case CoverRun.Outcome.Paused(_) | CoverRun.Outcome.Cancelled(_) => fail("the cover action stopped")
       assertEquals(requests.get(), asked)
       if mode == OpenLibraryService.Mode.Preview then

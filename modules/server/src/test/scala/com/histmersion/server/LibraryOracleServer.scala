@@ -4,7 +4,6 @@ package server
 import config.library.LibraryConfig
 import config.settings.Layers
 import domain.automation.goals.{GoalService, PostgresGoalRepository}
-import domain.automation.worklists.{PostgresQueueRepository, QueueService}
 import domain.catalogue.events.EventService
 import domain.catalogue.gazetteer.{
   FindingCheckService,
@@ -21,27 +20,17 @@ import domain.catalogue.places.{
   PostgresPlaceScopeRepository
 }
 import domain.kernel.entity.Id
-import domain.library.Citekey
 import domain.library.checks.{CheckService, PostgresCheckRepository}
 import domain.library.citations.{Articles, CitationService, Edge, PostgresEdgeRepository}
 import domain.library.findings.{FindingService, PostgresFindingRepository}
 import domain.library.formatting.MarkdownParser
 import domain.library.query.QueryService
 import domain.library.search.{GoalLinks, PostgresSearchRepository, SearchService}
-import domain.library.sources.{
-  ArticleMentions,
-  AutomationSourceReferrer,
-  MediaReferrer,
-  PostgresSourceRepository,
-  Source,
-  SourceService
-}
+import domain.library.sources.SourceService
 import domain.media.assets.{LicenceCheck, PostgresLicenceCheck}
-import domain.media.links.PostgresMediaReferences
 import domain.research.articles.{ArticleService, PostgresArticleRepository, ResearchReferrer}
-import util.data.exchange.Carried
 import util.database.Database
-import util.identity.{IdentityExchange, Ids, Origin, OriginService, PostgresIdentityExchange, PostgresOriginRepository}
+import util.identity.Origin
 import util.runtime.Scope
 import util.settings.Access
 import util.storage.Root
@@ -60,13 +49,7 @@ import scala.concurrent.duration.FiniteDuration
 object LibraryOracleServer:
   def bundled: String = TestComposition.bundled
 
-  def settings: LibraryConfig =
-    Layers
-      .of(bundled, Layers.UserFile.none, Map.empty)
-      .left
-      .map(_.toString)
-      .flatMap(layers => LibraryConfig.settings(layers.resolved).left.map(_.toString))
-      .fold(problem => Assertions.fail(problem), identity)
+  def settings: LibraryConfig = LibraryStores.settings
 
   def netty: NettyConfig =
     Layers
@@ -80,13 +63,7 @@ object LibraryOracleServer:
       }
       .fold(problems => Assertions.fail(problems.toString), identity)
 
-  def checks: LibraryConfig.Lint =
-    Layers
-      .of(bundled, Layers.UserFile.none, Map.empty)
-      .left
-      .map(_.toString)
-      .flatMap(layers => LibraryConfig.checks(layers.resolved).left.map(_.toString))
-      .fold(problem => Assertions.fail(problem), identity)
+  def checks: LibraryConfig.Lint = LibraryStores.checks
 
   def served[A](database: Database)(use: (SyncBackend, Int) -> A): A =
     served(database, LibraryOracleServer.Places.InMemory)(use)
@@ -208,44 +185,4 @@ object LibraryOracleServer:
       random: Random = Random(7),
       clock: Clock = TestComposition.clock
   ): SourceService =
-    val library = settings
-    val core = SourceService(
-      transactor = database.transactor,
-      repository = PostgresSourceRepository(Some(PostgresGazetteerRepository() -> GazetteerService.ToleranceKm(10.0))),
-      site = SourceService.Site(
-        clock = clock,
-        passages = library.limits,
-        fullText = library.fullTextChars,
-        chunk = library.chunkChars,
-        mentions = ArticleMentions.Known(
-          Map(
-            Citekey("zqalpha1990_tell") -> Vector(
-              ArticleMentions.Mention(
-                slug = ArticleMentions.Slug("zq_article"),
-                title = Some(ArticleMentions.Title("Zq walls"))
-              )
-            )
-          )
-        ),
-        ids = Ids(clock, random),
-        origin = origin
-      ),
-      referrers = Source.Referrer.Registry(
-        Vector(
-          MediaReferrer(PostgresMediaReferences(), clock),
-          ResearchReferrer(PostgresArticleRepository(), clock),
-          AutomationSourceReferrer(
-            GoalService.References(PostgresGoalRepository()),
-            QueueService.Worklog(PostgresQueueRepository(), Carried.Site(clock, Ids(clock, random), origin)),
-            clock
-          )
-        )
-      )
-    )
-    IdentitySources(
-      core,
-      IdentityExchange(database.transactor, PostgresIdentityExchange()),
-      database.transactor,
-      OriginService(database.transactor, PostgresOriginRepository()),
-      TestComposition.clock
-    )
+    LibraryStores.stored(database, origin, random, clock, Vector(ResearchReferrer(PostgresArticleRepository(), clock)))

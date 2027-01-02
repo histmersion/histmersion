@@ -172,7 +172,7 @@ abstract class CardServiceContract extends FunSuite, SharedCapability:
       TileCoord
         .of(z = asked.zoom, x = asked.column, y = asked.row, maximum = TileCoord.Zoom(11))
         .getOrElse(fail("no coordinate"))
-    loaded(world.layer.cut(asked, coordinate, TestComposition.tileSettings.grid.modify(_.points).setTo(limit)))
+    loaded(world.layer.cut(asked, coordinate, TestLibraryDefaults.tileSettings.grid.modify(_.points).setTo(limit)))
 
   test("media tiles expose picture metadata and inclusive time, kind, provider and licence filters"):
     fixture { world =>

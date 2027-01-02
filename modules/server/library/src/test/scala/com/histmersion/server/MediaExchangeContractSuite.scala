@@ -221,9 +221,9 @@ final class MediaExchangeContractSuite extends FunSuite:
   }
 
   private def withWorld[A](twin: Twin)(use: World => A): A =
-    val ids = Ids(TestComposition.clock, Random(73))
-    val origin = TestComposition.origin
-    val site = AssetService.Site(TestComposition.clock, ids, origin)
+    val ids = Ids(TestLibraryDefaults.clock, Random(73))
+    val origin = TestLibraryDefaults.origin
+    val site = AssetService.Site(TestLibraryDefaults.clock, ids, origin)
     val sourceSite = Samples.site.modify(_.ids).setTo(ids).modify(_.origin).setTo(origin)
     twin match
       case Twin.Memory =>

@@ -1,25 +1,16 @@
 package com.histmersion
 package server
 
-import config.catalogue.{EventsConfig, MapTilesConfig, PlacesConfig}
-import config.settings.{Layers, Ui}
-import domain.catalogue.events.{EventImportService, EventJobs, EventsControllers, GeometryCodec}
-import domain.catalogue.evidence.{EventLinkService, EventMatcher}
-import domain.catalogue.evidence.passages.Passage
-import domain.catalogue.maptiles.MapTileService
-import domain.catalogue.places.CatalogueState
 import domain.kernel.paging.Paging
+import domain.kernel.problem.Problems
+import domain.library.acquisition.{Acquiring, Attempt, Fetching}
+import domain.library.ingest.{Converter, Ingest, Originals}
+import domain.library.query.QueryService
 import domain.library.search.Search
 import domain.library.sources.{Body, Passages}
-import util.database.SharedState
-import util.identity.Ids
-import util.runtime.Live
+import util.nonempty.NonEmptyVector
 
-import org.ekrich.config.ConfigFactory
-
-import java.util.Random
-
-trait TestLibraryDefaults extends TestCatalogueDefaults:
+trait TestLibraryDefaults extends TestMediaDefaults:
   def passages: Passages.Limits =
     Passages.Limits(
       shown = Passages.Count(10),
@@ -37,71 +28,21 @@ trait TestLibraryDefaults extends TestCatalogueDefaults:
     points = Search.Points(4000)
   )
 
-  def linkSettings: EventLinkService.Settings =
-    val links = bundledEvents.links
-    EventLinkService.Settings(
-      weights = EventMatcher.Weights(
-        km = EventMatcher.Weights.Km.lift.carried(links.km),
-        years = EventMatcher.Weights.Years.lift.carried(links.years),
-        name = EventMatcher.Weights.Name.lift.carried(links.nameWeight),
-        finding = EventMatcher.Weights.Finding.lift.carried(links.findingWeight),
-        minScore = EventMatcher.Weights.MinScore.lift.carried(links.minScore),
-        minNameChars = EventMatcher.Weights.MinNameChars.lift.carried(links.minNameChars),
-        maxCandidates = EventMatcher.Weights.MaxCandidates.lift.carried(links.maxCandidates),
-        sourcesPerName = EventMatcher.Weights.SourcesPerName.lift.carried(links.sourcesPerName),
-        nearFindingsLimit = EventMatcher.Weights.NearFindingsLimit.lift.carried(links.nearFindings)
-      ),
-      passageTimeoutMs = Passage.Source.Search.TimeoutMs.lift.carried(passages.time)
-    )
+  def query: QueryService = QueryService.InMemory(Vector.empty, Map.empty, clock)
 
-  def eventLinks(state: SharedState[CatalogueState]): EventLinkService =
-    EventLinkService.InMemory(
-      state,
-      GeometryCodec(),
-      settings = Live.fixed(linkSettings)
-    )
+  def noConverter: Converter = new Converter:
+    def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =
+      Left(NonEmptyVector.one(Converter.Problem.Refused))
 
-  def eventJobs(state: SharedState[CatalogueState]): EventJobs^ =
-    eventJobs(
-      EventImportService.InMemory(
-        state = state,
-        geometry = GeometryCodec(),
-        clock = clock,
-        ids = Ids(clock, Random(67)),
-        catalogues = EventComponents.catalogueInfos(bundledEvents)
-      ),
-      eventLinks(state)
-    )
+  def noCopies: Fetching = new Fetching:
+    def generation: Attempt.Generation = Attempt.Generation("offline")
+    def fetch(wanted: Fetching.Wanted, path: Fetching.Path): Fetching.Fetched = Fetching.Fetched.Missing(Vector.empty)
 
-  def tileSettings: MapTileService.Settings =
-    val config = ConfigFactory.parseString(bundled).resolve()
-    val tiles = MapTilesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
-    val places = PlacesConfig.settings(config).fold(p => throw AssertionError(p.toString), identity)
-    MapTilesComponents.settings(tiles, places).fold(p => throw AssertionError(p.toString), identity)
+  def legalOnly: Acquiring.Policy =
+    Acquiring.Policy(unauthorised = Acquiring.Allowance.Withheld)
 
-  def eventsLimits: EventsControllers.Limits =
-    val layers = Layers
-      .of(bundled, Layers.UserFile.none, Map.empty)
-      .left
-      .map(_.toString)
-      .fold(problem => throw AssertionError(problem), identity)
-    val ui = Ui.of(layers.resolved).left.map(_.toString).fold(problem => throw AssertionError(problem), identity)
-    val conf = EventsConfig
-      .settings(layers.resolved)
-      .left
-      .map(_.toString)
-      .fold(problem => throw AssertionError(problem), identity)
-    EventsControllers.Limits(
-      pageSize = EventsControllers.Limits.PageSize.lift.carried(searching.page),
-      correctionsPageSize = EventsControllers.Limits.PageSize.lift.carried(conf.correctionsLimit),
-      maxPage = EventsControllers.Limits.MaxPage.lift.carried(searching.most),
-      fullSetMax = EventsControllers.Limits.FullSetMax.lift.carried(conf.fullSetMax),
-      citingArticles = EventsControllers.Limits.CitingArticles.lift.carried(conf.citingArticles),
-      mapLimit = EventsControllers.Limits.MapLimit.lift.carried(ui.events.mapLimit),
-      outlineTolerance = EventsControllers.Limits.OutlineTolerance.lift.carried(ui.events.outlineToleranceDeg),
-      leadsKm = EventsControllers.Limits.LeadsKm.lift.carried(conf.leads.km),
-      leadsYears = EventsControllers.Limits.LeadsYears.lift.carried(conf.leads.years),
-      nearby = EventComponents.nearby(conf)
-    )
+  def noItems: Ingest.Queue.Items = new Ingest.Queue.Items:
+    def check(item: Ingest.Item): Either[Problems, Unit] =
+      Left(NonEmptyVector.one(Ingest.Problem.MissingItem(item)))
 
 object TestLibraryDefaults extends TestLibraryDefaults
