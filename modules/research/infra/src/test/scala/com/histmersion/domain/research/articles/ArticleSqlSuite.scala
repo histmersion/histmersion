@@ -29,12 +29,12 @@ final class ArticleSqlSuite extends FunSuite:
 
   test("a kind is an exact, case-insensitive match on one bound parameter"):
     val selected = where(query(kind = Listing.kind(Article.Kind.Word("Concept"))))
-    assertEquals(selected.sqlString, "lower(a.kind) = ?")
+    assertEquals(selected.sqlString, "(lower(a.kind) = ?)")
     assertEquals(written(selected), Vector("concept"))
 
   test("the cited sources select the articles CITING one of them, bound as one array"):
     val selected = where(query(citing = Some(Set(Citekey("zrbeta2001_harbour"), Citekey("zralpha1990_walls")))))
-    assert(selected.sqlString.startsWith("EXISTS (SELECT 1 FROM article_links al WHERE al.src_slug = a.slug"))
+    assert(selected.sqlString.startsWith("(EXISTS (SELECT 1 FROM article_links al WHERE al.src_slug = a.slug"))
     assert(selected.sqlString.contains("al.target = ANY(?::text[])"), selected.sqlString)
     assertEquals(written(selected).size, 2)
     assertEquals(written(selected).headOption, Some("source"))
@@ -42,14 +42,14 @@ final class ArticleSqlSuite extends FunSuite:
 
   test("the title is the ARTICLE's title, with its pattern characters escaped in SQL"):
     val selected = where(query(title = Some(Listing.TitlePart("50%_sea"))))
-    assertEquals(selected.sqlString, s"a.title ILIKE $pattern ESCAPE '#'")
+    assertEquals(selected.sqlString, s"(a.title ILIKE $pattern ESCAPE '#')")
     assertEquals(written(selected), Vector("50%_sea"))
 
   test("text is full text over the article's vector OR a title substring"):
     val selected = where(query(text = Some(Listing.Text("100%_sea"))))
     assertEquals(
       selected.sqlString,
-      s"(a.tsv @@ websearch_to_tsquery('english', ?) OR a.title ILIKE $pattern ESCAPE '#')"
+      s"((a.tsv @@ websearch_to_tsquery('english', ?) OR a.title ILIKE $pattern ESCAPE '#'))"
     )
     assertEquals(written(selected), Vector("100%_sea", "100%_sea"))
 
