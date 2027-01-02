@@ -39,7 +39,15 @@ object Canary {
   val pluginScanTarget: String = "plugin-fixtures-hello"
 
   val pluginScanTargets: Set[String] =
-    Set(pluginScanTarget, "plugins-gazetteers", "plugins-events", "plugins-media", "plugins-ai-http", "plugins-ai-cli")
+    Set(
+      pluginScanTarget,
+      "plugins-gazetteers",
+      "plugins-events",
+      "plugins-media",
+      "plugins-ai-http",
+      "plugins-ai-cli",
+      "plugins-translators"
+    )
 
   def pluginScanFixture(part: String): Option[File] =
     Option.when(is(PluginScan.ruleId) && pluginScanTargets.contains(part)) {

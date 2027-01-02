@@ -794,6 +794,7 @@ object Architecture {
     "ai-http" -> Seq.empty,
     "ai-cli" -> Seq.empty,
     "calibre" -> Seq.empty,
+    "translators" -> Seq.empty,
     "vaults" -> Seq.empty
   )
 

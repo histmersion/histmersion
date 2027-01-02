@@ -37,6 +37,10 @@ object PluginScan {
       "com.histmersion.plugins.aihttp.OpenAiPlugin",
       "com.histmersion.plugins.aihttp.LocalPlugin"
     ),
+    "plugins-translators" -> Set(
+      "com.histmersion.plugins.translators.LibreTranslatePlugin",
+      "com.histmersion.plugins.translators.AiTranslatePlugin"
+    ),
     "plugins-ai-cli" -> Set(
       "com.histmersion.plugins.aicli.ClaudeCodePlugin",
       "com.histmersion.plugins.aicli.CodexPlugin",
