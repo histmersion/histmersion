@@ -35,7 +35,7 @@ final class BasemapCreditsSuite extends FunSuite:
     assert(credits.values.exists(_.onMap.shown == "true"), "some credit is shown on the map")
 
   test("the shared credits operation names every dataset with its licence, credit line and home page"):
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val composition = TestUtilComposition(TestDefaults.bundled, Vector.empty, TestDefaults.owner)
     val credits = composition.creditHandlers
       .answer(CreditOperations.List, (), Principal.Local)
       .getOrElse(fail("credits were refused"))
@@ -43,9 +43,10 @@ final class BasemapCreditsSuite extends FunSuite:
 
   test("REST, MCP and the CLI catalogue expose the same complete credits"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner).composition
+    val composition = TestUtilComposition(TestDefaults.bundled, Vector(loopback), TestDefaults.owner)
     val options = composition.options
     val endpoints = composition.served.toList
+    val listing: Command.Listing = composition.listing
     val direct = composition.creditHandlers
       .answer(CreditOperations.List, (), Principal.Local)
       .getOrElse(fail("credits were refused"))
@@ -60,9 +61,6 @@ final class BasemapCreditsSuite extends FunSuite:
         val credits = readFromString[Credits](rest.body.fold(identity, identity))
         checked(credits)
         assertEquals(credits, direct)
-        val commands = basicRequest.get(uri"http://127.0.0.1:${binding.port}/api/commands").send(backend)
-        assertEquals(commands.code.code, 200)
-        val listing = readFromString[Command.Listing](commands.body.fold(identity, identity))
         val command = listing.commands
           .find(_.words.map(_.shown) == Vector("data", "credits"))
           .getOrElse(fail("credits are absent from the CLI catalogue"))

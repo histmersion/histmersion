@@ -33,12 +33,12 @@ final class FirstPartyPluginsSuite extends FunSuite:
       getClass.getClassLoader,
       host,
       Map.empty,
-      TestComposition.clock,
-      IdSource.counting(TestComposition.clock.instant())
+      TestDefaults.clock,
+      IdSource.counting(TestDefaults.clock.instant())
     )
 
   private def plugins(settings: Layers)(using Http^): (Graph[Layers, Http^{}], Live[PluginSet]) =
-    val graph = Graph[Layers, Http^{}](settings, TestComposition.clock)
+    val graph = Graph[Layers, Http^{}](settings, TestDefaults.clock)
     val live = boot(settings).node(graph).fold(problems => fail(problems.toString), identity)
     (graph, live)
 
@@ -133,9 +133,9 @@ final class FirstPartyPluginsSuite extends FunSuite:
     )
     val initial = layers
     val (graph, live) = plugins(initial)
-    val composition = TestComposition(reference, Vector.empty, TestComposition.owner, plugins = live).composition
+    val composition = TestUtilComposition(reference, Vector.empty, TestDefaults.owner, plugins = live)
     val generation = composition.plugins.current
-    val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
+    val guarded = Guarded(Duration.ofSeconds(5L), TestDefaults.clock, ProviderCalled.Journal.none)
     val download = HostDownload(summon[Http], CopyLimit(1048576L))
     val outcome = composition
       .fetchChain(guarded, PluginBoot.Logged, download, generation)
@@ -167,7 +167,7 @@ final class FirstPartyPluginsSuite extends FunSuite:
     assertEquals(requests.get(), Vector(url))
 
   test("changing one catalogue's host settings rebuilds only its contribution and retains the old generation"):
-    given Http = TestComposition.offline
+    given Http = TestDefaults.offline
     val initial = layers
     val (graph, live) = plugins(initial)
     val before = live.current
@@ -189,7 +189,7 @@ final class FirstPartyPluginsSuite extends FunSuite:
     assertEquals(after.catalogues.size, 3)
 
   test("media settings rebuild all collections and retain earlier metadata and optional keys"):
-    given Http = TestComposition.offline
+    given Http = TestDefaults.offline
     val initial = layers
       .withUserText("""histmersion.plugins.media-smithsonian { enabled = true, api-key = "value:fixture-si-key" }
       histmersion.plugins.media-europeana { enabled = true, api-key = "value:fixture-eu-key" }""")
@@ -210,7 +210,7 @@ final class FirstPartyPluginsSuite extends FunSuite:
     assertEquals(after.media.size, 10)
     before.media.foreach(earlier => assert(!after.media.find(_.id == earlier.id).get.eq(earlier)))
     before.fetchers.foreach(earlier => assert(after.fetchers.find(_.id == earlier.id).get.eq(earlier)))
-    val guarded = Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none)
+    val guarded = Guarded(Duration.ofSeconds(5L), TestDefaults.clock, ProviderCalled.Journal.none)
     def interval(set: PluginSet) =
       guarded.media(set.media.find(_.id == Registry.Id("met")).get).describe.map(_.requestIntervalMs.plain)
     assertEquals(interval(before), Right(250))

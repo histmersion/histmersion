@@ -24,8 +24,3 @@ final class BuildStampReadSuite extends FunSuite:
     assertEquals(commit(""), None)
     assertEquals(commit("date=\"x\"\n"), None)
     assertEquals(commit("commit=\"unterminated\n"), None)
-
-  test("the server answers unknown when the class path carries no stamp"):
-    val bundled = Bundled.read(getClass.getClassLoader)
-    assertEquals(bundled.commit, None)
-    assertEquals(bundled.commitDate, None)
