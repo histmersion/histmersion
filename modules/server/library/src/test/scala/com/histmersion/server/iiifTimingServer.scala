@@ -18,7 +18,7 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 
 @main def iiifTimingServer(): Unit =
   val loopback = Access.Written("127.0.0.0/8").network.getOrElse(throw IllegalStateException("no network"))
-  val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner).composition
+  val composition = TestLibraryComposition(TestLibraryDefaults.bundled, Vector(loopback), TestLibraryDefaults.owner)
   val finished = CountDownLatch(1)
   val done = endpoint.post.in("_m7_iiif_done").serverLogicSuccess[Identity](_ => finished.countDown())
   val seed = endpoint.post.in("_m7_iiif_seed").in(path[Int]("width")).in(byteArrayBody).serverLogicSuccess[Identity] {

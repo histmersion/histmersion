@@ -19,7 +19,9 @@ import scala.util.control.NonFatal
           val next = Base64.getDecoder.decode(pair(1)).toVector
           val verdict = CapturedTileOrder
             .verdict(next = next, master = master)
-            .orElse(GridTileOrder.verdict(next = next, master = master, coordinate, TestComposition.tileSettings.grid))
+            .orElse(
+              GridTileOrder.verdict(next = next, master = master, coordinate, TestCatalogueDefaults.tileSettings.grid)
+            )
           verdict match
             case Some(CatalogueOracle.Verdict.Same)        => "same"
             case Some(CatalogueOracle.Verdict.Intended(_)) => "intended"

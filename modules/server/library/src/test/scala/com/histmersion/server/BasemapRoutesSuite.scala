@@ -1,11 +1,15 @@
 package com.histmersion
 package server
 
+import api.jobs.JobsOperations
 import kernel.boundary.config.NewtypeConfig.given
 import kernel.boundary.text.Show.shown
+import operations.registry.Tool
 import util.basemap.{Basemap, BasemapService, HttpBasemapFetch, PmTiles, StorageBasemapStore}
 import util.http.{Header, Http, Request, Response, Status, Url}
+import util.jobs.{Job, JobsControllers, JobsHandlers}
 import util.plugins.Grants
+import util.runtime.Response as StreamResponse
 import util.runtime.Scope
 import util.settings.Access
 import util.storage.{Content, Files, Key, Location, Root}
@@ -20,13 +24,12 @@ import sttp.client4.{basicRequest, DefaultSyncBackend, UriContext}
 import sttp.model.HeaderNames
 import sttp.tapir.server.netty.sync.NettySyncServer
 
-import java.nio.charset.StandardCharsets.US_ASCII
 import java.time.{Clock, Instant, ZoneOffset}
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
 
 final class BasemapRoutesSuite extends FunSuite:
-  private def drain(composition: Composition^): Unit =
+  private def drain(composition: LibraryComposition): Unit =
     val outcome = composition.basemapRunner.drain()
     assertEquals(outcome, Right(()))
 
@@ -130,10 +133,32 @@ final class BasemapRoutesSuite extends FunSuite:
           PmTiles.ByteCount(1024L)
         ),
         site,
-        TestComposition.terrainSampler
+        TestLibraryDefaults.terrainSampler
       )
-      val composition = TestComposition(reference, Vector(loopback), TestComposition.owner).composition(basemap, site)
-      val endpoints = composition.served.toList
+      val composition =
+        TestLibraryComposition.Boot(reference, Vector(loopback), TestLibraryDefaults.owner).composition(basemap, site)
+      val basemapKinds: Job.Kinds[?]^ =
+        new Job.Kinds(Vector(composition.media.catalogue.agents.runs.util.basemapRunner), Vector.empty)
+      val jobsHandlers = new JobsHandlers(
+        new JobsControllers(
+          composition.jobs,
+          basemapKinds,
+          composition.jobLimits,
+          TestLibraryDefaults.clock
+        ),
+        composition.authorizer
+      )
+      val endpoints = composition
+        .servedWith(
+          rest = composition.endpoints ++
+            composition.admitted[JobsOperations](JobsOperations, jobsHandlers)(using
+              StreamResponse.Transport.unavailable
+            ),
+          offered = composition.tools ++
+            composition.registry.tools[JobsOperations](JobsOperations, Tool.Rendering.of(JobsOperations)),
+          pages = Vector.empty
+        )
+        .toList
       val binding = summon[Scope].lending(
         NettySyncServer().host("127.0.0.1").port(0).addEndpoints(endpoints).start()
       )
@@ -186,7 +211,7 @@ final class BasemapRoutesSuite extends FunSuite:
         assert(stored.map(_.shown) == Vector("vector.pmtiles"), stored)
         val written = files.read(Key("vector.pmtiles")).fold(problems => fail(problems.toString), identity)
         val firstArchive = written.toBytes.toVector
-        assertEquals(String(firstArchive.take(7).toArray, US_ASCII), "PMTiles")
+        assertEquals(ByteFixture.text(firstArchive.take(7)), "PMTiles")
 
         val removed = basicRequest
           .delete(host.addPath("api", "basemap").addParam("layer", "vector"))

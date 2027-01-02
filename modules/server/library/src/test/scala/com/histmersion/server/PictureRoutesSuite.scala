@@ -27,7 +27,7 @@ final class PictureRoutesSuite extends FunSuite:
       paths: Vector[String]
   ): Vector[(Int, Vector[Byte], Option[String], Option[String])] =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val fixture = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role)
+    val fixture = TestLibraryComposition.Boot(TestLibraryDefaults.bundled, Vector(loopback), role)
     val composition = fixture.composition
     val key = Citekey("picture2026")
     val source = Asset.Source("picture2026")
@@ -40,7 +40,11 @@ final class PictureRoutesSuite extends FunSuite:
     val assets = AssetService.InMemory(
       fixture.library,
       Source.Media(),
-      AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(71)), TestComposition.origin)
+      AssetService.Site(
+        TestLibraryDefaults.clock,
+        Ids(TestLibraryDefaults.clock, Random(71)),
+        TestLibraryDefaults.origin
+      )
     )
     val figure = NewFigure(Name("figure.png"), Mime("image/png"), Bytes.from(Vector[Byte](1, 2, 3)), None, None)
     val _ = assets.addFigures(source, Vector(figure), creator).fold(problems => fail(problems.toString), identity)
@@ -67,7 +71,7 @@ final class PictureRoutesSuite extends FunSuite:
 
   test("picture metadata, pages and facets retain master field names and expose real binary URLs"):
     val responses = answered(
-      TestComposition.owner,
+      TestLibraryDefaults.owner,
       Vector(
         "/api/media",
         "/api/media/{uid}",
@@ -79,7 +83,7 @@ final class PictureRoutesSuite extends FunSuite:
       )
     )
     assertEquals(responses.map(_._1), Vector(200, 200, 200, 200, 200, 200, 404))
-    val text = responses.take(4).map(row => String(row._2.toArray, "UTF-8"))
+    val text = responses.take(4).map(row => ByteFixture.text(row._2))
     assert(text(0).contains("\"total\":1"), text(0))
     assert(text(0).contains("\"next\":null"), text(0))
     assert(text(1).contains("\"revision\":"), text(1))
@@ -94,29 +98,32 @@ final class PictureRoutesSuite extends FunSuite:
 
   test("all picture routes require media.read, including binary reads"):
     val responses = answered(
-      TestComposition.researcher,
+      TestLibraryDefaults.researcher,
       Vector("/api/media", "/api/media/{uid}", "/api/media/facets", "/api/media-geo", "{file}", "{thumb}")
     )
     assertEquals(responses.map(_._1), Vector.fill(6)(403))
 
   test("blank filters and negative offsets preserve the legacy unfiltered first page"):
     val responses =
-      answered(TestComposition.owner, Vector("/api/media?provider=%20&license=%20&place=%20&event=%20&q=%20&offset=-1"))
+      answered(
+        TestLibraryDefaults.owner,
+        Vector("/api/media?provider=%20&license=%20&place=%20&event=%20&q=%20&offset=-1")
+      )
     assertEquals(responses.head._1, 200)
-    val text = String(responses.head._2.toArray, "UTF-8")
+    val text = ByteFixture.text(responses.head._2)
     assert(text.contains("\"total\":1"), text)
     assert(text.contains("\"offset\":0"), text)
 
   test("the picture list declares its title filter: a blank one keeps the page, an unmatched one empties it"):
     val responses =
-      answered(TestComposition.owner, Vector("/api/media?title=%20", "/api/media?title=no-such-picture-title"))
+      answered(TestLibraryDefaults.owner, Vector("/api/media?title=%20", "/api/media?title=no-such-picture-title"))
     assertEquals(responses.map(_._1), Vector(200, 200))
-    assert(String(responses(0)._2.toArray, "UTF-8").contains("\"total\":1"))
-    assert(String(responses(1)._2.toArray, "UTF-8").contains("\"total\":0"))
+    assert(ByteFixture.text(responses(0)._2).contains("\"total\":1"))
+    assert(ByteFixture.text(responses(1)._2).contains("\"total\":0"))
 
   test("malformed and missing picture identities remain not found"):
     val responses = answered(
-      TestComposition.owner,
+      TestLibraryDefaults.owner,
       Vector(
         "/api/media/not-a-uid",
         "/media/not-a-uid/file",
@@ -128,9 +135,9 @@ final class PictureRoutesSuite extends FunSuite:
     assertEquals(responses.map(_._1), Vector.fill(5)(404))
 
   test("an empty wire page retains master's zero total and the requested offset"):
-    val responses = answered(TestComposition.owner, Vector("/api/media?offset=5"))
+    val responses = answered(TestLibraryDefaults.owner, Vector("/api/media?offset=5"))
     assertEquals(responses.head._1, 200)
-    val text = String(responses.head._2.toArray, "UTF-8")
+    val text = ByteFixture.text(responses.head._2)
     assert(text.contains("\"items\":[]"), text)
     assert(text.contains("\"total\":0"), text)
     assert(text.contains("\"offset\":5"), text)

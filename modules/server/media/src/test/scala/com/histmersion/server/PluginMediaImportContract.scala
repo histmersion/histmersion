@@ -41,7 +41,7 @@ import util.plugins.{ProviderCalled, Staged}
 import util.plugins.guard.{Guarded, PluginCall}
 
 import hearth.kindlings.optics.syntax.*
-import munit.FunSuite
+import munit.{Assertions, FunSuite}
 
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicReference
@@ -151,7 +151,7 @@ abstract class PluginMediaImportContract extends FunSuite:
         ),
         renditions
       ),
-      expected => assertEquals(downloaded.get(), expected)
+      expected => Assertions.assertEquals(downloaded.get(), expected)
     )
 
   test("Own imports retain statement ranks, rejudge completions and checkpoint only answered targets"):
