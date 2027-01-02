@@ -401,7 +401,7 @@ object AcquisitionWorkflowReplay extends Assertions:
         lease,
         run,
         Vector(
-          CurrencyWorkflowContract.Recorded(
+          MasterWaitingRuns.Recorded(
             Checkpoint(Checkpoint.Seq.first, Checkpoint.Name("discover"), StepState.Done, output),
             StepAttempt.Kind.Code,
             None

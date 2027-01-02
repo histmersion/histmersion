@@ -19,7 +19,7 @@ final class OpenLibraryCompositionSuite extends FunSuite:
     val problem = SourcePictures.Problem.Changed(AssetServiceContract.source)
     assertEquals(problem.outcome, Outcome.Conflict)
     assertEquals(
-      ServerAnswers().wire(problem).text.shown,
+      ResearchAnswers().wire(problem).text.shown,
       "the Calibre link of 'zqfig2001_tell' changed while its cover was being prepared; try again"
     )
 
@@ -35,12 +35,14 @@ final class OpenLibraryCompositionSuite extends FunSuite:
         )
       )
     }
-    val composition = TestComposition(
-      LibraryOracleServer.bundled + "\nhistmersion.media.covers.request-interval-ms = 0\nhistmersion.media.covers.open-library-url = \"https://covers.example.test\"\n",
-      Vector.empty,
-      TestComposition.owner,
-      outbound = http
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        TestResearchDefaults.bundled + "\nhistmersion.media.covers.request-interval-ms = 0\nhistmersion.media.covers.open-library-url = \"https://covers.example.test\"\n",
+        Vector.empty,
+        TestResearchDefaults.owner,
+        outbound = http
+      )
+      .composition
     val creator = AssetServiceContract.creator
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)

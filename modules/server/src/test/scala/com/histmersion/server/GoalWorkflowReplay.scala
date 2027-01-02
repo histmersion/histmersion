@@ -382,7 +382,7 @@ object GoalWorkflowReplay extends Assertions:
               .modify(_.origin)
               .setTo(Some(RunJobs.Origin("manager")))
           ),
-          masterLoaded :+ CurrencyWorkflowContract.Recorded(
+          masterLoaded :+ MasterWaitingRuns.Recorded(
             Checkpoint(Checkpoint.Seq(3), Checkpoint.Name("verify"), StepState.Done, Text.output(masterPlan)),
             StepAttempt.Kind.Code,
             None
@@ -471,8 +471,8 @@ object GoalWorkflowReplay extends Assertions:
   private def masterPlan: String =
     """{"dropped":[],"goal":"zq-goal","queries":["synthetic claim"],"rationale":"Check the evidence","subGoals":[{"notes":null,"slug":"zq-part","tags":[],"title":"A bounded part"}],"works":[{"authors":["Berger"],"citekey":null,"doi":"10.5555/zq.outside","inCorpus":false,"isOa":false,"title":"Zq outside study","why":"Read the evidence","year":2023}]}"""
 
-  private def masterLoaded: Vector[CurrencyWorkflowContract.Recorded] = Vector(
-    CurrencyWorkflowContract.Recorded(
+  private def masterLoaded: Vector[MasterWaitingRuns.Recorded] = Vector(
+    MasterWaitingRuns.Recorded(
       Checkpoint(
         Checkpoint.Seq.first,
         Checkpoint.Name("load"),
@@ -484,7 +484,7 @@ object GoalWorkflowReplay extends Assertions:
       StepAttempt.Kind.Code,
       None
     ),
-    CurrencyWorkflowContract.Recorded(
+    MasterWaitingRuns.Recorded(
       Checkpoint(
         Checkpoint.Seq.after(Checkpoint.Seq.first),
         Checkpoint.Name("propose"),

@@ -83,7 +83,7 @@ final class EvidenceHttpSuite extends FunSuite:
   )
 
   private def get(trustedAs: Roles.Name)(paths: String*): Vector[(Int, String)] =
-    val composition = TestComposition(reference, Vector(loopback), trustedAs)
+    val composition = TestResearchComposition.Boot(reference, Vector(loopback), trustedAs)
     composition.catalogue.set(state)
     Scope.supervised {
       val binding = summon[Scope]
@@ -102,7 +102,7 @@ final class EvidenceHttpSuite extends FunSuite:
     }
 
   test("a reader reads the leads and the stored links, is refused only the compute, and a missing event is 404"):
-    val found = get(TestComposition.reader)(
+    val found = get(TestResearchDefaults.reader)(
       "events",
       "attestations",
       "events/links",
@@ -126,11 +126,11 @@ final class EvidenceHttpSuite extends FunSuite:
     assert(found(5)._2.contains(""""group":"event"""") && found(5)._2.contains(""""case":"Missing""""), found(5)._2)
 
   test("the owner computes the unchecked event's links over HTTP"):
-    val found = get(TestComposition.owner)("events/zz_battle/links")
+    val found = get(TestResearchDefaults.owner)("events/zz_battle/links")
     assertEquals(found.map(_._1), Vector(200))
 
   test("an unknown attestation target type is refused 400 over HTTP"):
-    val found = get(TestComposition.reader)("attestations?targetType=planet")
+    val found = get(TestResearchDefaults.reader)("attestations?targetType=planet")
     assertEquals(found.map(_._1), Vector(400))
     assert(found.head._2.contains(""""group":"attestation""""), found.head._2)
     assert(found.head._2.contains(""""case":"UnknownTarget""""), found.head._2)

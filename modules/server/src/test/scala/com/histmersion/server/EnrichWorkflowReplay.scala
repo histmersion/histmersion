@@ -495,7 +495,7 @@ object EnrichWorkflowReplay extends Assertions:
         Vector(
           Checkpoint(Checkpoint.Seq.first, Checkpoint.Name("load"), StepState.Done, loaded),
           Checkpoint(Checkpoint.Seq.after(Checkpoint.Seq.first), Checkpoint.Name("metadata"), StepState.Done, metadata)
-        ).map(CurrencyWorkflowContract.Recorded(_, StepAttempt.Kind.Code, None))
+        ).map(MasterWaitingRuns.Recorded(_, StepAttempt.Kind.Code, None))
       )
     )
 

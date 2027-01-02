@@ -76,15 +76,16 @@ final class ReferrerSuite extends FunSuite:
       transactor = database.transactor,
       repository = PostgresSourceRepository(),
       site = SourceService.Site(
-        clock = TestComposition.clock,
-        passages = TestComposition.passages,
+        clock = TestResearchDefaults.clock,
+        passages = TestResearchDefaults.passages,
         fullText = Body.Length(60000),
         chunk = Body.Length(4000),
         mentions = ArticleMentions.none,
-        ids = Ids(TestComposition.clock, Random(41)),
+        ids = Ids(TestResearchDefaults.clock, Random(41)),
         origin = origin
       ),
-      referrers = Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), TestComposition.clock)))
+      referrers =
+        Source.Referrer.Registry(Vector(ResearchReferrer(PostgresArticleRepository(), TestResearchDefaults.clock)))
     )
 
   private def events(database: Database): EventService =
@@ -101,7 +102,7 @@ final class ReferrerSuite extends FunSuite:
       PostgresEventSourceFilter(_ => Right(Vector.empty)),
       Vector.empty,
       GeometryCodec(),
-      TestComposition.clock
+      TestResearchDefaults.clock
     )
 
   private def writing(
@@ -116,8 +117,8 @@ final class ReferrerSuite extends FunSuite:
       site = CitationService.Site(
         sources = library,
         articles = ArticleTitles(articles),
-        depth = LibraryOracleServer.settings.graph.depth,
-        deepest = LibraryOracleServer.settings.graph.maxDepth
+        depth = LibraryStores.settings.graph.depth,
+        deepest = LibraryStores.settings.graph.maxDepth
       )
     )
     WritingService(
@@ -126,12 +127,12 @@ final class ReferrerSuite extends FunSuite:
         sources = library,
         citations = citations,
         formatting = FormattingService(
-          FormattingService.Site(articles, library, MarkdownParser.tables, TestComposition.clock)
+          FormattingService.Site(articles, library, MarkdownParser.tables, TestResearchDefaults.clock)
         ),
         reasons = Article.Rationale.Chars(500),
-        ids = Ids(TestComposition.clock, Random(53)),
+        ids = Ids(TestResearchDefaults.clock, Random(53)),
         origin = origin,
-        clock = TestComposition.clock
+        clock = TestResearchDefaults.clock
       )
     )
 
@@ -219,7 +220,7 @@ final class ReferrerSuite extends FunSuite:
         val assets = AssetService(
           transactor = database.transactor,
           sources = PostgresSourceFacts(PostgresSourceRepository()),
-          site = AssetService.Site(TestComposition.clock, Ids(TestComposition.clock, Random(59)), here),
+          site = AssetService.Site(TestResearchDefaults.clock, Ids(TestResearchDefaults.clock, Random(59)), here),
           repository = AssetRepo()
         )
         val owners = PersonalOwners
@@ -228,7 +229,7 @@ final class ReferrerSuite extends FunSuite:
               PersonalOwners.Targets
                 .owned(Vector(GoalReferable(GoalService(database.transactor, PostgresGoalRepository()))), Vector.empty),
               PersonalOwners.Targets
-                .owned(Vector(Event.Referable(happenings, TestComposition.eventReading)), Vector.empty),
+                .owned(Vector(Event.Referable(happenings, TestResearchDefaults.eventReading)), Vector.empty),
               PersonalOwners.Targets.referable(
                 PictureReferable(
                   IdentityService(
@@ -248,8 +249,8 @@ final class ReferrerSuite extends FunSuite:
           transactor = database.transactor,
           repository = PostgresBookmarkRepository(),
           site = BookmarkService.Site(
-            clock = TestComposition.clock,
-            ids = Ids(TestComposition.clock, Random(43)),
+            clock = TestResearchDefaults.clock,
+            ids = Ids(TestResearchDefaults.clock, Random(43)),
             origin = here,
             referables = owners.referables
           )
@@ -258,8 +259,8 @@ final class ReferrerSuite extends FunSuite:
           transactor = database.transactor,
           repository = PostgresReadMarkRepository(),
           site = ReadingService.Site(
-            clock = TestComposition.clock,
-            ids = Ids(TestComposition.clock, Random(47)),
+            clock = TestResearchDefaults.clock,
+            ids = Ids(TestResearchDefaults.clock, Random(47)),
             origin = here,
             referables = owners.referables,
             readables = owners.readables
@@ -308,7 +309,7 @@ final class ReferrerSuite extends FunSuite:
         val goalRecords = GoalRecordService(
           database.transactor,
           PostgresGoalRepository(),
-          Carried.Site(TestComposition.clock, Ids(TestComposition.clock, Random(71)), here)
+          Carried.Site(TestResearchDefaults.clock, Ids(TestResearchDefaults.clock, Random(71)), here)
         )
         Vector(KeptGoal, MovedGoal, GoneGoal).foreach { sample =>
           given Creator = manual

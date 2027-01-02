@@ -15,7 +15,7 @@ final class IllustrationCompositionSuite extends FunSuite:
     val problem = IllustrationService.Problem.Changed(AssetServiceContract.source)
     assertEquals(problem.outcome, Outcome.Conflict)
     assertEquals(
-      ServerAnswers().wire(problem),
+      ResearchAnswers().wire(problem),
       WireProblem(
         WireProblem.Group("media"),
         WireProblem.Case("Changed"),
@@ -26,7 +26,7 @@ final class IllustrationCompositionSuite extends FunSuite:
     )
 
   test("the server selects illustrations with its assembled owners, configured policy and thumbnail fallback"):
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val composition = TestResearchComposition(TestResearchDefaults.bundled, Vector.empty, TestResearchDefaults.owner)
     val creator = AssetServiceContract.creator
     val key = AssetServiceContract.key
     val source = AssetServiceContract.source

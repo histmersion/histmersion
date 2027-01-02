@@ -92,31 +92,31 @@ object CopyCatalogue:
       getClass.getClassLoader,
       pluginSettings,
       Map.empty,
-      TestComposition.clock,
-      IdSource.counting(TestComposition.clock.instant())
+      TestResearchDefaults.clock,
+      IdSource.counting(TestResearchDefaults.clock.instant())
     )
       .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using outbound)
     val catalogues = RegisteredCatalogues(
       Live.fixed(generation),
-      Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
+      Guarded(Duration.ofSeconds(5L), TestResearchDefaults.clock, ProviderCalled.Journal.none),
       outbound,
-      TestComposition.clock,
-      Live.fixed(TestComposition.bundledEvents.wikidata)
+      TestResearchDefaults.clock,
+      Live.fixed(TestResearchDefaults.bundledEvents.wikidata)
     )
     val events = EventComponents.postgres(
       database.transactor,
-      TestComposition.clock,
+      TestResearchDefaults.clock,
       LibraryEventSources.postgres(database.transactor)
-    )(TestComposition.bundledEvents)
-    val repository = EventComponents.repository(TestComposition.bundledEvents)
-    val jobs = TestComposition.eventJobs(
+    )(TestResearchDefaults.bundledEvents)
+    val repository = EventComponents.repository(TestResearchDefaults.bundledEvents)
+    val jobs = TestResearchDefaults.eventJobs(
       EventImportService(
         database.transactor,
         PostgresEventImportRepository(repository),
         GeometryCodec(),
-        TestComposition.clock
+        TestResearchDefaults.clock
       ),
-      TestComposition.eventLinks(SharedState(CatalogueState.empty)),
+      TestResearchDefaults.eventLinks(SharedState(CatalogueState.empty)),
       catalogues
     )
     val places = PlaceService(
@@ -125,20 +125,23 @@ object CopyCatalogue:
       PlaceService.Site(Year(1500L), Place.Search.Candidates(200))
     )
     val network = Access.Written("127.0.0.0/8").network.get
-    val composition = TestComposition("histmersion.server.port = 8000", Vector(network), TestComposition.owner)
-      .composition(
+    val boot =
+      TestResearchComposition.Boot("histmersion.server.port = 8000", Vector(network), TestResearchDefaults.owner)
+    val composition = boot.over(
+      boot.part.composition(
         places = places,
-        placesLimits = TestComposition.placesLimits,
+        placesLimits = TestResearchDefaults.placesLimits,
         periods = PeriodService.InMemory(SharedState(PeriodService.State(Vector.empty, Map.empty))),
-        periodsSources = TestComposition.noPeriodsSources,
-        gazetteer = TestComposition.gazetteer,
-        gazetteerFiles = TestComposition.gazetteerFiles,
-        gazetteerLimits = TestComposition.gazetteerLimits,
-        gazetteerSettings = TestComposition.gazetteerSettings,
+        periodsSources = TestResearchDefaults.noPeriodsSources,
+        gazetteer = TestResearchDefaults.gazetteer,
+        gazetteerFiles = TestResearchDefaults.gazetteerFiles,
+        gazetteerLimits = TestResearchDefaults.gazetteerLimits,
+        gazetteerSettings = TestResearchDefaults.gazetteerSettings,
         events = events,
         placeScope = PlaceScopeService(database.transactor, PostgresPlaceScopeRepository()),
         eventJobs = jobs
       )
+    )
     val options = composition.options
     val served = composition.served.toList
     val requestTimeout = ScalaDuration(

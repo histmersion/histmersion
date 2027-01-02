@@ -38,7 +38,7 @@ final class InMemoryResearchWorkflowSuite
       ApprovalEffectsContract.writingSite(articles, sources, citations),
       RecordService.InMemory(memory.cell(Record.Fates.none))
     )
-    val site = Carried.Site(clock, Ids(clock, Random(67)), TestComposition.origin)
+    val site = Carried.Site(clock, Ids(clock, Random(67)), TestResearchDefaults.origin)
     val goalState = memory.cell(GoalService.State.empty)
     val identity = IdentityExchange.InMemory(memory.cell(IdentityExchange.State.empty))
     use(
@@ -51,8 +51,8 @@ final class InMemoryResearchWorkflowSuite
           state = library,
           placed = memory.cell(Vector.empty),
           site = SearchService.Site(
-            places = TestComposition.placeScope(memory.cell(CatalogueState.empty)),
-            snippet = TestComposition.searching.snippet.words,
+            places = TestResearchDefaults.placeScope(memory.cell(CatalogueState.empty)),
+            snippet = TestResearchDefaults.searching.snippet.words,
             goals = _ => Right(Vector.empty)
           )
         ),

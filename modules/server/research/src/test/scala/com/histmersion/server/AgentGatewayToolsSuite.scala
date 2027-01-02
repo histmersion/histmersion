@@ -47,7 +47,7 @@ final class AgentGatewayToolsSuite extends FunSuite:
     }
 
   test("each of the ten registered tools is reached through the gateway with its definition's run token"):
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+    val composition = TestResearchComposition(TestResearchDefaults.bundled, Vector.empty, TestResearchDefaults.owner)
     val tokens =
       RunTokens(
         Clock.fixed(Instant.parse("2026-12-18T10:00:00Z"), ZoneOffset.UTC),
@@ -55,7 +55,8 @@ final class AgentGatewayToolsSuite extends FunSuite:
         SharedState(Vector.empty)
       )
     val replayed = SplittableRandom(seed)
-    val gateway = AgentGateway(tokens, composition.agentRegistry.contributions)
+    val registry: AgentRegistry^ = composition.agentRegistryWith(None)
+    val gateway = AgentGateway(tokens, registry.contributions)
     val reached = AgentDefinition.bundled.flatMap { definition =>
       val _ = tokens.issued(definition.name, step, everything, RunToken.Lifetime.of(Duration.ofMinutes(5)))
       val drawn = "hmrt_" + Vector.fill(4)(HexFormat.of().toHexDigits(replayed.nextLong())).mkString

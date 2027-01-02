@@ -38,6 +38,7 @@ import domain.automation.approvals.{
 }
 import domain.automation.goals.GoalRecordService
 import domain.automation.models.{
+  Answer,
   Budgets,
   JsonAnswer,
   Message,
@@ -545,7 +546,7 @@ object CompileWorkflowContract:
     private val settlement = ApprovalSettlement(
       proposals,
       Vector(FilterEffect(proposals, world.articles, world.writing, authorizer)),
-      ServerAnswers()
+      ResearchAnswers()
     )
     private val settings = Live.fixed(
       CompileArticle.Settings(
@@ -568,7 +569,7 @@ object CompileWorkflowContract:
       )
     )
     private val ref = ModelRef(ModelRef.Provider("local"), ModelRef.Model("compile-fixture"))
-    private val shapes = Vector(
+    private val shapes: Vector[(String, Answer.Shape)] = Vector(
       "extract" -> ReviewPanelist.shape[CompileAnswer.Extract],
       "draft" -> ReviewPanelist.shape[CompileAnswer.Draft]
     )
@@ -668,13 +669,14 @@ object CompileWorkflowContract:
         )
       )
     private val composition =
-      TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+      TestResearchComposition(TestResearchDefaults.bundled, Vector.empty, TestResearchDefaults.owner)
+    private val registry: AgentRegistry^ = composition.agentRegistryWith(None)
     private val programs = RunPrograms(
       Vector(program, review),
       new RunPrograms.Principals:
         def starter(record: RunService.Record): Either[Problems, Principal] = Right(Principal.Local)
       ,
-      composition.agentRegistry.contributions,
+      registry.contributions,
       authorizer,
       StepTokens(
         RunTokens(world.clock, Random(83L), SharedState(Vector.empty)),
@@ -705,7 +707,7 @@ object CompileWorkflowContract:
       programs,
       world.clock,
       SharedMemory(),
-      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
+      RunErrors(ResearchAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
       RunSupervisorFixture.watchdog,
       approvals = Some(RunApprovalStore(world.approvals))
     )
@@ -824,7 +826,7 @@ object CompileWorkflowContract:
             ),
             waitingAtApproval.zipWithIndex.map { (step, index) =>
               val model = step.name.shown.startsWith("extract") || step.name.shown == "draft"
-              CurrencyWorkflowContract.Recorded(
+              MasterWaitingRuns.Recorded(
                 Checkpoint(Checkpoint.Seq.lift.carried(Count.of(index + 1)), step.name, StepState.Done, step.document),
                 if model then StepAttempt.Kind.Model else StepAttempt.Kind.Code,
                 Option.when(model)(ModelRef.Wire("local:compile-fixture"))

@@ -29,6 +29,7 @@ import domain.automation.agents.generation.CanonicalFiles
 import domain.automation.approvals.{ApprovalSettlement, DecisionPolicy, RunApprovalStore, StoredProposals}
 import domain.automation.models.{
   Admissions,
+  Answer,
   Budgets,
   Chain,
   JsonAnswer,
@@ -626,7 +627,7 @@ object ReviewWorkflowContract:
     private val settlement = ApprovalSettlement(
       proposals,
       Vector(FilterEffect(proposals, world.articles, world.writing, authorizer)),
-      ServerAnswers()
+      ResearchAnswers()
     )
     private val settings = Live.fixed(
       ReviewArticle.Settings(
@@ -662,7 +663,7 @@ object ReviewWorkflowContract:
       DecisionPolicy(automatic = Set.empty, held = Set.empty, authority = Set.empty, autoWait = None)
     )
     private val ref = ModelRef(ModelRef.Provider("local"), ModelRef.Model("review-fixture"))
-    private val shapes = Vector(
+    private val shapes: Vector[(String, Answer.Shape)] = Vector(
       "rules" -> ReviewPanelist.shape[ReviewAnswer.Rules],
       "cold-reader" -> ReviewPanelist.shape[ReviewAnswer.ColdReader],
       "skeptic" -> ReviewPanelist.shape[ReviewAnswer.Skeptic],
@@ -831,14 +832,15 @@ object ReviewWorkflowContract:
       codecs
     )
     private val composition =
-      TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+      TestResearchComposition(TestResearchDefaults.bundled, Vector.empty, TestResearchDefaults.owner)
+    private val registry: AgentRegistry^ = composition.agentRegistryWith(None)
     private val programs = RunPrograms(
       Vector(program),
       new RunPrograms.Principals:
         def starter(record: RunService.Record): Either[Problems, Principal] =
           Right(record.row.starter.getOrElse(Principal.Local))
       ,
-      composition.agentRegistry.contributions,
+      registry.contributions,
       authorizer,
       StepTokens(
         RunTokens(world.clock, Random(79L), SharedState(Vector.empty)),
@@ -869,7 +871,7 @@ object ReviewWorkflowContract:
       programs,
       world.clock,
       SharedMemory(),
-      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
+      RunErrors(ResearchAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
       RunSupervisorFixture.watchdog,
       approvals = Some(RunApprovalStore(world.approvals))
     )

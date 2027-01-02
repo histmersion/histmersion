@@ -56,8 +56,8 @@ final class CataloguePluginsHostSuite extends FunSuite:
       getClass.getClassLoader,
       settings,
       Map.empty,
-      TestComposition.clock,
-      IdSource.counting(TestComposition.clock.instant())
+      TestResearchDefaults.clock,
+      IdSource.counting(TestResearchDefaults.clock.instant())
     )
       .generation(layers.resolved, PluginSet.empty, PluginSet.Rebuild.Everything)(using http)
 
@@ -89,14 +89,16 @@ final class CataloguePluginsHostSuite extends FunSuite:
     )
     val state =
       SharedState(CatalogueState(places = Map(place.id -> place), placements = Set("zzrefine" -> place.id)))
-    val composition = TestComposition(
-      reference,
-      Vector.empty,
-      TestComposition.owner,
-      plugins = Live.fixed(generation(http)),
-      siteTypes = RefinementService.InMemory(state),
-      outbound = http
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        reference,
+        Vector.empty,
+        TestResearchDefaults.owner,
+        plugins = Live.fixed(generation(http)),
+        siteTypes = RefinementService.InMemory(state),
+        outbound = http
+      )
+      .composition
     assert(
       composition.placesHandlers
         .answer(PlacesOperations.SiteTypesRefine, refinementRequest(), Principal.Anonymous)
@@ -167,14 +169,16 @@ final class CataloguePluginsHostSuite extends FunSuite:
     val state =
       SharedState(CatalogueState(places = Map(place.id -> place), placements = Set("zzrefine" -> place.id)))
     val service = RefinementService.InMemory(state)
-    val composition = TestComposition(
-      reference,
-      Vector.empty,
-      TestComposition.owner,
-      plugins = Live.fixed(generation(http)),
-      siteTypes = service,
-      outbound = http
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        reference,
+        Vector.empty,
+        TestResearchDefaults.owner,
+        plugins = Live.fixed(generation(http)),
+        siteTypes = service,
+        outbound = http
+      )
+      .composition
     val started = composition.placesHandlers
       .answer(PlacesOperations.SiteTypesRefine, refinementRequest(), Principal.Local)
       .toOption
@@ -206,14 +210,16 @@ final class CataloguePluginsHostSuite extends FunSuite:
       )
     )
     val service = RefinementService.InMemory(state)
-    val composition = TestComposition(
-      reference,
-      Vector.empty,
-      TestComposition.owner,
-      plugins = Live.fixed(generation(http)),
-      siteTypes = service,
-      outbound = http
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        reference,
+        Vector.empty,
+        TestResearchDefaults.owner,
+        plugins = Live.fixed(generation(http)),
+        siteTypes = service,
+        outbound = http
+      )
+      .composition
     val started = composition.placesHandlers
       .answer(
         PlacesOperations.SiteTypesRefine,
@@ -248,7 +254,9 @@ final class CataloguePluginsHostSuite extends FunSuite:
     )
     val plugins = Live.fixed(generation(http))
     val loopback = Access.Written("127.0.0.0/8").network.get
-    val composition = TestComposition(reference, Vector(loopback), TestComposition.owner, plugins = plugins).composition
+    val composition = TestResearchComposition
+      .Boot(reference, Vector(loopback), TestResearchDefaults.owner, plugins = plugins)
+      .composition
     assert(composition.eventCatalogues.answer(EventCataloguesOperations.List, (), Principal.Anonymous).isLeft)
     assert(composition.gazetteerHandlers.answer(GazetteerOperations.Sources, (), Principal.Anonymous).isLeft)
     Scope.supervisedWith(composition) {
@@ -273,10 +281,12 @@ final class CataloguePluginsHostSuite extends FunSuite:
     assertEquals(requests.get(), Vector.empty)
 
   test("refinement starts over HTTP with master's accepted job envelope"):
-    val http = TestComposition.offline
+    val http = TestResearchDefaults.offline
     val plugins = Live.fixed(generation(http))
     val loopback = Access.Written("127.0.0.0/8").network.get
-    val composition = TestComposition(reference, Vector(loopback), TestComposition.owner, plugins = plugins).composition
+    val composition = TestResearchComposition
+      .Boot(reference, Vector(loopback), TestResearchDefaults.owner, plugins = plugins)
+      .composition
     Scope.supervisedWith(composition) {
       val server = NettySyncServer(composition.options).host("127.0.0.1").port(0)
       val binding = summon[Scope].lendingWith(composition)(server.addEndpoints(composition.endpoints.toList).start())
@@ -322,12 +332,12 @@ final class CataloguePluginsHostSuite extends FunSuite:
     )
     val registered = RegisteredGazetteers(
       Live.fixed(generation(http)),
-      Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
+      Guarded(Duration.ofSeconds(5L), TestResearchDefaults.clock, ProviderCalled.Journal.none),
       http,
       service,
       GazetteerService.BatchSize(1)
     )
-    val composition = TestComposition(reference, Vector.empty, TestComposition.owner).composition
+    val composition = TestResearchComposition.Boot(reference, Vector.empty, TestResearchDefaults.owner).composition
     given Creator = Creator.Unattributed(Creator.Surface.Internal)
     def fetch(apply: GazetteerService.LoadApply) = composition.authorizer
       .lend(Grant.CatalogueWrite, Principal.Local) {
@@ -350,7 +360,7 @@ final class CataloguePluginsHostSuite extends FunSuite:
       composition.periods,
       composition.periodsSources,
       composition.periodsBounds,
-      TestComposition.clock,
+      TestResearchDefaults.clock,
       composition.gazetteerSettings,
       registered
     )
@@ -381,10 +391,10 @@ final class CataloguePluginsHostSuite extends FunSuite:
       val zip = ZipOutputStream(bytes)
       try
         zip.putNextEntry(ZipEntry("places.geojson"))
-        zip.write(Text.utf8Bytes(json).iterator.toArray)
+        Text.utf8Bytes(json).iterator.foreach(byte => zip.write(byte.toInt))
         zip.closeEntry()
       finally zip.close()
-      Content.of(IArray.from(bytes.toByteArray))
+      Content.ofVector(bytes.toByteArray.toVector)
     val response = AtomicReference(
       zipped("""{"features":[{"properties":{"Name":"Crafted polity","FromYear":-100,"ToYear":-1},"geometry":null}]}""")
     )
@@ -401,12 +411,12 @@ final class CataloguePluginsHostSuite extends FunSuite:
     )
     val registered = RegisteredGazetteers(
       Live.fixed(generation(http)),
-      Guarded(Duration.ofSeconds(5L), TestComposition.clock, ProviderCalled.Journal.none),
+      Guarded(Duration.ofSeconds(5L), TestResearchDefaults.clock, ProviderCalled.Journal.none),
       http,
       service,
       GazetteerService.BatchSize(1)
     )
-    val composition = TestComposition(reference, Vector.empty, TestComposition.owner).composition
+    val composition = TestResearchComposition.Boot(reference, Vector.empty, TestResearchDefaults.owner).composition
     given Creator = Creator.Unattributed(Creator.Surface.Internal)
     def fetched(apply: GazetteerService.LoadApply) = composition.authorizer
       .lend(Grant.CatalogueWrite, Principal.Local) {

@@ -31,7 +31,7 @@ final class AssetLinkRoutesSuite extends FunSuite:
 
   private def answered(role: Roles.Name, requests: Vector[Request]): Result =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role).composition
+    val composition = TestResearchComposition.Boot(TestResearchDefaults.bundled, Vector(loopback), role).composition
     given Granted.LibraryWrite = Granted.LibraryWrite(Principal.Local)
     given Granted.MediaWrite = Granted.MediaWrite(Principal.Local)
     val creator = Creator.Unattributed(Creator.Surface.Rest)
@@ -65,7 +65,7 @@ final class AssetLinkRoutesSuite extends FunSuite:
             .header("Accept", "application/json, text/event-stream")
             .body(request.body.replace("{uid}", uid))
             .send(client)
-          val links = composition.assetLinks.list(AssetLink.Query.all).getOrElse(fail("link listing failed"))
+          val links = composition.assetLinks.list(AssetLink.Query.all).fold(_ => fail("link listing failed"), identity)
           ((response.code.code, response.body.merge), links)
         }
         Result(answers.map(_._1), answers.map(_._2))
@@ -74,7 +74,7 @@ final class AssetLinkRoutesSuite extends FunSuite:
 
   test("HTTP link CRUD is idempotent and refuses missing figures, unknown relations and repeated deletion"):
     val result = answered(
-      TestComposition.owner,
+      TestResearchDefaults.owner,
       Vector(
         Request(method = "POST", path = "/api/asset-links", body = create),
         Request(method = "GET", path = "/api/asset-links?target_type=place&target_id=missing_place", body = ""),
@@ -95,7 +95,7 @@ final class AssetLinkRoutesSuite extends FunSuite:
 
   test("MCP creation keeps its actual surface and camel-case filters reach the same link service"):
     val result = answered(
-      TestComposition.owner,
+      TestResearchDefaults.owner,
       Vector(
         call(name = "create_asset_link", arguments = s"""{"body":$create}"""),
         call(name = "asset_links", arguments = """{"targetType":"place","targetId":"missing_place"}"""),
@@ -114,7 +114,7 @@ final class AssetLinkRoutesSuite extends FunSuite:
 
   test("blank and padded source filters retain an empty page while other blank filters are absent"):
     val result = answered(
-      TestComposition.owner,
+      TestResearchDefaults.owner,
       Vector(
         Request(method = "POST", path = "/api/asset-links", body = create),
         Request(method = "GET", path = "/api/asset-links?citekey=%20", body = ""),
@@ -130,7 +130,7 @@ final class AssetLinkRoutesSuite extends FunSuite:
 
   test("link reads and writes require their media permissions"):
     val result = answered(
-      TestComposition.researcher,
+      TestResearchDefaults.researcher,
       Vector(
         Request(method = "GET", path = "/api/asset-links", body = ""),
         Request(method = "POST", path = "/api/asset-links", body = create),
@@ -139,17 +139,3 @@ final class AssetLinkRoutesSuite extends FunSuite:
     )
     assertEquals(result.responses.map(_._1), Vector(403, 403, 403))
     assert(result.links.forall(_.isEmpty))
-
-  test("the actual personal registry admits and reads a picture bookmark across source deletion"):
-    val result = answered(
-      TestComposition.owner,
-      Vector(
-        Request(method = "POST", path = "/api/bookmarks", body = """{"target":{"kind":"picture","id":"{uid}"}}"""),
-        Request(method = "GET", path = "/api/bookmarks?kind=picture", body = ""),
-        Request(method = "POST", path = "/api/sources/zqfig2001_tell/delete", body = """{"apply":true}"""),
-        Request(method = "GET", path = "/api/bookmarks?kind=picture", body = "")
-      )
-    )
-    assertEquals(result.responses.map(_._1), Vector(200, 200, 200, 200))
-    assert(result.responses(1)._2.contains("A plan"), result.responses(1)._2)
-    assert(result.responses.last._2.contains("\"kind\":\"picture\""), result.responses.last._2)

@@ -51,23 +51,23 @@ final class PipelineRegistrationSuite extends FunSuite:
   private def ok[A](found: Either[Problems, A]): A = found.fold(problems => fail(problems.toString), identity)
 
   test("a config shaped like the owner's reads every input the seven live pipelines are registered from"):
-    given Http = TestComposition.offline
+    given Http = TestResearchDefaults.offline
     val layers = Layers
-      .of(LibraryOracleServer.bundled, Layers.UserFile.none, Map.empty)
+      .of(TestResearchDefaults.bundled, Layers.UserFile.none, Map.empty)
       .flatMap(_.withUserText(ownerShaped))
       .fold(problem => fail(problem.toString), identity)
-    val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
-    val _ = ok(Composition.spendingSettings(graph))
-    val _ = ok(Composition.modelDefaults(graph))
-    val _ = ok(Composition.planSettings(graph))
-    val _ = ok(Composition.planProbe(graph))
-    val _ = ok(Composition.stepLimits(graph))
+    val graph = Graph[Layers, Http^{}](layers, TestResearchDefaults.clock)
+    val _ = ok(AgentsComposition.spendingSettings(graph))
+    val _ = ok(AgentsComposition.modelDefaults(graph))
+    val _ = ok(AgentsComposition.planSettings(graph))
+    val _ = ok(AgentsComposition.planProbe(graph))
+    val _ = ok(AgentsComposition.stepLimits(graph))
     val _ = ok(RunsComposition.runTokenGrace(graph))
     val _ = ok(LibraryComposition.currencySettings(graph))
-    val _ = ok(Composition.goalPlanningInputs(graph))
-    val _ = ok(Composition.enrichmentInputs(graph))
-    val _ = ok(Composition.acquisitionInputs(graph))
-    val _ = ok(Composition.researchWorkflowInputs(graph))
+    val _ = ok(ResearchComposition.goalPlanningInputs(graph))
+    val _ = ok(ResearchComposition.enrichmentInputs(graph))
+    val _ = ok(ResearchComposition.acquisitionInputs(graph))
+    val _ = ok(ResearchComposition.researchWorkflowInputs(graph))
 
   test("the seven pipelines live runs name are registered at the versions those runs were stored with"):
     val registered =

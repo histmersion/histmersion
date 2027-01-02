@@ -35,7 +35,7 @@ final class AutomationOperationsRoutesSuite extends FunSuite:
     assertEquals(s"${text(first, "group")}/${text(first, "case")}", problem, answer.text)
     assert(text(first, "text").contains(saying), answer.text)
 
-  private def stamped: Json = Json.fromString(TestComposition.clock.instant().toString)
+  private def stamped: Json = Json.fromString(TestResearchDefaults.clock.instant().toString)
 
   test("a goal is created, read, patched and deleted over REST, and a refused write stores nothing"):
     served { server =>
@@ -201,7 +201,9 @@ object AutomationOperationsRoutesSuite:
   def served[A](use: Server -> A): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(throw IllegalStateException("no loopback"))
     val composition =
-      TestComposition(TestComposition.bundled, Vector(loopback), TestComposition.owner).composition
+      TestResearchComposition
+        .Boot(TestResearchDefaults.bundled, Vector(loopback), TestResearchDefaults.owner)
+        .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)

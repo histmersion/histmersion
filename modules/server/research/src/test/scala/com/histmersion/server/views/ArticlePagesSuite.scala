@@ -2,7 +2,7 @@ package com.histmersion
 package server.views
 
 import domain.research.articles.{ArticleService, ResearchState}
-import server.{ServerPagesSuite, TestComposition, WebPage}
+import server.{ServerPagesSuite, TestResearchComposition, TestResearchDefaults, WebPage}
 import util.database.SharedState
 import util.runtime.Scope
 import util.settings.{Access, Roles}
@@ -20,12 +20,14 @@ final class ArticlePagesSuite extends FunSuite:
       work: (SharedState[ResearchState], (Method, String, String) => ServerPagesSuite.Answered) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector(loopback),
-      role,
-      articles = ArticleService.InMemory(state)
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector(loopback),
+        role,
+        articles = ArticleService.InMemory(state)
+      )
+      .composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -54,7 +56,7 @@ final class ArticlePagesSuite extends FunSuite:
     }
 
   test("the index, aliases, full and fragment pages, missing and malformed slugs, redirect and CSP"):
-    served(TestComposition.owner) { (state, send) =>
+    served(TestResearchDefaults.owner) { (state, send) =>
       val put = """{"title":"A & <title>","kind":"index","body":"# A heading\n\nSee [[zr_missing]]."}"""
       assertEquals(send(Method.PUT, "/api/articles/index", put).status, 200)
       assertEquals(send(Method.POST, "/api/articles/index/rename", """{"to":"zr_index"}""").status, 200)
@@ -89,7 +91,7 @@ final class ArticlePagesSuite extends FunSuite:
   test("the anonymous role, public operations only, neither reads article pages and fragments nor writes"):
     val state = SharedState(ResearchState.empty)
     val article = """{"title":"Open article","kind":"concept","body":"## Open reading\n\nAvailable to readers."}"""
-    served(TestComposition.owner, state) { (_, send) =>
+    served(TestResearchDefaults.owner, state) { (_, send) =>
       Vector("index", "zr_open").foreach { slug =>
         assertEquals(send(Method.PUT, s"/api/articles/$slug", article).status, 200)
       }
@@ -111,14 +113,14 @@ final class ArticlePagesSuite extends FunSuite:
     }
 
   test("a role without research.read reveals no article"):
-    served(TestComposition.reader) { (_, send) =>
+    served(TestResearchDefaults.reader) { (_, send) =>
       val refused = send(Method.GET, "/article/index?fragment=true", "")
       assertEquals((refused.status, refused.policy), (403, Some(WebPage.policy)))
       assert(!refused.body.contains("No article"), refused.body)
     }
 
   test("hostile Markdown is sanitised and highlighting leaves URLs, attributes and entities intact"):
-    served(TestComposition.owner) { (state, send) =>
+    served(TestResearchDefaults.owner) { (state, send) =>
       val put =
         """{"title":"walls","kind":"concept","body":"## walls\n\n<a href=\"javascript:alert(1)\">walls</a> <img src=\"x\" onerror=\"bad()\">\n\n[Walls](https://walls.test/walls?q=walls) &amp; walls. <script>walls()</script>"}"""
       assertEquals(send(Method.PUT, "/api/articles/zr_walls", put).status, 200)
@@ -140,7 +142,7 @@ final class ArticlePagesSuite extends FunSuite:
   test(
     "source precedence, short and former citekeys, explicit labels, escaped links and old article slugs are rendered together"
   ):
-    served(TestComposition.owner) { (state, send) =>
+    served(TestResearchDefaults.owner) { (state, send) =>
       val source = """{"title":"Source title","authors":["Reader, Ann"],"year":2000,"status":"contested","edges":[]}"""
       assertEquals(send(Method.PUT, "/api/sources/zrreader2000_walls", source).status, 200)
       assertEquals(

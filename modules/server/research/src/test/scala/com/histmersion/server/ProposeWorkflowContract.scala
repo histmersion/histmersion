@@ -393,14 +393,15 @@ object ProposeWorkflowContract:
         )
       )
     private val composition =
-      TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
+      TestResearchComposition(TestResearchDefaults.bundled, Vector.empty, TestResearchDefaults.owner)
+    private val registry: AgentRegistry^ = composition.agentRegistryWith(None)
     private val programs = RunPrograms(
       Vector(program),
       new RunPrograms.Principals:
         def starter(record: RunService.Record): Either[Problems, Principal] =
           Right(record.row.starter.getOrElse(Principal.Local))
       ,
-      composition.agentRegistry.contributions,
+      registry.contributions,
       authorizer,
       StepTokens(
         RunTokens(world.clock, Random(89L), SharedState(Vector.empty)),
@@ -431,7 +432,7 @@ object ProposeWorkflowContract:
       programs,
       world.clock,
       SharedMemory(),
-      RunErrors(ServerAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
+      RunErrors(ResearchAnswers(), RunServiceContract.ids(world.clock), EnrichmentWording()),
       RunSupervisorFixture.watchdog,
       approvals = Some(RunApprovalStore(world.approvals))
     )

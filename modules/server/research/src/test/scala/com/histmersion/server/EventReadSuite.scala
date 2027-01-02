@@ -229,8 +229,8 @@ final class EventReadSuite extends FunSuite:
       EventService.Tolerance.Km.lift.carried(settings.leads.km),
       EventService.Tolerance.Years.lift.carried(settings.leads.years)
     ),
-    TestComposition.clock,
-    Ids(TestComposition.clock, Random(71)),
+    TestResearchDefaults.clock,
+    Ids(TestResearchDefaults.clock, Random(71)),
     EventComponents.catalogueInfos(settings),
     sources = query =>
       if query.filter.tags.isEmpty && query.filter.q.isEmpty && query.filter.places.isEmpty then None
@@ -283,7 +283,7 @@ final class EventReadSuite extends FunSuite:
           use(
             EventComponents.postgres(
               database.transactor,
-              TestComposition.clock,
+              TestResearchDefaults.clock,
               LibraryEventSources.postgres(database.transactor)
             ),
             PlaceScopeService(database.transactor, PostgresPlaceScopeRepository())
@@ -304,25 +304,27 @@ final class EventReadSuite extends FunSuite:
     test(s"$name: event HTTP answers and Markdown follow normalized queries and settings reloads") {
       withFixture(twin) { (factory, _) =>
         Scope.supervised {
-          val reference = LibraryOracleServer.bundled
+          val reference = TestResearchDefaults.bundled
           val layers = Layers.of(reference, Layers.UserFile.none, Map.empty).getOrElse(fail("layers"))
           val written = SharedState(Option.empty[Page.File.Text])
           val settings = LayeredSettings(layers, ReferenceConf.of(reference).catalogue, SettingsFile.InMemory(written))
-          given Http = TestComposition.offline
-          val graph = Graph[Layers, Http^{}](layers, TestComposition.clock)
+          given Http = TestResearchDefaults.offline
+          val graph = Graph[Layers, Http^{}](layers, TestResearchDefaults.clock)
           val events = EventComponents.live(graph, LibraryEventSources.paging)(factory).getOrElse(fail("events node"))
           val pageSize = PersonalComposition.listLimit(graph).getOrElse(fail("page node"))
           val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("network"))
-          val composition = TestComposition(
-            reference,
-            Vector(loopback),
-            TestComposition.owner,
-            plugins = TestComposition.bundledPlugins,
-            liveEvents = Some(events),
-            livePageSize = Some(pageSize),
-            runtimeGraph = Some(graph),
-            runtimeSettings = Some(settings)
-          ).composition
+          val composition = TestResearchComposition
+            .Boot(
+              reference,
+              Vector(loopback),
+              TestResearchDefaults.owner,
+              plugins = TestUtilComposition.bundledPlugins,
+              liveEvents = Some(events),
+              livePageSize = Some(pageSize),
+              runtimeGraph = Some(graph),
+              runtimeSettings = Some(settings)
+            )
+            .composition
           val options = composition.options
           val served = composition.served.toList
           val server = NettySyncServer(options).host("127.0.0.1").port(0)

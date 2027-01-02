@@ -3,7 +3,7 @@ package server
 
 import domain.automation.agents.{Checkpoint, Lease, RunService, RunState, StepAttempt, StepState}
 import domain.automation.approvals.{ApprovalRunFacts, ApprovalService, ApprovalSettlement, StoredProposals}
-import domain.automation.models.{Price, Usage}
+import domain.automation.models.{ModelRef, Price, Usage}
 import domain.automation.subjects.{Approval, Subject}
 import domain.kernel.creator.Creator
 import domain.kernel.database.Transactor
@@ -26,6 +26,8 @@ trait MasterWaitingRuns:
   ): Either[Problems, RunService.Record]
 
 object MasterWaitingRuns:
+  final case class Recorded(checkpoint: Checkpoint, kind: StepAttempt.Kind, model: Option[ModelRef.Wire])
+
   enum Stop derives CanEqual:
     case Open
     case Decided(decision: ApprovalService.Decision, note: ApprovalService.Note)
@@ -45,7 +47,7 @@ object MasterWaitingRuns:
 
   final case class Run(
       request: RunService.Request,
-      steps: Vector[CurrencyWorkflowContract.Recorded],
+      steps: Vector[MasterWaitingRuns.Recorded],
       opened: Opened,
       stop: Stop
   )
@@ -88,13 +90,13 @@ object MasterWaitingRuns:
         note: ApprovalService.Note
     )(using Creator): Either[Problems, Unit] =
       approvals
-        .decide(id, decision, Some(note))(ApprovalSettlement(StoredProposals(), Vector.empty, ServerAnswers()))(using
+        .decide(id, decision, Some(note))(ApprovalSettlement(StoredProposals(), Vector.empty, ResearchAnswers()))(using
           Granted.ResearchWrite(Principal.Local),
           summon[Creator]
         )
         .map(_ => ())
 
-    private def attempt(run: Id[RunJobs.Row], step: CurrencyWorkflowContract.Recorded): StepAttempt =
+    private def attempt(run: Id[RunJobs.Row], step: MasterWaitingRuns.Recorded): StepAttempt =
       StepAttempt(
         run = run,
         checkpoint = step.checkpoint,

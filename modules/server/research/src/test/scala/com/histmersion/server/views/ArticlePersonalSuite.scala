@@ -24,7 +24,7 @@ import domain.personal.{
 }
 import domain.research.articles.{Article, ArticleService, ResearchState, Slug, WritingService}
 import kernel.Words
-import server.{PersonalOwners, TestComposition}
+import server.{PersonalOwners, TestResearchComposition, TestResearchDefaults}
 import util.database.SharedState
 import util.identity.{Ids, Origin, Readable, Readables, Record, RecordService, Referable, Referables, Reference}
 
@@ -165,18 +165,20 @@ final class ArticlePersonalSuite extends FunSuite:
     val kept = SharedState(state.modify(_.articles).setTo(Map(article.slug -> article, other.slug -> other)))
     val articles = ArticleService.InMemory(kept)
     val fates = SharedState(Record.Fates.none)
-    val composition = TestComposition(
-      "histmersion { server { port = 8000 } }",
-      Vector.empty,
-      TestComposition.owner,
-      articles = articles
-    ).composition
+    val composition = TestResearchComposition
+      .Boot(
+        "histmersion { server { port = 8000 } }",
+        Vector.empty,
+        TestResearchDefaults.owner,
+        articles = articles
+      )
+      .composition
     val owners = PersonalOwners
       .of(
         Vector(
           PersonalOwners.Targets.owned(Vector(GoalReferable(composition.goals)), Vector.empty),
           PersonalOwners.Targets
-            .owned(Vector(Event.Referable(composition.events, TestComposition.eventReading)), Vector.empty),
+            .owned(Vector(Event.Referable(composition.events, TestResearchDefaults.eventReading)), Vector.empty),
           PersonalOwners.Targets.referable(
             PictureReferable(IdentityService.InMemory(SharedState(LibraryState.empty), Source.Media()))
           ),

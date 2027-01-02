@@ -21,8 +21,8 @@ final class AutomationRegistrySuite extends FunSuite:
     assertEquals(generated, answer("automation/workflows.txt").filter(_.startsWith("agent ")))
 
   test("the composition registers each objective once, research's articles and the library's sources among them"):
-    val registry = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
-    val registered = registry.agentRegistry.contributions.objectives.map(_.objective)
+    val registry = TestResearchComposition(TestResearchDefaults.bundled, Vector.empty, TestResearchDefaults.owner)
+    val registered = registry.agentRegistryWith(None).contributions.objectives.map(_.objective)
     assertEquals(registered.distinct, registered)
     assert(registered.contains(ObjectiveProgress.Objective("articles")), registered)
     assert(registered.contains(ObjectiveProgress.Objective("sources")), registered)

@@ -19,8 +19,9 @@ final class AgentToolboxSuite extends FunSuite:
   final private case class Registered(tools: Vector[Tool], refused: Vector[Problem])
 
   private lazy val registered: Registered =
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition
-    val contributions = composition.agentRegistry.contributions
+    val composition = TestResearchComposition(TestResearchDefaults.bundled, Vector.empty, TestResearchDefaults.owner)
+    val registry: AgentRegistry^ = composition.agentRegistryWith(None)
+    val contributions = registry.contributions
     Registered(
       tools = contributions.tools.map(tool =>
         Tool(name = tool.name.shown, description = tool.description.shown, schema = tool.inputSchema.shown)

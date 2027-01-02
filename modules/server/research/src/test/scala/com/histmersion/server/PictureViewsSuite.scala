@@ -72,7 +72,8 @@ final class PictureViewsSuite extends FunSuite:
 
   test("event put and patch responses use the card presentation in their write transaction"):
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val fixture = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner)
+    val fixture =
+      TestResearchComposition.Boot(TestResearchDefaults.bundled, Vector(loopback), TestResearchDefaults.owner)
     val base = fixture.composition
     val reads = AtomicInteger(0)
     val cards = new CardService:
@@ -84,7 +85,8 @@ final class PictureViewsSuite extends FunSuite:
         val _ = (target, distance, limit)
         val _ = reads.incrementAndGet()
         Right(Vector.empty)
-    val composition = fixture.serving(base.sources, base.findings, base.citations, storedCards = Some(cards))
+    val composition =
+      fixture.over(fixture.part.serving(base.sources, base.findings, base.citations, storedCards = Some(cards)))
     val server = NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoints(composition.served.toList)
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(server.start())

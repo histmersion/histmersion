@@ -31,11 +31,11 @@ final class ServerPagesSuite extends FunSuite:
   private def loopback: Access.Network = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
 
   private def asked(paths: Vector[String], trustedAs: Roles.Name): Vector[Answered] =
-    val test = TestComposition(
+    val test = TestResearchComposition.Boot(
       reference,
       trusted = Vector.empty,
       trustedAs = trustedAs,
-      keyed = TestComposition.Keyed(Vector(loopback), Some(Secret(Access.Written("sesame"))))
+      keyed = TestUtilComposition.Keyed(Vector(loopback), Some(Secret(Access.Written("sesame"))))
     )
     test.library.set(
       LibraryState(
@@ -84,7 +84,7 @@ final class ServerPagesSuite extends FunSuite:
 
   test("a source's page is served in its shell, under the pages' policy; a fragment is the page alone"):
     val found =
-      asked(Vector("/source/zqalpha1990_tell", "/source/zqalpha1990_tell?fragment=true"), TestComposition.owner)
+      asked(Vector("/source/zqalpha1990_tell", "/source/zqalpha1990_tell?fragment=true"), TestResearchDefaults.owner)
     val (page, fragment) = (found(0), found(1))
     assertEquals((page.status, page.policy, page.cache), (200, Some(WebPage.policy), Some("no-store")))
     assert(page.cookie.exists(_.contains("HttpOnly")), page.toString)
@@ -117,7 +117,7 @@ final class ServerPagesSuite extends FunSuite:
         "/source/Not One",
         "/source/zqnone1999_x?fragment=true"
       ),
-      TestComposition.owner
+      TestResearchDefaults.owner
     )
     val (moved, missing, malformed, bare) = (found(0), found(1), found(2), found(3))
     assertEquals(
@@ -135,7 +135,7 @@ final class ServerPagesSuite extends FunSuite:
     assertEquals((bare.status, bare.body), (404, "<p>No source <code>zqnone1999_x</code>.</p>"))
 
   test("a caller without library.read is refused the page"):
-    val refused = asked(Vector("/source/zqalpha1990_tell"), TestComposition.reader)(0)
+    val refused = asked(Vector("/source/zqalpha1990_tell"), TestResearchDefaults.reader)(0)
     assertEquals(refused.status, 403)
     assert(refused.body.contains("<title>Not shown · Histmersion</title>"), refused.body)
     assert(!refused.body.contains("Zqtell"), refused.body)
@@ -148,7 +148,7 @@ final class ServerPagesSuite extends FunSuite:
           "A & <b>",
           html"<p>x</p>",
           SourcePage.Shell.Page,
-          ServerPages.Frame(TestComposition.build, session, PageTheme.System)
+          ServerPages.Frame(TestResearchDefaults.build, session, PageTheme.System)
         )
         .markup
     assertEquals(
@@ -174,7 +174,7 @@ final class ServerPagesSuite extends FunSuite:
           "x",
           html"<p>x</p>",
           SourcePage.Shell.Fragment,
-          ServerPages.Frame(TestComposition.build, Some(token), PageTheme.System)
+          ServerPages.Frame(TestResearchDefaults.build, Some(token), PageTheme.System)
         )
         .markup,
       "<p>x</p>"
@@ -186,7 +186,7 @@ final class ServerPagesSuite extends FunSuite:
         "x",
         html"<p>x</p>",
         SourcePage.Shell.Page,
-        ServerPages.Frame(TestComposition.build, None, PageTheme.Dark)
+        ServerPages.Frame(TestResearchDefaults.build, None, PageTheme.Dark)
       )
       .markup
     assert(dark.startsWith("<!doctype html><html lang=\"en\" data-theme=\"dark\">"), dark)
@@ -233,5 +233,5 @@ object ServerPagesSuite:
     added = Source.Added.lift.carried(Day.of("2026-11-30")),
     updated = Source.Time.lift.carried(Moment.at("2026-12-01T10:15:30Z")),
     creator = Creator.Unattributed(Creator.Surface.Rest),
-    origin = TestComposition.origin
+    origin = TestResearchDefaults.origin
   )

@@ -19,12 +19,12 @@ final class RequestAttributionSuite extends FunSuite:
 
   private def served[A](articles: SharedState[ResearchState])(
       work: (Sent => (Int, String)) -> A
-  ): (A, TestComposition) =
+  ): (A, TestResearchComposition.Boot) =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val fixture = TestComposition(
+    val fixture = TestResearchComposition.Boot(
       "histmersion { server { port = 8000 } }",
       Vector(loopback),
-      TestComposition.owner,
+      TestResearchDefaults.owner,
       articles = ArticleService.InMemory(articles)
     )
     val composition = fixture.composition
@@ -47,7 +47,7 @@ final class RequestAttributionSuite extends FunSuite:
     }
     (result, fixture)
 
-  private def sources[A](work: (Sent => (Int, String)) -> A): (A, TestComposition) =
+  private def sources[A](work: (Sent => (Int, String)) -> A): (A, TestResearchComposition.Boot) =
     served(SharedState(ResearchState.empty))(work)
 
   private def put(citekey: String, fields: String, creation: Option[String]): Sent =
@@ -58,7 +58,7 @@ final class RequestAttributionSuite extends FunSuite:
       creation = creation
     )
 
-  private def creatorOf(fixture: TestComposition, citekey: String): Option[Creator] =
+  private def creatorOf(fixture: TestResearchComposition.Boot, citekey: String): Option[Creator] =
     fixture.library.get().sources.values.filter(_.citekey.shown == citekey).map(_.creator).headOption
 
   private def code(surface: Creator.Surface): Creator =

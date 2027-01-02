@@ -575,13 +575,11 @@ object CurrencyWorkflowContract:
   def outsideDoi: Work.Doi = Work.Doi("10.5555/zq.outside")
   def goal: Goal.Slug = Goal.Slug("zq-goal")
 
-  final case class Recorded(checkpoint: Checkpoint, kind: StepAttempt.Kind, model: Option[ModelRef.Wire])
-
   def pausedByMaster(
       world: World,
       lease: Lease,
       run: RunService.Record,
-      recorded: Vector[Recorded]
+      recorded: Vector[MasterWaitingRuns.Recorded]
   )(using Creator): Either[Problems, Unit] =
     for
       _ <- world.storage.runs.transition(lease, run.row.id, expected = RunState.Queued, to = RunState.Running)

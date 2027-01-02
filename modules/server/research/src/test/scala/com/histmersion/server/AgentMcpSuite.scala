@@ -1,10 +1,11 @@
 package com.histmersion
 package server
 
-import domain.automation.agents.{AgentDefinition, RunToken}
+import domain.automation.agents.{AgentDefinition, AgentGateway, LentTools, RunToken}
 import domain.automation.agents.AgentTool.Contribution
 import domain.automation.subjects.AgentRun
 import kernel.boundary.text.Show.shown
+import operations.registry.Mcp
 import util.runtime.Scope
 import util.settings.Access
 
@@ -29,9 +30,9 @@ final class AgentMcpSuite extends FunSuite:
   final private case class Answered(status: Int, body: String)
 
   final private class Server(networks: Vector[Access.Network]):
-    val composition: Composition =
-      TestComposition(LibraryOracleServer.bundled, networks, TestComposition.owner).composition
-    private val replayed = Random(TestComposition.runTokenSeed)
+    val composition: ResearchComposition =
+      TestResearchComposition(TestResearchDefaults.bundled, networks, TestResearchDefaults.owner)
+    private val replayed = Random(TestResearchDefaults.runTokenSeed)
 
     def issued(definition: AgentDefinition.Name, reads: Set[Contribution.Read]): String =
       val _ = composition.runTokens.issued(definition, step, reads, minutes)
@@ -39,7 +40,23 @@ final class AgentMcpSuite extends FunSuite:
 
     def sent(asked: Vector[Asked]): Vector[Answered] =
       val options = composition.options
-      val served = composition.served.toList
+      val registry: AgentRegistry^ = composition.agentRegistryWith(None)
+      val gated = composition.registry.gatedMcp(
+        LentTools(AgentGateway(composition.runTokens, registry.contributions)),
+        Mcp.About(
+          name = composition.info.name.shown,
+          version = composition.info.version.shown,
+          path = Vector("mcp", "agent")
+        ),
+        () => composition.mcpLimits.current
+      )
+      val served = composition
+        .servedWith(
+          rest = composition.endpoints,
+          offered = composition.tools,
+          pages = gated +: composition.articleRoutes.endpoints.toVector
+        )
+        .toList
       Scope.supervised {
         val server = NettySyncServer(options).host("127.0.0.1").port(0)
         val binding = summon[Scope].lending(server.addEndpoints(served).start())
