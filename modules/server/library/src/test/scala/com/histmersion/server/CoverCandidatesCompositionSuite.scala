@@ -10,7 +10,7 @@ import munit.FunSuite
 
 final class CoverCandidatesCompositionSuite extends FunSuite:
   test("production composition exposes the owning cover and illustration candidate service"):
-    val fixture = TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner)
+    val fixture = TestLibraryComposition.Boot(TestLibraryDefaults.bundled, Vector.empty, TestLibraryDefaults.owner)
     fixture.library.set(CoverCandidatesContract.library)
     val composition = fixture.composition
     val query = CoverCandidatesContract.query

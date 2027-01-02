@@ -43,7 +43,7 @@ final class ReocrSuite extends FunSuite:
           )
         )
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val test = TestComposition(LibraryOracleServer.bundled, Vector(loopback), TestComposition.owner)
+    val test = TestLibraryComposition.Boot(TestLibraryDefaults.bundled, Vector(loopback), TestLibraryDefaults.owner)
     val composition = test.converting(converter)
     val worker = composition.ingestQueue
     Scope.supervisedWith(composition) {
@@ -92,7 +92,7 @@ final class ReocrSuite extends FunSuite:
         assertEquals(calls.get(), Vector(Converter.Quality.Fast, Converter.Quality.High))
         val revised = before
           .modify(_.updated)
-          .setTo(Source.Time.of(Clock.offset(TestComposition.clock, Duration.ofNanos(1000L))))
+          .setTo(Source.Time.of(Clock.offset(TestLibraryDefaults.clock, Duration.ofNanos(1000L))))
         assertEquals(composition.sources.get(before.citekey), Right(revised))
         assertEquals(
           composition.sources.scan(before.citekey),

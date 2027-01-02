@@ -17,9 +17,11 @@ import sttp.tapir.server.netty.sync.NettySyncServer
 final class FigureRoutesSuite extends FunSuite:
   import FigureRoutesSuite.*
 
-  private def served[A](role: Roles.Name = TestComposition.owner)(work: ((Method, String, String) => Reply) -> A): A =
+  private def served[A](role: Roles.Name = TestLibraryDefaults.owner)(
+      work: ((Method, String, String) => Reply) -> A
+  ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role).composition
+    val composition = TestLibraryComposition.Boot(TestLibraryDefaults.bundled, Vector(loopback), role).composition
     val server = NettySyncServer(composition.options).host("127.0.0.1").port(0).addEndpoints(composition.served.toList)
     Scope.supervisedWith(composition) {
       val binding = summon[Scope].lendingWith(composition)(server.start())
@@ -155,7 +157,7 @@ final class FigureRoutesSuite extends FunSuite:
     }
 
   test("source figure reads and writes require their independent media grants"):
-    served(TestComposition.researcher) { send =>
+    served(TestLibraryDefaults.researcher) { send =>
       Vector(
         send(Method.GET, s"$source/assets", ""),
         send(Method.GET, detail, ""),

@@ -14,11 +14,11 @@ import sttp.model.{Method, Uri}
 import sttp.tapir.server.netty.sync.NettySyncServer
 
 final class LibraryFormatHttpSuite extends FunSuite:
-  private def served[A](role: Roles.Name = TestComposition.owner)(
+  private def served[A](role: Roles.Name = TestLibraryDefaults.owner)(
       work: ((Method, String, String) => (Int, String)) -> A
   ): A =
     val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role).composition
+    val composition = TestLibraryComposition.Boot(TestLibraryDefaults.bundled, Vector(loopback), role).composition
     val server = NettySyncServer(composition.options)
       .host("127.0.0.1")
       .port(0)
@@ -134,7 +134,7 @@ final class LibraryFormatHttpSuite extends FunSuite:
     }
 
   test("a caller without library grants can neither lint nor repair"):
-    served(TestComposition.reader) { send =>
+    served(TestLibraryDefaults.reader) { send =>
       assertEquals(send(Method.GET, s"$source/lint", "")._1, 403)
       assertEquals(send(Method.POST, s"$source/lint/fix", "")._1, 403)
     }

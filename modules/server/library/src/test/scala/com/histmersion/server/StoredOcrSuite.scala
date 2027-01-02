@@ -43,12 +43,12 @@ final class StoredOcrSuite extends FunSuite:
           originals = Files.inMemory(Location.IngestOriginals),
           acquired = Files.inMemory(Location.Spool)
         )
-        val sources = LibraryOracleServer.stored(database)
+        val sources = LibraryStores.stored(database)
         def jobs: JobService = JobService(
           database.transactor,
           PostgresJobRepository(),
-          TestComposition.clock,
-          Ids(TestComposition.clock, Random(17))
+          TestLibraryDefaults.clock,
+          Ids(TestLibraryDefaults.clock, Random(17))
         )
         val converter = new Converter:
           def convert(original: Originals.Download, quality: Converter.Quality): Either[Problems, Converter.Document] =

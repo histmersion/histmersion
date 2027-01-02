@@ -3,6 +3,7 @@ package server
 
 import api.kernel.operation.{Command, Permission}
 import kernel.boundary.text.Show.shown
+import operations.registry.OperationReference
 
 import munit.FunSuite
 
@@ -17,8 +18,8 @@ final class ReadOnlyGetSuite extends FunSuite:
     summon[Permission.Named[Permission.MediaRead]].name
   )
 
-  private lazy val references =
-    TestComposition(LibraryOracleServer.bundled, Vector.empty, TestComposition.owner).composition.references
+  private lazy val references: Vector[OperationReference] =
+    TestLibraryComposition(TestLibraryDefaults.bundled, Vector.empty, TestLibraryDefaults.owner).references
 
   test("the registry holds GET operations, and every one of them requires a read permission, never a write"):
     val gets = references.filter(_.command.method == Command.Method.Get)

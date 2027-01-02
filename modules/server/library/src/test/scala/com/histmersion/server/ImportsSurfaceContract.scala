@@ -46,10 +46,10 @@ abstract class ImportsSurfaceContract extends FunSuite:
   private def loaded[A](answer: Either[Problems, A]): A = answer.fold(problems => fail(problems.toString), identity)
 
   final private class Rig(world: MediaStoreContract.Fixture, role: Roles.Name) extends SharedCapability:
-    private val importedBy = AtomicReference(Vector.empty[Creator])
+    private val importedBy: AtomicReference[Vector[Creator]] = AtomicReference(Vector.empty[Creator])
     def creators: Vector[Creator] = importedBy.get()
     val provider = ImportProvider.of(ImportProvider.Name("fixture"))
-    val candidates = Vector(MediaStoreContract.first, MediaStoreContract.second).map(target =>
+    val candidates: Vector[ImportTarget] = Vector(MediaStoreContract.first, MediaStoreContract.second).map(target =>
       ImportTarget(
         target,
         Some(ImportCheck.Qid("Q1")),
@@ -104,7 +104,7 @@ abstract class ImportsSurfaceContract extends FunSuite:
             .commit(MediaStore.Part(provider, Vector.empty, Vector.empty, found.answered), creator)
             .map(written => CollectionImport.Report(found, plan, Some(written), Vector.empty, Vector.empty))
     private val loopback = Access.Written("127.0.0.0/8").network.getOrElse(fail("no network"))
-    val composition = TestComposition(LibraryOracleServer.bundled, Vector(loopback), role).composition
+    val composition = TestLibraryComposition.Boot(TestLibraryDefaults.bundled, Vector(loopback), role).composition
     val runner: MediaJobRunner^ = MediaJobRunner(
       world.jobs,
       ImportJobPresentation(),
@@ -157,7 +157,7 @@ abstract class ImportsSurfaceContract extends FunSuite:
 
   test("HTTP starts answer 202 with a queued job and commit checkpoints only when the worker runs"):
     fixture { world =>
-      val rig = Rig(world, TestComposition.owner)
+      val rig = Rig(world, TestLibraryDefaults.owner)
       val responses = rig.served(
         Vector(
           ("POST", "/api/media/import/job", """{"provider":"fixture","dryRun":false}"""),
@@ -207,7 +207,7 @@ abstract class ImportsSurfaceContract extends FunSuite:
 
   test("MCP uses the same preview and job operations and enforces media write grants"):
     fixture { world =>
-      val rig = Rig(world, TestComposition.owner)
+      val rig = Rig(world, TestLibraryDefaults.owner)
       val responses = rig.served(
         Vector(
           (
@@ -228,7 +228,7 @@ abstract class ImportsSurfaceContract extends FunSuite:
       assertEquals(loaded(world.jobs.pending(MediaJobRunner.imports.kind)).size, 1)
     }
     fixture { world =>
-      val responses = Rig(world, TestComposition.reader).served(
+      val responses = Rig(world, TestLibraryDefaults.reader).served(
         Vector(
           ("GET", "/api/media/providers", ""),
           ("POST", "/api/media/import/job", """{"provider":"fixture","dryRun":false}""")
