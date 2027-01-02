@@ -291,6 +291,104 @@ object Goal:
       val plan = view.plan.fold("")(found => s"\n\n## Approved plan\n\n${Plan.text(found)}")
       Markdown.lines(Vector(view.goal.text + budget + children + links + plan))
 
+  @encodedName("GoalBoard")
+  final case class Board(
+      columns: Vector[Status],
+      lanes: Vector[Board.Lane],
+      since: At,
+      depthShown: Board.Depth
+  ) derives KindlingsJsonValueCodec,
+        KindlingsSchema
+
+  object Board:
+    type Depth = Depth.T
+    object Depth extends Newtype[Int, Pure]:
+      private[goals] def indent(depth: Depth): String = "  " * unwrap(depth).max(0)
+
+    type Priority = Priority.T
+    object Priority extends Newtype[Int, Pure]
+
+    type Flag = Flag.T
+    object Flag extends Newtype[Boolean, Pure]:
+      private[goals] def holds(flag: Flag): Boolean = unwrap(flag)
+
+    @encodedName("GoalBoardLane")
+    final case class Lane(root: Option[Slug], cards: Vector[Card]) derives KindlingsJsonValueCodec, KindlingsSchema
+
+    @encodedName("GoalBoardCard")
+    final case class Card(
+        goal: Goal,
+        depth: Depth,
+        own: Progress,
+        rollup: Progress,
+        sources: Count,
+        spread: Vector[Spread],
+        focus: Focus,
+        working: Working,
+        recent: Recent
+    ) derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    @encodedName("GoalBoardProgress")
+    final case class Progress(done: Count, total: Count) derives CanEqual, KindlingsJsonValueCodec, KindlingsSchema
+
+    @encodedName("GoalBoardSpread")
+    final case class Spread(status: Status, count: Count) derives KindlingsJsonValueCodec, KindlingsSchema
+
+    @encodedName("GoalBoardFocus")
+    final case class Focus(pinned: Flag, active: Flag, priority: Priority)
+        derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    @encodedName("GoalBoardWorking")
+    final case class Working(own: Count, within: Count) derives KindlingsJsonValueCodec, KindlingsSchema
+
+    @encodedName("GoalBoardRecent")
+    final case class Recent(own: Vector[Article], within: Count) derives KindlingsJsonValueCodec, KindlingsSchema
+
+    @encodedName("GoalBoardArticle")
+    final case class Article(slug: Link.Ref, title: Option[Link.Title], linkedAt: At)
+        derives KindlingsJsonValueCodec,
+          KindlingsSchema
+
+    def markdown(board: Board): Markdown =
+      val header = Vector(
+        "# Goal board",
+        "",
+        s"_New articles: linked since ${board.since.shown}. Progress: articles reviewed of the articles linked._"
+      )
+      if board.lanes.isEmpty then Markdown.lines(header ++ Vector("", "_No research goals yet._"))
+      else Markdown.lines(header ++ board.lanes.flatMap(lane => laneText(lane, board.columns)))
+
+    private def laneText(lane: Lane, columns: Vector[Status]): Vector[String] =
+      val title = lane.root
+        .flatMap(root => lane.cards.find(_.goal.slug == root))
+        .fold("Other goals")(card => card.goal.title.shown)
+      Vector("", s"## $title") ++ columns.flatMap { column =>
+        val shown = lane.cards.filter(_.goal.status == column)
+        if shown.isEmpty then Vector.empty
+        else Vector("", s"### ${column.shown}", "") ++ shown.map(card => cardLine(card, lane.root.isDefined))
+      }
+
+    private def cardLine(card: Card, nested: Boolean): String =
+      val indent = if nested then Depth.indent(card.depth) else ""
+      val progress = s" · ${progressText(card.own)}"
+      val rollup =
+        if card.rollup == card.own then "" else s" (with sub-goals ${progressText(card.rollup)})"
+      val working =
+        if Count.number(card.working.within) == 0 then ""
+        else s" · worked on now: ${card.working.within.shown} run(s)"
+      val recent =
+        if Count.number(card.recent.within) == 0 then ""
+        else s" · ${card.recent.within.shown} new article(s)"
+      val pinned = if Flag.holds(card.focus.pinned) then " · pinned" else ""
+      val active = if Flag.holds(card.focus.active) then " · active" else ""
+      s"$indent- **${card.goal.title.shown}** `${card.goal.slug.shown}`$progress$rollup$working$recent$pinned$active"
+
+    private def progressText(progress: Progress): String =
+      if Count.number(progress.total) == 0 then "no linked articles yet"
+      else s"${progress.done.shown} of ${progress.total.shown} articles reviewed"
+
   export Asked.{LinkAdd, Patch, Put, Rename}
 
   object Asked:

@@ -31,6 +31,7 @@ object GoalOperations extends Catalogue[GoalOperations], Rendered[GoalOperations
   case object ListGoals
       extends GoalOperations[(Option[Goal.Status], Option[Goal.Count], Option[Goal.Count]), Goal.List]
       with Requires[Permission.ResearchRead]
+  case object Board extends GoalOperations[Unit, Goal.Board] with Requires[Permission.ResearchRead]
   case object GetGoal extends GoalOperations[Goal.Slug, Goal] with Requires[Permission.ResearchRead]
   case object ViewGoal extends GoalOperations[Goal.Slug, Goal.View] with Requires[Permission.ResearchRead]
   case object PutGoal extends GoalOperations[(Goal.Slug, Goal.Put), Goal] with Requires[Permission.ResearchWrite]
@@ -52,6 +53,7 @@ object GoalOperations extends Catalogue[GoalOperations], Rendered[GoalOperations
   def operations: Vector[Catalogue.Declared[GoalOperations, ?, ?]] =
     val exported: Catalogue.Declared[GoalOperations, ?, ?] = declare(ExportGoals)
     val listed: Catalogue.Declared[GoalOperations, ?, ?] = declare(ListGoals)
+    val board: Catalogue.Declared[GoalOperations, ?, ?] = declare(Board)
     val got: Catalogue.Declared[GoalOperations, ?, ?] = declare(GetGoal)
     val viewed: Catalogue.Declared[GoalOperations, ?, ?] = declare(ViewGoal)
     val put: Catalogue.Declared[GoalOperations, ?, ?] = declare(PutGoal)
@@ -60,11 +62,12 @@ object GoalOperations extends Catalogue[GoalOperations], Rendered[GoalOperations
     val renamed: Catalogue.Declared[GoalOperations, ?, ?] = declare(RenameGoal)
     val linked: Catalogue.Declared[GoalOperations, ?, ?] = declare(LinkGoal)
     val unlinked: Catalogue.Declared[GoalOperations, ?, ?] = declare(UnlinkGoal)
-    Vector(exported, listed, viewed, renamed, linked, unlinked, got, put, patched, deleted)
+    Vector(exported, listed, board, viewed, renamed, linked, unlinked, got, put, patched, deleted)
 
   override def words[I, O](declared: GoalOperations[I, O]): Vector[Command.Word] = declared match
     case ExportGoals => Command.Word.of(operation(declared).id)
     case ListGoals   => Vector(Command.Word("goals"), Command.Word("list"))
+    case Board       => Vector(Command.Word("goals"), Command.Word("board"))
     case GetGoal     => Vector(Command.Word("goals"), Command.Word("show"))
     case ViewGoal    => Vector(Command.Word("goals"), Command.Word("get"))
     case PutGoal     => Vector(Command.Word("goals"), Command.Word("put"))
@@ -113,11 +116,12 @@ object GoalOperations extends Catalogue[GoalOperations], Rendered[GoalOperations
       )
     case RenameGoal =>
       Some(Projection(fields = Vector(field("to", "to", Projection.Encoding.Text)), confirmation = None, job = None))
-    case ExportGoals | ListGoals | GetGoal | ViewGoal | PutGoal | DeleteGoal | UnlinkGoal => None
+    case ExportGoals | ListGoals | Board | GetGoal | ViewGoal | PutGoal | DeleteGoal | UnlinkGoal => None
 
   def markdown[I, O](declared: GoalOperations[I, O], asked: I, answer: O): Markdown = declared match
     case ExportGoals => answer
     case ListGoals   => Goal.List.markdown(answer)
+    case Board       => Goal.Board.markdown(answer)
     case GetGoal     => answer.markdown
     case ViewGoal    => Goal.View.markdown(answer)
     case PutGoal     => answer.markdown
@@ -171,6 +175,23 @@ object GoalOperations extends Catalogue[GoalOperations], Rendered[GoalOperations
             .at("api", "goals"),
           Output.body(Operation.json[Goal.List])
         )
+      )
+    case Board =>
+      Operation(
+        id = Operation.Id("goal_board"),
+        summary = Operation.Summary(
+          "every research goal on one board: a lane per top-level goal holding it and its sub-goals by status " +
+            "(planned|seeding|compiled|reviewed|done), each with its articles reviewed of linked (and with its " +
+            "sub-goals), its focus, the agent runs working for it now and the articles linked to it recently"
+        ),
+        surfaces = Surfaces.Only(
+          NonEmptyVector.of(Surface.Rest, Surface.Cli),
+          Rationale(
+            "a view for a person (owner decision KQ6, issue 475); an agent reads the same goals through `goals` " +
+              "and `goal_view`"
+          )
+        ),
+        exchange = Exchange.get(Input.empty.at("api", "goal-board"), Output.body(Operation.json[Goal.Board]))
       )
     case GetGoal =>
       Operation(

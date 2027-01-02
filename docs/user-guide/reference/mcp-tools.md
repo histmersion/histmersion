@@ -451,6 +451,7 @@ agent definitions. Regenerate it with `bash tools/gen-reference-docs.sh`; `--che
 | <code>findings</code> | the map asks it; an agent and the command line page the same findings with geo&#95;when |
 | <code>fix&#95;source&#95;format</code> | master's lint tool combines subjects; its source endpoints serve scripts and the CLI |
 | <code>get&#95;original</code> | the document travels as a binary upload or download over HTTP |
+| <code>goal&#95;board</code> | a view for a person (owner decision KQ6, issue 475); an agent reads the same goals through &#96;goals&#96; and &#96;goal&#95;view&#96; |
 | <code>goal&#95;delete</code> | deleting a goal is a person's decision; master exposes no MCP tool for it |
 | <code>goals&#95;export</code> | the CLI writes GOALS.md through export's meta folder, as master's queue export did; master exposes no MCP tool |
 | <code>iiif&#95;image</code> | IIIF renditions travel as HTTP binary responses |

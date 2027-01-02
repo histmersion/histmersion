@@ -7410,6 +7410,219 @@
         "title": "GoalAreaCreated",
         "type": "object"
       },
+      "GoalBoard": {
+        "properties": {
+          "columns": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "depthShown": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "lanes": {
+            "items": {
+              "$ref": "#/components/schemas/GoalBoardLane"
+            },
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "columns",
+          "lanes",
+          "since",
+          "depthShown"
+        ],
+        "title": "GoalBoard",
+        "type": "object"
+      },
+      "GoalBoardArticle": {
+        "properties": {
+          "linkedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "linkedAt"
+        ],
+        "title": "GoalBoardArticle",
+        "type": "object"
+      },
+      "GoalBoardCard": {
+        "properties": {
+          "depth": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "focus": {
+            "$ref": "#/components/schemas/GoalBoardFocus"
+          },
+          "goal": {
+            "$ref": "#/components/schemas/Goal1"
+          },
+          "own": {
+            "$ref": "#/components/schemas/GoalBoardProgress"
+          },
+          "recent": {
+            "$ref": "#/components/schemas/GoalBoardRecent"
+          },
+          "rollup": {
+            "$ref": "#/components/schemas/GoalBoardProgress"
+          },
+          "sources": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "spread": {
+            "items": {
+              "$ref": "#/components/schemas/GoalBoardSpread"
+            },
+            "type": "array"
+          },
+          "working": {
+            "$ref": "#/components/schemas/GoalBoardWorking"
+          }
+        },
+        "required": [
+          "goal",
+          "depth",
+          "own",
+          "rollup",
+          "sources",
+          "spread",
+          "focus",
+          "working",
+          "recent"
+        ],
+        "title": "GoalBoardCard",
+        "type": "object"
+      },
+      "GoalBoardFocus": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "pinned": {
+            "type": "boolean"
+          },
+          "priority": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pinned",
+          "active",
+          "priority"
+        ],
+        "title": "GoalBoardFocus",
+        "type": "object"
+      },
+      "GoalBoardLane": {
+        "properties": {
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/GoalBoardCard"
+            },
+            "type": "array"
+          },
+          "root": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "cards"
+        ],
+        "title": "GoalBoardLane",
+        "type": "object"
+      },
+      "GoalBoardProgress": {
+        "properties": {
+          "done": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "total"
+        ],
+        "title": "GoalBoardProgress",
+        "type": "object"
+      },
+      "GoalBoardRecent": {
+        "properties": {
+          "own": {
+            "items": {
+              "$ref": "#/components/schemas/GoalBoardArticle"
+            },
+            "type": "array"
+          },
+          "within": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "own",
+          "within"
+        ],
+        "title": "GoalBoardRecent",
+        "type": "object"
+      },
+      "GoalBoardSpread": {
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "count"
+        ],
+        "title": "GoalBoardSpread",
+        "type": "object"
+      },
+      "GoalBoardWorking": {
+        "properties": {
+          "own": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "within": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "own",
+          "within"
+        ],
+        "title": "GoalBoardWorking",
+        "type": "object"
+      },
       "GoalDeleted": {
         "properties": {
           "deleted": {
@@ -32250,6 +32463,33 @@
               }
             },
             "description": "Invalid value for: query parameter yearFrom, Invalid value for: query parameter yearTo, Invalid value for: query parameter from, Invalid value for: query parameter to, Invalid value for: query parameter minLon, Invalid value for: query parameter minLat, Invalid value for: query parameter maxLon, Invalid value for: query parameter maxLat, Invalid value for: query parameter limit, Invalid value for: query parameter offset"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/api/goal-board": {
+      "get": {
+        "operationId": "getApiGoal-board",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoalBoard"
+                }
+              }
+            },
+            "description": ""
           },
           "default": {
             "content": {
