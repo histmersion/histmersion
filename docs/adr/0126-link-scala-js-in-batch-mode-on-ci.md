@@ -1,4 +1,4 @@
-# 0125. Link Scala.js in batch mode on CI, so the sbt server keeps no linker state
+# 0126. Link Scala.js in batch mode on CI, so the sbt server keeps no linker state
 
 - Status: accepted
 - Date: 2027-01-01
